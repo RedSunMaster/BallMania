@@ -58,9 +58,27 @@ Camera zoom from the design document is not implemented.
 
 ## Cookie Crumble
 
-- `BP_BreakawaySpawner` makes a 5×5 grid; the map stacks four.
-- `BP_BreakawayFloor` has 3 health, loses 1 on overlap and then 1 per second, changing colour.
-- `BP_BreakawayEliminationZone` marks the player dead, asks the game state to check for a winner and destroys the character.
+The host runs the whole round (tested with a listen server, two clients and 60 ms simulated lag).
+
+1. **Waiting:** each ball floats in a ring above the arena (`floatRadius` 125, `floatHeight` 3200), held by the replicated `Frozen` flag on `BP_Character`. `countdownSeconds` (5) restarts when another player joins.
+2. **Drop:** `BP_CookieCrumble_GM` unfreezes everyone.
+3. **Floors:** four round "giant cookies", each broken into irregular chunks (30 on the top two, 46 on the lower two). Top to bottom: golden choc chip, pink frosted, mint, double chocolate. One touch starts a chunk crumbling: cracks spread as it heats to orange-red and it shakes, then it falls after about 1.6 s (`crumbleStepTime` 0.8, `maxFloorHealth` 2). Each `BP_BreakawaySpawner` holds its chunk meshes (`PieceMeshes`), their positions (`PieceOffsets`) and a `Flavour`; the spawner's scale sizes the cookie. `floorSize` is no longer used.
+4. **Out:** `BP_BreakawayEliminationZone` removes fallen balls. The player watches from the `SpectateCamera` (tag `Spectate`). Late joiners spectate too.
+5. **End:** the last ball standing wins and is frozen. A solo round reports how long you lasted. A player who leaves counts as out.
+6. **Again:** after 7 s (`secondsBetweenRounds`) the floors are rebuilt and everyone floats again.
+
+`BP_CookieCrumble_GS` replicates `Phase` (0 waiting, 1 playing, 2 over), `Countdown` and `WinnerName` for a future HUD. Messages are debug prints for now, sent through its `Announce` event. `isPlayerAlive` on the player state is replicated.
+
+Each ball gets its own colour (`ColorIndex` and `BallColours` on `BP_Character`), and the camera starts tilted down toward the middle (`startPitch` on the Crumble controller).
+
+### Art
+Style: chunky low-poly, cel-shaded, warm and whimsical (Peak as inspiration). Everything is in `Content/BallMania/Art/Stylised`:
+
+- `M_CelShade`: post process for stepped light and thin outlines, applied by `PostProcess_Crumble`.
+- `M_Stylised` and its `MI_*` colours, `M_CookiePiece` with the `MI_Cookie<flavour>_<Top|Dough|Chip>` set, `M_Milk`, `M_SkyStylised`, `M_Cloud`, `M_Ball`.
+- `Pieces/SM_PieceS_*` and `SM_PieceL_*` (cookie chunks), `SM_CookieDisc` (cookies in the milk), cliffs, boulder, puff and pine trees, grass tuft, clouds, milk sheet. Generated in the editor with Geometry Script. `SM_CookieTile` and `M_CookieTile` are the old square tile, now only the floor Blueprint's placeholder.
+
+The level dressing is under the `Environment` Outliner folder. Scenery has no collision. Balls are eliminated as they reach the milk (z 470). No audio yet.
 
 ## Other
 
@@ -75,22 +93,22 @@ Numbers are kept from the first review.
 Multiplayer:
 
 1. ~~Joining clients get no character.~~ Fixed.
-2. No replicated variables: score, alive state and timer are not shared.
-3. Cookie and floor spawners have no authority check and spawned actors don't replicate, so each machine gets its own cookies and floor.
+2. CookieRun score and timer are not replicated.
+3. Cookie spawners have no authority check and cookies don't replicate, so each machine gets its own.
 4. ~~Boost launches only on the owning client.~~ Fixed.
 5. Bounce is now server-only, but untested with real clients; expect a small correction on the client when hit.
 
 Gameplay:
 
-6. Crumble winner check never clears `alivePlayers` and removes by the wrong index. With three or more players the count can't settle at one.
-7. Each new overlap on a floor tile starts another damage timer and only the latest handle is kept, so timers stack.
-8. Solo Crumble never ends (the list is empty, not one).
-9. Breakaway spawner's first row ignores the spawner's Y position.
+6. ~~Crumble winner check never clears `alivePlayers` and removes by the wrong index. With three or more players the count can't settle at one~~ Fixed.
+7. ~~Floor damage timers stack.~~ Fixed.
+8. ~~Solo Crumble never ends (the list is empty, not one)~~ Fixed.
+9. ~~Breakaway spawner's first row ignores the spawner's Y position~~ Fixed.
 10. ~~Character is cached once.~~ Fixed.
-11. Both player states print to screen every tick.
+11. CookieRun's player state prints to screen every tick.
 
 ## Suggested order
 
-1. Make scores, timer and alive state replicated; run spawning and scoring only on the server; replicate cookies and floor tiles.
-2. Fix the winner check and floor timers.
+1. Replicate CookieRun score and timer; spawn and score cookies on the host only.
+2. Start a new round after a Crumble win.
 3. Place spawners in `CookieRun` and finish the vertical slice.

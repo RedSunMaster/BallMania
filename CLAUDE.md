@@ -5,14 +5,14 @@ Low-poly multiplayer party game made of minigames: players roll balls, bump each
 ## Current state (15 December 2026)
 
 - Converted in place to **UE 5.9** (`BallMania.uproject`, uncommitted); assets are still saved as 5.3. Not yet play-tested.
-- Blockout Tools is gone. `Playground` is rebuilt without it; **don't save `CookieRun` or `CookieCrumble`** until their pieces are replaced. See [docs/unreal/ue59-upgrade.md](docs/unreal/ue59-upgrade.md).
+- Blockout Tools is gone. `Playground` is rebuilt without it; **don't save `CookieRun`** until its pieces are replaced. See [docs/unreal/ue59-upgrade.md](docs/unreal/ue59-upgrade.md).
 - **Blueprint only**, no C++ source.
 - Current goal: **Cookie Run vertical slice** plus stylised rocks, house, trees and grass.
-- Online joining, movement, bounce, jump and boost work; match state is not replicated. The `CookieRun` map has no cookie spawners. Read [docs/implementation.md](docs/implementation.md) first.
+- Online joining, movement, bounce, jump and boost work; `CookieCrumble` is the vertical slice: networked rounds that repeat, with stylised art in `Art/Stylised`; `CookieRun` match state is not replicated. The `CookieRun` map has no cookie spawners. Read [docs/implementation.md](docs/implementation.md) first.
 
 ## Rules
 
-- **Don't add any UI elements yet** (standing note on the board).
+- UI is allowed: Richard lifted the board's "no UI yet" note on 15 December 2026.
 - `.uasset` and `.umap` files are binary. Don't edit, move or rename them outside the Unreal Editor.
 - Save assets as you go.
 - Work directly in this folder, not in a copy. With the editor open, edit through its MCP server so changes show live.
