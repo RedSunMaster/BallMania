@@ -62,7 +62,7 @@ The host runs the whole round (tested with a listen server, two clients and 60 m
 
 1. **Lobby and countdown:** each ball floats in a ring above the arena (`floatRadius` 125, `floatHeight` 3200), held by the replicated `Frozen` flag on `BP_Character`. The host starts the match from the lobby (`StartMatch`); the first round counts down from `introCountdown` (9) with the intro fly-up, later rounds from `countdownSeconds` (4).
 2. **Drop:** `BP_CookieCrumble_GM` unfreezes everyone.
-3. **Floors:** four round "giant cookies", each broken into irregular chunks (30 on the top two, 46 on the lower two). Top to bottom: golden choc chip, pink frosted, mint, double chocolate. One touch starts a chunk crumbling: cracks spread as it heats to orange-red and it shakes, then it falls after about 1.6 s (`crumbleStepTime` 0.8, `maxFloorHealth` 2). Each `BP_BreakawaySpawner` holds its chunk meshes (`PieceMeshes`), their positions (`PieceOffsets`) and a `Flavour`; the spawner's scale sizes the cookie. `floorSize` is no longer used.
+3. **Floors:** four round "giant cookies", each broken into irregular chunks (30 on the top two, 46 on the lower two). Top to bottom: golden choc chip, pink frosted, mint, double chocolate. One touch starts a chunk crumbling (its trigger, or a ball standing on or hitting it, since a ball can rest on a rim outside the trigger): cracks spread as it heats to orange-red and it shakes, then it falls after about 1.6 s (`crumbleStepTime` 0.8, `maxFloorHealth` 2). Each `BP_BreakawaySpawner` holds its chunk meshes (`PieceMeshes`), their positions (`PieceOffsets`) and a `Flavour`; the spawner's scale sizes the cookie. `floorSize` is no longer used.
 4. **Out:** `BP_BreakawayEliminationZone` removes fallen balls, and that player spectates. Late joiners spectate too.
 5. **End:** the last ball standing wins, gets a round win, and is lifted above the arena for the finale. A solo round just ends. A player who leaves counts as out.
 6. **Again:** after 10 s (`secondsBetweenRounds`) the floors are rebuilt and everyone floats again. Wins carry over until the host leaves.
@@ -100,13 +100,39 @@ Style: chunky low-poly, cel-shaded, warm and whimsical (Peak as inspiration). Ev
 - `M_Stylised` and its `MI_*` colours, `M_CookiePiece` with the `MI_Cookie<flavour>_<Top|Dough|Chip>` set, `M_Milk`, `M_SkyStylised`, `M_Cloud`, `M_Ball`.
 - `Pieces/SM_PieceS_*` and `SM_PieceL_*` (cookie chunks), `SM_CookieDisc` (cookies in the milk), cliffs, boulder, puff and pine trees, grass tuft, clouds, milk sheet. Generated in the editor with Geometry Script. `SM_CookieTile` and `M_CookieTile` are the old square tile, now only the floor Blueprint's placeholder.
 
-The level dressing is under the `Environment` Outliner folder. Scenery has no collision. Balls are eliminated as they reach the milk (z 470). No audio yet.
+The level dressing is under the `Environment` Outliner folder. Scenery has no collision. Balls are eliminated as they reach the milk (z 470).
+
+## Playground and menu scene
+
+Added 15 December 2026. The Blueprints are in `Content/BallMania/Playground`:
+
+- `BP_WanderBall`: child of `BP_Character` that drives itself around its start point and jumps now and then, with no controller. `WanderRadius`, `bQuiet` (no rolling sound).
+- `BP_LaunchPad` (`LaunchVelocity`), `BP_SoundPad` (`Sound`, `PadText`, `bToggle`), `BP_SplashPool` (splash, then teleport to `ReturnPoint`), `BP_CrumbleReset` (rebuilds the cookie once nobody is within `Radius`).
+
+`Playground` is an island above the milk: sound board ahead of the start, jumps to the right, a crumbling cookie over a milk pool to the left, a bumper pen behind, and cookie pickups. Press Play in the editor to use it; it isn't in the main menu.
+
+The main menu's background is a round island with 10 wander balls, ramps and launch pads (Outliner folder `MenuPlay`). The menu plays the main music, and its background blur is 0.5 (was 2).
+
+Cookies can now be picked up outside Cookie Run; only Cookie Run scores them.
+
+## Audio
+
+Test sounds in `Content/BallMania/Audio`, added 15 December 2026. Sources are in `Imports/Audio/Final`, made by the scripts in `Imports/Audio/Review`. The cookie cracks and breaks are cut from CC0 cracker recordings (`Review/source/CREDITS.txt`); the rest are synthesised.
+
+| Sound | Played by |
+|---|---|
+| Rolling (volume and pitch follow speed), jump, splash | `BP_Character` |
+| Ball hit, soft or hard by `Force` | `BP_ImpactBurst` |
+| Cookie crack and break (four takes each, random pitch and volume, at most 6 at once) | `BP_BreakawayFloor` |
+| Countdown, go, win sting, music | `BP_CookieCrumble_PC` |
+
+The music switches to the intense track when 3 balls are left of 4 or more, or 2 in a smaller round. There are no volume settings.
 
 ## Other
 
-- `Playground`: test map, now built from engine cubes (Outliner folder `Blockout`) with three stationary balls to hit (`TestTargets`). `BP_PhysicsObject` exists but is not placed in it.
+- `Playground` (the editor's start map, `BP_Base_GM`): see [Playground and menu scene](#playground-and-menu-scene).
 - Art: five birch trees with foliage types and a procedural spawner, landscape grass with runtime virtual texture, landscape and sky materials, rolling and cookie-break Niagara effects.
-- Not started: audio, online matchmaking or sessions (joining is by IP address), tokens, moving between minigames.
+- Not started: online matchmaking or sessions (joining is by IP address), tokens, moving between minigames.
 
 ## Problems found
 
