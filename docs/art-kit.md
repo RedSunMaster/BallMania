@@ -1,0 +1,124 @@
+# Art kit: how pieces are made
+
+Reusable level pieces (track platforms, pushers, hammers, bridges and so on) are **generated from Blender scripts**, not modelled by hand, so the look can be changed in one place and a new piece reuses the same rules. Started 16 December 2026 with the track platform. Inspiration: Peak for the look (chunky, faceted, hand-shaped), Fall Guys for the kit idea (a small set of readable pieces reused everywhere). See [level-design.md](level-design.md) for the colour language each piece must follow.
+
+## The look
+
+- **Faceted and irregular.** Flat shading, no smoothing. Outlines wobble a little (`jitter`), bodies taper like the rock pillars. Nothing is a perfect box.
+- **Few big facets, not many small ones.** Fine random jitter on a dense mesh looks crumpled (the first two platform passes did). Build the body from a *coarse* ring stack (`coarse_indices`, `bridge_fan`) with small jitter; keep the dense outline only where silhouette detail is needed (the frosting drips).
+- **Chunky and readable from the intro camera.** One or two big details per piece, not many small ones.
+- **Theme:** cookie and cake world. Frosting tops, sponge bodies, a jam band, wafer and candy accents. Natural shapes, not literal props.
+- **Slots are named for the job** (`Frosting`, `Sponge`, `Band`), and colours live in material instances, so palettes (mint, pink, blue, gold) are swaps, not new meshes.
+- **Ball-friendly:** walking surfaces are flat and collide through simple boxes (`UCX_`), never the visual mesh.
+
+## Materials
+
+One **master material**, `Art/Stylised/Kit/M_Kit_Master`, drives every kit piece. Never make a new material: make an instance (`MI_Kit_<Name>`, parent `M_Kit_Master`) and change values. It keeps the look of the older `M_Stylised` (patchy colour from world position, slightly lighter on upward faces) and adds roughness, metallic and glow controls. Parameter names `Color` and `Variation` match `M_Stylised`, so an old instance can be reparented without losing its colour.
+
+| Group | Parameter | Default | Does |
+|---|---|---|---|
+| 1 Colour | `Color` | grey | Base colour (linear) |
+| 2 Patchiness | `Variation` | 0.1 | Strength of the soft darker/lighter patches (0 = flat colour; the sponge blotches come from this) |
+| 2 Patchiness | `VariationScale` | 170 | Patch size in cm (bigger = larger patches) |
+| 3 Top light | `ShadeDown`, `ShadeUp` | 0.82, 1.12 | Brightness on downward and upward facing faces (the cheap cel lift) |
+| 4 Surface | `Roughness` | 1.0 | 1 = matte, lower = shinier |
+| 4 Surface | `Metallic` | 0 | 0 = matte, 1 = metal |
+| 5 Glow | `EmissiveColor`, `EmissiveStrength` | white, 0 | Self-lit colour for pads, boosts and highlights; strength 0 = off |
+
+Existing instances: `MI_Kit_Frosting`, `MI_Kit_Sponge`, `MI_Kit_Band`, `MI_Kit_Cream`, `MI_Kit_Chocolate`, `MI_Kit_Mint`, `MI_Kit_Gold` (metallic 0.8, roughness 0.4). Change a colour or shininess in one instance and every piece using it updates. To change something for all pieces at once, change the master's default. The Race map's `MI_Race_*` still use `M_Stylised`; move them over when levels switch to the kit.
+
+## Pipeline
+
+1. **Script** in `Tools/blender/assets/<piece>.py`: builds the mesh from `Tools/blender/kit_lib.py` helpers and lists `ASSETS = [Asset(name, build, ue_slots)]`.
+2. **Build:** `"G:/Programs/Blender/blender.exe" --background --python Tools/blender/build_kit.py -- <piece>` (omit the name to build all). Writes `Imports/Meshes/Kit/<name>.fbx`, `Imports/Blender/Kit_<piece>.blend` and `Imports/Meshes/Kit/manifest.json` (asset name to its UE slots and materials).
+3. **Import** into `/Game/BallMania/Art/Stylised/Kit` with the editor MCP tool `StaticMeshToolset.ImportFile`: `bImportMaterials false`, `bRecomputeNormals false` (keeps flat shading), `bReplaceExisting true`, `bSave true`. Re-importing a changed piece keeps existing slot materials. Then `StaticMeshToolset.SetMaterial` per slot using `manifest.json` (needed for a new slot or a new asset). **Then turn Nanite off** on a new mesh (`StaticMeshEditorSubsystem.set_nanite_settings`, `enabled=False`): it is on by default and simplified these small pieces, rounding 10-sided cookies to pentagons and dropping the chips. All kit meshes had it switched off on 16 Dec 2026.
+4. **Review** in `Art/Stylised/Kit/KitReview` (a copy of the Race map; pieces sit in the sky at y 20000). Look from a few angles in the lit viewport, not the asset thumbnail (the thumbnail has no cel shading and looks grey).
+5. **Use in levels** only once approved. Never edit the generated FBX or the imported asset by hand: change the script and rebuild.
+
+## Rules for the scripts
+
+- 1 Blender unit = 1 m. Never rescale on import. Pivot is where the piece is placed (platforms: centre of the walking surface, `z = 0`).
+- Seeded RNG (`Mesh(seed=...)`): the same seed gives the same piece. Different seeds give variants.
+- Collision: `collision_box()` per piece. Keep it a hair smaller than the visual so nothing floats.
+- Put every tunable number at the top of the file, marked `TUNE`.
+- Keep triangle counts low (a platform is a few hundred); these appear in the hundreds per level.
+
+## kit_lib.py in short
+
+| Helper | Does |
+|---|---|
+| `Mesh(name, slots, seed)` | bmesh plus slot list and RNG; `.face(verts, slot)`, `.finish()` |
+| `Outline(w, d, r, seg, step)` | Rounded rectangle sampled every `step` m. `.ring(inset, z, rnd, jitter, zjitter)` gives equal-length rings to loft; `edge_ids` says which straight side a point is on |
+| `add_ring`, `bridge`, `cap` | Add a ring, close the band between two rings, cap the ends |
+| `coarse_indices`, `bridge_fan` | Take every k-th point of a ring for a chunky low-poly ring, and join a fine ring to it |
+| `collision_box` | The `UCX_` convex box |
+| `export_fbx`, `reset_scene` | Export with the right flags; clean scene |
+
+## Pieces
+
+| Piece | Script | Status |
+|---|---|---|
+| `SM_Track_Slab_400`, `SM_Track_Slab_400x800` | `assets/track_platform.py` | Third pass (coarse faceted body after the first two looked crumpled); under review. Frosting top with melted drips, faceted tapering sponge body with a jam band. Materials `MI_Kit_Frosting`, `MI_Kit_Sponge`, `MI_Kit_Band` |
+| `SM_Arch_Post`, `SM_Arch_Beam`, `SM_Arch_Beam_Finish` | `assets/checkpoint_arch.py` | First pass; under review. Checkpoint/finish arch in three parts so it fits any gate width: place posts at +/- Width/2 (origin = ground, 4.1 m tall), beam at z 440 with scale Y = (Width + 100) / 900. Finish beam has a checker panel; give the finish posts gold stripes with a per-actor material override. **`BP_Race_Checkpoint` still uses its old cube meshes** (components `PostL`, `PostR`, `Banner`; layout set in its construction script) |
+| `SM_Pusher_Head`, `SM_Pusher_Track` | `assets/pusher_arm.py` | First pass; under review. Padded candy-red block (cream pads on the two pushing faces and two top stripes) and a flat chocolate floor track with cream guide lines. Head is 1.3 x 1.9 x 1.3 m, pivot at its centre, box collision. Track is decorative, no collision, scale Y by (2 x SlideOffset + 230) / 850. In `BP_Race_Hazard`: set `HitMesh` to the head, `HitScale` to 1,1,1 and `HitMaterial` to `MI_Kit_CandyRed` (the BP overrides slot 0 with `HitMaterial`, so leaving the Marshmallow there would repaint the body). Wired in (see below) |
+| `SM_Track_Slab_400x1600`, `SM_Track_Slab_800`, `SM_Track_Plank_200x800`, `SM_Track_Disc_400`, `SM_Track_Disc_800`, `SM_Track_Turn90_L/_R`, `SM_Track_Turn45_L/_R`, `SM_Track_Ramp_Gentle`, `SM_Track_Ramp_Steep`, `SM_Track_Ramp_Kicker` | `assets/track_pieces.py` | First pass; under review. The approved slab look on other footprints. Straights, plank (2 m wide, narrower body taper) and discs pivot at the centre of the top. **Turns and ramps pivot at the ENTRY** (centre of the low end of the top) and travel +Y: Turn90 centreline radius 6 m (exit 6 m across and 6 m forward), Turn45 exits 1.76 m across and 4.24 m forward at 45 degrees, `_L` curves toward -X, `_R` toward +X. Ramps rise 1.2 m over 8 m (Gentle), 2.4 m over 6 m (Steep), 1.6 m over 4 m (Kicker) and meet a flat slab at the exit height. Collision is convex hulls (15 degree wedges on turns). Built by running the slab through a `post` transform (bend / tilt) so a new shape is a few lines: see the module docstring. Not play-tested |
+| `SM_Track_T_Junction`, `SM_Track_Cross_Junction`, `SM_Track_Fork30`, `SM_Track_Taper_400_800`, `SM_Track_Hump_400x1200`, `SM_Track_Dip_400x1200`, `SM_Track_Ramp_S_400x1200`, `SM_Track_Stairs_5` | `assets/track_shapes.py` | First pass; under review. All 4 m lanes, pivot at the ENTRY, travel +Y. T: stem 4 x 6 then a 12 x 4 bar (exits left and right). Cross: 4 way, 12 x 12 with the bar at y 4..8. Fork30: one lane splits into two at +-30 degrees. Taper: 4 m to 8 m over 4 m (corners round off about 27 cm). Hump / Dip: smooth 1.2 m crest or valley over 12 m. Ramp_S: smooth 1.5 m climb over 12 m (rotate 180 degrees to descend). Stairs_5: five 0.3 m steps, 1.5 m up over 7.5 m (blocky, no drips; the riser is under the 45 cm ball step height). Footprints come from `PolyOutline` in `kit_lib.py` (any CCW polygon, rounded convex and concave corners), humps from a `post` height profile plus `top_rings`. Collision is hulls (wedges along the profile). Not play-tested |
+| `SM_Spinner_Bar`, `SM_Spinner_Hub` | `assets/spinner.py` | First pass; under review. Candy-red padded sweeper bar (10 x 0.5 x 0.6 m, pivot at centre, cream end caps and four cream bands, box collision) and a chocolate hub with a cream collar and dome (0.95 dia x 1.3 m). In `BP_Race_Hazard`: `HitMesh` = bar, `HitScale` = (length / 10, 1, 1) with length = min(11.4, (lane width - 80) / 100) m (bands stretch slightly, fine for 0.6x-1.15x), `HitMaterial` empty or it repaints slot 0 only; `Rod` mesh = hub with `RodScale` 1,1,1, `PivotHeight` 45. Wired in (see below) |
+| `SM_Hammer_Head`, `SM_Hammer_Rod`, `SM_Hammer_Post`, `SM_Hammer_Beam` | `assets/hammer.py` | First pass; under review. Candy-red mallet (axis along the swing, cream pads on the striking ends, a cream band and top boss), chocolate handle with cream collars and an axle cap, and a red gantry (cream pillars with red bands, red beam with cream bands). Head 1.5 x 1.9 x 1.5 m, centre pivot, `HitScale` 1, `HitOffset` z -480, `HitMaterial` `MI_Kit_CandyRed`. Rod 4.2 m, centre pivot, `RodOffset` z -210, `RodScale` 1 (the BP picks it when `SwingDegrees` is not 0). Pillars z -5.5..6.64 from the hazard height, beam 9 m scaled on Y to the span (11.8 m = 1.311) at pivot + 40 cm. Wired into Race, Race_Gumdrop and Race_Ridge (the courses with hammers) |
+| `SM_Bumper`, `SM_Bumper_Bar` | `assets/bumper.py` | First pass; under review. Sun-yellow gumdrop dome (1.9 m across, 1.28 m tall) with cream collar and highlight band on a chocolate base, glowing through the new `MI_Kit_Sun` (emissive 0.35). Bright and glowing is the language for bounce and help (`docs/level-design.md`). No new Blueprint: spawn `BP_Race_Hazard` with SpinRate, SwingDegrees, SlideOffset all 0, PivotHeight 0, `HitMesh` = the bumper, `HitMaterial` = `MI_Kit_Sun`, `HitOffset` 0, `HitScale` 1, `RodScale` 0, `KnockSpeed` 900, `KnockLift` 480; with no motion the hazard knocks the ball straight away from its centre. Scale the dome uniformly. The bar is 4 x 1 x 0.9 m, scale X for the length (the knock still pushes away from the hazard's centre). `Tools/race_course_gen.py` has `bumper(b, forward, lateral)` and a `bumper` hazard kind, in no section yet. Shown in the gallery (`Gallery/Bumper`). Not play-tested |
+
+## Gallery
+
+`Art/Stylised/Kit/KitGallery` shows every piece in one place, grouped left to right (platforms, checkpoint arch and finish arch, pusher, spinner) on slab plinths at y 9000, z 1500, with a text label per group. Actors are in outliner folders `Gallery/<group>` with readable names. **When you add a piece, add it here as a new group further along X (spacing about 1,500) with its own folder and label.** View it from the +Y side (camera at y about 11300, yaw -90, pitch -28) so the sun lights the faces. It was copied from the minigame template map, so the template's cliffs and trees still stand around the origin; strip them if they bother you. `KitReview` is the older scratch copy of the Race map and can be deleted once the gallery covers everything.
+
+## Adding a piece
+
+Copy `assets/track_platform.py`, change the builder and slots, build, import, review. Then add a row above. Bumper field (16 Dec 2026): `bBumper` on `BP_Race_Hazard` makes every machine pop the bumper's mesh (scale +30%, decaying over 0.35 s) when a ball touches it; the knock itself is still server-side. A field is 10 `SM_Bumper` in staggered rows of 3 and 2 on `SM_Track_Slab_800` scaled 1.6 x 2.0 (see `Gallery/BumperField` in `KitGallery`); `sec_bumpers` in `race_course_gen.py` builds the same on a course but is not in `compose`, so seeded courses are unchanged. Knock strength and pop feel are untested in play. Likely next: gate, bridge plank, L-corner and wide-angle forks.
+
+## First kit course: Race_Kit (16 Dec 2026)
+
+`Minigames/Race/Courses/Race_Kit` is built entirely from kit pieces by `Tools/race_kit_course.py` (originally 7 gates, 15 hazards: S bend, spinner run, bumper field, steep/S-ramp/dip climb, three hammers with gantries, two pushers and a 45-degree wiggle, finish pad). It is listed in `DA_MG_Race.AltMaps`. To rebuild: duplicate `Race.umap` to `Courses/Race_<Name>`, open it, then `import race_kit_course as k; k.build("<Name>")`, then run `race_wire_kit.wire_current_level()` for the pusher floor inlays. Roads are 4 m pieces scaled 2x in width (8 m); turns scale uniformly 2x. Edit the `layout()` function to change the course; same code, same map. Jump is 450 here (game default 700): a placed `BP_CourseRules` actor (`JumpSpeed`), which `BP_Character` reads at BeginPlay on every machine; a map without one keeps the default. Layout after the design review: 12 m opening and spinner run; checkpoint then a fork after the bumpers (8 m loop, or a 4 m Peach lane with a 400 gap, `GAP`); three-pusher finale on 12 m before the line. 48 pieces, 8 gates, 18 hazards. Each section has its own road colour (`COLOURS` in the script, slot 0 of the track pieces). 39 pieces after adding bends. Fixed 16 Dec: `environment()` was passing yaw as pitch to `spawn_sm` (rot is roll, pitch, yaw), tipping pillars, trees and rocks over; other courses keep the old scenery until regenerated. Script-driven play test only (no jumping or hazard timing); not in `MapsToCook` yet. Knocks were softened after it: spinner 500, hammer 550, bumper 650. `KnockSpeed` is only a minimum (a moving part hits at 1.3x its own speed), so `BP_Race_Hazard` also has `MaxKnockSpeed` (default 1800); set both to soften a moving hazard.
+
+## Cookie Run overhaul (started 16 Dec 2026)
+
+Order agreed: cookie jar, cookie models, bounce pad, wafer bridge, cookie plate, one at a time. `assets/cookie_jar.py` builds `SM_Jar_Body`, a wide open jar (4.7 m) with a heap of cookies, using the new `MI_Kit_Cookie`. A lid and cookie badges on the sides were tried and rejected.
+
+- Jar heap: 12 large cookies (7 leaning on the rim, 4 above, 1 on top) over a plain mound, so each face and its chips show. More, smaller cookies overlapped into what looked like rubble.
+- Pickup models done and in the game (`assets/cookie_pickups.py`): `SM_Pickup_Cookie` (1, round chip cookie), `SM_Pickup_Silver` (3, iced cream sandwich), `SM_Pickup_Gold` (5, triple stack with gold caramel and a cherry). The higher the stack, the more it is worth; a flower biscuit and a star were tried and rejected for not reading as cookies. Built at half size because `BP_Cookie` scales its mesh by 2. They use self-lit `MI_Pickup_*` materials so the shaded side of a spinning pickup stays bright. The stacks are turned in Blender so their top points along local -X, which is up in game. `BP_Cookie` swaps the mesh by `CookieType`; the materials in `S_CookieStats` are no longer used (its weights and points still are).
+- Bounce pad done (`assets/bounce_pad.py`): a pink ridged jelly (`SM_Bounce_Jelly`, `SM_Bounce_Arrow`; a tart shell round it was rejected) on `Playground/BP_LaunchPad`, so every map with pads has it. The jelly squashes and wobbles for half a second on a hit (tick), and the construction script turns the arrows to the horizontal `LaunchVelocity` (hidden on straight-up pads). Trigger and launch are unchanged.
+- In the map (16 Dec): the jar replaces the cake, with a 10 m spinner sweeping round it; kit pushers, `SM_Wafer_Bridge` bridges and `SM_Cookie_Plate` markers (`assets/cookie_run_pieces.py`; rim tinted on spots that always give silver or gold).
+- Jar tipping: `Minigames/CookieRun/BP_CookieJar` wobbles for 2 s and every `Period` (20 s) fills the eight `bBurst` spawners, whose cookies arc out of the jar and vanish after 8 s. Untick `bTipping` on the placed jar to turn it off.
+
+## Not done yet
+
+The other Race and Cookie Dash levels and `Tools/race_course_gen.py` still use generated ribbon tracks (their hazards and gates are kit pieces). Only `Race_Kit` has kit roads.
+
+## Wired into Race
+
+16 December 2026: the arch, pusher and spinner are live in `Race` and the seven generated courses (`Minigames/Race/Courses`).
+- `BP_Race_Checkpoint` builds the kit arch itself (posts at +/-Width/2, beam scaled Y = (Width + 100) / 900, `bFinish` picks the checker beam and gold stripes), so every gate in every course changed.
+- `BP_Race_Hazard` shows the kit hub on the Rod whenever `SpinRate` is not 0. The bar and head are set per instance (`HitMesh`, `HitMaterial` = `MI_Kit_CandyRed`, `HitScale` 1 for the pusher, length / 10 on X for the spinner).
+- `Tools/race_wire_kit.py` upgraded the existing hazards in place (open the map, run it in the editor); it also adds a `PusherTrack_*` floor inlay under pushers that have solid floor along their whole path (none on climbing beams: it would hang over the gaps). It is safe to run twice. `Tools/race_course_gen.py` now creates kit hazards for new courses (it does not add the tracks; run the wire script afterwards).
+- Hammers, slabs, gantries and the track ribbons are still the old shapes.
+- Not play-tested: check gate collision, spinner and pusher knock-back, and how the hub and bar read at speed.
+
+## Gotcha: FBX flips Y
+
+A Blender +Y arrives in UE as -Y (X and Z are unchanged). `track_pieces.py` bends and tilts toward -Y in Blender for this reason, so the piece travels +Y in UE. Symmetric pieces do not care, but anything directional must be checked with `GetActorBounds` after import.
+
+## Gotcha: bent caps
+
+Blender's ear-clipping flips triangles when a big cap is bent into a concave shape (the first turns had a filled-in inner edge). `cap(..., fill=True)` in `kit_lib.py` uses a constrained triangle fill instead; `build_slab` uses it for any piece with a `post` transform. Check new bent shapes from straight above (and in wireframe) before importing.
+
+## Scaling pieces in levels
+
+Platforms are built to be scaled in the level (actor scale); collision scales with them. Tested in `KitGallery` under `Gallery/ScaleTest`.
+
+| Piece | Scale it like this | Result |
+|---|---|---|
+| Slabs, plank | X = width, Y = length, **keep Z = 1** (keeps the thickness and the frosting depth) | width = 4 m x Sx, length = piece length x Sy. 3 x 3 looks fine; past about 4x the drips get wide |
+| Discs | X and Y (an ellipse is fine), Z = 1 | diameter = 4 m or 8 m x scale |
+| Turns | **uniform only** (same on X, Y, Z) | radius = 6 m x s, lane = 4 m x s, exit = s x (6, 6) for 90 degrees; pivot stays at the entry |
+| Ramps | Y = length, X = width, Z = rise (and thickness) | slope = rise x Sz / (length x Sy); for the same slope as the original use Sy = Sz, for a longer gentler ramp raise Sy only |
+
+Uniform scaling of any platform keeps the proportions exactly. Non-uniform scaling stretches the lip and drips by the same factor, which reads as chunkier frosting and is fine up to about 3 to 4 times. If a very large flat area is needed (a start pad for 12), scale `SM_Track_Slab_800` rather than a small slab. A real level should keep scales to round numbers (2, 3, 4) so neighbouring pieces meet cleanly.

@@ -42,7 +42,7 @@ Every minigame must work in free play, showdown and the future board game. Read 
 - `Content/BallMania/Lobby/`: lobby map, ready check and host menu
 - `Plugins/BallSession/`: C++ for Steam
 - `Content/BallMania/Maps/MainMenu/`: the start map
-- `Imports/`: Blender and FBX source files
+- `Imports/`: Blender and FBX source files; `Tools/blender/`: kit generator scripts
 
 ## Docs
 
@@ -50,6 +50,7 @@ Every minigame must work in free play, showdown and the future board game. Read 
 - [Game design](docs/game-design.md): design and game modes, including where sources disagree
 - [Roadmap](docs/roadmap.md): Trello board snapshot
 - [Minigame framework](docs/minigame-framework.md) and [Lobby](docs/lobby.md)
+- [Art kit](docs/art-kit.md): how reusable level pieces are generated in Blender and imported (platform done, rest of the kit planned)
 - [Level design](docs/level-design.md): principles and checklist for fun, replayable levels; first paper design is [Gumdrop Gauntlet](docs/levels/gumdrop-gauntlet.md) (not built)
 - [Gameplay framework](docs/unreal/framework.md): which class holds what
 - [Networking](docs/unreal/networking.md)

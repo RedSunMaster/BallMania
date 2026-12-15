@@ -78,3 +78,6 @@ Imports/Audio/Review/*.wav
 
 # Python
 __pycache__/
+
+# Blender backup files
+*.blend1

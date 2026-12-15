@@ -189,6 +189,11 @@ def spinner(b, forward, hw, rate=None, phase=0.0):
     b.hazard("spinner", forward, 0.0, SpinRate=rate, HitX=length, Phase=phase)
 
 
+def bumper(b, forward, lateral=0.0):
+    """A kit bumper (SM_Bumper) that knocks balls away from its centre. Not in any section yet: call it from one."""
+    b.hazard("bumper", forward, lateral)
+
+
 def pusher(b, forward, hw, phase=0.0, period=None):
     b.hazard("pusher", forward, 0.0, Slide=max(120.0, hw - 190.0), Period=period or b.rng.uniform(2.6, 3.6), Phase=phase)
 
@@ -287,6 +292,20 @@ def sec_pushers(b):
         b.straight(r.uniform(550, 700))
         pusher(b, 0.0, hw, phase=i * 0.25 + r.uniform(-0.05, 0.05))
     b.straight(350)
+
+
+def sec_bumpers(b):
+    """A bumper field: staggered rows of kit bumpers on a wide road (opt-in, not in compose)."""
+    r = b.rng
+    hw = r.uniform(600, 720)
+    b.straight(300, hw=hw)
+    rows = r.randint(3, 4)
+    for i in range(rows):
+        b.straight(420)
+        # alternate 3 / 2 bumpers so every gap stays at least ~2.3 m wide
+        for lat in ((-hw * 0.6, 0.0, hw * 0.6) if i % 2 == 0 else (-hw * 0.3, hw * 0.3)):
+            bumper(b, 0.0, lat)
+    b.straight(450)
 
 
 def sec_hammers(b):
@@ -400,7 +419,7 @@ def sec_fork(b):
 SECTIONS = {
     "curves": sec_curves, "hills": sec_hills, "bumps": sec_bumps, "gaps": sec_gaps,
     "stones": sec_stones, "spinners": sec_spinners, "pushers": sec_pushers,
-    "hammers": sec_hammers, "slide": sec_slide, "climb": sec_climb, "pad": sec_padjump, "fork": sec_fork,
+    "hammers": sec_hammers, "bumpers": sec_bumpers, "slide": sec_slide, "climb": sec_climb, "pad": sec_padjump, "fork": sec_fork,
 }
 
 
@@ -563,6 +582,10 @@ def L(path):
     return unreal.load_asset(path)
 
 
+def KIT(name):
+    return L("/Game/BallMania/Art/Stylised/Kit/%s" % name)
+
+
 def MI(name):
     return L("%s/%s" % (RACE, name))
 
@@ -617,15 +640,19 @@ def hazard_props(kind, p):
     V = unreal.Vector
     if kind == "spinner":
         return dict(SpinRate=p["SpinRate"], SwingDegrees=0.0, SlideOffset=V(0, 0, 0), Period=2.0, Phase=p.get("Phase", 0.0),
-                    PivotHeight=45.0, HitMesh=cube, HitMaterial=red, HitOffset=V(0, 0, 0), HitScale=V(p["HitX"], 0.5, 0.6),
-                    RodScale=V(0.9, 0.9, 1.3), RodOffset=V(0, 0, 0), KnockSpeed=750.0, KnockLift=400.0)
+                    PivotHeight=45.0, HitMesh=KIT("SM_Spinner_Bar"), HitMaterial=KIT("MI_Kit_CandyRed"), HitOffset=V(0, 0, 0),
+                    HitScale=V(p["HitX"] / 10.0, 1.0, 1.0), RodScale=V(1.0, 1.0, 1.0), RodOffset=V(0, 0, 0), KnockSpeed=500.0, MaxKnockSpeed=500.0, KnockLift=400.0)
+    if kind == "bumper":
+        return dict(SpinRate=0.0, SwingDegrees=0.0, SlideOffset=V(0, 0, 0), Period=2.0, Phase=0.0,
+                    PivotHeight=0.0, HitMesh=KIT("SM_Bumper"), HitMaterial=KIT("MI_Kit_Sun"), HitOffset=V(0, 0, 0),
+                    HitScale=V(1.0, 1.0, 1.0), RodScale=V(0, 0, 0), RodOffset=V(0, 0, 0), KnockSpeed=650.0, MaxKnockSpeed=650.0, KnockLift=480.0, bBumper=True)
     if kind == "pusher":
         return dict(SpinRate=0.0, SwingDegrees=0.0, SlideOffset=V(0, p["Slide"], 0), Period=p["Period"], Phase=p.get("Phase", 0.0),
-                    PivotHeight=0.0, HitMesh=cube, HitMaterial=MI("MI_Race_Marshmallow"), HitOffset=V(0, 0, 75),
-                    HitScale=V(1.3, 1.9, 1.3), RodScale=V(0, 0, 0), RodOffset=V(0, 0, 0), KnockSpeed=700.0, KnockLift=320.0)
+                    PivotHeight=0.0, HitMesh=KIT("SM_Pusher_Head"), HitMaterial=KIT("MI_Kit_CandyRed"), HitOffset=V(0, 0, 75),
+                    HitScale=V(1.0, 1.0, 1.0), RodScale=V(0, 0, 0), RodOffset=V(0, 0, 0), KnockSpeed=700.0, KnockLift=320.0)
     return dict(SpinRate=0.0, SwingDegrees=62.0, SlideOffset=V(0, 0, 0), Period=p["Period"], Phase=p.get("Phase", 0.0),
-                PivotHeight=560.0, HitMesh=cyl, HitMaterial=red, HitOffset=V(0, 0, -480), HitScale=V(1.7, 1.7, 1.5),
-                RodScale=V(0.22, 0.22, 4.1), RodOffset=V(0, 0, -205), KnockSpeed=800.0, KnockLift=350.0)
+                PivotHeight=560.0, HitMesh=KIT("SM_Hammer_Head"), HitMaterial=KIT("MI_Kit_CandyRed"), HitOffset=V(0, 0, -480),
+                HitScale=V(1.0, 1.0, 1.0), RodScale=V(1.0, 1.0, 1.0), RodOffset=V(0, 0, -210), KnockSpeed=550.0, MaxKnockSpeed=550.0, KnockLift=350.0)
 
 
 def populate(b, name, palette, seed):
@@ -652,11 +679,11 @@ def populate(b, name, palette, seed):
         x, y, z, yaw = g
         r = math.radians(yaw)
         rx, ry = -math.sin(r), math.cos(r)
-        spawn_sm(cube, (x, y, z + 560 + 40), [MI("MI_Race_CandyRed")], "Gantry_Bar_%d" % i, "Race/Track",
-                 rot=(0, yaw, 0), scale=(0.5, 11.8, 0.5), collision="NoCollision")
+        spawn_sm(KIT("SM_Hammer_Beam"), (x, y, z + 560 + 40), [KIT("MI_Kit_CandyRed"), KIT("MI_Kit_Cream")], "Gantry_Bar_%d" % i,
+                 "Race/Track", rot=(0, 0, yaw), scale=(1.0, 1180.0 / 900.0, 1.0), collision="NoCollision")
         for sgn in (-1, 1):
-            spawn_sm(cyl, (x + rx * 560 * sgn, y + ry * 560 * sgn, z + 100), [MI("MI_Race_CandyWhite")], "Gantry_Post_%d" % i,
-                     "Race/Track", scale=(0.6, 0.6, 13.0), collision="NoCollision")
+            spawn_sm(KIT("SM_Hammer_Post"), (x + rx * 560 * sgn, y + ry * 560 * sgn, z), [KIT("MI_Kit_Cream"), KIT("MI_Kit_CandyRed")],
+                     "Gantry_Post_%d" % i, "Race/Track", collision="NoCollision")
     for i, s in enumerate(b.stones):
         spawn_bp("%s/BP_Race_CrumbleStone" % RACE, (s[0], s[1], s[2]), s[3], "Stone_%d" % i, "Race/Stones", scale=(2, 2, 2))
     for i, p in enumerate(b.pads):
@@ -696,7 +723,7 @@ def environment(b, name, palette, seed):
         last = p
         sz = (p[2] - 150.0) / 2045.0
         sc = rng.uniform(0.32, 0.5)
-        spawn_sm(rng.choice(cliffs), (p[0], p[1], 0), [], "Pillar", "Environment/Cliffs", rot=(0, rng.uniform(0, 360), 0),
+        spawn_sm(rng.choice(cliffs), (p[0], p[1], 0), [], "Pillar", "Environment/Cliffs", rot=(0, 0, rng.uniform(0, 360)),
                  scale=(sc, sc, sz))
 
     # hill islands, kept clear of the track
@@ -729,14 +756,14 @@ def environment(b, name, palette, seed):
             th = hill_height(spec, tx, ty) + 330
             s = rng.uniform(0.8, 1.4)
             spawn_sm(rng.choice(leaf), (tx, ty, th - 15), [], "Tree", "Environment/Trees",
-                     rot=(0, rng.uniform(0, 360), 0), scale=(s, s, s))
+                     rot=(0, 0, rng.uniform(0, 360)), scale=(s, s, s))
         for _ in range(rng.randint(2, 4)):
             ang = rng.uniform(0, 6.28)
             rr = math.sqrt(rng.uniform(0.0, 0.6)) * R
             tx, ty = x + math.cos(ang) * rr, y + math.sin(ang) * rr
             s = rng.uniform(1.4, 3.2)
             spawn_sm(boulder, (tx, ty, hill_height(spec, tx, ty) + 330 - 20), [], "Boulder", "Environment/Rocks",
-                     rot=(0, rng.uniform(0, 360), 0), scale=(s, s, s))
+                     rot=(0, 0, rng.uniform(0, 360)), scale=(s, s, s))
 
     # clouds, balloons and cookies floating in the milk
     clouds = [L("%s/SM_Cloud_A" % ART), L("%s/SM_Cloud_B" % ART)]
@@ -745,7 +772,7 @@ def environment(b, name, palette, seed):
         x = rng.uniform(min(xs) - 4000, max(xs) + 4000)
         y = rng.choice([-1, 1]) * rng.uniform(5000, 11000) + cy
         s = rng.uniform(2.5, 5.0)
-        a = spawn_sm(rng.choice(clouds), (x, y, rng.uniform(3200, 4800)), [], "Cloud", "Environment/Clouds", rot=(0, rng.uniform(0, 360), 0),
+        a = spawn_sm(rng.choice(clouds), (x, y, rng.uniform(3200, 4800)), [], "Cloud", "Environment/Clouds", rot=(0, 0, rng.uniform(0, 360)),
                      scale=(s, s, s), collision="NoCollision")
     sphere = L("/Engine/BasicShapes/Sphere")
     bal_m = ["MI_Race_Blueberry", "MI_Race_CandyWhite", "MI_Race_Frosting", "MI_Race_CandyRed", "MI_Race_Gold", "MI_Race_Mint"]
@@ -765,7 +792,7 @@ def environment(b, name, palette, seed):
         y = cy + rng.uniform(-hy - 4000, hy + 4000)
         if not clear_of_track(x, y, 300):
             continue
-        spawn_sm(disc, (x, y, 478), [], "MilkCookie", "Environment/Milk", rot=(0, rng.uniform(0, 360), 0), scale=(2.4, 2.4, 2.4), collision="NoCollision")
+        spawn_sm(disc, (x, y, 478), [], "MilkCookie", "Environment/Milk", rot=(0, 0, rng.uniform(0, 360)), scale=(2.4, 2.4, 2.4), collision="NoCollision")
 
 
 def build_course(name, seed, palette):

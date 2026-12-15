@@ -1,0 +1,334 @@
+{
+  "SM_Track_Slab_400": {
+    "fbx": "SM_Track_Slab_400.fbx",
+    "slots": {
+      "Frosting": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Frosting",
+      "Sponge": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sponge",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Band"
+    }
+  },
+  "SM_Track_Slab_400x800": {
+    "fbx": "SM_Track_Slab_400x800.fbx",
+    "slots": {
+      "Frosting": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Frosting",
+      "Sponge": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sponge",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Band"
+    }
+  },
+  "SM_Arch_Post": {
+    "fbx": "SM_Arch_Post.fbx",
+    "slots": {
+      "Post": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cream",
+      "Stripe": "/Game/BallMania/Minigames/Race/MI_Race_Mint"
+    }
+  },
+  "SM_Arch_Beam": {
+    "fbx": "SM_Arch_Beam.fbx",
+    "slots": {
+      "Trim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cream",
+      "Panel": "/Game/BallMania/Minigames/Race/MI_Race_Mint"
+    }
+  },
+  "SM_Arch_Beam_Finish": {
+    "fbx": "SM_Arch_Beam_Finish.fbx",
+    "slots": {
+      "Trim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cream",
+      "CheckA": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Chocolate",
+      "CheckB": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cream"
+    }
+  },
+  "SM_Pusher_Head": {
+    "fbx": "SM_Pusher_Head.fbx",
+    "slots": {
+      "Body": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_CandyRed",
+      "Pad": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cream"
+    }
+  },
+  "SM_Pusher_Track": {
+    "fbx": "SM_Pusher_Track.fbx",
+    "slots": {
+      "Track": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Chocolate",
+      "Line": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cream"
+    }
+  },
+  "SM_Spinner_Bar": {
+    "fbx": "SM_Spinner_Bar.fbx",
+    "slots": {
+      "Body": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_CandyRed",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cream"
+    }
+  },
+  "SM_Spinner_Hub": {
+    "fbx": "SM_Spinner_Hub.fbx",
+    "slots": {
+      "Body": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Chocolate",
+      "Cap": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cream"
+    }
+  },
+  "SM_Track_Slab_400x1600": {
+    "fbx": "SM_Track_Slab_400x1600.fbx",
+    "slots": {
+      "Frosting": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Frosting",
+      "Sponge": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sponge",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Band"
+    }
+  },
+  "SM_Track_Slab_800": {
+    "fbx": "SM_Track_Slab_800.fbx",
+    "slots": {
+      "Frosting": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Frosting",
+      "Sponge": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sponge",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Band"
+    }
+  },
+  "SM_Track_Plank_200x800": {
+    "fbx": "SM_Track_Plank_200x800.fbx",
+    "slots": {
+      "Frosting": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Frosting",
+      "Sponge": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sponge",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Band"
+    }
+  },
+  "SM_Track_Disc_400": {
+    "fbx": "SM_Track_Disc_400.fbx",
+    "slots": {
+      "Frosting": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Frosting",
+      "Sponge": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sponge",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Band"
+    }
+  },
+  "SM_Track_Disc_800": {
+    "fbx": "SM_Track_Disc_800.fbx",
+    "slots": {
+      "Frosting": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Frosting",
+      "Sponge": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sponge",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Band"
+    }
+  },
+  "SM_Track_Turn90_L": {
+    "fbx": "SM_Track_Turn90_L.fbx",
+    "slots": {
+      "Frosting": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Frosting",
+      "Sponge": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sponge",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Band"
+    }
+  },
+  "SM_Track_Turn90_R": {
+    "fbx": "SM_Track_Turn90_R.fbx",
+    "slots": {
+      "Frosting": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Frosting",
+      "Sponge": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sponge",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Band"
+    }
+  },
+  "SM_Track_Turn45_L": {
+    "fbx": "SM_Track_Turn45_L.fbx",
+    "slots": {
+      "Frosting": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Frosting",
+      "Sponge": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sponge",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Band"
+    }
+  },
+  "SM_Track_Turn45_R": {
+    "fbx": "SM_Track_Turn45_R.fbx",
+    "slots": {
+      "Frosting": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Frosting",
+      "Sponge": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sponge",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Band"
+    }
+  },
+  "SM_Track_Ramp_Gentle": {
+    "fbx": "SM_Track_Ramp_Gentle.fbx",
+    "slots": {
+      "Frosting": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Frosting",
+      "Sponge": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sponge",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Band"
+    }
+  },
+  "SM_Track_Ramp_Steep": {
+    "fbx": "SM_Track_Ramp_Steep.fbx",
+    "slots": {
+      "Frosting": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Frosting",
+      "Sponge": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sponge",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Band"
+    }
+  },
+  "SM_Track_Ramp_Kicker": {
+    "fbx": "SM_Track_Ramp_Kicker.fbx",
+    "slots": {
+      "Frosting": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Frosting",
+      "Sponge": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sponge",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Band"
+    }
+  },
+  "SM_Track_T_Junction": {
+    "fbx": "SM_Track_T_Junction.fbx",
+    "slots": {
+      "Frosting": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Frosting",
+      "Sponge": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sponge",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Band"
+    }
+  },
+  "SM_Track_Cross_Junction": {
+    "fbx": "SM_Track_Cross_Junction.fbx",
+    "slots": {
+      "Frosting": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Frosting",
+      "Sponge": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sponge",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Band"
+    }
+  },
+  "SM_Track_Fork30": {
+    "fbx": "SM_Track_Fork30.fbx",
+    "slots": {
+      "Frosting": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Frosting",
+      "Sponge": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sponge",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Band"
+    }
+  },
+  "SM_Track_Taper_400_800": {
+    "fbx": "SM_Track_Taper_400_800.fbx",
+    "slots": {
+      "Frosting": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Frosting",
+      "Sponge": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sponge",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Band"
+    }
+  },
+  "SM_Track_Hump_400x1200": {
+    "fbx": "SM_Track_Hump_400x1200.fbx",
+    "slots": {
+      "Frosting": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Frosting",
+      "Sponge": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sponge",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Band"
+    }
+  },
+  "SM_Track_Dip_400x1200": {
+    "fbx": "SM_Track_Dip_400x1200.fbx",
+    "slots": {
+      "Frosting": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Frosting",
+      "Sponge": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sponge",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Band"
+    }
+  },
+  "SM_Track_Ramp_S_400x1200": {
+    "fbx": "SM_Track_Ramp_S_400x1200.fbx",
+    "slots": {
+      "Frosting": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Frosting",
+      "Sponge": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sponge",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Band"
+    }
+  },
+  "SM_Track_Stairs_5": {
+    "fbx": "SM_Track_Stairs_5.fbx",
+    "slots": {
+      "Frosting": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Frosting",
+      "Sponge": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sponge",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Band"
+    }
+  },
+  "SM_Hammer_Head": {
+    "fbx": "SM_Hammer_Head.fbx",
+    "slots": {
+      "Body": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_CandyRed",
+      "Pad": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cream"
+    }
+  },
+  "SM_Hammer_Rod": {
+    "fbx": "SM_Hammer_Rod.fbx",
+    "slots": {
+      "Body": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Chocolate",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cream"
+    }
+  },
+  "SM_Hammer_Post": {
+    "fbx": "SM_Hammer_Post.fbx",
+    "slots": {
+      "Post": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cream",
+      "Stripe": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_CandyRed"
+    }
+  },
+  "SM_Hammer_Beam": {
+    "fbx": "SM_Hammer_Beam.fbx",
+    "slots": {
+      "Body": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_CandyRed",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cream"
+    }
+  },
+  "SM_Bumper": {
+    "fbx": "SM_Bumper.fbx",
+    "slots": {
+      "Dome": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sun",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cream",
+      "Base": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Chocolate"
+    }
+  },
+  "SM_Bumper_Bar": {
+    "fbx": "SM_Bumper_Bar.fbx",
+    "slots": {
+      "Dome": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sun",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cream"
+    }
+  },
+  "SM_Jar_Body": {
+    "fbx": "SM_Jar_Body.fbx",
+    "slots": {
+      "Jar": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Blueberry",
+      "Trim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cream",
+      "Cookie": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cookie",
+      "Chip": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Chocolate"
+    }
+  },
+  "SM_Pickup_Cookie": {
+    "fbx": "SM_Pickup_Cookie.fbx",
+    "slots": {
+      "Cookie": "/Game/BallMania/Art/Stylised/Kit/MI_Pickup_Dough",
+      "Chip": "/Game/BallMania/Art/Stylised/Kit/MI_Pickup_Chip"
+    }
+  },
+  "SM_Pickup_Silver": {
+    "fbx": "SM_Pickup_Silver.fbx",
+    "slots": {
+      "Biscuit": "/Game/BallMania/Art/Stylised/Kit/MI_Pickup_Dough",
+      "Cream": "/Game/BallMania/Art/Stylised/Kit/MI_Pickup_Icing",
+      "Icing": "/Game/BallMania/Art/Stylised/Kit/MI_Pickup_Silver",
+      "Sprinkle": "/Game/BallMania/Art/Stylised/Kit/MI_Pickup_Sprinkle"
+    }
+  },
+  "SM_Pickup_Gold": {
+    "fbx": "SM_Pickup_Gold.fbx",
+    "slots": {
+      "Biscuit": "/Game/BallMania/Art/Stylised/Kit/MI_Pickup_Dough",
+      "Cream": "/Game/BallMania/Art/Stylised/Kit/MI_Pickup_Cream",
+      "Caramel": "/Game/BallMania/Art/Stylised/Kit/MI_Pickup_Gold",
+      "Cherry": "/Game/BallMania/Art/Stylised/Kit/MI_Pickup_Gem",
+      "Stem": "/Game/BallMania/Art/Stylised/Kit/MI_Pickup_Chip"
+    }
+  },
+  "SM_Bounce_Jelly": {
+    "fbx": "SM_Bounce_Jelly.fbx",
+    "slots": {
+      "Jelly": "/Game/BallMania/Art/Stylised/Kit/MI_Bounce_Jelly"
+    }
+  },
+  "SM_Bounce_Arrow": {
+    "fbx": "SM_Bounce_Arrow.fbx",
+    "slots": {
+      "Arrow": "/Game/BallMania/Art/Stylised/Kit/MI_Pickup_Cream"
+    }
+  },
+  "SM_Wafer_Bridge": {
+    "fbx": "SM_Wafer_Bridge.fbx",
+    "slots": {
+      "Wafer": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Wafer",
+      "Cream": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cream",
+      "Groove": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cookie",
+      "Edge": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Chocolate"
+    }
+  },
+  "SM_Cookie_Plate": {
+    "fbx": "SM_Cookie_Plate.fbx",
+    "slots": {
+      "Rim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cream",
+      "Plate": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Frosting"
+    }
+  }
+}

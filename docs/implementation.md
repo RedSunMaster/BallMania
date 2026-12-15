@@ -61,13 +61,18 @@ Camera zoom from the design document is not implemented.
 Rebuilt as a framework minigame on 15 December 2026. Grab the most cookies in 90 seconds. The Blueprints and map are in `Content/BallMania/Minigames/CookieRun`; the definition is `DA_MG_CookieRun`.
 
 - **Scoring:** regular cookie 1, silver 3, gold 5. Uses the Score and Timer modules. A ball that falls in the milk respawns; nobody is eliminated.
-- **Arena:** a hub with a cake in the middle, an outer ring joined by four wafer bridges, and four sky islands reached by bounce pads. The island centres and the cake top are always gold.
+- **Arena:** a hub with the cookie jar in the middle (a spinner sweeps round it), an outer ring joined by four wafer bridges with pushers, and four sky islands reached by bounce pads. The island centres are always gold; a plate marks every cookie spot.
+- **Jar tipping:** every 20 s the jar (`BP_CookieJar`, `bTipping`) wobbles and throws up to eight cookies round the hub; they last 8 s. The host runs it through the spawners marked `bBurst`.
 - **Gold rush:** with 20 s left (`RushSeconds`) every cookie turns silver or gold and they return after 2–4 s.
 - **Controls:** move, jump and boost (`maxRollSpeed` 750, `BoostPower` 2.5).
 - **Pickups:** `Core/Pickups/Cookie`. The host alone spawns cookies and scores them; `BP_Cookie` replicates its `CookieType`. `BP_CookieSpawner` has `ForcedType` (-1 picks by weight 70/30/10) and `MinRespawnTime` / `MaxRespawnTime`. Outside a minigame (the Playground) spawners fill themselves and nothing is scored.
+- **Pickup looks:** each value has its own shape (round cookie, silver iced sandwich, gold triple stack), set in `BP_Cookie` from `CookieType`. See [art-kit.md](art-kit.md).
 - **Bounce pads:** `BP_LaunchPad` with `bOverrideXY` on. The ball keeps its momentum with no air braking until it lands (`RideStart` on `BP_Character`), so hands off it arrives where the pad aims. `bSteerable` (on by default) lets the player steer in flight.
+- **Pad looks:** a pink jelly that wobbles when hit, with arrows showing the throw direction. See [art-kit.md](art-kit.md).
 
 Tested in Play In Editor with a listen server and one client, driven by script: pickups on both screens, bounce pads, falling, gold rush, results, the next round and launching from the lobby. **Not played by hand**, so its difficulty and fun are untried.
+
+Re-tested on 16 December 2026 after the art overhaul (listen server and one client, by script): jar bursts appear on both, the client scores, and pads work. `WBP_ScoreHUD` logged "Accessed None" errors (casts to `BP_Player_Controller_Base`) during two-player runs.
 
 The old `Maps/CookieRun` and `Core/Gamemodes/CookieRun` classes are no longer used.
 
