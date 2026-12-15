@@ -67,7 +67,7 @@ Gamepad focus starts on the first button, but moving round the menu with a gamep
 | `LobbyMode`, `ShowdownGames`, `PointTarget`, `ReadySeconds`, `Excluded`, `Chosen` on `BP_BallMania_GI` | The host's choices, kept between maps |
 | `Plugins/BallSession` (C++) | Steam lobby, join code and invites |
 
-The lobby map is a copy of `Playground`, with its launch pads, sound pads, splash pools, crumbling cookie and wandering balls. Falling off respawns you.
+The lobby map is a small round island over the milk with a parkour loop around it (rebuilt 15 December 2026): stepping stones, a beam, pillar hops, zigzag pads and a climb to a lookout above the start. It has 12 spawn points and no sound pads, cookies or other toys. Falling into the milk (`BP_SplashPool2`) puts you back in the middle of the island; there are no checkpoints. The gaps were sized from the jump settings and **nobody has played the course**.
 
 **Ball look:** portraits are photographs of the ball, so a new pattern or hat needs no 2D art. Customisation isn't built: the only difference between balls is colour, and the studio photographs one per colour. When there is more to a look, give the studio the whole look to apply.
 

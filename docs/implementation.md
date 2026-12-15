@@ -7,7 +7,7 @@ Read on 15 December 2026 by loading a copy of the project in UE 5.9 headless and
 - Offline, one player: rolling, camera, jump, boost, bounce, cookie pickup logic, crumbling floor logic.
 - **Online:** joining players get a ball, and movement, bouncing, jump and boost work (tested in Play In Editor, listen server with two clients, 60 ms simulated lag each way, on all three maps). The minigames replicate their match state.
 - Split screen: set `localPlayers` on the game mode (default 1). Only applies offline; not tested above 1.
-- Minigames: Cookie Crumble, Sumo and Cookie Run run on a shared framework with free play and showdowns. See [minigame-framework.md](minigame-framework.md); the notes below were updated to match.
+- Minigames: Cookie Crumble, Sumo, Cookie Run and Cookie Dash run on a shared framework with free play and showdowns. See [minigame-framework.md](minigame-framework.md); the notes below were updated to match.
 - Lobby: players roll around, ready up and the host picks the games, then everyone returns after the match. Steam join codes and invites are written but untested. See [lobby.md](lobby.md).
 - UI: main menu, pause menu, lobby, the minigame in-round display, live scoreboard and floating player names (see [Screens and cameras](#screens-and-cameras)).
 
@@ -65,11 +65,24 @@ Rebuilt as a framework minigame on 15 December 2026. Grab the most cookies in 90
 - **Gold rush:** with 20 s left (`RushSeconds`) every cookie turns silver or gold and they return after 2–4 s.
 - **Controls:** move, jump and boost (`maxRollSpeed` 750, `BoostPower` 2.5).
 - **Pickups:** `Core/Pickups/Cookie`. The host alone spawns cookies and scores them; `BP_Cookie` replicates its `CookieType`. `BP_CookieSpawner` has `ForcedType` (-1 picks by weight 70/30/10) and `MinRespawnTime` / `MaxRespawnTime`. Outside a minigame (the Playground) spawners fill themselves and nothing is scored.
-- **Bounce pads:** `BP_LaunchPad` with `bOverrideXY` on. The ball gets no air steering or air braking until it lands (`RideStart` on `BP_Character`), so it arrives where the pad aims.
+- **Bounce pads:** `BP_LaunchPad` with `bOverrideXY` on. The ball keeps its momentum with no air braking until it lands (`RideStart` on `BP_Character`), so hands off it arrives where the pad aims. `bSteerable` (on by default) lets the player steer in flight.
 
 Tested in Play In Editor with a listen server and one client, driven by script: pickups on both screens, bounce pads, falling, gold rush, results, the next round and launching from the lobby. **Not played by hand**, so its difficulty and fun are untried.
 
 The old `Maps/CookieRun` and `Core/Gamemodes/CookieRun` classes are no longer used.
+
+## Cookie Dash
+
+Added 15 December 2026. Race to the finish line. Everything is in `Minigames/Race`; the definition is `DA_MG_Race`.
+
+- **Course:** about 25,000 units, rising and falling: a jumping staircase, a two-tier cake with spinners, crumbling cookie stones stepping down, climbing beams with sliding pushers, two bounce pads up to the top, a downhill hammer bridge, then a slide and a leap to the finish.
+- **Rules:** falling into the milk puts you back at your last checkpoint. The first ball to finish starts a 30 s countdown (`FinishWindow`); anyone still racing is placed by checkpoint, then distance to the next one. The race is capped at 180 s (Timer module).
+- **Checkpoints:** `BP_Race_Checkpoint`, ordered by `Index` (0 is the start), one with `bFinish`. Balls are placed behind a gate, so leave about 450 units of level floor before each one.
+- **Hazards:** `BP_Race_Hazard` spins (`SpinRate`), swings (`SwingDegrees`) or slides (`SlideOffset`, `Period`, `Phase`). Its pose comes from the server clock, so it needs no replication; the host alone knocks balls (`KnockSpeed`, `KnockLift`).
+- **Stones:** `BP_Race_CrumbleStone` grows a `BP_BreakawayFloor` piece back `Reform` (4 s) after it falls.
+- **Controls:** move, jump and boost (`maxRollSpeed` 750, `BoostPower` 2.2).
+
+The map was laid out by script, so it can be edited by hand. Tested in Play In Editor by a scripted ball and, with a listen server and one client, the finish countdown and results. Richard has played it. Not tried: lag, more than two players, split screen.
 
 ## Cookie Crumble
 
@@ -201,6 +214,7 @@ Multiplayer:
 3. ~~Cookie spawners have no authority check and cookies don't replicate, so each machine gets its own.~~ Fixed.
 4. ~~Boost launches only on the owning client.~~ Fixed.
 5. Bounce is now server-only, but untested with real clients; expect a small correction on the client when hit.
+6. Steam test on 15 December 2026: the joining player rubber-banded. Cause: `LaunchCharacter` (boost, bounce, hazards) can't be replayed by movement prediction, so the server corrected the client. `GameNetworkManager` now has `ClientAuthorativePosition=true` (the server trusts each player's position; fine for friends, not for a competitive mode). **Untested on Steam.**
 
 Gameplay:
 
@@ -216,3 +230,14 @@ Gameplay:
 1. Play all three minigames by hand with a few people and tune them.
 2. Test Steam names, join codes and invites with two Steam accounts.
 3. Start a second kind of minigame (its own pawn or camera) to prove the framework.
+
+## Playtest fixes, 15 December 2026
+
+- **Collision:** boulders, cliffs and trees had no collision in the meshes and the placed actors. Meshes now have convex hulls (rocks, cliffs) or a trunk box (trees); the actors in Race, CookieRun, Sumo, CookieCrumble, Playground and Lobby are `BlockAll`. Clouds, grass and the cookie discs on the milk stay non-colliding.
+- **Rolling dust:** takes the material of whatever the ball stands on (any primitive component, not just static meshes), else `M_Rolling`.
+- **Prompts:** `BP_PlayerController_Base` tracks `bUsingGamepad` (last device touched; checked every tick on the local controller) and `KeyLabel(Action)` returns `[SHIFT]` or `(B)` etc. Actions: boost, jump, ready, start, pause, next, prev, overview. Used by the ready card, lobby hint, spectate text, boost/dash cards and the how-to card. No icon art yet, just bracketed text.
+- **Boost:** the Cookie Dash controller had `bCanBoost` off. `WBP_ScoreHUD` only refreshed in games with a score; its `Tick` now also drives the boost and how-to cards in games without one.
+- **Cookie Dash:** added a bounce-pad shortcut from the second rest stop over the crumbling stones (`Pad_Shortcut`, aimed by calculation, **not flown**), extra pushers on the last rest stop, a spinner before the finish, and balloons. Folders `Course/Added`, `Environment/Balloons`.
+- **Cookie Run:** a spinner on the cake's lower tier and a pusher on each bridge; respawns slowed (regular 12-18 s, silver 15-22 s, gold 24-32 s, cake top 30-40 s) so a ring of cookies can't be farmed.
+
+None of this has been played by hand.

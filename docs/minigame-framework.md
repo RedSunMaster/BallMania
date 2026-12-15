@@ -1,6 +1,6 @@
 # Minigame framework
 
-How minigames plug into Ball Mania. **Status, 15 December 2026: built.** Cookie Crumble, Sumo and Cookie Run run on it. It has only been tested by script in Play In Editor, not played by hand. See [Status](#status).
+How minigames plug into Ball Mania. **Status, 15 December 2026: built.** Cookie Crumble, Sumo, Cookie Run and Cookie Dash run on it. It has only been tested by script in Play In Editor, not played by hand. See [Status](#status).
 
 ## Goal
 
@@ -82,7 +82,7 @@ Actor components on the game mode (rules, host only). Each is a child of `BP_Min
 | `BP_MGModule_Elimination` | Marks players out, ranks by order out, ends on the last one standing | | Built |
 | `BP_MGModule_Score` | `AddScore(Controller, Amount)`, ranks by total | `Unit` | Built |
 | `BP_MGModule_Timer` | Clock, finishes the game at zero | `Duration` (60 s) | Built |
-| Course | Checkpoints and finish line | | Not built |
+| `BP_MGModule_Course` (in `Minigames/Race`) | Checkpoints, finish order, 30 s closing countdown, ranks the rest by progress | `FinishWindow` | Built. Needs `BP_Race_PS` as the player state |
 | Turns | One player active at a time | | Not built |
 | Rounds | Repeats play inside one minigame and totals it | | Not built |
 | Roles | Per-player role that can change mid-game | | Not built |

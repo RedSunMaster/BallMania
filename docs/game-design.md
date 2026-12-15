@@ -40,6 +40,8 @@ Each map holds one minigame and varies in size.
 
 **Cookie Crumble:** platforms destroy themselves when touched.
 
+**Cookie Dash (race):** first across an obstacle course over the milk. See [implementation.md](implementation.md#cookie-dash).
+
 ### In the design document
 
 | Mode | Rules |

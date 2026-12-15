@@ -19,6 +19,7 @@ Use the default replication system. **Iris is still labelled Experimental** and 
 `BP_Character` uses `CharacterMovementComponent` with `LaunchCharacter`, plus server and multicast launch events.
 
 - Keep the collision decision on the server.
+- `LaunchCharacter` isn't predicted, so `ClientAuthorativePosition=true` is set in `DefaultEngine.ini` to stop the server snapping clients back after a boost or bounce. A competitive mode would need a C++ movement component with saved launch moves.
 - See the remaining network problems in [implementation.md](../implementation.md#problems-found).
 - Test with **Network Emulation** (Play settings) at realistic latency, with two clients bumping each other. This is where rubber-banding will show.
 

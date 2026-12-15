@@ -11,8 +11,9 @@ Low-poly multiplayer party game made of minigames: players roll balls, bump each
 - Current goal: **Cookie Run vertical slice** plus stylised rocks, house, trees and grass.
 - Online joining, movement, bounce, jump and boost work; `CookieCrumble` is the vertical slice: main menu, lobby, networked rounds, spectating, intro and winner cameras, test sounds, with stylised art in `Art/Stylised`; Read [docs/implementation.md](docs/implementation.md) first.
 - **Sumo** (`Maps/Sumo`) is a first version, tested only by script; not yet played by hand.
-- **Minigame framework** is built, with Cookie Crumble, Sumo and Cookie Run on it, free play and showdowns; tested only by script.
+- **Minigame framework** is built, with Cookie Crumble, Sumo, Cookie Run and Cookie Dash on it, free play and showdowns; tested only by script.
 - **Cookie Run** is rebuilt in `Minigames/CookieRun` (the old `Maps/CookieRun` is unused); not yet played by hand.
+- **Cookie Dash** (race, `Minigames/Race`): obstacle course to a finish line. Richard has played it and says it works well; network play only tested by script.
 - **Player names** float over balls: Steam names with Steam (untested on real Steam), otherwise colours.
 
 ## Rules
