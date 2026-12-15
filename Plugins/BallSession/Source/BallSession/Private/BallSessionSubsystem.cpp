@@ -25,7 +25,7 @@ namespace
 	// The upper half of every Steam lobby ID is the same, so the lower half identifies it
 	CSteamID LobbyFromAccount(uint32 Account)
 	{
-		return CSteamID(Account, k_EChatInstanceFlagLobby, k_EUniversePublic, k_EAccountTypeChat);
+		return CSteamID(Account, k_EChatInstanceFlagLobby | k_EChatInstanceFlagMMSLobby, k_EUniversePublic, k_EAccountTypeChat);
 	}
 }
 

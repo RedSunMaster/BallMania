@@ -40,6 +40,8 @@ Each map holds one minigame and varies in size.
 
 **Cookie Crumble:** platforms destroy themselves when touched.
 
+**Hot Cookie:** one ball is lit; bump someone to pass the fuse on, and whoever holds it at zero is out. The fuse gets shorter each pop. See [implementation.md](implementation.md#hot-cookie).
+
 **Cookie Dash (race):** first across an obstacle course over the milk. See [implementation.md](implementation.md#cookie-dash).
 
 ### In the design document

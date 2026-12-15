@@ -1,6 +1,6 @@
 # Minigame framework
 
-How minigames plug into Ball Mania. **Status, 15 December 2026: built.** Cookie Crumble, Sumo, Cookie Run and Cookie Dash run on it. It has only been tested by script in Play In Editor, not played by hand. See [Status](#status).
+How minigames plug into Ball Mania. **Status, 15 December 2026: built.** Cookie Crumble, Sumo, Cookie Run, Cookie Dash and Hot Cookie run on it. It has only been tested by script in Play In Editor, not played by hand. See [Status](#status).
 
 ## Goal
 

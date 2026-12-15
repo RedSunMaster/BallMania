@@ -7,7 +7,7 @@ Read on 15 December 2026 by loading a copy of the project in UE 5.9 headless and
 - Offline, one player: rolling, camera, jump, boost, bounce, cookie pickup logic, crumbling floor logic.
 - **Online:** joining players get a ball, and movement, bouncing, jump and boost work (tested in Play In Editor, listen server with two clients, 60 ms simulated lag each way, on all three maps). The minigames replicate their match state.
 - Split screen: set `localPlayers` on the game mode (default 1). Only applies offline; not tested above 1.
-- Minigames: Cookie Crumble, Sumo, Cookie Run and Cookie Dash run on a shared framework with free play and showdowns. See [minigame-framework.md](minigame-framework.md); the notes below were updated to match.
+- Minigames: Cookie Crumble, Sumo, Cookie Run, Cookie Dash and Hot Cookie run on a shared framework with free play and showdowns. See [minigame-framework.md](minigame-framework.md); the notes below were updated to match.
 - Lobby: players roll around, ready up and the host picks the games, then everyone returns after the match. Steam join codes and invites are written but untested. See [lobby.md](lobby.md).
 - UI: main menu, pause menu, lobby, the minigame in-round display, live scoreboard and floating player names (see [Screens and cameras](#screens-and-cameras)).
 
@@ -70,6 +70,16 @@ Rebuilt as a framework minigame on 15 December 2026. Grab the most cookies in 90
 Tested in Play In Editor with a listen server and one client, driven by script: pickups on both screens, bounce pads, falling, gold rush, results, the next round and launching from the lobby. **Not played by hand**, so its difficulty and fun are untried.
 
 The old `Maps/CookieRun` and `Core/Gamemodes/CookieRun` classes are no longer used.
+
+## Hot Cookie
+
+Added 15 December 2026. One ball is lit. Bump another ball to pass the fuse on; whoever holds it when it burns out pops and is out. Last ball standing wins. Everything is in `Minigames/HotCookie`; the definition is `DA_MG_HotCookie`. Made with `new_minigame` (Elimination module) on the template map, so the arena is the plain round platform for now. `HotCookie.umap` was overwritten by a Race course by mistake on 15 December 2026 and re-copied from `Minigames/Template/Template`; its game mode is set to `BP_MG_HotCookie_GM` and it is in `MapsToCook`. Re-tested in Play In Editor after the restore: lit a ball, popped it, reset the fuse to 9 s.
+
+- **Rules (host only, `BP_MG_HotCookie_GM`):** `StartRound` lights a random live ball (`PickHot`). `FuseTick` (0.1 s timer) counts `FuseLeft` down and calls `Explode` at zero. `Explode` calls `EliminatePlayer`; the override notes whether the ball was hot, runs the parent, then lights someone else. A hot ball that falls off is handled the same way.
+- **Passing:** `BP_HotCookie_Ball.ModifyLaunch` (called on both balls of every bump) calls `TryPass`. A hot ball bumping a cold one hands over the fuse; the fuse time carries on rather than resetting. `PassCooldown` (0.8 s) stops it passing straight back, since the bump calls both balls.
+- **Fuse:** starts at `FuseStart` (10 s) and each pop takes off `FuseStep` (1 s), down to `FuseMin` (4 s), so a long game gets frantic. All on the game mode.
+- **Look:** `BP_HotCookie_Ball` (child of `BP_Character`) has replicated `Hot`, `FuseLeft` and `FuseTotal`. `HotVisual` runs every tick and flickers the ball red, faster as the fuse runs down, and gives the hot ball 1.2x speed. Callouts use `Shout`: "RED HAS THE COOKIE!", "BLUE BLEW UP!".
+- **Tested:** in Play In Editor, by script, solo (lit, counted down, popped, ended, next round) and with a listen server plus one client (a forced bump passed the fuse). **Not played by hand.** No pop effect beyond the impact burst and a low splash sound, no fuse number on screen, and no art for the arena.
 
 ## Cookie Dash
 
@@ -240,4 +250,24 @@ Gameplay:
 - **Cookie Dash:** added a bounce-pad shortcut from the second rest stop over the crumbling stones (`Pad_Shortcut`, aimed by calculation, **not flown**), extra pushers on the last rest stop, a spinner before the finish, and balloons. Folders `Course/Added`, `Environment/Balloons`.
 - **Cookie Run:** a spinner on the cake's lower tier and a pusher on each bridge; respawns slowed (regular 12-18 s, silver 15-22 s, gold 24-32 s, cake top 30-40 s) so a ring of cookies can't be farmed.
 
-None of this has been played by hand.
+## Second playtest fixes, 15 December 2026
+
+- **Prompts:** `KeyLabel` also has `setup` ([TAB] / (VIEW)) and `invite` ([I] / (D-PAD UP)); the lobby hint and the "invite friends" line on the join-code card use them.
+- **Trees:** now have 8 convex hulls over the whole mesh (leaves included), not just the trunk.
+- **Join codes:** the lobby ID rebuilt from a code used the wrong instance flags, so Steam found no lobby. `LobbyFromAccount` now sets `k_EChatInstanceFlagLobby | k_EChatInstanceFlagMMSLobby` (needs a C++ rebuild). `WBP_MainMenu.IPInput` upper-cases as you type.
+- **How-to card:** much smaller (font 15/18, tighter padding, wraps at 340).
+- **Jitter:** `BP_Character` smoothing times raised (simulated 0.16 s, listen-server view 0.1 s; rotation 0.1 / 0.08).
+- **Boost:** direction is the current roll direction, or the camera direction when standing still, so it works from a stop. Speed is `maxRollSpeed * BoostPower * 0.7`; `MaxWalkSpeed` is raised and eased back over 1.1 s (in `BP_PlayerController_Base.ReceiveTick`, on server and owning client) so it isn't braked away at once. Z is kept. Cooldown is 2.5 s on the client (`BoostReadyAt`, no timeline now) and 2.0 s on the server.
+- **Controller:** not found. `IMC_Default` has gamepad mappings for move, look, jump and boost, and it is a default mapping context. Needs a test with the actual pad; Steam Input may be remapping it.
+
+Not played by hand.
+
+## Procedural courses and breakaway floors, 15 December 2026
+
+- **Cookie Dash courses:** `Tools/race_course_gen.py` builds curving, forking, hilly courses from a seed (see its header for how to run it). Courses are maps in `Minigames/Race/Courses/Race_<Name>`, copied from `Race.umap`; the track is generated ribbon meshes (frosting top that collides, sponge body that doesn't) in `Courses/Meshes/<Name>`, plus hazards, crumble stones, launch pads, gates and hill islands with trees. The classic `Race.umap` stays in the pool.
+- **Picking a course:** `DA_MG_Race.AltMaps` lists the extra maps; `BP_MinigameDefinition.PickMapPath` picks one of MapPath and AltMaps at random, and `BP_BallMania_GI.TravelNext` and `BP_Lobby_GM.StartMatch` use it. Any minigame can list alternative maps this way.
+- **Finish area:** `BP_MG_Race_GM` sets `ArenaCentre` at BeginPlay to just past the finish gate, so each course ends in a different place.
+- **Run the generator headless**, never in the open editor: `UnrealEditor-Cmd BallMania.uproject -run=pythonscript -script=Tools/_run_build.py -unattended -nosplash -nullrhi`. Loading a map inside a shared editor session can fail silently and the script then edits whatever is open (it overwrote `HotCookie.umap` once); the script now refuses unless the expected map is loaded.
+- **Breakaway floors:** `BP_BreakawaySpawner` randomises each floor's size (x0.8-1.25), stretch, twist and height (+-70) every match, on the server.
+- Not played by hand. Hazards still use fixed settings per course.
+
