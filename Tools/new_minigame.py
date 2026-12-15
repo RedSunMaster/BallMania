@@ -40,6 +40,20 @@ def _add_modules(blueprint, modules):
         subobjects.rename_subobject(handle, unreal.Text(module))
 
 
+def _add_to_cook(map_path):
+    # maps are only named as text, so the packaged game needs each one listed
+    ini = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_config_dir()) + "DefaultGame.ini"
+    section = "[/Script/UnrealEd.ProjectPackagingSettings]\n"
+    line = '+MapsToCook=(FilePath="%s")\n' % map_path
+    with open(ini, encoding="utf-8") as f:
+        text = f.read()
+    if line not in text:
+        if section not in text:
+            text += "\n" + section
+        with open(ini, "w", encoding="utf-8") as f:
+            f.write(text.replace(section, section + line))
+
+
 def new_minigame(name, display_name, modules=("Elimination",), source_map=TEMPLATE_MAP):
     unknown = [m for m in modules if m not in MODULES]
     if unknown:
@@ -84,6 +98,7 @@ def new_minigame(name, display_name, modules=("Elimination",), source_map=TEMPLA
     levels.load_level(map_path)
     editor.get_editor_world().get_world_settings().set_editor_property("default_game_mode", mode.generated_class())
     levels.save_current_level()
+    _add_to_cook(map_path)
 
     unreal.log("Created %s. Edit %s and %s, then tick Enabled." % (name, map_path, definition_name))
     return mode, definition

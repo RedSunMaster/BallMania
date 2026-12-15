@@ -34,6 +34,7 @@ Each player's result is on their `BP_Minigame_PS`:
 
 - `Placement`: 1 is first, 0 means unranked (no match points). Players who tie share a number.
 - `ResultText`: shown on the results card ("Survived", "Out", "5 points").
+- `CookiesWon`: the cookies paid out for this game, set by the match rules.
 
 The match layer reads only the placement, so higher-wins, lower-wins and no score at all work the same way. `TeamIndex` exists but nothing uses it yet.
 
@@ -115,7 +116,7 @@ The match lives on `BP_BallMania_GI`, which survives map changes. `BP_MatchRules
 | `BP_MatchRules_ShowdownCount` | Random, no repeat until all have been used | After N games |
 | `BP_MatchRules_ShowdownFirstTo` | Same | Someone reaches X points |
 
-Points by placement are 10, 7, 5, 4, 3, 2, then 1 (`PointTable`).
+Every finished game pays out cookies by placement: 10, 7, 5, 4, 3, 2, then 1 (`PointTable`). The total is `MatchPoints` on the player state. It builds up over single games and starts from zero when a showdown begins. The results card (`WBP_MinigameHUD`, one `WBP_ResultRow` per player) shows each player's payout and total.
 
 The host picks the mode and starts the match in the [lobby](lobby.md). Each game then opens its ready check, and when the match ends everyone returns to the lobby.
 
@@ -165,7 +166,7 @@ Not tested: playing by hand, the first-to-X rules, more than two players, a play
 
 Known limits:
 
-- Standings are listed in join order, not by points.
+- The results card is ordered by this game's placing, not by cookie total.
 - The first game of a match is picked before the player count is known, so `MinPlayers` and `MaxPlayers` don't filter it. Free play ignores them too.
 - With Score, a late joiner is ranked along with everyone else.
 - The order of games in the menu can differ between sessions.

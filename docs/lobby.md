@@ -49,7 +49,7 @@ Play solo opens the same lobby offline, so there is one flow.
 
 Only the host can open it. Everyone sees a one-line summary at the top, such as "SHOWDOWN - 5 GAMES".
 
-- **Mode:** one game, showdown (5, 10 or 25 games) or first to points (30, 50 or 100).
+- **Mode:** one game, showdown (5, 10 or 25 games) or first to a number of cookies (30, 50 or 100).
 - **Game:** which one, for a single game. For the other modes, each game can be switched in or out. A new minigame appears by itself.
 - **Auto ready:** length of the minigame ready check.
 
@@ -59,7 +59,7 @@ Gamepad focus starts on the first button, but moving round the menu with a gamep
 
 | Piece | Job |
 |---|---|
-| `Lobby/Lobby`, `BP_Lobby_GM` (child of `BP_Minigame_GM`), `BP_Lobby_PC` | The lobby. It never finishes, so no points |
+| `Lobby/Lobby`, `BP_Lobby_GM` (child of `BP_Minigame_GM`), `BP_Lobby_PC` | The lobby. It never finishes, so no cookies |
 | `bReady` on `BP_Minigame_PS`, `ReadyLeft` on `BP_Minigame_GS`, `ReadyKeys` on `BP_Minigame_PC` | Ready state, shared by the lobby and every minigame |
 | `Lobby/WBP_Ready`, `WBP_ReadyCard` | Ball portraits, ticks and prompt |
 | `Lobby/WBP_Lobby`, `WBP_HostMenu`, `WBP_GameToggle` | Code card, hints, host menu |

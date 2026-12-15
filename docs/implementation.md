@@ -91,7 +91,7 @@ Each ball gets its own colour (`ColorIndex` and `BallColours` on `BP_Character`)
 Widgets are in `Content/BallMania/UI`; the logic is in their graphs.
 
 - `WBP_MainMenu` (map `Maps/MainMenu`, the game's start map, with `Core/Gamemodes/Menu`): play solo or host (both open the lobby), join by code or IP address, settings (graphics quality, fullscreen), quit.
-- `WBP_MinigameHUD` (replaces the Crumble HUD): title from the game's definition, countdown, balls left or time left, your colour, "is out" messages, spectating bar, winner banner with round wins or match points, showdown champion.
+- `WBP_MinigameHUD` (replaces the Crumble HUD): title from the game's definition, countdown, balls left or time left, your colour, "is out" messages, spectating bar, results card with each player's cookie payout and total (`WBP_ResultRow`), showdown champion.
 - `WBP_ScoreHUD`: only in games that keep score. Live scoreboard, the how-to card during the ready check, "+N" pops, callouts and the boost card.
 - `WBP_NameTag`: the name floating over each ball in a minigame or the lobby, drawn by `BP_Character`. Your own is hidden unless two or more players share the screen.
 - `WBP_Pause`: resume, leave to the main menu, quit. The game keeps running.
@@ -165,7 +165,24 @@ Test sounds in `Content/BallMania/Audio`, added 15 December 2026. Sources are in
 | Cookie crack and break (four takes each, random pitch and volume, at most 6 at once) | `BP_BreakawayFloor` |
 | Countdown, go, win sting, music | `BP_Minigame_PC` |
 
-The music switches to the intense track when 3 balls are left of 4 or more, or 2 in a smaller round. There are no volume settings.
+The music switches to the intense track when 3 balls are left of 4 or more, or 2 in a smaller round. Players set Master, Music and Effects volume with `WBP_SoundSettings`, shown in the main menu's settings and the pause menu. The choice is saved in the `Settings` save slot (`BP_SettingsSave`). The game instance applies it through `MIX_Volume` to `SCL_Music` and `SCL_Effects` whenever a controller starts. **Give every new sound one of those two sound classes**, or the sliders won't affect it.
+
+The mix (quietened 15 December 2026) is set on the assets, so change it there:
+
+- **Loudness:** `Volume` on each sound wave.
+- **Limits on sounds at once:** `SC_Roll` 3, `SC_Hit` 3, `SC_Jump` 2, `SC_Splash` 2 and `SC_Crumble` 3 (all cookie sounds, pickups included). Leave `Enable Max Count Platform Scaling` off, or the limit is replaced by 16.
+- **Distance:** `SA_Ball` is full volume within 500 units, then fades over 2600.
+- **Wandering balls** (Playground and menu) make no rolling or jumping sound.
+
+## Packaging
+
+A Windows Development build, with the editor's own build of `BallSession` already made:
+
+```
+"G:\Programs\Epic Games\UE_5.9\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun -project="G:\Documents\Projects\BallMania\BallMania.uproject" -platform=Win64 -clientconfig=Development -unrealexe="G:\Programs\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" -build -cook -stage -pak -prereqs -archive -archivedirectory="G:\Documents\Projects\BallMania-Builds" -nocompileeditor -nop4 -unattended -utf8output
+```
+
+`-unrealexe` is needed because the project has no editor target of its own. Travel names maps as text, so **every map must be listed under `MapsToCook` in `Config/DefaultGame.ini`** or it is left out of the build (`new_minigame` adds it). The editor-only plugins are limited to the editor in `BallMania.uproject`.
 
 ## Other
 
