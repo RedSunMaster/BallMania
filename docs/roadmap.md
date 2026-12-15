@@ -12,7 +12,7 @@ Snapshot of the Trello board [Ball Mania Development](https://trello.com/b/dAR4W
 
 ## Standing note
 
-**Don't add any UI elements yet.**
+**Don't add any UI elements yet.** (Lifted by Richard on 15 December 2026.)
 
 ## Done
 

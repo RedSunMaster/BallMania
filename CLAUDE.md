@@ -4,11 +4,11 @@ Low-poly multiplayer party game made of minigames: players roll balls, bump each
 
 ## Current state (15 December 2026)
 
-- Converted in place to **UE 5.9** (`BallMania.uproject`, uncommitted); assets are still saved as 5.3. Not yet play-tested.
+- Converted in place to **UE 5.9** (`BallMania.uproject`); assets are still saved as 5.3. Not yet play-tested.
 - Blockout Tools is gone. `Playground` is rebuilt without it; **don't save `CookieRun`** until its pieces are replaced. See [docs/unreal/ue59-upgrade.md](docs/unreal/ue59-upgrade.md).
 - **Blueprint only**, no C++ source.
 - Current goal: **Cookie Run vertical slice** plus stylised rocks, house, trees and grass.
-- Online joining, movement, bounce, jump and boost work; `CookieCrumble` is the vertical slice: networked rounds that repeat, with stylised art in `Art/Stylised`; `CookieRun` match state is not replicated. The `CookieRun` map has no cookie spawners. Read [docs/implementation.md](docs/implementation.md) first.
+- Online joining, movement, bounce, jump and boost work; `CookieCrumble` is the vertical slice: main menu, lobby, networked rounds, spectating, intro and winner cameras, with stylised art in `Art/Stylised`; `CookieRun` match state is not replicated. The `CookieRun` map has no cookie spawners. Read [docs/implementation.md](docs/implementation.md) first.
 
 ## Rules
 
@@ -21,9 +21,11 @@ Low-poly multiplayer party game made of minigames: players roll balls, bump each
 ## Layout
 
 - `Content/BallMania/Core/`: character, player controller, game modes, pickups, input
-- `Content/BallMania/Maps/`: `Playground` (default map), `CookieRun`, `CookieCumble` (folder name is misspelt)
+- `Content/BallMania/Maps/`: `Playground`, `CookieRun`, `CookieCumble` (folder name is misspelt)
 - `Content/BallMania/Placeables/BreakawayFloor/`: crumbling platforms
 - `Content/BallMania/Art/`, `Effects/`, `Characters/`
+- `Content/BallMania/UI/`: menu, pause and in-round widgets
+- `Content/BallMania/Maps/MainMenu/`: the start map
 - `Imports/`: Blender and FBX source files
 
 ## Docs

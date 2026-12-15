@@ -7,7 +7,7 @@ Read on 15 December 2026 by loading a copy of the project in UE 5.9 headless and
 - Offline, one player: rolling, camera, jump, boost, bounce, cookie pickup logic, crumbling floor logic.
 - **Online:** joining players get a ball, and movement, bouncing, jump and boost work (tested in Play In Editor, listen server with two clients, 60 ms simulated lag each way, on all three maps). Match state (score, timer, elimination) is still not replicated.
 - Split screen: set `localPlayers` on the game mode (default 1). Only applies offline; not tested above 1.
-- No UI (as intended). Results are shown with Print String, which shipping builds don't display.
+- UI: main menu, pause menu and the Cookie Crumble in-round display (see [Screens and cameras](#screens-and-cameras)). Cookie Run still only uses Print String.
 
 ## Framework
 
@@ -60,16 +60,38 @@ Camera zoom from the design document is not implemented.
 
 The host runs the whole round (tested with a listen server, two clients and 60 ms simulated lag).
 
-1. **Waiting:** each ball floats in a ring above the arena (`floatRadius` 125, `floatHeight` 3200), held by the replicated `Frozen` flag on `BP_Character`. `countdownSeconds` (5) restarts when another player joins.
+1. **Lobby and countdown:** each ball floats in a ring above the arena (`floatRadius` 125, `floatHeight` 3200), held by the replicated `Frozen` flag on `BP_Character`. The host starts the match from the lobby (`StartMatch`); the first round counts down from `introCountdown` (9) with the intro fly-up, later rounds from `countdownSeconds` (4).
 2. **Drop:** `BP_CookieCrumble_GM` unfreezes everyone.
 3. **Floors:** four round "giant cookies", each broken into irregular chunks (30 on the top two, 46 on the lower two). Top to bottom: golden choc chip, pink frosted, mint, double chocolate. One touch starts a chunk crumbling: cracks spread as it heats to orange-red and it shakes, then it falls after about 1.6 s (`crumbleStepTime` 0.8, `maxFloorHealth` 2). Each `BP_BreakawaySpawner` holds its chunk meshes (`PieceMeshes`), their positions (`PieceOffsets`) and a `Flavour`; the spawner's scale sizes the cookie. `floorSize` is no longer used.
-4. **Out:** `BP_BreakawayEliminationZone` removes fallen balls. The player watches from the `SpectateCamera` (tag `Spectate`). Late joiners spectate too.
-5. **End:** the last ball standing wins and is frozen. A solo round reports how long you lasted. A player who leaves counts as out.
-6. **Again:** after 7 s (`secondsBetweenRounds`) the floors are rebuilt and everyone floats again.
+4. **Out:** `BP_BreakawayEliminationZone` removes fallen balls, and that player spectates. Late joiners spectate too.
+5. **End:** the last ball standing wins, gets a round win, and is lifted above the arena for the finale. A solo round just ends. A player who leaves counts as out.
+6. **Again:** after 10 s (`secondsBetweenRounds`) the floors are rebuilt and everyone floats again. Wins carry over until the host leaves.
 
-`BP_CookieCrumble_GS` replicates `Phase` (0 waiting, 1 playing, 2 over), `Countdown` and `WinnerName` for a future HUD. Messages are debug prints for now, sent through its `Announce` event. `isPlayerAlive` on the player state is replicated.
+`BP_CookieCrumble_GS` replicates `Phase` (0 waiting, 1 playing, 2 over), `LobbyOpen`, `Countdown`, `RoundNumber`, `WinnerName` and `WinnerBall`. The player state has `isPlayerAlive`, `BallIndex` (colour, kept for the whole match) and `RoundWins`.
 
 Each ball gets its own colour (`ColorIndex` and `BallColours` on `BP_Character`), and the camera starts tilted down toward the middle (`startPitch` on the Crumble controller).
+
+### Screens and cameras
+
+Widgets are in `Content/BallMania/UI`; the logic is in their graphs.
+
+- `WBP_MainMenu` (map `Maps/MainMenu`, the game's start map, with `Core/Gamemodes/Menu`): play solo, host, join by IP address (port 7777), settings (graphics quality, fullscreen), quit.
+- `WBP_CrumbleHUD`: intro title, countdown, balls left, your colour, "is out" messages, lobby list, spectating bar, winner banner with round wins.
+- `WBP_Pause`: resume, leave to the main menu, quit. The game keeps running.
+
+UI style is "sticker book": tilted, brightly coloured stickers with thick white edges, set in Lilita One (SIL Open Font License, text in `Imports/UI/OFL.txt`). Button and card textures and the font are in `UI/Style`, with their sources in `Imports/UI`. The button labels are centred by each button's style padding, so recheck it after changing a label's size. Join opens its own screen for the host address.
+
+`BP_CookieCrumble_PC` picks each player's camera locally (`ViewMode`: 0 lobby orbit, 1 intro fly-up, 2 own ball, 3 spectating, 4 winner orbit with confetti). It has `bAutoManageActiveCameraTarget` off.
+
+| Action | Keyboard and mouse | Gamepad |
+|---|---|---|
+| Start match (host) | Enter | Bottom face button |
+| Pause menu | P or Escape | Menu button |
+| Watch next or previous ball | D / A, arrows or mouse buttons | Shoulder buttons |
+| Overview | Space | Top face button |
+| Look around while watching | Mouse | Right stick |
+
+Menus are mouse only: gamepad focus isn't set up. Escape also ends Play In Editor, so use P there. There's no HUD for extra split screen players yet.
 
 ### Art
 Style: chunky low-poly, cel-shaded, warm and whimsical (Peak as inspiration). Everything is in `Content/BallMania/Art/Stylised`:
@@ -84,7 +106,7 @@ The level dressing is under the `Environment` Outliner folder. Scenery has no co
 
 - `Playground`: test map, now built from engine cubes (Outliner folder `Blockout`) with three stationary balls to hit (`TestTargets`). `BP_PhysicsObject` exists but is not placed in it.
 - Art: five birch trees with foliage types and a procedural spawner, landscape grass with runtime virtual texture, landscape and sky materials, rolling and cookie-break Niagara effects.
-- Not started: audio, menus, matchmaking, sessions, tokens, moving between minigames.
+- Not started: audio, online matchmaking or sessions (joining is by IP address), tokens, moving between minigames.
 
 ## Problems found
 
