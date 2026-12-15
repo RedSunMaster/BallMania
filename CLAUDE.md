@@ -50,6 +50,7 @@ Every minigame must work in free play, showdown and the future board game. Read 
 - [Game design](docs/game-design.md): design and game modes, including where sources disagree
 - [Roadmap](docs/roadmap.md): Trello board snapshot
 - [Minigame framework](docs/minigame-framework.md) and [Lobby](docs/lobby.md)
+- [Level design](docs/level-design.md): principles and checklist for fun, replayable levels; first paper design is [Gumdrop Gauntlet](docs/levels/gumdrop-gauntlet.md) (not built)
 - [Gameplay framework](docs/unreal/framework.md): which class holds what
 - [Networking](docs/unreal/networking.md)
 - [UE 5.9 upgrade](docs/unreal/ue59-upgrade.md)

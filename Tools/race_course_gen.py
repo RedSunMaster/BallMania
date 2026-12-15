@@ -28,7 +28,17 @@ COURSES_LIST = [
     ("Ridge", 58, "gold"),
     ("Cloudtop", 71, "pink"),
     ("Fudge", 93, "blue"),
+    ("Gumdrop", 5, "pink"),
 ]
+
+# Hand-ordered courses: see docs/levels/gumdrop-gauntlet.md. (section, rest stop after it?)
+AUTHORED = {
+    "Gumdrop": dict(
+        fork=("steps", "hills"),
+        plan=[("gaps", True), ("pushers", False), ("fork", True), ("stones", True),
+              ("slide", False), ("hammers", False), ("pad", False)],
+    ),
+}
 
 PALETTES = {
     "mint": dict(top="MI_Race_Mint", alt="MI_Race_Marshmallow", rest="MI_Race_Frosting", gap="MI_Race_Wafer"),
@@ -365,7 +375,7 @@ def sec_fork(b):
     A = r.uniform(26, 36)
     R = 1500.0
     M = r.uniform(1800, 2300)
-    kinds = r.sample(["pushers", "spinner", "steps", "hills", "plain"], 2)
+    kinds = list(getattr(b, "fork_kinds", None) or r.sample(["pushers", "spinner", "steps", "hills", "plain"], 2))
     start = b.state()
     end = None
     for sign, kind in ((1, kinds[0]), (-1, kinds[1])):
@@ -411,11 +421,19 @@ def compose(rng, count):
     return plan
 
 
-def layout(seed, sections=5):
+def layout(seed, sections=5, authored=None):
+    """authored: dict(plan=[(section, rest_after), ...], fork=(left, right)) for a hand-ordered course.
+    Section details (widths, counts, phases) still vary with the seed; the order does not."""
     rng = random.Random(seed)
     for attempt in range(60):
         b = Builder(random.Random(rng.random()))
-        plan = compose(b.rng, sections)
+        if authored:
+            b.fork_kinds = authored.get("fork")
+            steps = authored["plan"]
+            plan = [s for s, _ in steps]
+        else:
+            plan = compose(b.rng, sections)
+            steps = [(s, True) for s in plan]
         # start platform
         b.mat = "rest"
         b.straight(1000.0, hw=560.0)
@@ -424,11 +442,12 @@ def layout(seed, sections=5):
         b.close()
         b.mat = "top"
         try:
-            for name in plan:
+            for name, rest_after in steps:
                 b.next_section()
                 SECTIONS[name](b)
                 b.next_section()
-                rest(b, length=1000.0, hw=620.0)
+                if rest_after:
+                    rest(b, length=1000.0, hw=620.0)
             b.next_section()
             b.close()
             b.mat = "rest"
@@ -761,7 +780,7 @@ def build_course(name, seed, palette):
     if world != "Race_%s" % name:
         raise RuntimeError("expected Race_%s loaded but the editor has %s; refusing to touch it" % (name, world))
     clear_level()
-    b = layout(seed)
+    b = layout(seed, authored=AUTHORED.get(name))
     populate(b, name, palette, seed)
     environment(b, name, palette, seed)
     unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
