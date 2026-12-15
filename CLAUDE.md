@@ -9,9 +9,11 @@ Low-poly multiplayer party game made of minigames: players roll balls, bump each
 - **Blueprint game logic.** The one C++ piece is `Plugins/BallSession` (Steam lobbies). Building it needs Visual Studio Build Tools and the .NET Framework 4.8 SDK, with the editor closed.
 - **Lobby** is built (ready-up, host setup menu, ready check before every minigame); tested only by script. **Steam join codes and invites are untested.** See [docs/lobby.md](docs/lobby.md).
 - Current goal: **Cookie Run vertical slice** plus stylised rocks, house, trees and grass.
-- Online joining, movement, bounce, jump and boost work; `CookieCrumble` is the vertical slice: main menu, lobby, networked rounds, spectating, intro and winner cameras, test sounds, with stylised art in `Art/Stylised`; `CookieRun` match state is not replicated. The `CookieRun` map has no cookie spawners. Read [docs/implementation.md](docs/implementation.md) first.
+- Online joining, movement, bounce, jump and boost work; `CookieCrumble` is the vertical slice: main menu, lobby, networked rounds, spectating, intro and winner cameras, test sounds, with stylised art in `Art/Stylised`; Read [docs/implementation.md](docs/implementation.md) first.
 - **Sumo** (`Maps/Sumo`) is a first version, tested only by script; not yet played by hand.
-- **Minigame framework** is built, with Cookie Crumble and Sumo on it, free play and showdowns; tested only by script. Cookie Run is not on it yet.
+- **Minigame framework** is built, with Cookie Crumble, Sumo and Cookie Run on it, free play and showdowns; tested only by script.
+- **Cookie Run** is rebuilt in `Minigames/CookieRun` (the old `Maps/CookieRun` is unused); not yet played by hand.
+- **Player names** float over balls: Steam names with Steam (untested on real Steam), otherwise colours.
 
 ## Rules
 
@@ -29,7 +31,7 @@ Every minigame must work in free play, showdown and the future board game. Read 
 ## Layout
 
 - `Content/BallMania/Core/`: character, player controller, game modes, pickups, input
-- `Content/BallMania/Maps/`: `Playground`, `CookieRun`, `CookieCumble` (folder name is misspelt)
+- `Content/BallMania/Maps/`: `Playground`, `CookieRun` (old, unused), `CookieCumble` (folder name is misspelt)
 - `Content/BallMania/Placeables/BreakawayFloor/`: crumbling platforms
 - `Content/BallMania/Minigames/`: minigame bases, modules, definitions and the template
 - `Tools/`: editor Python scripts

@@ -5,11 +5,11 @@ Read on 15 December 2026 by loading a copy of the project in UE 5.9 headless and
 ## Summary
 
 - Offline, one player: rolling, camera, jump, boost, bounce, cookie pickup logic, crumbling floor logic.
-- **Online:** joining players get a ball, and movement, bouncing, jump and boost work (tested in Play In Editor, listen server with two clients, 60 ms simulated lag each way, on all three maps). Match state (score, timer, elimination) is still not replicated.
+- **Online:** joining players get a ball, and movement, bouncing, jump and boost work (tested in Play In Editor, listen server with two clients, 60 ms simulated lag each way, on all three maps). The minigames replicate their match state.
 - Split screen: set `localPlayers` on the game mode (default 1). Only applies offline; not tested above 1.
-- Minigames: Cookie Crumble and Sumo run on a shared framework with free play and showdowns. See [minigame-framework.md](minigame-framework.md); the Cookie Crumble and Sumo notes below were updated to match.
+- Minigames: Cookie Crumble, Sumo and Cookie Run run on a shared framework with free play and showdowns. See [minigame-framework.md](minigame-framework.md); the notes below were updated to match.
 - Lobby: players roll around, ready up and the host picks the games, then everyone returns after the match. Steam join codes and invites are written but untested. See [lobby.md](lobby.md).
-- UI: main menu, pause menu, lobby and the minigame in-round display (see [Screens and cameras](#screens-and-cameras)). Cookie Run still only uses Print String.
+- UI: main menu, pause menu, lobby, the minigame in-round display, live scoreboard and floating player names (see [Screens and cameras](#screens-and-cameras)).
 
 ## Framework
 
@@ -18,12 +18,13 @@ All under `Content/BallMania/Core/`.
 | Game mode | Controller | Game State | Player State | Map |
 |---|---|---|---|---|
 | `BP_Base_GM` | `BP_PlayerController_Base` | engine default | engine default | Playground |
-| `BP_CookieRun_GM` | `..._CookieRun` (empty child) | `..._GS` | `..._PS`: `PlayerPoints` | CookieRun |
+| `BP_CookieRun_GM` (old, unused) | `..._CookieRun` | `..._GS` | `..._PS` | `Maps/CookieRun` |
 | `BP_Minigame_GM` (child of `BP_Base_GM`) | `BP_Minigame_PC` | `BP_Minigame_GS` | `BP_Minigame_PS` | none |
 | `BP_CookieCrumble_GM` | `..._PC` | `..._GS` | `..._PS` | CookieCrumble |
 | `BP_Sumo_GM` | `..._PC` | `..._GS` | `BP_Minigame_PS` | Sumo |
+| `BP_MG_CookieRun_GM` | `BP_MG_CookieRun_PC` | `BP_Minigame_GS` | `BP_Minigame_PS` | `Minigames/CookieRun/CookieRun` |
 
-The Crumble and Sumo classes are children of the minigame ones.
+The Crumble, Sumo and Cookie Run classes are children of the minigame ones.
 
 The game modes use `BP_Character` as Default Pawn Class, so the engine spawns a ball for every player that joins. `BP_Base_GM` also adds split screen players and prints the winner on `gameEnded`.
 
@@ -57,10 +58,18 @@ Camera zoom from the design document is not implemented.
 
 ## Cookie Run
 
-- `BP_Cookie` picks a type by weight: regular 1 point (70), silver 3 (30), gold 5 (10).
-- `BP_CookieSpawner` spawns a cookie after 0–10 s, awards points on overlap, plays the break effect and respawns after 5–10 s.
-- `BP_CookieRun_GS` counts down from `gameLength` (130 s), picks the highest score, fires `gameEnded` and pauses.
-- **The `CookieRun` map has no cookie spawners**, in the current files or any commit. It has landscape, ocean, foliage, a Player Start and blocking volumes. This is the main gap for the vertical slice.
+Rebuilt as a framework minigame on 15 December 2026. Grab the most cookies in 90 seconds. The Blueprints and map are in `Content/BallMania/Minigames/CookieRun`; the definition is `DA_MG_CookieRun`.
+
+- **Scoring:** regular cookie 1, silver 3, gold 5. Uses the Score and Timer modules. A ball that falls in the milk respawns; nobody is eliminated.
+- **Arena:** a hub with a cake in the middle, an outer ring joined by four wafer bridges, and four sky islands reached by bounce pads. The island centres and the cake top are always gold.
+- **Gold rush:** with 20 s left (`RushSeconds`) every cookie turns silver or gold and they return after 2–4 s.
+- **Controls:** move, jump and boost (`maxRollSpeed` 750, `BoostPower` 2.5).
+- **Pickups:** `Core/Pickups/Cookie`. The host alone spawns cookies and scores them; `BP_Cookie` replicates its `CookieType`. `BP_CookieSpawner` has `ForcedType` (-1 picks by weight 70/30/10) and `MinRespawnTime` / `MaxRespawnTime`. Outside a minigame (the Playground) spawners fill themselves and nothing is scored.
+- **Bounce pads:** `BP_LaunchPad` with `bOverrideXY` on. The ball gets no air steering or air braking until it lands (`RideStart` on `BP_Character`), so it arrives where the pad aims.
+
+Tested in Play In Editor with a listen server and one client, driven by script: pickups on both screens, bounce pads, falling, gold rush, results, the next round and launching from the lobby. **Not played by hand**, so its difficulty and fun are untried.
+
+The old `Maps/CookieRun` and `Core/Gamemodes/CookieRun` classes are no longer used.
 
 ## Cookie Crumble
 
@@ -83,7 +92,11 @@ Widgets are in `Content/BallMania/UI`; the logic is in their graphs.
 
 - `WBP_MainMenu` (map `Maps/MainMenu`, the game's start map, with `Core/Gamemodes/Menu`): play solo or host (both open the lobby), join by code or IP address, settings (graphics quality, fullscreen), quit.
 - `WBP_MinigameHUD` (replaces the Crumble HUD): title from the game's definition, countdown, balls left or time left, your colour, "is out" messages, spectating bar, winner banner with round wins or match points, showdown champion.
+- `WBP_ScoreHUD`: only in games that keep score. Live scoreboard, the how-to card during the ready check, "+N" pops, callouts and the boost card.
+- `WBP_NameTag`: the name floating over each ball in a minigame or the lobby, drawn by `BP_Character`. Your own is hidden unless two or more players share the screen.
 - `WBP_Pause`: resume, leave to the main menu, quit. The game keeps running.
+
+**Player names** come from `BallName` on `BP_Minigame_GS`: the Steam name when Steam is running (cut short past 16 characters), otherwise the ball's colour. Use it wherever a ball is named. Set `bUsePlayerNames` on the game instance to test names without Steam.
 
 UI style is "sticker book": tilted, brightly coloured stickers with thick white edges, set in Lilita One (SIL Open Font License, text in `Imports/UI/OFL.txt`). Button and card textures and the font are in `UI/Style`, with their sources in `Imports/UI`. The button labels are centred by each button's style padding, so recheck it after changing a label's size. Join opens its own screen for the code or address.
 
@@ -139,7 +152,7 @@ Added 15 December 2026. The Blueprints are in `Content/BallMania/Playground`:
 
 The main menu's background is a round island with 10 wander balls, ramps and launch pads (Outliner folder `MenuPlay`). The menu plays the main music, and its background blur is 0.5 (was 2).
 
-Cookies can now be picked up outside Cookie Run; only Cookie Run scores them.
+Cookies can be picked up outside Cookie Run; only Cookie Run scores them.
 
 ## Audio
 
@@ -167,8 +180,8 @@ Numbers are kept from the first review.
 Multiplayer:
 
 1. ~~Joining clients get no character.~~ Fixed.
-2. CookieRun score and timer are not replicated.
-3. Cookie spawners have no authority check and cookies don't replicate, so each machine gets its own.
+2. ~~CookieRun score and timer are not replicated.~~ Fixed by the rebuild.
+3. ~~Cookie spawners have no authority check and cookies don't replicate, so each machine gets its own.~~ Fixed.
 4. ~~Boost launches only on the owning client.~~ Fixed.
 5. Bounce is now server-only, but untested with real clients; expect a small correction on the client when hit.
 
@@ -179,10 +192,10 @@ Gameplay:
 8. ~~Solo Crumble never ends (the list is empty, not one)~~ Fixed.
 9. ~~Breakaway spawner's first row ignores the spawner's Y position~~ Fixed.
 10. ~~Character is cached once.~~ Fixed.
-11. CookieRun's player state prints to screen every tick.
+11. ~~CookieRun's player state prints to screen every tick.~~ No longer used.
 
 ## Suggested order
 
-1. Replicate CookieRun score and timer; spawn and score cookies on the host only.
-2. Start a new round after a Crumble win.
-3. Place spawners in `CookieRun` and finish the vertical slice.
+1. Play all three minigames by hand with a few people and tune them.
+2. Test Steam names, join codes and invites with two Steam accounts.
+3. Start a second kind of minigame (its own pawn or camera) to prove the framework.

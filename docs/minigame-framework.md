@@ -1,6 +1,6 @@
 # Minigame framework
 
-How minigames plug into Ball Mania. **Status, 15 December 2026: built.** Cookie Crumble and Sumo run on it. It has only been tested by script in Play In Editor, not played by hand. See [Status](#status).
+How minigames plug into Ball Mania. **Status, 15 December 2026: built.** Cookie Crumble, Sumo and Cookie Run run on it. It has only been tested by script in Play In Editor, not played by hand. See [Status](#status).
 
 ## Goal
 
@@ -68,6 +68,8 @@ Events a game mode can override:
 | `RespawnBall` | New ball, dropped in over `ArenaCentre` |
 | `ResetArena` | Does nothing. Rebuild your level here between rounds |
 
+Set `ViewScale` on the game mode above 1 to pull the wide cameras back for a big arena. Name balls with `BallName` on the game state, and use `Shout` on the game mode for a big on-screen callout.
+
 Call the parent event unless you mean to replace it. Set `ArenaCentre` to the middle of your playing surface: staging, respawns, the winner lift and the cameras all use it.
 
 ## Modules
@@ -84,7 +86,7 @@ Actor components on the game mode (rules, host only). Each is a child of `BP_Min
 | Rounds | Repeats play inside one minigame and totals it | | Not built |
 | Roles | Per-player role that can change mid-game | | Not built |
 
-Add a module when the first game needs it. Modules have no HUD of their own: the shared HUD shows the clock and the players left, and there is no live scoreboard.
+Add a module when the first game needs it. Modules have no HUD of their own: the shared HUD shows the clock and the players left, and `WBP_ScoreHUD` shows a live scoreboard for any game with the Score module.
 
 ## Definition
 
@@ -155,7 +157,7 @@ After editing a Blueprint graph or widget by script, restart the editor before t
 | Free play, showdown rules, seamless travel | Built. A two-game showdown ran with two players |
 | Lobby: pick a game or a showdown, ready check, return afterwards | Built. A single game and a five-game showdown ran with two players |
 | Template map and `new_minigame` | Built |
-| Move Cookie Run with Score and Timer | Not done |
+| Cookie Run rebuilt with Score and Timer | Built. Ran with two players, launched from the lobby |
 | A game with a different pawn, controls and camera (Balance Beams or Bowling) | Not done: this part of the design is unproven |
 | Standings screen, board game | Not started |
 
