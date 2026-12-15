@@ -16,6 +16,14 @@ A fast, family-friendly multiplayer game of minigames in a low-poly cartoon worl
 
 Boost cooldown, current points, time remaining, and rule popups at the top of the screen.
 
+## Ways to play
+
+Set by Richard on 15 December 2026. See [minigame-framework.md](minigame-framework.md) for how minigames plug into each.
+
+- **Free play:** pick one minigame and play it.
+- **Minigame showdown:** a set number of games (such as 25), or first to a target.
+- **Board game:** in the style of Wii Party's Board Game Island or Pummel Party. A minigame at the start of each round sets the roll order.
+
 ## World
 
 Each map holds one minigame and varies in size.

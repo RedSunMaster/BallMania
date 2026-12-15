@@ -26,11 +26,16 @@ Use the default replication system. **Iris is still labelled Experimental** and 
 
 The **Mover** plugin is still Experimental in 5.9. Stay on `CharacterMovementComponent`.
 
-## Sessions and online services (not yet verified for 5.9)
+## Sessions and online services
 
-- Local testing needs no online service.
-- For friends-only online play, the usual route is a listen server with session nodes on top of Steam or Epic Online Services.
-- Research the current plugin choice (Online Subsystem or Online Services) before starting the backend cards. The 5.9 release notes don't settle it.
+Researched and set up on 15 December 2026. **Steam is wired in but untested.** See [lobby.md](../lobby.md#steam-and-join-codes).
+
+- **Steam** (chosen): `Plugins/BallSession` (C++) makes lobbies, join codes and invites. `DefaultEngine.ini` turns on Online Subsystem Steam with the SteamSockets net driver, which relays connections, and falls back to the IP driver when Steam isn't available. App ID 480, shared by all developers, is enough for first tests.
+- **Epic Online Services:** free, with NAT traversal and relay. Epic account login is limited to your organisation until [brand review](https://dev.epicgames.com/community/learning/tutorials/9VyP/unreal-engine-epic-online-services-signing-in) passes, and login without an Epic account (Device ID) appears to need C++ or a plugin.
+- **LAN:** Steam has a LAN mode (`?bIsLanMatch` on the travel URL; [write-up](https://www.stevestreeting.com/2026/06/22/steam-friends-only-and-lan-games-in-unreal/)). A Steam-hosted game doesn't accept joins by IP.
+- **Testing:** Steam doesn't run in the Play In Editor viewport. Use Standalone or a packaged build, on two machines with two accounts.
+- **Without Steam:** join by IP still works, over a LAN, a virtual LAN (Tailscale, ZeroTier) or with UDP port 7777 forwarded to the host.
+- **Release:** a Steam app costs [US$100](https://partner.steamgames.com/doc/gettingstarted/appfee); builds can then go to testers with [Playtest](https://partner.steamgames.com/doc/features/playtest) or [keys](https://partner.steamgames.com/doc/features/keys).
 - A listen server gives the host a latency advantage. Dedicated servers cost money and need a source build of the engine.
 
 ## Further reading

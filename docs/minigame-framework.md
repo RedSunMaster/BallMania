@@ -1,0 +1,169 @@
+# Minigame framework
+
+How minigames plug into Ball Mania. **Status, 15 December 2026: built.** Cookie Crumble and Sumo run on it. It has only been tested by script in Play In Editor, not played by hand. See [Status](#status).
+
+## Goal
+
+- Many small, quick minigames that can be **very different from each other** (Richard, 15 December 2026).
+- Three ways to play them: one at a time (free play), a showdown (a fixed number of games, or first to X points), and a board game where each round's minigame sets the roll order.
+- A new minigame takes little work, looks and feels like the others, and shows up in every mode without editing those modes.
+
+## Two layers
+
+1. **The contract:** small, and every minigame obeys it. It is all the match layer can see.
+2. **Modules:** optional parts for things several games share. A game takes the ones it needs, replaces any of them, or writes its own.
+
+The shared bases must not assume a ball, an arena, elimination, a timer, a score or a single round. If only some games need it, it is a module.
+
+## The contract
+
+**A minigame knows nothing about the mode that launched it.** It receives players, plays one game and leaves a finishing order. Points, playlists and board turns belong to the match layer.
+
+A minigame must:
+
+1. Be described by a definition asset.
+2. Use a game mode that is a child of `BP_Minigame_GM`.
+3. On the host, give every player a placement, then call `FinishMinigame`. The Elimination and Score modules set placements for you.
+4. Cope with any player count in its definition, and with a player leaving.
+
+It must not award match points, open another map, or assume which mode launched it.
+
+### Results
+
+Each player's result is on their `BP_Minigame_PS`:
+
+- `Placement`: 1 is first, 0 means unranked (no match points). Players who tie share a number.
+- `ResultText`: shown on the results card ("Survived", "Out", "5 points").
+
+The match layer reads only the placement, so higher-wins, lower-wins and no score at all work the same way. `TeamIndex` exists but nothing uses it yet.
+
+`FinishMinigame` ends the modules, names the winner if exactly one player is first, then hands over to the match layer. It does nothing unless the game is in play, so calling it twice is harmless.
+
+## What the bases provide
+
+All in `Content/BallMania/Minigames/Core/`.
+
+| Piece | Asset | Job |
+|---|---|---|
+| Definition | `BP_MinigameDefinition` (data asset) | Describes one minigame |
+| Game mode | `BP_Minigame_GM` (child of `BP_Base_GM`) | Ready check, countdown, staging, `FinishMinigame`, leavers, late joiners |
+| Game state | `BP_Minigame_GS` | Replicates phase, countdown, definition, match progress, clock and winner |
+| Player state | `BP_Minigame_PS` | Ball colour, placement, result text, round wins, match points; carried between maps |
+| Controller | `BP_Minigame_PC` | Pause, the game's input mapping, orbit, intro, spectator and winner cameras, sounds |
+| HUD | `UI/WBP_MinigameHUD`, `Lobby/WBP_Ready` | Intro card, countdown, ready check, results, showdown standings |
+| Match | `BP_BallMania_GI`, `BP_MatchRules` | Game list, playlist, points, travel |
+
+Every game opens with a ready check, so a new one gets it for nothing: see [lobby.md](lobby.md#ready-rules).
+
+`Phase` on the game state is 0 waiting, 1 playing, 2 over. Anything inside Playing (turns, rounds, waves) belongs to the game.
+
+Events a game mode can override:
+
+| Event | Default |
+|---|---|
+| `StageBall` | Ball floats in a ring above `ArenaCentre` |
+| `StartRound` | Unfreezes the balls and starts the modules |
+| `PlayerFell` | Called by the fall zone: eliminates, or respawns if `bRespawnOnFall` |
+| `EliminatePlayer` | Tells the modules the player is out |
+| `RespawnBall` | New ball, dropped in over `ArenaCentre` |
+| `ResetArena` | Does nothing. Rebuild your level here between rounds |
+
+Call the parent event unless you mean to replace it. Set `ArenaCentre` to the middle of your playing surface: staging, respawns, the winner lift and the cameras all use it.
+
+## Modules
+
+Actor components on the game mode (rules, host only). Each is a child of `BP_MinigameModule` and can react to `ModuleSetup`, `ModuleStarted`, `ModuleEnded`, `ModulePlayerOut` and `ModulePlayerLeft`.
+
+| Module | Does | Settings | Status |
+|---|---|---|---|
+| `BP_MGModule_Elimination` | Marks players out, ranks by order out, ends on the last one standing | | Built |
+| `BP_MGModule_Score` | `AddScore(Controller, Amount)`, ranks by total | `Unit` | Built |
+| `BP_MGModule_Timer` | Clock, finishes the game at zero | `Duration` (60 s) | Built |
+| Course | Checkpoints and finish line | | Not built |
+| Turns | One player active at a time | | Not built |
+| Rounds | Repeats play inside one minigame and totals it | | Not built |
+| Roles | Per-player role that can change mid-game | | Not built |
+
+Add a module when the first game needs it. Modules have no HUD of their own: the shared HUD shows the clock and the players left, and there is no live scoreboard.
+
+## Definition
+
+`Content/BallMania/Minigames/Definitions/DA_MG_<Name>`. Every enabled definition in that folder is a game in the menu and the showdown playlist. **Nothing else keeps a list of games.** The list is read from the Asset Registry, and `Config/DefaultGame.ini` always cooks the `Minigames` folder.
+
+| Field | Use |
+|---|---|
+| `DisplayName`, `Tagline`, `HowToPlay`, `ControlHints` | Menu and intro card |
+| `Icon`, `AccentColour` | For menus and the intro card |
+| `MapPath` (text) | Travel target. The map's World Settings set the game mode |
+| `MinPlayers`, `MaxPlayers` | Filters the showdown playlist |
+| `InputMapping` | The game's extra controls |
+| `TeamSetup`, `SupportsSplitScreen` | Reserved; nothing reads them yet |
+| `Enabled` | Off keeps a half-built game out of the menu and playlist |
+
+`MapPath` is a plain string, so renaming or moving a map does not update it.
+
+## Match layer
+
+The match lives on `BP_BallMania_GI`, which survives map changes. `BP_MatchRules` picks the next game, turns placements into points and decides when the match is over.
+
+| Rules | Next game | Ends |
+|---|---|---|
+| One game from the lobby | The one the host chose | After that game |
+| Free play (map opened directly, for testing) | Repeats | When the host leaves |
+| `BP_MatchRules_ShowdownCount` | Random, no repeat until all have been used | After N games |
+| `BP_MatchRules_ShowdownFirstTo` | Same | Someone reaches X points |
+
+Points by placement are 10, 7, 5, 4, 3, 2, then 1 (`PointTable`).
+
+The host picks the mode and starts the match in the [lobby](lobby.md). Each game then opens its ready check, and when the match ends everyone returns to the lobby.
+
+Maps change with `servertravel` and seamless travel, through `Minigames/Core/Transition`. Play In Editor needs `net.AllowPIESeamlessTravel 1` in the console.
+
+For the board game (not started): the finishing order is the roll order, and positions and tokens would live on the Game Instance.
+
+## Adding a minigame
+
+With the editor open and not playing, switch the Output Log command box to Python:
+
+```
+import sys; sys.path.append(r"G:/Documents/Projects/BallMania/Tools")
+from new_minigame import new_minigame
+new_minigame("BallRace", "BALL RACE", modules=["Timer"])
+```
+
+This makes `Minigames/BallRace/` (game mode and a copy of the template map) and `Definitions/DA_MG_BallRace`. Modules are `Elimination` (the default), `Score` and `Timer`. Without Elimination, a fallen ball respawns instead of going out.
+
+Then:
+
+1. Build the arena in the map, and set `ArenaCentre` on the game mode to match.
+2. Build the game's rules, ending in placements and `FinishMinigame`.
+3. Replace the pawn, controls or camera if the game calls for it.
+4. Fill in the definition and tick `Enabled`.
+
+The template (`Minigames/Template`, disabled) is the Cookie Crumble scenery with a flat round platform, and is playable as it is.
+
+After editing a Blueprint graph or widget by script, restart the editor before trusting a play test. In a live session this led to two crashes and one blank main menu.
+
+## Status
+
+| Work | Status |
+|---|---|
+| Definition class and game list | Built |
+| Base game mode, game state, player state, controller, HUD | Built |
+| Elimination, Score and Timer modules | Built. Score and Timer were tried in a temporary game, since removed |
+| Cookie Crumble and Sumo moved onto the bases | Done |
+| Free play, showdown rules, seamless travel | Built. A two-game showdown ran with two players |
+| Lobby: pick a game or a showdown, ready check, return afterwards | Built. A single game and a five-game showdown ran with two players |
+| Template map and `new_minigame` | Built |
+| Move Cookie Run with Score and Timer | Not done |
+| A game with a different pawn, controls and camera (Balance Beams or Bowling) | Not done: this part of the design is unproven |
+| Standings screen, board game | Not started |
+
+Not tested: playing by hand, the first-to-X rules, more than two players, a player joining or leaving mid-match, network lag, split screen, Standalone or a packaged build.
+
+Known limits:
+
+- Standings are listed in join order, not by points.
+- The first game of a match is picked before the player count is known, so `MinPlayers` and `MaxPlayers` don't filter it. Free play ignores them too.
+- With Score, a late joiner is ranked along with everyone else.
+- The order of games in the menu can differ between sessions.

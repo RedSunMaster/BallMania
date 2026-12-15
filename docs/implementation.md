@@ -7,7 +7,9 @@ Read on 15 December 2026 by loading a copy of the project in UE 5.9 headless and
 - Offline, one player: rolling, camera, jump, boost, bounce, cookie pickup logic, crumbling floor logic.
 - **Online:** joining players get a ball, and movement, bouncing, jump and boost work (tested in Play In Editor, listen server with two clients, 60 ms simulated lag each way, on all three maps). Match state (score, timer, elimination) is still not replicated.
 - Split screen: set `localPlayers` on the game mode (default 1). Only applies offline; not tested above 1.
-- UI: main menu, pause menu and the Cookie Crumble in-round display (see [Screens and cameras](#screens-and-cameras)). Cookie Run still only uses Print String.
+- Minigames: Cookie Crumble and Sumo run on a shared framework with free play and showdowns. See [minigame-framework.md](minigame-framework.md); the Cookie Crumble and Sumo notes below were updated to match.
+- Lobby: players roll around, ready up and the host picks the games, then everyone returns after the match. Steam join codes and invites are written but untested. See [lobby.md](lobby.md).
+- UI: main menu, pause menu, lobby and the minigame in-round display (see [Screens and cameras](#screens-and-cameras)). Cookie Run still only uses Print String.
 
 ## Framework
 
@@ -17,7 +19,11 @@ All under `Content/BallMania/Core/`.
 |---|---|---|---|---|
 | `BP_Base_GM` | `BP_PlayerController_Base` | engine default | engine default | Playground |
 | `BP_CookieRun_GM` | `..._CookieRun` (empty child) | `..._GS` | `..._PS`: `PlayerPoints` | CookieRun |
-| `BP_CookieCrumble_GM` | `..._PC` (empty child) | `..._GS` | `..._PS`: `isPlayerAlive` | CookieCrumble |
+| `BP_Minigame_GM` (child of `BP_Base_GM`) | `BP_Minigame_PC` | `BP_Minigame_GS` | `BP_Minigame_PS` | none |
+| `BP_CookieCrumble_GM` | `..._PC` | `..._GS` | `..._PS` | CookieCrumble |
+| `BP_Sumo_GM` | `..._PC` | `..._GS` | `BP_Minigame_PS` | Sumo |
+
+The Crumble and Sumo classes are children of the minigame ones.
 
 The game modes use `BP_Character` as Default Pawn Class, so the engine spawns a ball for every player that joins. `BP_Base_GM` also adds split screen players and prints the winner on `gameEnded`.
 
@@ -58,34 +64,35 @@ Camera zoom from the design document is not implemented.
 
 ## Cookie Crumble
 
-The host runs the whole round (tested with a listen server, two clients and 60 ms simulated lag).
+The round logic is in the minigame bases; `BP_CookieCrumble_GM` only rebuilds the floors, and the Elimination module decides who is out and who wins. The host runs the whole round (tested with a listen server, two clients and 60 ms simulated lag).
 
-1. **Lobby and countdown:** each ball floats in a ring above the arena (`floatRadius` 125, `floatHeight` 3200), held by the replicated `Frozen` flag on `BP_Character`. The host starts the match from the lobby (`StartMatch`); the first round counts down from `introCountdown` (9) with the intro fly-up, later rounds from `countdownSeconds` (4).
-2. **Drop:** `BP_CookieCrumble_GM` unfreezes everyone.
+1. **Ready check and countdown:** each ball floats in a ring above the arena (`floatRadius` 125, `floatHeight` 3200), held by the replicated `Frozen` flag on `BP_Character`. It starts when everyone is ready, when the auto-ready clock runs out or when the host forces it (`StartMatch`); the first round counts down from `introCountdown` (9) with the intro fly-up, later rounds from `countdownSeconds` (4).
+2. **Drop:** the game mode unfreezes everyone.
 3. **Floors:** four round "giant cookies", each broken into irregular chunks (30 on the top two, 46 on the lower two). Top to bottom: golden choc chip, pink frosted, mint, double chocolate. One touch starts a chunk crumbling (its trigger, or a ball standing on or hitting it, since a ball can rest on a rim outside the trigger): cracks spread as it heats to orange-red and it shakes, then it falls after about 1.6 s (`crumbleStepTime` 0.8, `maxFloorHealth` 2). Each `BP_BreakawaySpawner` holds its chunk meshes (`PieceMeshes`), their positions (`PieceOffsets`) and a `Flavour`; the spawner's scale sizes the cookie. `floorSize` is no longer used.
 4. **Out:** `BP_BreakawayEliminationZone` removes fallen balls, and that player spectates. Late joiners spectate too.
 5. **End:** the last ball standing wins, gets a round win, and is lifted above the arena for the finale. A solo round just ends. A player who leaves counts as out.
 6. **Again:** after 10 s (`secondsBetweenRounds`) the floors are rebuilt and everyone floats again. Wins carry over until the host leaves.
 
-`BP_CookieCrumble_GS` replicates `Phase` (0 waiting, 1 playing, 2 over), `LobbyOpen`, `Countdown`, `RoundNumber`, `WinnerName` and `WinnerBall`. The player state has `isPlayerAlive`, `BallIndex` (colour, kept for the whole match) and `RoundWins`.
+`BP_Minigame_GS` replicates `Phase` (0 waiting, 1 playing, 2 over), `LobbyOpen`, `Countdown`, `RoundNumber`, `WinnerName` and `WinnerBall`. The player state has `isPlayerAlive`, `BallIndex` (colour, kept for the whole match) and `RoundWins`.
 
-Each ball gets its own colour (`ColorIndex` and `BallColours` on `BP_Character`), and the camera starts tilted down toward the middle (`startPitch` on the Crumble controller).
+Each ball gets its own colour (`ColorIndex` and `BallColours` on `BP_Character`), and the camera starts tilted down toward the middle (set on the controller).
 
 ### Screens and cameras
 
 Widgets are in `Content/BallMania/UI`; the logic is in their graphs.
 
-- `WBP_MainMenu` (map `Maps/MainMenu`, the game's start map, with `Core/Gamemodes/Menu`): play solo, host, join by IP address (port 7777), settings (graphics quality, fullscreen), quit.
-- `WBP_CrumbleHUD`: intro title, countdown, balls left, your colour, "is out" messages, lobby list, spectating bar, winner banner with round wins.
+- `WBP_MainMenu` (map `Maps/MainMenu`, the game's start map, with `Core/Gamemodes/Menu`): play solo or host (both open the lobby), join by code or IP address, settings (graphics quality, fullscreen), quit.
+- `WBP_MinigameHUD` (replaces the Crumble HUD): title from the game's definition, countdown, balls left or time left, your colour, "is out" messages, spectating bar, winner banner with round wins or match points, showdown champion.
 - `WBP_Pause`: resume, leave to the main menu, quit. The game keeps running.
 
-UI style is "sticker book": tilted, brightly coloured stickers with thick white edges, set in Lilita One (SIL Open Font License, text in `Imports/UI/OFL.txt`). Button and card textures and the font are in `UI/Style`, with their sources in `Imports/UI`. The button labels are centred by each button's style padding, so recheck it after changing a label's size. Join opens its own screen for the host address.
+UI style is "sticker book": tilted, brightly coloured stickers with thick white edges, set in Lilita One (SIL Open Font License, text in `Imports/UI/OFL.txt`). Button and card textures and the font are in `UI/Style`, with their sources in `Imports/UI`. The button labels are centred by each button's style padding, so recheck it after changing a label's size. Join opens its own screen for the code or address.
 
-`BP_CookieCrumble_PC` picks each player's camera locally (`ViewMode`: 0 lobby orbit, 1 intro fly-up, 2 own ball, 3 spectating, 4 winner orbit with confetti). It has `bAutoManageActiveCameraTarget` off.
+`BP_Minigame_PC` picks each player's camera locally (`ViewMode`: 0 lobby orbit, 1 intro fly-up, 2 own ball, 3 spectating, 4 winner orbit with confetti). It has `bAutoManageActiveCameraTarget` off.
 
 | Action | Keyboard and mouse | Gamepad |
 |---|---|---|
-| Start match (host) | Enter | Bottom face button |
+| Ready | R | Top face button |
+| Force start (host, hold) | Enter | Left face button |
 | Pause menu | P or Escape | Menu button |
 | Watch next or previous ball | D / A, arrows or mouse buttons | Shoulder buttons |
 | Overview | Space | Top face button |
@@ -100,7 +107,26 @@ Style: chunky low-poly, cel-shaded, warm and whimsical (Peak as inspiration). Ev
 - `M_Stylised` and its `MI_*` colours, `M_CookiePiece` with the `MI_Cookie<flavour>_<Top|Dough|Chip>` set, `M_Milk`, `M_SkyStylised`, `M_Cloud`, `M_Ball`.
 - `Pieces/SM_PieceS_*` and `SM_PieceL_*` (cookie chunks), `SM_CookieDisc` (cookies in the milk), cliffs, boulder, puff and pine trees, grass tuft, clouds, milk sheet. Generated in the editor with Geometry Script. `SM_CookieTile` and `M_CookieTile` are the old square tile, now only the floor Blueprint's placeholder.
 
-The level dressing is under the `Environment` Outliner folder. Scenery has no collision. Balls are eliminated as they reach the milk (z 470).
+The level dressing is under the `Environment` Outliner folder. Scenery has no collision. Balls are eliminated as they reach the milk (z 470), by `BP_BreakawayEliminationZone`, which every minigame map can use.
+
+## Sumo
+
+Added 15 December 2026. Knock the other balls off a layer cake over the milk; the last one on it wins. Blueprints are in `Core/Gamemodes/Sumo`, the map is `Maps/Sumo/Sumo` (a copy of Cookie Crumble's scenery) and the menu's **Game** button picks it.
+
+`BP_Sumo_GM`, `_GS` and `_PC` are children of the minigame bases, so the lobby, countdown, spectating, cameras, HUD and round wins are shared with Cookie Crumble. A change to Crumble's own Blueprints no longer affects Sumo.
+
+- **Dash** (boost button): a lunge the way you steer. `DashSpeed` 1300, `DashCooldown` 2.5 s on the PC; the host runs it (`Server_Dash`).
+- **Smash:** hitting a ball while dashing throws it `SmashPower` (1.2) harder, and the dasher takes 0.35 of the knockback. Two dashers meet as normal.
+- **Heat:** each knock makes a ball fly further (+0.1, +0.22 for a smash, up to +1.0). Shown as "KNOCKBACK %" and an orange pulse.
+- **Shrinking:** the outer ring blinks at 21 s and drops at 25 s, the inner ring at 41 s and 45 s. Sudden death at 60 s (knockback x1.5). Times are on `BP_Sumo_GM`.
+- **Feel:** `BP_Sumo_Ball` is slippier than the base ball (ground friction 3, air control 0.45), with its own bounce values (`bounceRestitution` 1.0, `maxBounceSpeed` 700, `bounceLift` 150). The camera shakes on a hard knock.
+- **Callouts:** `Callout` and `CalloutId` on the game state ("SMASH!", "BLUE knocked out RED!"), drawn by `UI/WBP_SumoHUD`.
+
+`BP_Character` gained one hook for this: `ModifyLaunch(Attacker, Velocity)` writes `LaunchOut`, which the bounce then uses. By default it passes the velocity through.
+
+The platform is 25 `BP_SumoSegment` actors (`Ring` 0 to 2, replicated `State`: solid, blinking, falling). Meshes are in `Art/Stylised/Sumo`, made with Geometry Script.
+
+Tested in Play In Editor with a listen server and one client, driving the balls from script: rounds, dash from both sides, smash, knockout, ring drops and reset. Dash, smash and ring drops were not retested after the move to the minigame bases. **Not played by hand**, no lag emulation, and not tried with more than two players. There are no CPU opponents, so a solo round never ends.
 
 ## Playground and menu scene
 
@@ -124,7 +150,7 @@ Test sounds in `Content/BallMania/Audio`, added 15 December 2026. Sources are in
 | Rolling (volume and pitch follow speed), jump, splash | `BP_Character` |
 | Ball hit, soft or hard by `Force` | `BP_ImpactBurst` |
 | Cookie crack and break (four takes each, random pitch and volume, at most 6 at once) | `BP_BreakawayFloor` |
-| Countdown, go, win sting, music | `BP_CookieCrumble_PC` |
+| Countdown, go, win sting, music | `BP_Minigame_PC` |
 
 The music switches to the intense track when 3 balls are left of 4 or more, or 2 in a smaller round. There are no volume settings.
 
@@ -132,7 +158,7 @@ The music switches to the intense track when 3 balls are left of 4 or more, or 2
 
 - `Playground` (the editor's start map, `BP_Base_GM`): see [Playground and menu scene](#playground-and-menu-scene).
 - Art: five birch trees with foliage types and a procedural spawner, landscape grass with runtime virtual texture, landscape and sky materials, rolling and cookie-break Niagara effects.
-- Not started: online matchmaking or sessions (joining is by IP address), tokens, moving between minigames.
+- Online: Steam lobbies, join codes and invites are in `Plugins/BallSession` (untested); IP join works without Steam. Not started: matchmaking, tokens, the board game.
 
 ## Problems found
 

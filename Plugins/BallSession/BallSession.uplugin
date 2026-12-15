@@ -1,0 +1,18 @@
+{
+	"FileVersion": 3,
+	"FriendlyName": "Ball Session",
+	"Description": "Steam lobbies for Ball Mania: host with a short join code, join by code or address, invite friends.",
+	"Category": "Ball Mania",
+	"Version": 1,
+	"VersionName": "1.0",
+	"EnabledByDefault": true,
+	"Modules": [
+		{ "Name": "BallSession", "Type": "Runtime", "LoadingPhase": "Default" }
+	],
+	"Plugins": [
+		{ "Name": "OnlineSubsystem", "Enabled": true },
+		{ "Name": "OnlineSubsystemSteam", "Enabled": true },
+		{ "Name": "SteamShared", "Enabled": true },
+		{ "Name": "SteamSockets", "Enabled": true }
+	]
+}
