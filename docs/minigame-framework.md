@@ -68,6 +68,7 @@ Events a game mode can override:
 | `EliminatePlayer` | Tells the modules the player is out |
 | `RespawnBall` | New ball, dropped in over `ArenaCentre` |
 | `ResetArena` | Does nothing. Rebuild your level here between rounds |
+| `BumpScale` (variable) | 1. Scales the kick and lift a ball takes from another ball. A game on small or fragile ground lowers it (Cookie Crumble 0.45) instead of changing `BP_Character` |
 | `OnBump` | Does nothing. Called on the host when one ball rams another (`Initiator`, `Victim`, closing `Speed`); head-on clashes have no victim. Cookie Run knocks cookies loose with it |
 
 Set `ViewScale` on the game mode above 1 to pull the wide cameras back for a big arena. Name balls with `BallName` on the game state, and use `Shout` on the game mode for a big on-screen callout.
@@ -211,6 +212,10 @@ After editing a Blueprint graph or widget by script, restart the editor before t
 - A script can't judge sound or feel. Say so, and play it by hand.
 - `InputToolset.ApplyInput` with a PIE world drives that machine's player, client included. Short-lived states (a Pins vs Balls run lasts seconds) need waiting and acting in one script.
 - Stop PIE before changing a Blueprint: adding a variable mid-session crashed the editor.
+- **Test every ability from the client, not the host.** Sumo's dash passed its script tests for days because they pressed the key on the host; on a client it had never worked (see [networking](unreal/networking.md#movement-and-bouncing)). For each ability, check a server-side variable changed (`LastDashServer`), not only that the client moved.
+- To measure rubber-banding, set `NetEmulation.PktLag 50` and `p.NetShowCorrections 1` on both worlds and count `Server: Error for` lines added to `Saved/Logs/BallMania.log` during the move. Zero is the pass mark.
+- A marker's height is part of the test. `StageBall` puts the ball 65 below the marker, so a marker must sit 92 above the floor; one Sumo marker sat on the floor and started its ball inside the deck. Check every marker's height above a trace, not only that it is over ground.
+- Check a saved map against the doc that describes it. Crumble's wider cookies were described in the docs but the map had never been saved with them, so the playtest ran on the old narrow ones.
 
 ## Status
 

@@ -15,6 +15,7 @@ Low-poly multiplayer party game made of minigames: players roll balls, bump each
 - **Cookie Run** is rebuilt in `Minigames/CookieRun` (the old map and `Core/Gamemodes/CookieRun` were deleted); not yet played by hand.
 - **Cookie Dash** (race, `Minigames/Race`): obstacle course to a finish line. Richard has played it and says it works well; network play only tested by script. All courses except the classic `Race` map are built from art kit pieces (`Tools/race_kit_gen.py`); not yet played by hand. Richard found races boring (alone, decided early, long), so on 16 December 2026 they got a slipstream, downhill momentum, live places on the HUD, forks with a hammer lane against a longer hills loop, and generated courses (and `Race_Kit`) cut to two or three sections; tested by script only.
 - **Pins vs Balls** (`Minigames/PinsVsBalls`): half the players are bowling balls and half are pins, swapping each run; tested only by script. It replaced Bowling, which was deleted on 16 December 2026; its meshes stay in the art kit (`SM_Bowling_*`, `MI_Kit_Bowl_*`) and its spectator balls became `BP_PvB_NPC`.
+- **v1.5 playtest fixes** (16 December 2026, tested by script only): balls no longer block the camera, turning keeps speed, launches don't stutter on clients, Sumo's dash works for clients, plus fixes in Pins vs Balls, Hot Bomb and Cookie Crumble. See [docs/implementation.md](docs/implementation.md#v15-playtest-fixes-16-december-2026).
 - **Player names** float over balls: Steam names with Steam (untested on real Steam), otherwise colours.
 
 ## Rules

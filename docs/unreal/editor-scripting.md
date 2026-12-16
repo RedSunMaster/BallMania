@@ -38,6 +38,11 @@ The MCP server doesn't start by itself. Launch the editor with `-ExecCmds="Model
 - PIE worlds come from `unreal.EditorLevelLibrary.get_pie_worlds(False)`; index 0 is the listen server. Actor names repeat across worlds: `BP_PvB_Character_C_22` in two worlds can be two different pawns, so find a player's pawn from `get_player_controller(world, 0)`.
 - `InputToolset.ApplyInput` with `world` set drives that world's local player, so a PIE client can be played by script. A Pins vs Balls run lasts a few seconds, so wait for a state and act on it in one script.
 - `ApplyInput` returns only after the keys are released, so the ball has already slowed. To read or screenshot something while a key is held, start it with `asyncio.ensure_future(call_tool(...))`, sleep, act, then await it.
+- To test steering, push input every frame from the script's own loop (`pawn.add_movement_input(...)` then `await asyncio.sleep(0)`), on the machine that controls the pawn. Separate `ApplyInput` holds leave gaps that look like speed loss, and a sampler task running beside an awaited `call_tool` collected nothing. This skips the controller's input handling, so it tests the pawn, not the key mapping.
+- A Blueprint variable that isn't instance editable can be read from Python but not set. Call a custom event instead (`pawn.call_method('RideStart')`).
+- Custom event nodes are found by path, `<asset>.<name>:EventGraph.K2Node_CustomEvent_<n>`, for `GetEventReplication` and `SetEventReplication`; try `n` from 0 upward with `unreal.find_object`. The node's event name isn't readable from Python, so match by order in the DSL and confirm in play.
+- `unreal.Vector` has no `get_safe_normal`; divide by the length.
+- A `Capture` camera placed blind is often inside a prop. Trace from the camera to the subject first and use the side that is clear.
 - The editor can be shared with another session. "The Unreal Editor is running a slow task" can be someone else's build: read `Saved/Logs/BallMania.log` to see what is running, and check which map is open before starting PIE.
 
 ## Enhanced Input in Blueprint subclasses
