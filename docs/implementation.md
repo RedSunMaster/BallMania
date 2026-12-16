@@ -72,7 +72,7 @@ Rebuilt as a framework minigame on 15 December 2026. Grab the most cookies in 90
 
 Tested in Play In Editor with a listen server and one client, driven by script: pickups on both screens, bounce pads, falling, gold rush, results, the next round and launching from the lobby. **Not played by hand**, so its difficulty and fun are untried.
 
-Re-tested on 16 December 2026 after the art overhaul (listen server and one client, by script): jar bursts appear on both, the client scores, and pads work. `WBP_ScoreHUD` logged "Accessed None" errors (casts to `BP_Player_Controller_Base`) during two-player runs.
+Re-tested on 16 December 2026 after the art overhaul (listen server and one client, by script): jar bursts appear on both, the client scores, and pads work. The "Accessed None" errors `WBP_ScoreHUD` logged in those runs came from the test itself: `;` is the engine's debug camera shortcut, which swaps in a controller of its own. The HUD now waits for a `BP_PlayerController_Base`. When testing by script, keep the editor window on screen (or play in a floating window), or the host's HUD never ticks.
 
 The old `Maps/CookieRun` and `Core/Gamemodes/CookieRun` classes are no longer used.
 
