@@ -539,5 +539,194 @@
     "slots": {
       "Ring": "/Game/BallMania/Art/Stylised/Kit/M_Kit_SparkCore"
     }
+  },
+  "SM_Breakfast_Table": {
+    "fbx": "SM_Breakfast_Table.fbx",
+    "slots": {
+      "Cloth": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cloth",
+      "Check": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_ClothCheck",
+      "Wood": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DockWoodDark"
+    }
+  },
+  "SM_Breakfast_Bowl": {
+    "fbx": "SM_Breakfast_Bowl.fbx",
+    "slots": {
+      "China": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_China",
+      "Stripe": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_ChinaBlue"
+    }
+  },
+  "SM_Breakfast_Milk": {
+    "fbx": "SM_Breakfast_Milk.fbx",
+    "slots": {
+      "Milk": "/Game/BallMania/Art/Stylised/M_Milk"
+    }
+  },
+  "SM_Breakfast_Cereal": {
+    "fbx": "SM_Breakfast_Cereal.fbx",
+    "slots": {
+      "Box": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_CerealBox",
+      "Panel": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_CerealPanel",
+      "Trim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_China",
+      "Star": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_CerealLoop"
+    }
+  },
+  "SM_Breakfast_Glass": {
+    "fbx": "SM_Breakfast_Glass.fbx",
+    "slots": {
+      "Glass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Glass",
+      "Milk": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MilkWhite"
+    }
+  },
+  "SM_Breakfast_Mug": {
+    "fbx": "SM_Breakfast_Mug.fbx",
+    "slots": {
+      "Mug": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Mug",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_China",
+      "Drink": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cocoa"
+    }
+  },
+  "SM_Breakfast_Spoon": {
+    "fbx": "SM_Breakfast_Spoon.fbx",
+    "slots": {
+      "Silver": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Silver"
+    }
+  },
+  "SM_Breakfast_Sugar": {
+    "fbx": "SM_Breakfast_Sugar.fbx",
+    "slots": {
+      "Sugar": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sugar"
+    }
+  },
+  "SM_Kitchen_Counter": {
+    "fbx": "SM_Kitchen_Counter.fbx",
+    "slots": {
+      "Paint": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Paint",
+      "Cupboard": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cupboard",
+      "Worktop": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Worktop",
+      "Tile": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Tile",
+      "TileAlt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_TileAlt",
+      "Grout": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Grout",
+      "Trim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_China",
+      "Steel": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Silver",
+      "Dark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BombIron",
+      "Glass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Glass",
+      "Curtain": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Curtain",
+      "Copper": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Copper",
+      "Red": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_CerealBox",
+      "Yellow": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_CerealPanel",
+      "Green": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Mug",
+      "Blue": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_ChinaBlue",
+      "Enamel": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Enamel"
+    }
+  },
+  "SM_Kitchen_Window": {
+    "fbx": "SM_Kitchen_Window.fbx",
+    "slots": {
+      "Paint": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Paint",
+      "Cupboard": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cupboard",
+      "Worktop": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Worktop",
+      "Tile": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Tile",
+      "TileAlt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_TileAlt",
+      "Grout": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Grout",
+      "Trim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_China",
+      "Steel": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Silver",
+      "Dark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BombIron",
+      "Glass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Glass",
+      "Curtain": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Curtain",
+      "Copper": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Copper",
+      "Red": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_CerealBox",
+      "Yellow": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_CerealPanel",
+      "Green": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Mug",
+      "Blue": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_ChinaBlue",
+      "Enamel": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Enamel"
+    }
+  },
+  "SM_Kitchen_Fridge": {
+    "fbx": "SM_Kitchen_Fridge.fbx",
+    "slots": {
+      "Paint": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Paint",
+      "Cupboard": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cupboard",
+      "Worktop": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Worktop",
+      "Tile": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Tile",
+      "TileAlt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_TileAlt",
+      "Grout": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Grout",
+      "Trim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_China",
+      "Steel": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Silver",
+      "Dark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BombIron",
+      "Glass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Glass",
+      "Curtain": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Curtain",
+      "Copper": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Copper",
+      "Red": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_CerealBox",
+      "Yellow": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_CerealPanel",
+      "Green": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Mug",
+      "Blue": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_ChinaBlue",
+      "Enamel": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Enamel"
+    }
+  },
+  "SM_Kitchen_Cooker": {
+    "fbx": "SM_Kitchen_Cooker.fbx",
+    "slots": {
+      "Paint": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Paint",
+      "Cupboard": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cupboard",
+      "Worktop": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Worktop",
+      "Tile": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Tile",
+      "TileAlt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_TileAlt",
+      "Grout": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Grout",
+      "Trim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_China",
+      "Steel": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Silver",
+      "Dark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BombIron",
+      "Glass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Glass",
+      "Curtain": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Curtain",
+      "Copper": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Copper",
+      "Red": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_CerealBox",
+      "Yellow": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_CerealPanel",
+      "Green": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Mug",
+      "Blue": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_ChinaBlue",
+      "Enamel": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Enamel"
+    }
+  },
+  "SM_Kitchen_Shelf": {
+    "fbx": "SM_Kitchen_Shelf.fbx",
+    "slots": {
+      "Paint": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Paint",
+      "Cupboard": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cupboard",
+      "Worktop": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Worktop",
+      "Tile": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Tile",
+      "TileAlt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_TileAlt",
+      "Grout": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Grout",
+      "Trim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_China",
+      "Steel": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Silver",
+      "Dark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BombIron",
+      "Glass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Glass",
+      "Curtain": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Curtain",
+      "Copper": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Copper",
+      "Red": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_CerealBox",
+      "Yellow": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_CerealPanel",
+      "Green": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Mug",
+      "Blue": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_ChinaBlue",
+      "Enamel": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Enamel"
+    }
+  },
+  "SM_Kitchen_Garden": {
+    "fbx": "SM_Kitchen_Garden.fbx",
+    "slots": {
+      "Grass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Lawn",
+      "Hedge": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Hedge",
+      "Fence": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_China",
+      "Path": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Worktop"
+    }
+  },
+  "SM_Kitchen_Floor": {
+    "fbx": "SM_Kitchen_Floor.fbx",
+    "slots": {
+      "Plank": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DockWood",
+      "PlankAlt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DockWoodDark"
+    }
+  },
+  "SM_Breakfast_Star": {
+    "fbx": "SM_Breakfast_Star.fbx",
+    "slots": {
+      "Star": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_CerealLoop"
+    }
   }
 }

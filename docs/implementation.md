@@ -104,11 +104,13 @@ The map was laid out by script, so it can be edited by hand. Tested in Play In E
 
 ## Cookie Crumble
 
-The round logic is in the minigame bases; `BP_CookieCrumble_GM` only rebuilds the floors, and the Elimination module decides who is out and who wins. The host runs the whole round (tested with a listen server, two clients and 60 ms simulated lag).
+The round logic is in the minigame bases; `BP_CookieCrumble_GM` rebuilds the floors and runs sudden death and the finale, and the Elimination module decides who is out and who wins. The host runs the whole round (tested with a listen server, two clients and 60 ms simulated lag).
 
 1. **Ready check and countdown:** each ball floats in a ring above the arena (`floatRadius` 125, `floatHeight` 3200), held by the replicated `Frozen` flag on `BP_Character`. It starts when everyone is ready, when the auto-ready clock runs out or when the host forces it (`StartMatch`); the first round counts down from `introCountdown` (9) with the intro fly-up, later rounds from `countdownSeconds` (4).
 2. **Drop:** the game mode unfreezes everyone.
 3. **Floors:** four round "giant cookies", each broken into irregular chunks (30 on the top two, 46 on the lower two). Top to bottom: golden choc chip, pink frosted, mint, double chocolate. One touch starts a chunk crumbling (its trigger, or a ball standing on or hitting it, since a ball can rest on a rim outside the trigger): cracks spread as it heats to orange-red and it shakes, then it falls after about 1.6 s (`crumbleStepTime` 0.8, `maxFloorHealth` 2). Each `BP_BreakawaySpawner` holds its chunk meshes (`PieceMeshes`), their positions (`PieceOffsets`) and a `Flavour`; the spawner's scale sizes the cookie. `floorSize` is no longer used.
+   **Sudden death:** `SuddenDeathAfter` (45 s) into a round, "SUDDEN DEATH!" shows and every 0.45 s one more chunk on the layer under a random ball starts crumbling (`CrumbleMore`).
+   **Finale:** when the deciding fall reaches the milk (two or fewer alive), the balls freeze, that ball hangs just over the milk while every screen closes in, then it splashes in slow motion (`BP_MilkSplash`, `S_Milk_Splash`) and is eliminated (`StartFinale`, `Splash`, `FinaleEnd`). If another ball falls meanwhile, the first is eliminated at once so the order stays right.
 4. **Out:** `BP_BreakawayEliminationZone` removes fallen balls, and that player spectates. Late joiners spectate too.
 5. **End:** the last ball standing wins, gets a round win, and is lifted above the arena for the finale. A solo round just ends. A player who leaves counts as out.
 6. **Again:** after 10 s (`secondsBetweenRounds`) the floors are rebuilt and everyone floats again. Wins carry over until the host leaves.
@@ -151,7 +153,7 @@ Style: chunky low-poly, cel-shaded, warm and whimsical (Peak as inspiration). Ev
 - `M_Stylised` and its `MI_*` colours, `M_CookiePiece` with the `MI_Cookie<flavour>_<Top|Dough|Chip>` set, `M_Milk`, `M_SkyStylised` (Sumo uses recoloured copies, `M_SumoSea` and `M_SumoSky`), `M_Cloud`, `M_Ball`.
 - `Pieces/SM_PieceS_*` and `SM_PieceL_*` (cookie chunks), `SM_CookieDisc` (cookies in the milk), cliffs, boulder, puff and pine trees, grass tuft, clouds, milk sheet. Generated in the editor with Geometry Script. `SM_CookieTile` and `M_CookieTile` are the old square tile, now only the floor Blueprint's placeholder.
 
-The level dressing is under the `Environment` Outliner folder. Scenery has no collision. Balls are eliminated as they reach the milk (z 470), by `BP_BreakawayEliminationZone`, which every minigame map can use.
+Cookie Crumble is set on a breakfast table (16 December 2026): the milk is in a giant bowl, with a cereal box, glass, mug, spoon and a few cereal stars (`Tools/blender/assets/breakfast.py`). The table stands in a kitchen with cupboards, sink, fridge, cooker, shelves and open windows onto a garden (`Tools/blender/assets/kitchen.py`). The older islands, cliffs and trees are no longer in this map. The level dressing is under the `Environment` Outliner folder. Scenery has no collision. Balls are eliminated as they reach the milk (z 470), by `BP_BreakawayEliminationZone`, which every minigame map can use.
 
 ## Sumo
 
@@ -195,6 +197,7 @@ Test sounds in `Content/BallMania/Audio`, added 15 December 2026. Sources are in
 |---|---|
 | `S_Bomb_Tick` | Hot Bomb's ticking (`BP_HotCookie_Ball`); made by `Review/make_bomb_tick.py` |
 | `S_Bomb_Boom` | Hot Bomb's explosion (`BP_BombBlast`); made by `Review/make_bomb_boom.py` |
+| `S_Milk_Splash` | Cookie Crumble's finale (`BP_MilkSplash`); made by `Review/make_milk_splash.py` |
 | Rolling (volume and pitch follow speed), jump, splash | `BP_Character` |
 | Ball hit, soft or hard by `Force` | `BP_ImpactBurst` |
 | Cookie crack and break (four takes each, random pitch and volume, at most 6 at once) | `BP_BreakawayFloor` |

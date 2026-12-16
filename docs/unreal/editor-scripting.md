@@ -16,6 +16,8 @@ The MCP server doesn't start by itself. Launch the editor with `-ExecCmds="Model
 - `SpawnActorFromClass` pins differ by class (expose-on-spawn variables). Don't copy the arguments from a call that spawns something else.
 - Variables are added and removed with `BlueprintToolset` (`AddVariable`, `RemoveVariable`), or added with `unreal.BlueprintEditorLibrary`.
 
+- A pure node is run again for every node that reads it. A random pick used in a loop must be stored in a variable first, or it changes on each pass.
+
 ## Python (`execute_python`)
 
 - The result is the value of the last expression, not a `result` variable.

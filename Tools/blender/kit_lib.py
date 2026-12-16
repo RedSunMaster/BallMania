@@ -120,14 +120,15 @@ def bridge(m, a, b, slot):
 def chamfer_box(m, centre, size, chamfer, slot, side_slot=None, top_slot=None, jitter=0.0):
     """Add a chamfered box to the mesh. `slot` is the default material; side_slot / top_slot override the
     faces pointing along X/Y and up respectively (z-down faces use `slot`). Returns the faces."""
+    old = set(m.bm.faces)
     ret = bmesh.ops.create_cube(m.bm, size=1.0)
     verts = ret["verts"]
     bmesh.ops.scale(m.bm, vec=size, verts=verts)
     bmesh.ops.translate(m.bm, vec=centre, verts=verts)
     edges = list({e for v in verts for e in v.link_edges})
-    before = {f for v in verts for f in v.link_faces}
-    out = bmesh.ops.bevel(m.bm, geom=edges, offset=chamfer, segments=1, affect="EDGES")
-    faces = [f for f in (before | set(out["faces"])) if f.is_valid]
+    bmesh.ops.bevel(m.bm, geom=edges, offset=chamfer, segments=1, affect="EDGES")
+    faces = [f for f in m.bm.faces if f not in old]     # the bevel rebuilds the six big faces too
+    m.bm.normal_update()
     for f in faces:
         n = f.normal
         sl = slot

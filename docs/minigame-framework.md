@@ -75,7 +75,7 @@ Call the parent event unless you mean to replace it. Set `ArenaCentre` to the mi
 
 ## Finale
 
-For the moment that decides a game, set `FinalePoint` and then `bFinale` on the game state: every screen swoops to that point with widescreen bars until `bFinale` is cleared. Hot Bomb (`StartFinale`, `FinaleBoom`, `FinaleEnd`) is the example.
+For the moment that decides a game, set `FinalePoint` and then `bFinale` on the game state: every screen swoops to that point with widescreen bars until `bFinale` is cleared. Hot Bomb (`StartFinale`, `FinaleBoom`, `FinaleEnd`) is the example for a timed event, and Cookie Crumble (`StartFinale`, `Splash`, `FinaleEnd`) for a fall.
 
 - Freeze the balls, and stop the game's own timers and rule events (no passing, no second explosion).
 - Delay `EliminatePlayer` or `FinishMinigame` until the shot is over; those start the winner camera.

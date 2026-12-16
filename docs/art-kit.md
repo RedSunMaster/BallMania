@@ -70,6 +70,8 @@ Existing instances: `MI_Kit_Frosting`, `MI_Kit_Sponge`, `MI_Kit_Band`, `MI_Kit_C
 | `SM_Duel_Pillar`, `SM_Duel_Island`, `SM_Duel_Palm` | `assets/duel_scenery.py` | In Sumo. Stone column with a rock foot (origin at the deck-top centre, sea 15.3 m below), sand-and-grass island (origin at sea level), leaning palm (origin at its foot). Only the pillar has collision |
 | `SM_Bomb`, `SM_Bomb_Spark` | `assets/bomb.py` | On the holder in Hot Bomb. 46 cm iron bomb (origin at centre) and the spiky spark at its fuse tip, unlit materials `M_Kit_SparkCore` / `Flame` |
 | `SM_Blast_Puff`, `SM_Blast_Shard`, `SM_Blast_Ring` | `assets/bomb.py` | Parts of the Hot Bomb explosion (`BP_BombBlast`). A lumpy 1 m puff used for both fire (`M_Kit_BlastFire`) and smoke (`MI_Kit_Smoke`), an iron shard and a flat shockwave ring |
+| `SM_Breakfast_*` | `assets/breakfast.py` | Cookie Crumble's table: table (96 m), bowl (30 m), milk disc, cereal box, glass, mug, spoon, cereal star, sugar cube. All scenery, no collision. The loose cookies and `M_Milk` are the older pieces |
+| `SM_Kitchen_*` | `assets/kitchen.py` | The room round the table: 40 m wall panels (counter, window with sink, fridge, cooker, shelves), the garden seen through the windows, and a plank floor with the table legs. Twelve panels at radius 74 m make a closed room. All scenery, no collision |
 | `SM_Dock_Deck`, `SM_Dock_Piling`, `SM_Dock_Crate`, `SM_Dock_Barrel`, `SM_Dock_Rail`, `SM_Dock_Mast`, `SM_Dock_Beach`, `SM_Dock_Ramp`, `SM_Dock_Block`, `SM_Dock_Palisade`, `SM_Dock_Bank` | `assets/dock.py` | In Hot Cookie; under review. 4 m plank tile (flat collision), piling (origin at deck height, no collision), 1.3 m crate, 1.4 m barrel, 4 m rope rail, 9 m mast with a furled sail, 14 x 24 m beach with sides sloping into the sea (origin at the centre of the flat top), 4 m wide ramp rising 1.6 m, solid 4 x 4 x 1.6 m lookout, 4 m log fence (collision 5 m tall), grass bank |
 
 ## Gallery
@@ -106,6 +108,17 @@ The other Race and Cookie Dash levels and `Tools/race_course_gen.py` still use g
 - `Tools/race_wire_kit.py` upgraded the existing hazards in place (open the map, run it in the editor); it also adds a `PusherTrack_*` floor inlay under pushers that have solid floor along their whole path (none on climbing beams: it would hang over the gaps). It is safe to run twice. `Tools/race_course_gen.py` now creates kit hazards for new courses (it does not add the tracks; run the wire script afterwards).
 - Hammers, slabs, gantries and the track ribbons are still the old shapes.
 - Not play-tested: check gate collision, spinner and pusher knock-back, and how the hub and bar read at speed.
+
+## Giant rooms and props
+
+- **Walls around a level go dark** on the sides facing away from the sun. Give their materials some glow (`EmissiveColor` = `Color`, strength about 0.3) and turn off their shadow casting.
+- **Keep tall props well behind the camera paths** (the intro fly-up starts 20 m out; here the props are 25 to 40 m out).
+- **A few very large, familiar objects set the scale** better than lots of small scenery.
+- **Check each part shows its own colour.** `chamfer_box` used to leave a box's six big faces on the mesh's first material, so cupboards and appliances came out wall-coloured (fixed 16 December 2026). Meshes exported before then keep their look until rebuilt, and may change when they are.
+- **A room is read from its fixtures.** Tiles and flat window shapes didn't look like a kitchen; cupboards, worktops, a sink, fridge, cooker and shelves did.
+- **Make windows real holes** with something outside (lawn, fence, trees). A painted pane looks fake as soon as the camera moves.
+- **Ring-shaped cereal reads as doughnuts** at this scale, and many of them swamp the scene. Use a distinct shape (stars) and only a small spill.
+- **Carry walls above the view** (80 m here), or sky shows over the top of the room.
 
 ## Effects built from kit meshes
 
