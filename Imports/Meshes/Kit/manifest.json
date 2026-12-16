@@ -330,5 +330,69 @@
       "Rim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cream",
       "Plate": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Frosting"
     }
+  },
+  "SM_Dohyo_Outer": {
+    "fbx": "SM_Dohyo_Outer.fbx",
+    "slots": {
+      "ClaySide": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Clay",
+      "Straw": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Straw",
+      "Clay": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_ClayTop",
+      "Rope": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Rope",
+      "ClayDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_ClayDark"
+    }
+  },
+  "SM_Dohyo_Inner": {
+    "fbx": "SM_Dohyo_Inner.fbx",
+    "slots": {
+      "ClaySide": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Clay",
+      "Straw": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Straw",
+      "Clay": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_ClayMid",
+      "Rope": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Rope",
+      "ClayDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_ClayDark"
+    }
+  },
+  "SM_Duel_Inner": {
+    "fbx": "SM_Duel_Inner.fbx",
+    "slots": {
+      "Side": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelSide",
+      "Trim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelTrim",
+      "Deck": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelDeck",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelBlue",
+      "Seam": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelSeam",
+      "Under": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelUnder"
+    }
+  },
+  "SM_Duel_Outer": {
+    "fbx": "SM_Duel_Outer.fbx",
+    "slots": {
+      "Side": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelSide",
+      "Trim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelTrim",
+      "Deck": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelDeck",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelRed",
+      "Seam": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelSeam",
+      "Under": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelUnder"
+    }
+  },
+  "SM_Duel_Dot": {
+    "fbx": "SM_Duel_Dot.fbx",
+    "slots": {
+      "Side": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelSide",
+      "Trim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelTrim",
+      "Deck": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelDeck",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelRed",
+      "Seam": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelSeam",
+      "Under": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelUnder"
+    }
+  },
+  "SM_Duel_Centre": {
+    "fbx": "SM_Duel_Centre.fbx",
+    "slots": {
+      "Side": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelSide",
+      "Trim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelTrim",
+      "Deck": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelDeck",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelGold",
+      "Seam": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelSeam",
+      "Under": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelUnder"
+    }
   }
 }

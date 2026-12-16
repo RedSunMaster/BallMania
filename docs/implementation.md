@@ -120,7 +120,7 @@ Widgets are in `Content/BallMania/UI`; the logic is in their graphs.
 
 - `WBP_MainMenu` (map `Maps/MainMenu`, the game's start map, with `Core/Gamemodes/Menu`): play solo or host (both open the lobby), join by code or IP address, settings (graphics quality, fullscreen), quit.
 - `WBP_MinigameHUD` (replaces the Crumble HUD): title from the game's definition, countdown, balls left or time left, your colour, "is out" messages, spectating bar, results card with each player's cookie payout and total (`WBP_ResultRow`), showdown champion.
-- `WBP_ScoreHUD`: only in games that keep score. Live scoreboard, the how-to card during the ready check, "+N" pops, callouts and the boost card.
+- `WBP_ScoreHUD`: only in games that keep score. Live scoreboard, the how-to card during the ready check, "+N" pops, callouts and the boost meter (a bar with "BOOST READY" and the key, the same in every mode that allows boost; `AbilityName` on the PC names it, "DASH" in Sumo).
 - `WBP_NameTag`: the name floating over each ball in a minigame or the lobby, drawn by `BP_Character`. Your own is hidden unless two or more players share the screen.
 - `WBP_Pause`: resume, leave to the main menu, quit. The game keeps running.
 
@@ -152,20 +152,20 @@ The level dressing is under the `Environment` Outliner folder. Scenery has no co
 
 ## Sumo
 
-Added 15 December 2026. Knock the other balls off a layer cake over the milk; the last one on it wins. Blueprints are in `Core/Gamemodes/Sumo`, the map is `Maps/Sumo/Sumo` (a copy of Cookie Crumble's scenery) and the menu's **Game** button picks it.
+Added 15 December 2026. Knock the other balls off a raised duel arena; the last one on it wins (still over the milk until the sea backdrop is made). Blueprints are in `Core/Gamemodes/Sumo`, the map is `Maps/Sumo/Sumo` (a copy of Cookie Crumble's scenery) and the menu's **Game** button picks it.
 
 `BP_Sumo_GM`, `_GS` and `_PC` are children of the minigame bases, so the lobby, countdown, spectating, cameras, HUD and round wins are shared with Cookie Crumble. A change to Crumble's own Blueprints no longer affects Sumo.
 
 - **Dash** (boost button): a lunge the way you steer. `DashSpeed` 1300, `DashCooldown` 2.5 s on the PC; the host runs it (`Server_Dash`).
 - **Smash:** hitting a ball while dashing throws it `SmashPower` (1.2) harder, and the dasher takes 0.35 of the knockback. Two dashers meet as normal.
 - **Heat:** each knock makes a ball fly further (+0.1, +0.22 for a smash, up to +1.0). Shown as "KNOCKBACK %" and an orange pulse.
-- **Shrinking:** the outer ring blinks at 21 s and drops at 25 s, the inner ring at 41 s and 45 s. Sudden death at 60 s (knockback x1.5). Times are on `BP_Sumo_GM`.
+- **Shrinking:** the outer ring blinks at 21 s and drops at 25 s, the inner ring at 41 s and 45 s, and the gold centre ring (ring 3) at 61 s and 65 s, leaving only the red dot. Sudden death at 60 s (knockback x1.5). Times are on `BP_Sumo_GM`.
 - **Feel:** `BP_Sumo_Ball` is slippier than the base ball (ground friction 3, air control 0.45), with its own bounce values (`bounceRestitution` 1.0, `maxBounceSpeed` 700, `bounceLift` 150). The camera shakes on a hard knock.
 - **Callouts:** `Callout` and `CalloutId` on the game state ("SMASH!", "BLUE knocked out RED!"), drawn by `UI/WBP_SumoHUD`.
 
 `BP_Character` gained one hook for this: `ModifyLaunch(Attacker, Velocity)` writes `LaunchOut`, which the bounce then uses. By default it passes the velocity through.
 
-The platform is 25 `BP_SumoSegment` actors (`Ring` 0 to 2, replicated `State`: solid, blinking, falling). Meshes are in `Art/Stylised/Sumo`, made with Geometry Script.
+The platform is 37 `BP_SumoSegment` actors (`Ring` 0 the dot, 3 the gold ring round it, 1 blue, 2 red; replicated `State`: solid, blinking, falling). Meshes are the `SM_Duel_*` kit pieces (`Tools/blender/assets/duel_ring.py`); the old ones in `Art/Stylised/Sumo` are unused. Material slot 2 is the one that blinks. The fourth ring was tested on 16 December with a listen server and one client by script.
 
 Tested in Play In Editor with a listen server and one client, driving the balls from script: rounds, dash from both sides, smash, knockout, ring drops and reset. Dash, smash and ring drops were not retested after the move to the minigame bases. **Not played by hand**, no lag emulation, and not tried with more than two players. There are no CPU opponents, so a solo round never ends.
 
