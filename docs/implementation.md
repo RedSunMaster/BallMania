@@ -76,15 +76,18 @@ Re-tested on 16 December 2026 after the art overhaul (listen server and one clie
 
 The old `Maps/CookieRun` and `Core/Gamemodes/CookieRun` classes are no longer used.
 
-## Hot Cookie
+## Hot Bomb
 
-Added 15 December 2026. One ball is lit. Bump another ball to pass the fuse on; whoever holds it when it burns out pops and is out. Last ball standing wins. Everything is in `Minigames/HotCookie`; the definition is `DA_MG_HotCookie`. Made with `new_minigame` (Elimination module) on the template map, so the arena is the plain round platform for now. `HotCookie.umap` was overwritten by a Race course by mistake on 15 December 2026 and re-copied from `Minigames/Template/Template`; its game mode is set to `BP_MG_HotCookie_GM` and it is in `MapsToCook`. Re-tested in Play In Editor after the restore: lit a ball, popped it, reset the fuse to 9 s.
+Added 15 December 2026 as Hot Cookie, renamed and rethemed on 16 December. One ball carries a bomb. Bump another ball to pass it on; whoever holds it when it blows is out. Last ball standing wins. Everything is in `Minigames/HotCookie`; the definition is `DA_MG_HotCookie`. Made with `new_minigame` (Elimination module) on the template map, and is being rethemed as a pirate dock bomb. Stage one (16 December 2026) is the arena: a 14 x 24 m sand beach with a T-shaped plank pier running out from it, crates, barrels, two masts and rope rails, sharing Sumo's sea and sky. Both beach and pier are play area; the sea is just below the planks (z 1880), so `BP_BreakawayEliminationZone` is raised in this map (actor z 1415). A log fence and grass bank close the back of the beach. Solid lookouts with ramps (`SM_Dock_Block`, `SM_Dock_Ramp`) give height. The wide end of the pier only exists with `MinPlayers` (5) or more: its actors are tagged `Extension` and `Minigames/Core/BP_ArenaExtension` hides them otherwise. The host decides between rounds and replicates it (`bOpen`); the Blueprint works in any minigame map.  `HotCookie.umap` was overwritten by a Race course by mistake on 15 December 2026 and re-copied from `Minigames/Template/Template`; its game mode is set to `BP_MG_HotCookie_GM` and it is in `MapsToCook`. Re-tested in Play In Editor after the restore: lit a ball, popped it, reset the fuse to 9 s.
 
 - **Rules (host only, `BP_MG_HotCookie_GM`):** `StartRound` lights a random live ball (`PickHot`). `FuseTick` (0.1 s timer) counts `FuseLeft` down and calls `Explode` at zero. `Explode` calls `EliminatePlayer`; the override notes whether the ball was hot, runs the parent, then lights someone else. A hot ball that falls off is handled the same way.
 - **Passing:** `BP_HotCookie_Ball.ModifyLaunch` (called on both balls of every bump) calls `TryPass`. A hot ball bumping a cold one hands over the fuse; the fuse time carries on rather than resetting. `PassCooldown` (0.8 s) stops it passing straight back, since the bump calls both balls.
-- **Fuse:** starts at `FuseStart` (10 s) and each pop takes off `FuseStep` (1 s), down to `FuseMin` (4 s), so a long game gets frantic. All on the game mode.
-- **Look:** `BP_HotCookie_Ball` (child of `BP_Character`) has replicated `Hot`, `FuseLeft` and `FuseTotal`. `HotVisual` runs every tick and flickers the ball red, faster as the fuse runs down, and gives the hot ball 1.2x speed. Callouts use `Shout`: "RED HAS THE COOKIE!", "BLUE BLEW UP!".
-- **Tested:** in Play In Editor, by script, solo (lit, counted down, popped, ended, next round) and with a listen server plus one client (a forced bump passed the fuse). **Not played by hand.** No pop effect beyond the impact burst and a low splash sound, no fuse number on screen, and no art for the arena.
+- **Fuse:** two parts. The ticking ramps up over `RampTime` (0.7 times a base that starts at `FuseStart`, 10 s, and drops by `FuseStep`, 1 s, per explosion down to `FuseMin`, 5 s), then stays flat out for a random 1 to 7 s before the bomb goes off. The ramp is readable; the last stretch is not. Passing the bomb does not reset it.
+- **Ticking:** the host counts beats (`Beat`, replicated on the holder), from one a second to five a second. Each beat plays `Audio/S_Bomb_Tick` (tick and tock by pitch, quieter for other players), swells the bomb, and flashes it and the holder red. Flat out (`Panic`, replicated on the holder) the ticks go higher, the bomb rattles and stays red, and the spark grows.
+- **Explosion:** the host spawns `BP_BombBlast` (replicated, gone after 1.6 s): orange fire, then dark smoke, flying shards, a shockwave ring, a light flash, a camera shake (`BP_BombShake`) and `S_Bomb_Boom`. It is visual only; nobody is knocked back.
+- **Finale:** when two or fewer are alive, the blast decides the game and `StartFinale` runs instead: balls freeze, the ticking stops, and every screen swoops in on the holder with widescreen bars. After 1.4 s it blows in slow motion (`BP_BombBlast.Slow`) while the camera pulls back; 2.4 s later the holder is eliminated and the winner shot starts.
+- **Look:** `BP_HotCookie_Ball` carries `BombMesh` and `SparkMesh` (`Tools/blender/assets/bomb.py`), shown while `Hot`; the holder moves 1.2x faster. Callouts: "RED HAS THE BOMB!", "BLUE BLEW UP!". The folder, Blueprints and definition asset keep the old Hot Cookie name.
+- **Tested:** in Play In Editor, by script, solo (lit, counted down, popped, ended, next round) and with a listen server plus one client (a forced bump passed the fuse). **Not played by hand.** The bomb, ticking, two-part fuse and explosion were tested on 16 December with a listen server and one client. The sounds have not been checked by ear.
 
 ## Cookie Dash
 
@@ -190,6 +193,8 @@ Test sounds in `Content/BallMania/Audio`, added 15 December 2026. Sources are in
 
 | Sound | Played by |
 |---|---|
+| `S_Bomb_Tick` | Hot Bomb's ticking (`BP_HotCookie_Ball`); made by `Review/make_bomb_tick.py` |
+| `S_Bomb_Boom` | Hot Bomb's explosion (`BP_BombBlast`); made by `Review/make_bomb_boom.py` |
 | Rolling (volume and pitch follow speed), jump, splash | `BP_Character` |
 | Ball hit, soft or hard by `Force` | `BP_ImpactBurst` |
 | Cookie crack and break (four takes each, random pitch and volume, at most 6 at once) | `BP_BreakawayFloor` |

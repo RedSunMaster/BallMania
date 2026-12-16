@@ -69,6 +69,8 @@ Events a game mode can override:
 | `RespawnBall` | New ball, dropped in over `ArenaCentre` |
 | `ResetArena` | Does nothing. Rebuild your level here between rounds |
 
+For a deciding moment, set `FinalePoint` and `bFinale` on the game state: every screen swoops to that point with widescreen bars until you clear `bFinale`. Clear it before finishing the game, and in `ResetArena`.
+
 Set `ViewScale` on the game mode above 1 to pull the wide cameras back for a big arena. Name balls with `BallName` on the game state, and use `Shout` on the game mode for a big on-screen callout.
 
 Call the parent event unless you mean to replace it. Set `ArenaCentre` to the middle of your playing surface: staging, respawns, the winner lift and the cameras all use it.

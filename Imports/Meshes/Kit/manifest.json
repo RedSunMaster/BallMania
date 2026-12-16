@@ -420,5 +420,124 @@
       "Leaf": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PalmLeaf",
       "Coconut": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Coconut"
     }
+  },
+  "SM_Dock_Deck": {
+    "fbx": "SM_Dock_Deck.fbx",
+    "slots": {
+      "Wood": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DockWood",
+      "WoodLight": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DockWoodLight",
+      "Frame": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DockWoodDark"
+    }
+  },
+  "SM_Dock_Piling": {
+    "fbx": "SM_Dock_Piling.fbx",
+    "slots": {
+      "WoodDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DockWoodDark",
+      "Rope": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Rope"
+    }
+  },
+  "SM_Dock_Crate": {
+    "fbx": "SM_Dock_Crate.fbx",
+    "slots": {
+      "Wood": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DockWoodLight",
+      "Frame": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DockWoodDark"
+    }
+  },
+  "SM_Dock_Barrel": {
+    "fbx": "SM_Dock_Barrel.fbx",
+    "slots": {
+      "Wood": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DockWood",
+      "Frame": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DockWoodDark",
+      "Hoop": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Iron"
+    }
+  },
+  "SM_Dock_Rail": {
+    "fbx": "SM_Dock_Rail.fbx",
+    "slots": {
+      "WoodDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DockWoodDark",
+      "Rope": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Rope"
+    }
+  },
+  "SM_Dock_Mast": {
+    "fbx": "SM_Dock_Mast.fbx",
+    "slots": {
+      "WoodDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DockWoodDark",
+      "Sail": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sail",
+      "Rope": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Rope",
+      "Flag": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelRed"
+    }
+  },
+  "SM_Dock_Beach": {
+    "fbx": "SM_Dock_Beach.fbx",
+    "slots": {
+      "Sand": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sand",
+      "Wet": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_SandWet"
+    }
+  },
+  "SM_Dock_Ramp": {
+    "fbx": "SM_Dock_Ramp.fbx",
+    "slots": {
+      "Wood": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DockWood",
+      "WoodLight": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DockWoodLight",
+      "Frame": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DockWoodDark"
+    }
+  },
+  "SM_Dock_Palisade": {
+    "fbx": "SM_Dock_Palisade.fbx",
+    "slots": {
+      "Wood": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DockWood",
+      "WoodDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DockWoodDark",
+      "Rope": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Rope"
+    }
+  },
+  "SM_Dock_Bank": {
+    "fbx": "SM_Dock_Bank.fbx",
+    "slots": {
+      "Sand": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sand",
+      "Grass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_IslandGrass",
+      "GrassSide": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_IslandGrassDark"
+    }
+  },
+  "SM_Dock_Block": {
+    "fbx": "SM_Dock_Block.fbx",
+    "slots": {
+      "Wood": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DockWood",
+      "WoodLight": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DockWoodLight",
+      "Frame": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DockWoodDark",
+      "Rope": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Rope"
+    }
+  },
+  "SM_Bomb": {
+    "fbx": "SM_Bomb.fbx",
+    "slots": {
+      "Body": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BombIron",
+      "Cap": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Brass",
+      "Fuse": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Rope"
+    }
+  },
+  "SM_Bomb_Spark": {
+    "fbx": "SM_Bomb_Spark.fbx",
+    "slots": {
+      "Core": "/Game/BallMania/Art/Stylised/Kit/M_Kit_SparkCore",
+      "Flame": "/Game/BallMania/Art/Stylised/Kit/M_Kit_SparkFlame"
+    }
+  },
+  "SM_Blast_Puff": {
+    "fbx": "SM_Blast_Puff.fbx",
+    "slots": {
+      "Puff": "/Game/BallMania/Art/Stylised/Kit/M_Kit_SparkFlame"
+    }
+  },
+  "SM_Blast_Shard": {
+    "fbx": "SM_Blast_Shard.fbx",
+    "slots": {
+      "Shard": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BombIron"
+    }
+  },
+  "SM_Blast_Ring": {
+    "fbx": "SM_Blast_Ring.fbx",
+    "slots": {
+      "Ring": "/Game/BallMania/Art/Stylised/Kit/M_Kit_SparkCore"
+    }
   }
 }
