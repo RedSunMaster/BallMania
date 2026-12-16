@@ -739,8 +739,7 @@
   "SM_Bowling_Ball": {
     "fbx": "SM_Bowling_Ball.fbx",
     "slots": {
-      "Body": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Gutter",
-      "Hole": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Hole"
+      "Body": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Gutter"
     }
   },
   "SM_Bowling_Lane": {

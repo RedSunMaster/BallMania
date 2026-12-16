@@ -1,7 +1,7 @@
 """Bowling's alley. 1 unit = 1 m; the lane runs along +X with the foul line at x = 0.
 
   * SM_Bowling_Pin     1.76 m pin. Origin at its CENTRE (it is a physics body).
-  * SM_Bowling_Ball    1 m bowling ball with three finger holes. Origin at its centre.
+  * SM_Bowling_Ball    1 m ball the player bowls as. Origin at its centre.
   * SM_Bowling_Lane    approach, lane, gutters, kerbs and the pit. Origin on the lane at the foul line.
   * SM_Bowling_Return  ball return: track from the pins, hood and rack. Origin on the floor under the hood.
   * SM_Bowling_Hat*    hats for the NPC balls. Origin at the centre of a 0.25 m radius ball.
@@ -71,16 +71,9 @@ def build_pin():
 
 
 def build_ball():
-    m = Mesh("SM_Bowling_Ball", ["Body", "Hole"], seed=2)
+    """Plain, so it looks like the player's own ball: no finger holes."""
+    m = Mesh("SM_Bowling_Ball", ["Body"], seed=2)
     bmesh.ops.create_icosphere(m.bm, subdivisions=3, radius=0.5)
-    for d in ((0.25, 0.20, 1.0), (0.25, -0.20, 1.0), (-0.22, 0.0, 1.0)):
-        d = Vector(d).normalized()
-        u = d.orthogonal().normalized()
-        v = d.cross(u)
-        r = 0.085
-        ring = [m.bm.verts.new(d * 0.502 + (u * math.cos(2 * math.pi * k / 8) + v * math.sin(2 * math.pi * k / 8)) * r)
-                for k in range(8)]
-        m.face(ring, "Hole")
     return [m.finish()]
 
 
@@ -387,7 +380,7 @@ ROOM_MATERIALS["Pin"] = "PinWhite"
 
 ASSETS = [
     Asset("SM_Bowling_Pin", build_pin, {"Body": mi("Bowl_PinWhite"), "Stripe": mi("Bowl_PinRed")}),
-    Asset("SM_Bowling_Ball", build_ball, {"Body": mi("Bowl_Gutter"), "Hole": mi("Bowl_Hole")}),
+    Asset("SM_Bowling_Ball", build_ball, {"Body": mi("Bowl_Gutter")}),
     Asset("SM_Bowling_Lane", build_lane, {
         "Approach": mi("Bowl_Approach"), "Lane": mi("Bowl_Lane"), "LaneAlt": mi("Bowl_LaneAlt"),
         "Foul": mi("Bowl_PinRed"), "Gutter": mi("Bowl_Gutter"), "Kerb": mi("Bowl_Kerb"),
