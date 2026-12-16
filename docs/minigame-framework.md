@@ -97,7 +97,7 @@ For the moment that decides a game, set `FinalePoint` and then `bFinale` on the 
 
 ## Optional pieces
 
-- `BP_ArenaExtension` (in `Core`): place it in a map and tag actors `Extension`; they open only when there are `MinPlayers` or more.
+- `BP_ArenaExtension` (in `Core`): place it in a map and tag actors `Extension`; they open only when there are `MinPlayers` or more. The opposite tag is `NoExtension`: actors shown and solid only while the extension is closed (Zombie Tag's inner fence). `ExtensionWall` and `NoExtensionWall` do the same for invisible walls, switching collision only.
 
 ## Turn-based games and custom pieces
 
@@ -113,6 +113,21 @@ Learned from Bowling (16 December 2026; since deleted, in git).
 - **The shared HUD:** set `bHideCount` on the game state to drop "balls left" in a game with no elimination. A Score module with a `Unit` still gives the scoreboard and `Shout` callouts.
 - **Per-player history** goes on a child player state (call `ForceNetUpdate` after changing it, or it arrives late).
 - **Scenery meshes** imported without `UCX_` hulls get one hull round the whole thing. Set them to no collision and put anything solid in a mesh with its own hulls.
+
+## Games where nobody goes out
+
+Learned from Zombie Tag (17 December 2026).
+
+- **Leave `isPlayerAlive` alone if the player keeps playing.** The shared HUD, the spectator camera and `StartRound`'s player count all read it. Zombie Tag keeps its own replicated state on the ball (`bZombie`) and its own order of infection on the game mode.
+- **Write the placements yourself, then call the parent `FinishMinigame`.** Several players may share a placement (every survivor is 1st). The base shows a winner only when exactly one player is 1st; override `DeclareWinner` if that one player shouldn't get the winner shot (the last one infected, when nobody survived).
+- **A team result needs a title.** With no winner ball the results card said "DRAW!". Set `WinnerName` on the game state after the parent `FinishMinigame` and the card shows it instead ("THE DEAD WIN!"). `NewRound` clears it.
+- **Decide touch on the host by distance, not by hit events.** A timer on the game mode comparing ball positions gave the same answer whichever machine saw the bump, worked for AI and players alike, and needed no RPC. Check it from the client's side anyway.
+- **Per-ball speed is a replicated float applied in the ball's tick on every machine.** Simpler than `maxRollSpeed` on the controller when AI balls with no controller need a speed too, and the owner and the host stay in agreement.
+- **Local effects can come from the replicated state.** The bite sound, green colour and glow are played by each machine when it sees `bZombie` change. No multicast.
+- **Spawn round-to-round scenery as replicated actors with an expose-on-spawn variable** (`BP_ZT_Grave.Variant`): clients have the value by `BeginPlay`. The component must be Movable, or `SetStaticMesh` does nothing at runtime.
+- **Rebuild anything that depends on the player count when the lobby closes** (override `StartMatch`, check `LobbyOpen` before calling the parent). At `BeginPlay` the count isn't known yet.
+- **The how-to-play card lists Jump only if the controller's `bCanJump` is on** (it always listed it before).
+- **Showdown without the lobby:** in Play In Editor, `net.AllowPIESeamlessTravel 1`, call `BeginMatch` on the game instance (`call_method('BeginMatch', (1, 2))`), then `servertravel` to the game's map. The round then runs as game one of a showdown: check `MatchPoints` after it and that it travels on. The game instance's variables can't be set from Python, so the playlist can't be forced.
 
 ## Games with roles
 
@@ -230,6 +245,7 @@ After editing a Blueprint graph or widget by script, restart the editor before t
 | Template map and `new_minigame` | Built |
 | Cookie Run rebuilt with Score and Timer | Built. Ran with two players, launched from the lobby |
 | A game with its own playing piece, controls and camera | Done: Bowling (tested by script only, deleted 16 December 2026; in git) |
+| A game where nobody goes out, with AI opponents | Done: Zombie Tag (17 December 2026, tested by script only) |
 | Standings screen, board game | Not started |
 
 Not tested: playing by hand, the first-to-X rules, more than two players, a player joining or leaving mid-match, network lag, split screen, Standalone or a packaged build.

@@ -820,5 +820,98 @@
       "Hat": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_PitBack",
       "Trim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Red"
     }
+  },
+  "SM_Grave_Ground": {
+    "fbx": "SM_Grave_Ground.fbx",
+    "slots": {
+      "Grass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveGrass",
+      "GrassDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveGrassDark",
+      "Dirt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveDirt"
+    }
+  },
+  "SM_Grave_Fence": {
+    "fbx": "SM_Grave_Fence.fbx",
+    "slots": {
+      "Stone": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveStoneDark",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveIron"
+    }
+  },
+  "SM_Grave_Pillar": {
+    "fbx": "SM_Grave_Pillar.fbx",
+    "slots": {
+      "Stone": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveStone",
+      "StoneDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveStoneDark",
+      "Moss": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveMoss"
+    }
+  },
+  "SM_Grave_Gate": {
+    "fbx": "SM_Grave_Gate.fbx",
+    "slots": {
+      "Stone": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveStone",
+      "StoneDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveStoneDark",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveIron",
+      "Glow": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveGlow"
+    }
+  },
+  "SM_Grave_Stone_Round": {
+    "fbx": "SM_Grave_Stone_Round.fbx",
+    "slots": {
+      "Stone": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveStone",
+      "StoneDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveStoneDark",
+      "Moss": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveMoss"
+    }
+  },
+  "SM_Grave_Stone_Cross": {
+    "fbx": "SM_Grave_Stone_Cross.fbx",
+    "slots": {
+      "Stone": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveStone",
+      "StoneDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveStoneDark",
+      "Moss": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveMoss"
+    }
+  },
+  "SM_Grave_Stone_Slab": {
+    "fbx": "SM_Grave_Stone_Slab.fbx",
+    "slots": {
+      "Stone": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveStone",
+      "StoneDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveStoneDark",
+      "Moss": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveMoss"
+    }
+  },
+  "SM_Grave_Stone_Tomb": {
+    "fbx": "SM_Grave_Stone_Tomb.fbx",
+    "slots": {
+      "Stone": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveStone",
+      "StoneDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveStoneDark",
+      "Moss": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveMoss"
+    }
+  },
+  "SM_Grave_Stone_Obelisk": {
+    "fbx": "SM_Grave_Stone_Obelisk.fbx",
+    "slots": {
+      "Stone": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveStone",
+      "StoneDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveStoneDark",
+      "Moss": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveMoss"
+    }
+  },
+  "SM_Grave_Lantern": {
+    "fbx": "SM_Grave_Lantern.fbx",
+    "slots": {
+      "Stone": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveStoneDark",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveIron",
+      "Glow": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveGlow"
+    }
+  },
+  "SM_Grave_Tree": {
+    "fbx": "SM_Grave_Tree.fbx",
+    "slots": {
+      "Bark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveBark"
+    }
+  },
+  "SM_Grave_Mound": {
+    "fbx": "SM_Grave_Mound.fbx",
+    "slots": {
+      "Dirt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveDirt",
+      "DirtDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveDirtDark"
+    }
   }
 }

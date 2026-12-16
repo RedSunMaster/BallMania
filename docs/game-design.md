@@ -50,7 +50,7 @@ Each map holds one minigame and varies in size.
 |---|---|
 | Sumo | Knock others off a small raised platform |
 | Race | First from A to B; top three get tokens |
-| Zombie Tag | One random zombie infects by touch. Survivors win at the time limit, or the first zombie wins if all are infected |
+| Zombie Tag | One random zombie infects by touch. Survivors win at the time limit, or the first zombie wins if all are infected. **Built differently on 17 December 2026, following the ticket:** the first zombies are AI, and the infected rank by how long they lasted (see [implementation](implementation.md#zombie-tag)) |
 | Balance Beams | Tilt a platform to roll your ball into holes without falling off |
 
 ### Trello backlog

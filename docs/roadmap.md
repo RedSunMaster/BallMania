@@ -1,5 +1,7 @@
 # Roadmap
 
+**Live board (since 16 December 2026):** the private GitHub Project [Ball Mania board](https://github.com/users/RedSunMaster/projects/2). Tickets are draft cards (the repo is public, drafts are not), each with a design sheet for its kind: minigame, ability, level, art, audio, UI, feature or bug. Add one with `python Tools/board.py add "Title" --kind Minigame`; the sheets are defined in that script. The Trello snapshot below was copied onto the board and is kept for history.
+
 Snapshot of the Trello board [Ball Mania Development](https://trello.com/b/dAR4WuYn/ball-mania-development), taken from a JSON export on 15 December 2026. It does not sync; the board's last activity was 13 February 2026.
 
 ## Sprint backlog (all dated 22 February 2026, now overdue)
