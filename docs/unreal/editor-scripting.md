@@ -25,6 +25,14 @@ The MCP server doesn't start by itself. Launch the editor with `-ExecCmds="Model
 
 - The result is the value of the last expression, not a `result` variable.
 - Imports go at the top level. `await asyncio.sleep` lets the game tick.
+- `execute_python` takes `script={'language':'Python','content':...}`. It runs `await call_tool(name, **args)` for other tools.
+- Stop PIE before changing a Blueprint. Adding a variable to `BP_PlayerController_Base` during a play test reinstanced the live controllers and crashed the editor.
+- PIE worlds come from `unreal.EditorLevelLibrary.get_pie_worlds(False)`; index 0 is the listen server. Actor names repeat across worlds: `BP_PvB_Character_C_22` in two worlds can be two different pawns, so find a player's pawn from `get_player_controller(world, 0)`.
+- `InputToolset.ApplyInput` with `world` set drives that world's local player, so a PIE client can be played by script. A Pins vs Balls run lasts a few seconds, so wait for a state and act on it in one script.
+
+## Enhanced Input in Blueprint subclasses
+
+A child controller that handles an input action its parent also handles doesn't replace the parent's handler: both run. `BP_PvB_PC` handles `IA_Move` itself, so it sets `bCustomMove`, which turns off the base handler in `BP_PlayerController_Base`.
 
 ## Meshes and physics
 

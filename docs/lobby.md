@@ -27,13 +27,14 @@ Play solo opens the same lobby offline, so there is one flow.
 
 | | Lobby | Minigame ready check |
 |---|---|---|
-| Ready | Press to toggle | Press to toggle |
-| Timer | None | Ready automatically after 15 s (host can change it) |
-| Starts when | Everyone is ready (3 s countdown, cancelled if anyone unreadies) | Everyone is ready, or the clock runs out |
+| Ready | Press to toggle | Off by default: nobody presses anything. With a check on, press to toggle |
+| Timer | None | Off by default. The host can set a check of 10, 15 or 30 s |
+| Starts when | Everyone is ready (3 s countdown, cancelled if anyone unreadies) | Everyone has arrived. With a check on: everyone is ready, or the clock runs out |
 | Host | Hold to force start | Hold to force start |
 
 - Changing a setting clears everyone's ready.
-- A ready check waits up to 10 s for players still loading before its clock starts.
+- A minigame waits up to 10 s for players still loading, and at least 3 s when opened without the lobby (Play In Editor). Players see "Waiting for everyone to arrive".
+- Players disliked readying up twice (lobby, then the game), so from 16 December 2026 the minigame ready check is off unless the host turns it on (`ReadySeconds` 0 on `BP_BallMania_GI`; `bReadyCheck` on the game state tells the HUD). The how-to card still shows during the intro countdown.
 - The host is the server. If the host quits, everyone is disconnected.
 
 ## Controls
@@ -51,7 +52,7 @@ Only the host can open it. Everyone sees a one-line summary at the top, such as 
 
 - **Mode:** one game, showdown (5, 10 or 25 games) or first to a number of cookies (30, 50 or 100).
 - **Game:** which one, for a single game. For the other modes, each game can be switched in or out. A new minigame appears by itself.
-- **Auto ready:** length of the minigame ready check.
+- **Ready check:** off (the default), 10, 15 or 30 s.
 
 Gamepad focus starts on the first button, but moving round the menu with a gamepad is untested and the buttons have no separate focused look.
 

@@ -57,6 +57,8 @@ Pull hazards into the intro camera sweep so players see them before they run int
 
 - **The arena is the rule.** In Crumble the floor decides who wins, in Sumo the edge does. Decide what the level adds (the shape, a centre, a hazard) and cut the rest.
 - **Centre pull, edge push.** Put something worth having in the middle (a pickup, the safe platform) so players are drawn into the fight, and make the edges dangerous. This is the Halo 5 risk-and-reward idea: strong item, in danger, with a cost for rushing it.
+- **Check the jump against the arena.** If one jump covers most of the floor, position stops mattering. Richard found this in Cookie Crumble: a 250-high jump with full air control crossed a 900-wide cookie. Make the floor at least twice the jump's reach, or cut the jump for that game (`JumpZ`, `AirControlOverride`).
+- **Don't mirror the routes.** Cookie Run's four identical bridges and islands read as basic and boring. Give each way across its own risk and reward (a safe bridge, a guarded one, crumbling stones, a plank over the milk, a high pad to the best prize) so players choose rather than take the nearest.
 - **No camping.** Several routes onto and around the middle. A spot where one ball can sit and not be reached will be found and used. Use bounce pads or ramps rather than walls to keep players moving.
 - **Shrink or shift over time.** Static arenas go stale in 30 s. Crumbling, shrinking or rising floors make the end of the round different from the start.
 - **Chokepoints stall.** If one ball can lock a gap, the round stalls. Keep gaps at least three balls wide.

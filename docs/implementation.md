@@ -30,7 +30,7 @@ The game modes use `BP_Character` as Default Pawn Class, so the engine spawns a 
 
 ## Character and controls
 
-- `BP_Character`: capsule radius and half height 25, camera boom 400, Character Movement (max speed 1000, jump 700, air control 1.0). Tick rotates the ball mesh, adds a downhill push on slopes and drives the rolling dust effect.
+- `BP_Character`: capsule radius and half height 25, camera boom 400, Character Movement (max speed 1000, jump 700, air control 1.0, walkable floor angle 55, step height 45). Tick rotates the ball mesh, adds a downhill push on slopes and drives the rolling dust effect.
 - Bounce (rewritten 15 December 2026): on capsule **Hit**, the server alone resolves each pair once (0.2 s cooldown). It uses both balls' velocity from before the collision (`LastVelocity`), pushes them apart along the line between centres and keeps sideways speed, then multicasts the launch. Balls can't step up onto each other.
   - `bounceRestitution` 1.6: bounciness
   - `bounceBackPower` 300: minimum kick for gentle touches
@@ -44,7 +44,7 @@ The game modes use `BP_Character` as Default Pawn Class, so the engine spawns a 
     - The arc sits on the side the victim is knocked toward (both sides for an even clash, `OneSided` 0). Seen from directly behind the hit it reads as a full ring.
     - Each ball also pops slightly in size (`bouncePop` 0.18), more for the one launched harder.
   - The ball mesh has no collision; only the capsule collides.
-- `BP_PlayerController_Base` handles input. Picks up the character whenever it is possessed or replaced and sets max speed (`maxRollSpeed` 1000, Crumble 500).
+- `BP_PlayerController_Base` handles input. Picks up the character whenever it is possessed or replaced and sets max speed (`maxRollSpeed` 1000, Crumble 500). A game can also set the jump there: `JumpZ` (0 keeps the ball's 700) and `AirControlOverride` (below 0 keeps 1.0). A child controller with its own `IA_Move` handler sets `bCustomMove`, because the parent's handler runs as well.
 - Boost: velocity times 3, 5 s cooldown. Disabled in Crumble. `DoBoost` calls `Server_Boost` (reliable, run on server), which enforces the cooldown (4.5 s minimum) and speed cap; a joining player also launches locally straight away so it feels instant.
 
 | Action | Keyboard and mouse | Gamepad |
@@ -61,7 +61,8 @@ Camera zoom from the design document is not implemented.
 Rebuilt as a framework minigame on 15 December 2026. Grab the most cookies in 90 seconds. The Blueprints and map are in `Content/BallMania/Minigames/CookieRun`; the definition is `DA_MG_CookieRun`.
 
 - **Scoring:** regular cookie 1, silver 3, gold 5. Uses the Score and Timer modules. A ball that falls in the milk respawns; nobody is eliminated.
-- **Arena:** a hub with the cookie jar in the middle (a spinner sweeps round it), an outer ring joined by four wafer bridges with pushers, and four sky islands reached by bounce pads. The island centres are always gold; a plate marks every cookie spot.
+- **Arena:** a hub with the cookie jar in the middle (a spinner sweeps round it) and an outer ring. Since 16 December 2026 no two ways across are alike: the north bridge has no pusher, east and south keep theirs, and the west bridge is two crumbling stones with a silver cookie hanging over the gap. The four islands differ too: north-east is a high summit (z 2700, 1.3x wider, three golds) reached by a stronger pad; north-west has no pad and is climbed by a stair of three crumbling stones from the ring; south-west sits at ring height out over the milk, reached along a narrow pink plank; south-east keeps the original pad. Island centres are gold; a plate marks every cookie spot.
+- **Knocks:** ramming another ball faster than `KnockSpeed` (450) knocks up to three of its points loose (one per 400 of closing speed, no more than it has, then 1.5 s grace). Each lost point drops a regular cookie 140 to 260 units away that anyone can grab for 8 s; one that would land in the milk is lost. `BP_MG_CookieRun_GM.OnBump` does it; the dropped spawners exist on the host only.
 - **Jar tipping:** every 20 s the jar (`BP_CookieJar`, `bTipping`) wobbles and throws up to eight cookies round the hub; they last 8 s. The host runs it through the spawners marked `bBurst`.
 - **Gold rush:** with 20 s left (`RushSeconds`) every cookie turns silver or gold and they return after 2–4 s.
 - **Controls:** move, jump and boost (`maxRollSpeed` 750, `BoostPower` 2.5).
@@ -80,13 +81,14 @@ The old `Maps/CookieRun` and `Core/Gamemodes/CookieRun` classes are no longer us
 
 Added 15 December 2026 as Hot Cookie, renamed and rethemed on 16 December. One ball carries a bomb. Bump another ball to pass it on; whoever holds it when it blows is out. Last ball standing wins. Everything is in `Minigames/HotCookie`; the definition is `DA_MG_HotCookie`. Made with `new_minigame` (Elimination module) on the template map, and is being rethemed as a pirate dock bomb. Stage one (16 December 2026) is the arena: a 14 x 24 m sand beach with a T-shaped plank pier running out from it, crates, barrels, two masts and rope rails, sharing Sumo's sea and sky. Both beach and pier are play area; the sea is just below the planks (z 1880), so `BP_BreakawayEliminationZone` is raised in this map (actor z 1415). A log fence and grass bank close the back of the beach. Solid lookouts with ramps (`SM_Dock_Block`, `SM_Dock_Ramp`) give height. The wide end of the pier only exists with `MinPlayers` (5) or more: its actors are tagged `Extension` and `Minigames/Core/BP_ArenaExtension` hides them otherwise. The host decides between rounds and replicates it (`bOpen`); the Blueprint works in any minigame map.  `HotCookie.umap` was overwritten by a Race course by mistake on 15 December 2026 and re-copied from `Minigames/Template/Template`; its game mode is set to `BP_MG_HotCookie_GM` and it is in `MapsToCook`. Re-tested in Play In Editor after the restore: lit a ball, popped it, reset the fuse to 9 s.
 
-- **Rules (host only, `BP_MG_HotCookie_GM`):** `StartRound` lights a random live ball (`PickHot`). `FuseTick` (0.1 s timer) counts `FuseLeft` down and calls `Explode` at zero. `Explode` calls `EliminatePlayer`; the override notes whether the ball was hot, runs the parent, then lights someone else. A hot ball that falls off is handled the same way.
+- **Rules (host only, `BP_MG_HotCookie_GM`):** `StartRound` lights a random live ball (`PickHot`). `FuseTick` (0.1 s timer) counts `FuseLeft` down and calls `Explode` at zero. `Explode` calls `EliminatePlayer`; the override notes whether the ball was hot, runs the parent, then lights someone else.
+- **Nobody reaches the sea:** invisible walls (`Dock/SeaWalls`, 800 high, block balls only, so the camera passes through) run along the beach front and sides and both sides of the pier. The fence and bank close the back. The pier end is walled only while the end deck is hidden (`NoExtensionWall` tag), and the end deck's own edges only while it is shown (`ExtensionWall`). Rope rails (`PierRail_*`) mark the inner pier's edges. Letting fallen balls wash up near the middle (16 December) was exploitable, so the walls replaced it; the wash-up stays only as a fallback if a ball ever gets past them. Tested by launching a ball hard at every edge, including straight up beside the pier.
 - **Passing:** `BP_HotCookie_Ball.ModifyLaunch` (called on both balls of every bump) calls `TryPass`. A hot ball bumping a cold one hands over the fuse; the fuse time carries on rather than resetting. `PassCooldown` (0.8 s) stops it passing straight back, since the bump calls both balls.
 - **Fuse:** two parts. The ticking ramps up over `RampTime` (0.7 times a base that starts at `FuseStart`, 10 s, and drops by `FuseStep`, 1 s, per explosion down to `FuseMin`, 5 s), then stays flat out for a random 1 to 7 s before the bomb goes off. The ramp is readable; the last stretch is not. Passing the bomb does not reset it.
 - **Ticking:** the host counts beats (`Beat`, replicated on the holder), from one a second to five a second. Each beat plays `Audio/S_Bomb_Tick` (tick and tock by pitch, quieter for other players), swells the bomb, and flashes it and the holder red. Flat out (`Panic`, replicated on the holder) the ticks go higher, the bomb rattles and stays red, and the spark grows.
 - **Explosion:** the host spawns `BP_BombBlast` (replicated, gone after 1.6 s): orange fire, then dark smoke, flying shards, a shockwave ring, a light flash, a camera shake (`BP_BombShake`) and `S_Bomb_Boom`. It is visual only; nobody is knocked back.
 - **Finale:** when two or fewer are alive, the blast decides the game and `StartFinale` runs instead: balls freeze, the ticking stops, and every screen swoops in on the holder with widescreen bars. After 1.4 s it blows in slow motion (`BP_BombBlast.Slow`) while the camera pulls back; 2.4 s later the holder is eliminated and the winner shot starts.
-- **Look:** `BP_HotCookie_Ball` carries `BombMesh` and `SparkMesh` (`Tools/blender/assets/bomb.py`), shown while `Hot`; the holder moves 1.2x faster. Callouts: "RED HAS THE BOMB!", "BLUE BLEW UP!". The folder, Blueprints and definition asset keep the old Hot Cookie name.
+- **Look:** the holder *is* the bomb: while `Hot`, the ball mesh hides and `BombMesh` (scale 1.1, dark, tinted 30% toward the ball's colour) and `SparkMesh` (`Tools/blender/assets/bomb.py`) take its place. Everyone else is `ColdScale` (1.3x) bigger, so the holder has bigger targets; the size eases over in `HotVisual`. The holder moves 1.2x faster. Callouts: "RED HAS THE BOMB!", "BLUE BLEW UP!". The folder, Blueprints and definition asset keep the old Hot Cookie name.
 - **Tested:** in Play In Editor, by script, solo (lit, counted down, popped, ended, next round) and with a listen server plus one client (a forced bump passed the fuse). **Not played by hand.** The bomb, ticking, two-part fuse and explosion were tested on 16 December with a listen server and one client. The sounds have not been checked by ear.
 
 ## Cookie Dash
@@ -106,11 +108,13 @@ The map was laid out by script, so it can be edited by hand. Tested in Play In E
 
 Added 16 December 2026, replacing Bowling in the menu. Half the players are bowling balls and half are pins, and they swap over four runs of 20 s. Everything is in `Minigames/PinsVsBalls`; the definition is `DA_MG_PinsVsBalls`. It reuses Bowling's meshes and materials, so don't delete those with Bowling.
 
-- **One pawn for both roles:** `BP_PvB_Character` (child of `BP_Character`) wears the ball or the pin mesh from its replicated `Kind` (0 ball, 1 pin). Movement, jump and boost are the shared ones; `BP_PvB_PC` sets the top speed by role (1150 ball, 580 pin).
+- **One pawn for both roles:** `BP_PvB_Character` (child of `BP_Character`) wears the ball or the pin mesh from its replicated `Kind` (0 ball, 1 pin); a standing pin's capsule is 66 high. `BP_PvB_PC` sets the top speed by role (1150 ball, 580 pin).
+- **Controls during a run** (16 December 2026): a ball rolls forward by itself and can't go backwards, so the player only weaves; it can jump and boost. A pin only moves left and right across the lane (`IA_Move` override, `bCustomMove`), can't jump or boost, and is held on its spot (`HomeX`) and inside the lane (`PinMaxY` 570) by `KeepOnDeck`, so it can't throw itself in the gutter. A knocked pin spins for at most 0.9 s, then lies flat, slides to a stop and ignores input.
+- **AI pins** each get a `Wit` (0.25 to 1) that sets their speed and how early they see a ball coming. They predict where the nearest ball crosses their row and step out of its path, and sway when it's clear. AI balls always roll forward.
 - **Host referees** in `BP_MG_PinsVsBalls_GM` (`Referee`): a ball over 450 speed close to a standing pin knocks it down, and a pin still flying takes out others, credited to the ball that started it. `RunState` on the game state is 1 get ready, 2 live, 3 result.
 - **Points:** 2 for each player pin flattened, 1 for an AI pin, 2 for surviving as a pin, 1 for last pin standing. The last run is worth double with bigger balls. `BP_PvB_Score` breaks ties by pins flattened.
 - **Roles** come from each player's rank by `BallIndex` and the run number; runs 3 and 4 pair people differently.
-- **Sudden death** if first place is tied: the leaders are pins against a giant AI ball, up to three tries, then the pin tiebreak decides.
+- **Sudden death** if first place is tied: the leaders are pins against a giant AI ball, up to three tries, then the pin tiebreak decides. Player balls are parked out of the way at `ParkX` (-1900).
 - **AI** is the same character with no controller (`bAI`): pins fill the deck to 6, and a ball is spawned when no player is one (solo).
 - **Map:** the Bowling hall scaled 2.5x about (0, 0, 2000). The lane top is at z 2000 and the gutters at 1888; a ball in a gutter or past `EndX` goes back to the start, a pin in a gutter is down.
 - **Size** is the replicated `Size` on the character (1.7; last-run balls 2.5, giant ball 4.5), which each machine applies as actor scale along with the camera distance. Knockdown and gutter checks scale with it.
@@ -142,7 +146,8 @@ The round logic is in the minigame bases; `BP_CookieCrumble_GM` rebuilds the flo
 1. **Ready check and countdown:** each ball floats in a ring above the arena (`floatRadius` 125, `floatHeight` 3200), held by the replicated `Frozen` flag on `BP_Character`. It starts when everyone is ready, when the auto-ready clock runs out or when the host forces it (`StartMatch`); the first round counts down from `introCountdown` (9) with the intro fly-up, later rounds from `countdownSeconds` (4).
 2. **Drop:** the game mode unfreezes everyone.
 3. **Floors:** four round "giant cookies", each broken into irregular chunks (30 on the top two, 46 on the lower two). Top to bottom: golden choc chip, pink frosted, mint, double chocolate. One touch starts a chunk crumbling (its trigger, or a ball standing on or hitting it, since a ball can rest on a rim outside the trigger): cracks spread as it heats to orange-red and it shakes, then it falls after about 1.6 s (`crumbleStepTime` 0.8, `maxFloorHealth` 2). Each `BP_BreakawaySpawner` holds its chunk meshes (`PieceMeshes`), their positions (`PieceOffsets`) and a `Flavour`; the spawner's scale sizes the cookie. `floorSize` is no longer used.
-   **Sudden death:** `SuddenDeathAfter` (45 s) into a round, "SUDDEN DEATH!" shows and every 0.45 s one more chunk on the layer under a random ball starts crumbling (`CrumbleMore`).
+   **Size and jump** (16 December 2026): the cookies were made about 1.75x wider (spawner scale 1.66 to 1.86), about three times the area, because a jump could reach anywhere on the old ones. Crumble's controller sets `JumpZ` 520 (about 140 high instead of 250) and `AirControlOverride` 0.35, so a jump is a short hop you have to commit to. Balls float in a wider ring at the start (`floatRadius` 320) and the spectate camera sits further back.
+   **Sudden death:** `SuddenDeathAfter` (70 s, was 45) into a round, "SUDDEN DEATH!" shows and every 0.45 s one more chunk on the layer under a random ball starts crumbling (`CrumbleMore`).
    **Finale:** when the deciding fall reaches the milk (two or fewer alive), the balls freeze, that ball hangs just over the milk while every screen closes in, then it splashes in slow motion (`BP_MilkSplash`, `S_Milk_Splash`) and is eliminated (`StartFinale`, `Splash`, `FinaleEnd`). If another ball falls meanwhile, the first is eliminated at once so the order stays right.
 4. **Out:** `BP_BreakawayEliminationZone` removes fallen balls, and that player spectates. Late joiners spectate too.
 5. **End:** the last ball standing wins, gets a round win, and is lifted above the arena for the finale. A solo round just ends. A player who leaves counts as out.
@@ -166,7 +171,7 @@ Widgets are in `Content/BallMania/UI`; the logic is in their graphs.
 
 UI style is "sticker book": tilted, brightly coloured stickers with thick white edges, set in Lilita One (SIL Open Font License, text in `Imports/UI/OFL.txt`). Button and card textures and the font are in `UI/Style`, with their sources in `Imports/UI`. The button labels are centred by each button's style padding, so recheck it after changing a label's size. Join opens its own screen for the code or address.
 
-`BP_Minigame_PC` picks each player's camera locally (`ViewMode`: 0 lobby orbit, 1 intro fly-up, 2 own ball, 3 spectating, 4 winner orbit with confetti). It has `bAutoManageActiveCameraTarget` off.
+`BP_Minigame_PC` picks each player's camera locally (`ViewMode`: 0 lobby orbit, 1 intro sweep, 2 own ball, 3 spectating, 4 winner orbit with confetti). It and every child controller have `bAutoManageActiveCameraTarget` off. Until 16 December 2026 it was on everywhere but Crumble, which is why clients missed the intro: the server's possess snapped their view back to the ball.
 
 | Action | Keyboard and mouse | Gamepad |
 |---|---|---|
@@ -289,6 +294,23 @@ Gameplay:
 2. Test Steam names, join codes and invites with two Steam accounts.
 3. Start a second kind of minigame (its own pawn or camera) to prove the framework.
 
+## Playtest fixes, 16 December 2026
+
+From Richard's second playtest. Per-game changes are in each game's section above.
+
+- **Cursor:** opening the pause menu over the lobby's host menu no longer takes the cursor away. `BP_Minigame_PC.OtherMenuOpen` tells `TogglePause` another menu still needs the mouse; `BP_Lobby_PC.ToggleHostMenu` sets it.
+- **Climbing trees:** walkable floor angle 90 let balls roll up trunks. It is 55 on every ball (`BP_Character`, `BP_WanderBall`, Sumo, Hot Bomb and Pins vs Balls balls).
+- **Camera:** scenery (trees, rocks, posts, barrels, lamps and so on, matched by name) ignores the camera channel, so the camera boom passes through it instead of zooming in. `Tools/scenery_camera.py` fixed every map, the classic `Race` map included, and `race_course_gen.py` applies it to new courses.
+- **Dust:** the rolling dust couldn't take the ground's material because the ground materials lacked *Used with Niagara Mesh Particles*. It is set on the 17 materials the floors use. A new floor material needs it too.
+- **Long names:** big callouts and the results title shrink to fit (a `ScaleBox` inside a `SizeBox` capped at 1400 or 1000 wide) in `WBP_SumoHUD`, `WBP_ScoreHUD` and `WBP_MinigameHUD`.
+- **Ready:** player states update 10 times a second (was 1). `ServerToggleReady` forces an update, and a client shows its own tick at once rather than waiting for the server.
+- **Intro on clients:** see the note on `bAutoManageActiveCameraTarget` under Screens and cameras.
+- **Bumps for games:** `BP_Character` calls `BP_Minigame_GM.OnBump(Initiator, Victim, Speed)` on the host after each ram that isn't head-on. It does nothing by default; Cookie Run uses it.
+- **How to play:** shortened for Pins vs Balls, Cookie Run and Hot Bomb, and brought up to date.
+- **Starting spots:** balls used to float in a ring 125 to 600 wide, 30 degrees apart, so neighbours could almost touch. Maps now place `BP_MinigameSpawn` markers: 12 on the ground each in Sumo (a ring on the dohyo), Hot Bomb (beach and pier, clear of props and ramps) and Cookie Run (six on the hub outside the spinner, six on the ring between cookies). Crumble keeps its mid-air drop, now in a ring at least 348 wide. Tested with three players in Hot Bomb.
+- **One ready-up:** the minigame ready check is off by default; see [lobby.md](lobby.md#ready-rules).
+- **Intro camera:** it rose from 1100 below the floor, built for floating arenas, so on maps with sea or ground underneath it started underwater or inside rock. `AimIntro` now sweeps round from high and wide (radius 2200 to 1300, scaled by `ViewScale`) and ends 850 above, looking at the height of your own ball. Checked in Sumo, Hot Bomb, Cookie Run and Crumble with traces and captures along the path.
+
 ## Playtest fixes, 15 December 2026
 
 - **Collision:** boulders, cliffs and trees had no collision in the meshes and the placed actors. Meshes now have convex hulls (rocks, cliffs) or a trunk box (trees); the actors in Race, CookieRun, Sumo, CookieCrumble, Playground and Lobby are `BlockAll`. Clouds, grass and the cookie discs on the milk stay non-colliding.
@@ -318,4 +340,5 @@ Not played by hand.
 - **Run the generator headless**, never in the open editor: `UnrealEditor-Cmd BallMania.uproject -run=pythonscript -script=Tools/_run_build.py -unattended -nosplash -nullrhi`. Loading a map inside a shared editor session can fail silently and the script then edits whatever is open (it overwrote `HotCookie.umap` once); the script now refuses unless the expected map is loaded.
 - **Breakaway floors:** `BP_BreakawaySpawner` randomises each floor's size (x0.8-1.25), stretch, twist and height (+-70) every match, on the server.
 - Not played by hand. Hazards still use fixed settings per course.
+- **16 December 2026:** the seven generated courses were rebuilt from art kit pieces by `Tools/race_kit_gen.py`, in Race_Kit's style, keeping each course's sections and order. See [art-kit.md](art-kit.md#the-generated-courses-on-the-kit-16-dec-2026).
 

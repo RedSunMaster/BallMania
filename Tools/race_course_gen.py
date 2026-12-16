@@ -15,6 +15,8 @@ import math
 import random
 import unreal
 
+import scenery_camera
+
 RACE = "/Game/BallMania/Minigames/Race"
 COURSES = RACE + "/Courses"
 ART = "/Game/BallMania/Art/Stylised"
@@ -599,6 +601,8 @@ def spawn_sm(mesh, loc, mats, label, folder, rot=(0, 0, 0), scale=(1, 1, 1), col
         c.set_material(i, m)
     a.set_actor_scale3d(unreal.Vector(*scale))
     c.set_collision_profile_name(collision)
+    if collision != "NoCollision" and scenery_camera.is_scenery(mesh):
+        scenery_camera.let_camera_through(c)   # trees and rocks don't pull the camera in
     a.set_actor_label(label)
     a.set_folder_path(folder)
     return a

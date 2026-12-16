@@ -98,9 +98,20 @@ Order agreed: cookie jar, cookie models, bounce pad, wafer bridge, cookie plate,
 - In the map (16 Dec): the jar replaces the cake, with a 10 m spinner sweeping round it; kit pushers, `SM_Wafer_Bridge` bridges and `SM_Cookie_Plate` markers (`assets/cookie_run_pieces.py`; rim tinted on spots that always give silver or gold).
 - Jar tipping: `Minigames/CookieRun/BP_CookieJar` wobbles for 2 s and every `Period` (20 s) fills the eight `bBurst` spawners, whose cookies arc out of the jar and vanish after 8 s. Untick `bTipping` on the placed jar to turn it off.
 
-## Not done yet
+## The generated courses on the kit (16 Dec 2026)
 
-The other Race and Cookie Dash levels and `Tools/race_course_gen.py` still use generated ribbon tracks (their hazards and gates are kit pieces). Only `Race_Kit` has kit roads.
+The seven generated courses (Meadow, Sunrise, Blueberry, Ridge, Cloudtop, Fudge, Gumdrop) were rebuilt from kit pieces by `Tools/race_kit_gen.py`, in Race_Kit's style: kit roads with one colour per section (`COLOURS` per palette), kit hazards and gantries, `BP_CourseRules` with jump 450, and the same `environment()` scenery. Each keeps its seed, palette and section order (`PLANS`, read from what `race_course_gen.layout()` made for that seed), and Gumdrop keeps its authored order, rest stops and Steps/Hills fork. Their old ribbon meshes (`Courses/Meshes/<Name>/SM_<Name>_S##_Top/_Body`) were deleted; the hill island meshes in the same folders are still used. To rebuild one: `kg.open_course("<Name>")`, `kg.build("<Name>")`, then `race_wire_kit.wire_current_level()` (see the script's header). `layout(name)` runs outside the editor with a stub `unreal` module. Not played by hand.
+
+- Racing line, start to finish: 33,000 to 37,000 units, Gumdrop 39,500 (the ribbon versions were about 29,000; Race_Kit is about 45,000). Kit turns are wide (12 m radius at 2x), so a kit section runs longer than its ribbon version. Cut a section if a course plays long.
+- Rest stops are a 12 m square with 680 of level floor before the gate. Courses start at z 2400 (Race_Kit 2000) so the downhill sections stay above the 1600 floor.
+- What was learned:
+  - **Measure length along the racing line** (one fork lane), not the x extent or both lanes. The first pass came out 50% longer than the ribbons because the fork's second lane was counted too.
+  - **Descend with a ramp laid backwards** (`Course.down`): place it at the far, low end, turned 180 degrees, so its top meets the road at the current height.
+  - **Keep the heading within 90 degrees of the course direction** (`pick`, `straighten`): with 45 and 90 degree turns only, that rules out the road crossing itself, and `check` only has to look at neighbouring parts.
+  - **Lay out first, spawn later.** `KitBuilder.gantry` spawns at once, so a layout that is retried would leave gantries behind; `Course` records them and `build` spawns them after the layout passes its checks.
+  - **Check offline with a plan view.** A top-down SVG of every course (pieces as rectangles, gates and hazards as dots) caught the length problem before anything was built.
+
+The classic `Race.umap` still has its hand-built track (its gates and hazards are kit pieces). `Tools/race_course_gen.py` still makes ribbon tracks; use `race_kit_gen.py` for new courses.
 
 ## Wired into Race
 
@@ -108,7 +119,7 @@ The other Race and Cookie Dash levels and `Tools/race_course_gen.py` still use g
 - `BP_Race_Checkpoint` builds the kit arch itself (posts at +/-Width/2, beam scaled Y = (Width + 100) / 900, `bFinish` picks the checker beam and gold stripes), so every gate in every course changed.
 - `BP_Race_Hazard` shows the kit hub on the Rod whenever `SpinRate` is not 0. The bar and head are set per instance (`HitMesh`, `HitMaterial` = `MI_Kit_CandyRed`, `HitScale` 1 for the pusher, length / 10 on X for the spinner).
 - `Tools/race_wire_kit.py` upgraded the existing hazards in place (open the map, run it in the editor); it also adds a `PusherTrack_*` floor inlay under pushers that have solid floor along their whole path (none on climbing beams: it would hang over the gaps). It is safe to run twice. `Tools/race_course_gen.py` now creates kit hazards for new courses (it does not add the tracks; run the wire script afterwards).
-- Hammers, slabs, gantries and the track ribbons are still the old shapes.
+- The generated courses have since been rebuilt on kit roads (see above); only the classic `Race` map keeps its old track.
 - Not play-tested: check gate collision, spinner and pusher knock-back, and how the hub and bar read at speed.
 
 ## Giant rooms and props

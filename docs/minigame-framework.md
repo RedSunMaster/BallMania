@@ -62,14 +62,23 @@ Events a game mode can override:
 
 | Event | Default |
 |---|---|
-| `StageBall` | Ball floats in a ring above `ArenaCentre` |
+| `StageBall` | Ball waits, frozen, on a `BP_MinigameSpawn` marker; without markers it floats in a ring above `ArenaCentre` |
 | `StartRound` | Unfreezes the balls and starts the modules |
 | `PlayerFell` | Called by the fall zone: eliminates, or respawns if `bRespawnOnFall` |
 | `EliminatePlayer` | Tells the modules the player is out |
 | `RespawnBall` | New ball, dropped in over `ArenaCentre` |
 | `ResetArena` | Does nothing. Rebuild your level here between rounds |
+| `OnBump` | Does nothing. Called on the host when one ball rams another (`Initiator`, `Victim`, closing `Speed`); head-on clashes have no victim. Cookie Run knocks cookies loose with it |
 
 Set `ViewScale` on the game mode above 1 to pull the wide cameras back for a big arena. Name balls with `BallName` on the game state, and use `Shout` on the game mode for a big on-screen callout.
+
+Per-game movement goes on the game's controller: `maxRollSpeed`, `JumpZ` (0 keeps the default 700) and `AirControlOverride` (below 0 keeps 1.0). A controller that handles `IA_Move` itself must set `bCustomMove`, or the base handler moves the ball as well: Blueprint input bindings in a parent and a child both run.
+
+The shared intro sweeps in from above `ArenaCentre` and ends level with the player's ball, so it needs open sky above the arena out to about 2200 x `ViewScale` units. Check it with captures along the path after building tall scenery.
+
+To keep balls in without a visible wall, use hidden `StaticMeshActor` cubes that block only Pawn (see Hot Bomb's `Dock/SeaWalls`). Walls that depend on `BP_ArenaExtension` take the tag `ExtensionWall` (solid only when it is open) or `NoExtensionWall` (solid only when it is closed); only their collision is switched.
+
+A game controller must keep `bAutoManageActiveCameraTarget` off (the base has it off; check after reparenting). With it on, the server's possess snaps a client's view back to its ball and the client misses intros and finales.
 
 Call the parent event unless you mean to replace it. Set `ArenaCentre` to the middle of your playing surface: staging, respawns, the winner lift and the cameras all use it.
 
@@ -112,6 +121,8 @@ Learned from Pins vs Balls (16 December 2026).
 - **Actor scale doesn't replicate.** Replicate a size variable and apply it on every machine, or only the host sees big players.
 - **A long or indoor arena needs its own intro camera.** The shared orbit and intro assume a round arena in the open.
 - **A tiebreak is a child of the Score module** overriding `ModuleEnded`; the shared scoreboard still works.
+- **Restrict a role by taking moves away, not by policing them.** Richard's playtest found pins jumping and boosting while down and throwing themselves into the gutter to win. Pins now get sideways input only, no jump or boost, and are held on their spot each tick; a downed pin gets no input at all. Check what every role can do with every button, in every state (standing, knocked, between runs).
+- **Make a forced movement local.** The ball's auto-roll is added by its owning controller, like normal input, so it predicts smoothly on a client.
 
 ## Modules
 
@@ -158,7 +169,7 @@ The match lives on `BP_BallMania_GI`, which survives map changes. `BP_MatchRules
 
 Every finished game pays out cookies by placement: 10, 7, 5, 4, 3, 2, then 1 (`PointTable`). The total is `MatchPoints` on the player state. It builds up over single games and starts from zero when a showdown begins. The results card (`WBP_MinigameHUD`, one `WBP_ResultRow` per player) shows each player's payout and total.
 
-The host picks the mode and starts the match in the [lobby](lobby.md). Each game then opens its ready check, and when the match ends everyone returns to the lobby.
+The host picks the mode and starts the match in the [lobby](lobby.md). Each game then waits for everyone to arrive and goes straight into its countdown (or opens a ready check if the host turned one on), and when the match ends everyone returns to the lobby.
 
 Maps change with `servertravel` and seamless travel, through `Minigames/Core/Transition`. Play In Editor needs `net.AllowPIESeamlessTravel 1` in the console.
 
@@ -179,6 +190,7 @@ This makes `Minigames/BallRace/` (game mode and a copy of the template map) and 
 Then:
 
 1. Build the arena in the map, and set `ArenaCentre` on the game mode to match.
+1. Place 12 `Minigames/Core/BP_MinigameSpawn` markers where balls should start, at least 200 apart, on floor that is flat and clear of hazards and pickups. They are player starts, so snap them to the floor (the ball is placed 65 below the marker). A marker in the air gives a mid-air start. Balls take a random marker first, then each next as far as possible from those taken, so any number of players spreads out. Leave markers out only for a floating start (Cookie Crumble's drop onto the cookie); the fallback ring keeps balls `MinRingSpacing` (180) apart.
 2. Build the game's rules, ending in placements and `FinishMinigame`.
 3. Replace the pawn, controls or camera if the game calls for it.
 4. Fill in the definition and tick `Enabled`.
@@ -195,6 +207,8 @@ After editing a Blueprint graph or widget by script, restart the editor before t
 - To screenshot a brief effect, set global time dilation near zero on the server. This doesn't reliably slow the client. `CaptureGameViewport` shows what the player sees; `Capture` with the PIE world shoots from any camera.
 - With two players the first elimination ends the game, so test mid-game behaviour with three or more. Hot Bomb's quick blasts followed by its finale are still untested.
 - A script can't judge sound or feel. Say so, and play it by hand.
+- `InputToolset.ApplyInput` with a PIE world drives that machine's player, client included. Short-lived states (a Pins vs Balls run lasts seconds) need waiting and acting in one script.
+- Stop PIE before changing a Blueprint: adding a variable mid-session crashed the editor.
 
 ## Status
 

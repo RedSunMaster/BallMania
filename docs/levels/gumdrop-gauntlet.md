@@ -90,6 +90,8 @@ Checked outside the editor with a stub of `unreal` (seeds 5 to 8): it makes 7 se
 
 **Built 15 December 2026:** `Minigames/Race/Courses/Race_Gumdrop` (307 actors: 12 crumble stones, 6 hazards, 5 checkpoints) is saved and listed in `DA_MG_Race.AltMaps`, so it comes up at random in Cookie Dash. Not yet played. Note: `build_course` refused to run from a script call because `load_map` didn't switch levels, so it was built by saving the copy, loading it with `LevelEditorSubsystem.load_level`, then running `clear_level`, `layout`, `populate` and `environment` by hand.
 
+**Rebuilt on the kit, 16 December 2026** by `Tools/race_kit_gen.py` (same order, rest stops and fork lanes; Steps is a 4 m lane with 300 to 400 gaps, run straight; Hills loops out to the side). About 39,500 units along the racing line, longer than the 30,000 target: cut a section if it plays long.
+
 **Still to do:**
 
 1. Fly it by hand, with two players and then more, and check the Fork lanes and the Leap (the pad is aimed by calculation, not flown).
