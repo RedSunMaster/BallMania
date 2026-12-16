@@ -18,7 +18,6 @@ All under `Content/BallMania/Core/`.
 | Game mode | Controller | Game State | Player State | Map |
 |---|---|---|---|---|
 | `BP_Base_GM` | `BP_PlayerController_Base` | engine default | engine default | Playground |
-| `BP_CookieRun_GM` (old, unused) | `..._CookieRun` | `..._GS` | `..._PS` | `Maps/CookieRun` |
 | `BP_Minigame_GM` (child of `BP_Base_GM`) | `BP_Minigame_PC` | `BP_Minigame_GS` | `BP_Minigame_PS` | none |
 | `BP_CookieCrumble_GM` | `..._PC` | `..._GS` | `..._PS` | CookieCrumble |
 | `BP_Sumo_GM` | `..._PC` | `..._GS` | `BP_Minigame_PS` | Sumo |
@@ -45,7 +44,17 @@ The game modes use `BP_Character` as Default Pawn Class, so the engine spawns a 
     - Each ball also pops slightly in size (`bouncePop` 0.18), more for the one launched harder.
   - The ball mesh has no collision; only the capsule collides.
 - `BP_PlayerController_Base` handles input. Picks up the character whenever it is possessed or replaced and sets max speed (`maxRollSpeed` 1000, Crumble 500). A game can also set the jump there: `JumpZ` (0 keeps the ball's 700) and `AirControlOverride` (below 0 keeps 1.0). A child controller with its own `IA_Move` handler sets `bCustomMove`, because the parent's handler runs as well.
-- Boost: velocity times 3, 5 s cooldown. Disabled in Crumble. `DoBoost` calls `Server_Boost` (reliable, run on server), which enforces the cooldown (4.5 s minimum) and speed cap; a joining player also launches locally straight away so it feels instant.
+- Boost: disabled in Crumble. `DoBoost` calls `Server_Boost` (reliable, run on server), which enforces the cooldown and speed cap; a joining player also launches locally straight away so it feels instant. Current speed and cooldown are under "Second playtest fixes" below.
+- **Speed feel** (16 December 2026), all in `BP_Character.UpdateSpeedFeel`, run from Tick on every machine:
+  - `SpeedFeel` (0 to 1) follows speed from `SpeedFeelStart` 400 to `SpeedFeelFull` 1300, counting half the vertical speed so falls count too. At 750 it is about 0.4.
+  - Field of view is `BaseFOV` 90 + `SpeedFOV` 10 x `SpeedFeel` + `BoostFOV` 12 x `BoostFX`.
+  - Speed lines: `Effects/Speed/M_SpeedLines`, a post-process material (after tonemapping, one Custom node) added to `FollowCamera` as a blendable at BeginPlay, so each split-screen view has its own. `Intensity` = `SpeedFeel` + 0.9 x `BoostFX`: a few faint streaks at the edges at cruising speed, a full burst on boost. `LineCount`, `MaxOpacity` and `Tint` are parameters.
+  - Camera boom lag is on (speed 10, at most 150), so the ball surges ahead of the camera when it speeds up.
+  - Boost (`PlayBoostFX`): `BoostFX` jumps to 1 and fades (rate 2.5), the ball pops in size (`BounceSquash` 0.7), `S_Boost` whooshes, and for 0.45 s a `BP_BoostGhost` is dropped every 35 ms. A ghost is a copy of the ball in its colour, see-through with a bright rim (`M_BoostGhost`), fading over 0.28 s. It exists on that machine only.
+  - Networking: `Server_Boost` calls `Boost_Multicast` (reliable) so everyone sees and hears a boost; the joining player's machine already played it from `DoBoost` and skips the multicast.
+  - Sumo's dash overrides `DoBoost` and keeps its own `DashFx`; it gets the speed effects but not the boost burst.
+  - `S_Boost` is synthesised by `Tools/audio/make_boost_whoosh.py` (filtered noise sweep with a low thump).
+  - Tested by script in `Race_Gumdrop` (screenshots at cruise and boost). **Not played by hand**, not tested online or in split screen, and the sound is unjudged.
 
 | Action | Keyboard and mouse | Gamepad |
 |---|---|---|
@@ -75,7 +84,7 @@ Tested in Play In Editor with a listen server and one client, driven by script: 
 
 Re-tested on 16 December 2026 after the art overhaul (listen server and one client, by script): jar bursts appear on both, the client scores, and pads work. The "Accessed None" errors `WBP_ScoreHUD` logged in those runs came from the test itself: `;` is the engine's debug camera shortcut, which swaps in a controller of its own. The HUD now waits for a `BP_PlayerController_Base`. When testing by script, keep the editor window on screen (or play in a floating window), or the host's HUD never ticks.
 
-The old `Maps/CookieRun` and `Core/Gamemodes/CookieRun` classes are no longer used.
+The old `Maps/CookieRun` and `Core/Gamemodes/CookieRun` classes were deleted on 16 December 2026.
 
 ## Hot Bomb
 
@@ -96,7 +105,12 @@ Added 15 December 2026 as Hot Cookie, renamed and rethemed on 16 December. One b
 Added 15 December 2026. Race to the finish line. Everything is in `Minigames/Race`; the definition is `DA_MG_Race`.
 
 - **Course:** about 25,000 units, rising and falling: a jumping staircase, a two-tier cake with spinners, crumbling cookie stones stepping down, climbing beams with sliding pushers, two bounce pads up to the top, a downhill hammer bridge, then a slide and a leap to the finish.
-- **Rules:** falling into the milk puts you back at your last checkpoint. The first ball to finish starts a 30 s countdown (`FinishWindow`); anyone still racing is placed by checkpoint, then distance to the next one. The race is capped at 180 s (Timer module).
+- **Rules:** falling into the milk puts you back at your last checkpoint. The first ball to finish starts a 20 s countdown (`FinishWindow`, was 30); anyone still racing is placed by checkpoint, then distance to the next one. The race is capped at 120 s (Timer module, was 180).
+- **Slipstream** (16 December 2026): rolling close behind another ball (100 to 900 units ahead along your direction of travel, within 160 to the side, and at over 400 speed) charges `Draft` from 0 to 1 in about 1.2 s and raises your top speed by up to 20% (`DraftBonus`). It drains in about 0.7 s once you pull out. It is `UpdateDraft` on `BP_PlayerController_Base`, switched on by `bCanDraft` (only `BP_MG_Race_PC` has it on), and gives way to the boost while that runs. The host and the owning machine each work it out from the balls' positions; a two-player test read the same charge and top speed on both. The HUD shows a SLIPSTREAM bar above the boost bar while it is charged.
+- **Downhill momentum** (16 December 2026): before this a ball rolled down a slope no faster than on the flat, because CharacterMovement caps speed at `MaxWalkSpeed`. With `bSlopeSpeed` on (only `BP_MG_Race_PC`), `UpdateDraft` reads the floor normal while rolling on the ground at over 300 and builds `Momentum` (0 to 1) from how steeply the road falls along your direction of travel. It rises quickly downhill and fades over about 1.2 s, so you carry some speed into the next rise. Top speed is `maxRollSpeed * (1 + DraftBonus*Draft + SlopeBonus*Momentum)`, with `SlopeBonus` 0.35. On Sunrise's humps, holding forward went from about 750 at most downhill to about 920, and uphill held about 760 to 820.
+- **Fork lanes** (16 December 2026): each fork is now a narrow 4 m lane straight on, under three hammers a third of a period apart with a 300 hop, or a wide hills loop about 40% longer (about 4 s). Richard's point: with plain gaps nobody had a reason to take the long way, because competent players don't miss jumps. A hammer covers the whole lane, so it has to be timed, and a bump there can knock you into the milk. The hills loop pays back with downhill momentum. In `race_kit_gen.py` (`k_fork`, lane kind `gauntlet`) and `race_kit_course.py` (`KitBuilder.fork`). Not played by hand.
+- **Live places** (16 December 2026): the Course module's `LiveRank` runs every 0.25 s while racing and sets everyone's `Placement` with the same rule as the final result (finishers in order, then gate, then distance to the next gate). It sets `bRankByPlace` on the game state, so `WBP_ScoreHUD` lists the board in place order under PLACES, shows your place big at the bottom left ("2ND", "OF 6"), and pops "UP TO 2ND!" or "DOWN TO 3RD" when it changes. A new place only shows once it has held for 0.5 s, so two balls side by side don't flicker it. The end-of-race ranking in `ModuleEnded` still sets the final placements.
+- **Why** (16 December 2026): Richard found the races boring, with no competition. Players spread out within seconds and raced alone, the winner was clear early, and the courses were long. Slipstream rewards chasing and bumps, live places show who you're racing, and the courses were cut to two or three sections ending on a wide section where places can still change (see [art-kit.md](art-kit.md#the-generated-courses-on-the-kit-16-dec-2026)). None of it has been played by hand yet.
 - **Checkpoints:** `BP_Race_Checkpoint`, ordered by `Index` (0 is the start), one with `bFinish`. Balls are placed behind a gate, so leave about 450 units of level floor before each one.
 - **Hazards:** `BP_Race_Hazard` spins (`SpinRate`), swings (`SwingDegrees`) or slides (`SlideOffset`, `Period`, `Phase`). Its pose comes from the server clock, so it needs no replication; the host alone knocks balls (`KnockSpeed`, `KnockLift`).
 - **Stones:** `BP_Race_CrumbleStone` grows a `BP_BreakawayFloor` piece back `Reform` (4 s) after it falls.
@@ -106,7 +120,7 @@ The map was laid out by script, so it can be edited by hand. Tested in Play In E
 
 ## Pins vs Balls
 
-Added 16 December 2026, replacing Bowling in the menu. Half the players are bowling balls and half are pins, and they swap over four runs of 20 s. Everything is in `Minigames/PinsVsBalls`; the definition is `DA_MG_PinsVsBalls`. It reuses Bowling's meshes and materials, so don't delete those with Bowling.
+Added 16 December 2026, replacing Bowling in the menu. Half the players are bowling balls and half are pins, and they swap over four runs of 20 s. Everything is in `Minigames/PinsVsBalls`; the definition is `DA_MG_PinsVsBalls`. It reuses Bowling's meshes and materials from the art kit (`SM_Bowling_*`, `MI_Kit_Bowl_*`). The spectator balls in the level's `NPCs` folder are `BP_PvB_NPC` (Bowling's `BP_Bowl_NPC`, moved): scenery only, with no collision or networking. `Kind` 0 idles, 1 cheers, 2 bowls on a neighbouring lane; `Colour` and `Phase` vary each one.
 
 - **One pawn for both roles:** `BP_PvB_Character` (child of `BP_Character`) wears the ball or the pin mesh from its replicated `Kind` (0 ball, 1 pin); a standing pin's capsule is 66 high. `BP_PvB_PC` sets the top speed by role (1150 ball, 580 pin).
 - **Controls during a run** (16 December 2026): a ball rolls forward by itself and can't go backwards, so the player only weaves; it can jump and boost. A pin only moves left and right across the lane (`IA_Move` override, `bCustomMove`), can't jump or boost, and is held on its spot (`HomeX`) and inside the lane (`PinMaxY` 570) by `KeepOnDeck`, so it can't throw itself in the gutter. A knocked pin spins for at most 0.9 s, then lies flat, slides to a stop and ignores input.
@@ -122,22 +136,9 @@ Added 16 December 2026, replacing Bowling in the menu. Half the players are bowl
 - **Tested** by script in Play In Editor: a whole match with a listen server and two clients (roles, knockdowns, scores, sudden death, placements and payouts matched on all three), and solo against the AI ball. **Not played by hand**: speeds, knockdown radius and run length are first guesses. Not tried: lag, more than three players, split screen, gamepad, a player leaving mid-run, launch from the lobby, a showdown.
 - **Not built:** sabotages for flattened players.
 
-## Bowling
+## Bowling (deleted)
 
-Replaced by Pins vs Balls on 16 December 2026; `DA_MG_Bowling` is disabled. Added 16 December 2026. You are the bowling ball; everyone bowls at the same time and the highest score wins. Everything is in `Minigames/Bowling`; the definition is `DA_MG_Bowling`. It uses the Score module.
-
-- **A ball:** yours rises out of the ball return, then appears on the approach. A pink arrow and an on-screen arm swing side to side: jump (Space, left mouse or gamepad A) locks the aim. The arrow and a bar then grow and shrink: press again to lock the speed. After 12 s (aim) or 8 s (speed) it locks by itself.
-- **Frames:** 5 for any number of players (turns made a full lobby wait about 6 minutes between goes, so Richard chose simultaneous play). Strikes add the next two balls, spares the next one; the last frame has a third ball after a strike or spare.
-- **Your own lane:** `BP_MG_Bowling_PC` runs the whole lane for its player (`LaneState`: -1 none, 0 return, 1 aim, 2 speed, 3 rolling, 4 result, 5 finished). Ball and pins are spawned and simulated on that machine only and never replicated. Split screen: each extra local player gets a copy of the lane and hall 120 m to the side.
-- **Host:** the controller sends each roll (`ServerReportRoll`); `AddRoll` and `Tally` on the game mode write `Rolls`, `Marks` and `Points`. The game ends when every living player's `bFinished` is set, or after 7 minutes. The host trusts the pin counts.
-- **Other players:** each throw (`ServerShot` to `ShotId`, `ShotAngle`, `ShotPower` on `BP_Bowl_PS`) rolls a coloured `BP_Bowl_Ghost` down a neighbouring lane. It is for show and knocks nothing over. The shared scoreboard shows everyone's points.
-- **Physics:** `BP_Bowl_Ball` (260 kg) and `BP_Bowl_Pin` (18 kg) are `StaticMeshActor` children with `PM_Bowl` (low friction and bounce). On the lane any upward speed is cancelled, or the ball rides over fallen pins. A pin counts as down if it has tipped or dropped. The hall mesh has no collision: the pin deck's side boards, posts, header and back wall are in `SM_Bowling_Lane`.
-- **HUD art:** the aim dial, needle and speed tube in `WBP_BowlingHUD` are drawn by `Tools/bowling_hud_art.py` into `Imports/UI`, imported as `UI/Style/T_Bowl_*`.
-- **Art:** `Tools/blender/assets/bowling.py` and `Tools/bowling_import.py` (lane with gutters, pins, ball, ball return, aim arrow, and the hall). The hall is bright and friendly in the spirit of Wii Sports bowling, which Richard asked for on 16 December 2026: pale lanes side by side, a coloured header over each, windows, a lit ceiling, hanging screens and a sofa lounge. The level's sun comes from behind the players and its exposure is raised, unlike the other minigames.
-- **Ball returns** are part of the hall: a track from the pins between two lanes, rising into a hood and cradle. Ours is its own actor at (-250, 560), which the return animation in the player controller depends on; the others are baked into the room mesh.
-- **NPC balls** (`BP_Bowl_NPC`, placed in the level's `NPCs` folder, hats attached): scenery only, with no collision or networking. `Kind` 0 idles, 1 cheers, 2 bowls on a neighbouring lane; `Colour` and `Phase` vary each one. Keep them off our lane and the approach behind the ball.
-- **Tested** by script in Play In Editor: whole games with three players (listen server and two clients), one player left idle, and two-player split screen. **Not played by hand**: swing speeds, how often strikes happen and the sounds are untried. Not tried: more than three players, lag, gamepad, a player leaving mid-game, launch from the lobby since the change.
-- **Not built:** moving left or right before aiming, and spin.
+Added and replaced by Pins vs Balls on 16 December 2026, then deleted with its map, Blueprints, HUD and HUD art (`T_Bowl_*`, `Tools/bowling_hud_art.py`). Everyone bowled at once on their own lane, simulated on their own machine (see [minigame-framework.md](minigame-framework.md)); git has it if it is wanted back. Its meshes and materials stay in the art kit for Pins vs Balls.
 
 ## Cookie Crumble
 
@@ -241,7 +242,13 @@ Test sounds in `Content/BallMania/Audio`, added 15 December 2026. Sources are in
 | Cookie crack and break (four takes each, random pitch and volume, at most 6 at once) | `BP_BreakawayFloor` |
 | Countdown, go, win sting, music | `BP_Minigame_PC` |
 
-The music switches to the intense track when 3 balls are left of 4 or more, or 2 in a smaller round. Players set Master, Music and Effects volume with `WBP_SoundSettings`, shown in the main menu's settings and the pause menu. The choice is saved in the `Settings` save slot (`BP_SettingsSave`). The game instance applies it through `MIX_Volume` to `SCL_Music` and `SCL_Effects` whenever a controller starts. **Give every new sound one of those two sound classes**, or the sliders won't affect it.
+**Music** was replaced on 16 December 2026, because Richard found the first tracks annoying: they were 7 and 10 second mono loops with no reverb and a note on every half beat. `S_Music_Main` is now "Stroll" (80 s, 96 bpm) and `S_Music_Intense` is "Crunch" (58 s, 132 bpm), both stereo. Richard chose them by ear from `Imports/Audio/Review2`; **not yet heard in game**. `Review2/make_review2.py` and `make_blend.py` synthesise the candidates, and `make_final_music.py` copies the chosen two to `Final`. Lessons for the next track:
+
+- Make loops a minute or longer, rest the melody for half the bars, and put reverb on everything but the bass and kick.
+- Reimporting a sound wave resets `Looping`, `Volume` and the sound class. Set them again (music: looping, 0.85 main and 0.8 intense, `SCL_Music`) or the track plays once and ignores the volume slider.
+- The other candidates in `Review2` (rolling, jump, hit, countdown, win, pickup, button click) are **not chosen or imported**.
+
+The main track plays from the start of each map and is turned down, not stopped, while the intense track plays; the intense track starts from its beginning each time. The music switches to the intense track when 3 balls are left of 4 or more, or 2 in a smaller round. Players set Master, Music and Effects volume with `WBP_SoundSettings`, shown in the main menu's settings and the pause menu. The choice is saved in the `Settings` save slot (`BP_SettingsSave`). The game instance applies it through `MIX_Volume` to `SCL_Music` and `SCL_Effects` whenever a controller starts. **Give every new sound one of those two sound classes**, or the sliders won't affect it.
 
 The mix (quietened 15 December 2026) is set on the assets, so change it there:
 
@@ -340,5 +347,5 @@ Not played by hand.
 - **Run the generator headless**, never in the open editor: `UnrealEditor-Cmd BallMania.uproject -run=pythonscript -script=Tools/_run_build.py -unattended -nosplash -nullrhi`. Loading a map inside a shared editor session can fail silently and the script then edits whatever is open (it overwrote `HotCookie.umap` once); the script now refuses unless the expected map is loaded.
 - **Breakaway floors:** `BP_BreakawaySpawner` randomises each floor's size (x0.8-1.25), stretch, twist and height (+-70) every match, on the server.
 - Not played by hand. Hazards still use fixed settings per course.
-- **16 December 2026:** the seven generated courses were rebuilt from art kit pieces by `Tools/race_kit_gen.py`, in Race_Kit's style, keeping each course's sections and order. See [art-kit.md](art-kit.md#the-generated-courses-on-the-kit-16-dec-2026).
+- **16 December 2026:** the seven generated courses were rebuilt from art kit pieces by `Tools/race_kit_gen.py`, in Race_Kit's style, keeping each course's sections and order. See [art-kit.md](art-kit.md#the-generated-courses-on-the-kit-16-dec-2026). Later that day they were cut to two or three sections each (17,700 to 22,300 units, down from 33,000 to 39,500). `Race_Kit` was cut from about 45,000 to about 23,500 (start, spinner run, bumper field, the hammer fork, pusher finale). The classic `Race` (25,000) is unchanged.
 

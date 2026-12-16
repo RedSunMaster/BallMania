@@ -2,6 +2,8 @@
 
 A hand-ordered Cookie Dash course, designed 15 December 2026 using [level-design.md](../level-design.md). **The layout code is written and checked offline, but the course has not been built in the editor or played.** Every number is a starting point *(mine)* to tune once it exists.
 
+> **Cut, 16 December 2026.** Built on the art kit it measured 39,500 units, and Richard found the races too long and lonely. It is now three sections: Hop Along, The Fork (a hammer lane or a hills loop, the shared fork since the same day: the steps were no risk to a good player), Cookie Stones straight into the finish, with rest stops after the first two (22,300 units). Pusher Alley, Sugar Slide, Hammer Run and The Leap were dropped. The design below is the original seven-section plan; see [level-design.md](../level-design.md#races-what-cookie-dash-taught-us).
+
 **Pitch:** *Race. Choose. Survive.* (Reach the finish first.)
 
 **Why hand-order one?** The generated courses ([implementation.md](../implementation.md#cookie-dash)) mix sections at random. This one fixes the order so we can test pacing, then feed what works back into the generator's rules.

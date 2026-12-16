@@ -77,29 +77,38 @@ class KitBuilder(g.Builder):
         self.trace.append((self.x, self.y, self.z, self.sec))
 
     def fork(self):
-        """Two ways to the same point: a wide, safe loop to one side, or a narrow straight line with a jump.
+        """Two ways to the same point: a wide, safe loop out to one side over two humps, or a 4 m lane straight on
+        under three hammers (the loop is about 40% longer, some 4 s at full speed). Plain gaps on the short lane
+        were no risk to a competent player (Richard, 16 December 2026): a hammer covers the whole lane, so it has
+        to be timed, and a bump from another ball there can mean the milk.
         Records which piece indices belong to each, so a test driver can follow one of them."""
         start = self.state()
         first = len(self.pieces)
-        self.piece("turn45_a", W)
-        self.piece("slab1600", W)
-        self.piece("turn45_b", W)
-        self.piece("slab800", W)
-        self.piece("turn45_b", W)
-        self.piece("slab1600", W)
-        self.piece("turn45_a", W)
+        self.piece("turn90_a", W)
+        self.piece("slab800", W, 0.5)
+        self.piece("turn90_b", W)
+        self.piece("slab800", WIDE, 0.5)
+        self.piece("hump", WIDE, 1.0, 1.4)
+        self.piece("slab800", WIDE, 0.5)
+        self.piece("hump", WIDE, 1.0, 1.2)
+        self.piece("slab800", WIDE, 0.5)
+        self.piece("turn90_b", W)
+        self.piece("slab800", W, 0.5)
+        self.piece("turn90_a", W)
         end = self.state()
         safe = list(range(first, len(self.pieces)))
         length = math.hypot(end[0] - start[0], end[1] - start[1])
         self.restore(start)
         first = len(self.pieces)
-        for _ in range(2):
+        self.piece("slab800", 1.0, colour="Peach", drop=1.0)
+        for i in range(3):
+            if i == 1:
+                self.gap(300.0)
             self.piece("slab1600", 1.0, colour="Peach", drop=1.0)
-        fx, fy = self.fwd()
-        self.gap_at = (self.x, self.y)   # the near edge of the jump
-        self.x, self.y = self.x + fx * GAP, self.y + fy * GAP
-        self.piece("slab1600", 1.0, colour="Peach", drop=1.0)
-        self.piece("slab800", 1.0, (length - 3 * 1600.0 - GAP) / 800.0, colour="Peach", drop=1.0)
+            self.haz("hammer", 800, Period=2.6, Phase=i / 3.0, Swing=52.0)
+            self.gantry(800, half=self.hw, swing=52.0)
+        left = length - math.hypot(self.x - start[0], self.y - start[1])
+        self.piece("slab800", 1.0, left / 800.0, colour="Peach", drop=1.0)
         self.forks = (safe, list(range(first, len(self.pieces))))
         self.restore(end)
 
@@ -107,11 +116,16 @@ class KitBuilder(g.Builder):
         """A hazard `back` cm behind the cursor (so it can be placed after the piece it sits on)."""
         self.hazard(kind, -back, lateral, **params)
 
-    def gantry(self, back, lateral=0.0):
+    def gantry(self, back, lateral=0.0, half=HW, swing=62.0):
+        """half: half width of the road under it; swing: the hammer's SwingDegrees.
+        The posts stand at the road's edges or clear of the hammer head at the end of its swing, whichever is
+        further out. The head (190 long, 140 thick) hangs 480 below the pivot, so it reaches out about
+        550 sin(swing) + 95 cos(swing); a post is 52 in radius."""
         x, y = self.at(-back, lateral)
         r = math.radians(self.yaw)
         rx, ry = -math.sin(r), math.cos(r)
-        post = HW + 40.0
+        s = math.radians(swing)
+        post = max(half + 40.0, 550.0 * math.sin(s) + 95.0 * math.cos(s) + 52.0 + 30.0)
         beam = g.KIT("SM_Hammer_Beam")
         g.spawn_sm(beam, (x, y, self.z + 600), [g.KIT("MI_Kit_CandyRed"), g.KIT("MI_Kit_Cream")], "Gantry_Bar", "Race/Track",
                    rot=(0, 0, self.yaw), scale=(1.0, (post * 2 + 60) / 900.0, 1.0), collision="NoCollision")
@@ -124,22 +138,16 @@ GAP = 400.0        # the jump on the fast lane; a 450 jump carries about 690 at 
 
 
 def layout():
+    """Cut on 16 December 2026 from about 45,000 units to about 23,000 (S bend, climb, hammers and pushers out):
+    a long race is decided early and spent alone. The fork's hammer lane holds the hammers now."""
     b = KitBuilder()
     r = b.rng
     # start: a 12 x 12 m pad, then the road narrows to 8 m
     b.piece("square", 1.5, 1.5)
     b.gate()
-    b.piece("slab1600", WIDE)
     b.piece("gentle", WIDE)
     b.piece("hump", WIDE)
     b.piece("slab800", WIDE)
-    b.next_section()
-    # a wide S bend
-    b.piece("turn90_b", 2.0)
-    b.piece("slab800")
-    b.piece("turn90_a", 2.0)
-    b.piece("slab800")
-    b.gate()
     b.next_section()
     # spinner run
     b.piece("slab1600", WIDE)
@@ -148,9 +156,6 @@ def layout():
     b.haz("spinner", 800, SpinRate=82.0, HitX=7.2, Phase=0.5)
     b.piece("slab800", WIDE)
     b.gate()
-    b.piece("turn45_b", 2.0)
-    b.piece("slab800")
-    b.piece("turn45_a", 2.0)
     b.next_section()
     # bumper field: 5 rows of 2 / 1 bumpers on a 8 x 20 m pad
     b.piece("square", 1.0, 2.5)
@@ -161,39 +166,7 @@ def layout():
     b.gate()
     b.next_section()
     b.fork()
-    b.next_section()
-    # ramp up, S ramp, dip
-    b.piece("steep")
-    b.piece("s_ramp")
-    b.piece("dip")
-    b.piece("slab800")
-    b.gate()
-    b.piece("turn90_a", 2.0)
-    b.piece("turn90_b", 2.0)
-    b.next_section()
-    # hammers
-    b.piece("slab800")
-    b.piece("slab1600")
-    b.haz("hammer", 1500, Period=3.0, Phase=0.0)
-    b.gantry(1500)
-    b.haz("hammer", 800, Period=3.0, Phase=1 / 3.0)
-    b.gantry(800)
-    b.piece("slab1600")
-    b.haz("hammer", 1300, Period=3.0, Phase=2 / 3.0)
-    b.gantry(1300)
-    b.piece("slab800")
-    b.gate()
-    b.next_section()
-    # pushers and a kicker hop
-    b.piece("slab1600")
-    b.haz("pusher", 1100, Slide=HW - 190.0, Period=3.0, Phase=0.0)
-    b.haz("pusher", 400, Slide=HW - 190.0, Period=3.0, Phase=0.5)
-    b.piece("turn45_b", 2.0)
-    b.piece("slab1600")
-    b.piece("turn45_a", 2.0)
-    b.piece("slab800")
-    b.piece("hump")
-    b.piece("slab800")
+    b.piece("square", 1.5, 0.75)
     b.gate()
     b.next_section()
     # finale: three pushers on a 12 m road, so places can still change at the end

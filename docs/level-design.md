@@ -93,6 +93,18 @@ Mario Kart's blue shell shows how a handout makes good play meaningless. Give tr
 
 Never slow the leader or speed up the pack. Players notice and resent it.
 
+## Races: what Cookie Dash taught us
+
+From Richard's playtests, 16 December 2026: the races were boring, "like no competitiveness". Being alone on the track and having no way to win back places fed each other, and a long track made both worse.
+
+- **A race is only a race while you can see someone.** Within seconds of the start the pack spread out and each player was running the course alone. Give players a reason to stay near each other and to chase. Cookie Dash now has a slipstream: rolling right behind another ball builds up to 20% more top speed. That reward goes to whoever is behind and close, which is opportunity, not a handout.
+- **Show the race.** A place number on screen and "UP TO 2ND!" when it changes turn a course into a contest. A gate count on the scoreboard doesn't. Steady the number (0.5 s) so side-by-side balls don't flicker it.
+- **Shorter is closer.** Gaps grow with distance: every section is another chance for the leader to pull away and for a fall to cost a trailer the race. The five-section courses (33,000 to 39,500 units) were cut to two or three sections (17,700 to 22,300). Aim for 45 to 60 s for the winner and measure it.
+- **No rest stop just before the finish.** End on a wide, busy section (spinners, bumps, hills, crumbling stones) straight into the line, so the last few seconds can still change places.
+- **Design the risk for good players.** A fork with a narrow lane and a jump was no choice at all: competent players don't miss a 400 jump, so the short way was free. Real risk is something skill can't fully remove: a timed hazard that covers the whole lane (hammers on a clock) and other balls that can bump you off a narrow path. Then make the safe way clearly longer (about 40%, 4 s) and give it its own payoff (hills with downhill momentum), so both lanes get used.
+- **Make slopes pay.** A ball that rolls no faster downhill makes hills feel like mud. Momentum from slopes makes the hills a fun lane rather than a slow one.
+- **Not yet tried:** heats (best of three short races) and letting finished players set off hazards. Try them if races still feel decided early.
+
 ## Arenas: what Hot Bomb taught us
 
 From reviewing Hot Bomb's arena with Richard, 16 December 2026.

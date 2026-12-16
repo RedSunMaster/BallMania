@@ -1,8 +1,7 @@
 """Rebuilds the generated Cookie Dash courses out of art kit pieces, in the style of Race_Kit (docs/art-kit.md).
 
-Each course keeps its seed, palette and section order from race_course_gen (PLANS below was read from the
-ribbon generator, so a course plays the same sections in the same order), but its road is kit slabs, turns,
-ramps and humps, one colour per section, with kit hazards and Race_Kit's 450 jump.
+Each course keeps its seed and palette from race_course_gen, with a short section list (see PLANS), and its
+road is kit slabs, turns, ramps and humps, one colour per section, with kit hazards and Race_Kit's 450 jump.
 
 Run inside the editor, with the editor not playing:
 
@@ -24,17 +23,20 @@ import race_kit_course as k
 W, WIDE, HW = k.W, k.WIDE, k.HW
 
 # name: (seed, palette, section order, rest stop after each section?, fork lanes)
-# The orders are what race_course_gen.layout() made for these seeds, so each course keeps its sections.
+# Cut to two or three sections on 16 December 2026 (the five-section versions ran 33,000 to 39,500 units and
+# played long and lonely). Every course now ends on a wide, busy section (spinners, bumps, hills or stones)
+# straight into the finish, with no rest stop before it, so places can still change at the end.
+# Measured lengths: 17,700 to 22,300 units.
 PLANS = {
-    "Meadow": (11, "mint", ["pad", "fork", "curves", "bumps", "spinners"], None, None),
-    "Sunrise": (27, "pink", ["stones", "fork", "spinners", "curves", "bumps"], None, None),
-    "Blueberry": (43, "blue", ["pad", "fork", "curves", "climb", "spinners"], None, None),
-    "Ridge": (58, "gold", ["hills", "fork", "curves", "pad", "hammers"], None, None),
-    "Cloudtop": (71, "pink", ["hills", "stones", "pad", "pushers", "fork"], None, None),
-    "Fudge": (93, "blue", ["gaps", "pushers", "climb", "hills", "fork"], None, None),
-    # docs/levels/gumdrop-gauntlet.md: hand-ordered, three rest stops, Steps or Hills at the fork
-    "Gumdrop": (5, "pink", ["gaps", "pushers", "fork", "stones", "slide", "hammers", "pad"],
-                [True, False, True, True, False, False, False], ("steps", "hills")),
+    "Meadow": (11, "mint", ["fork", "spinners"], [True, False], None),
+    "Sunrise": (27, "pink", ["stones", "fork", "bumps"], [True, True, False], None),
+    "Blueberry": (43, "blue", ["climb", "pad", "spinners"], [True, True, False], None),
+    "Ridge": (58, "gold", ["pad", "hammers", "hills"], [True, True, False], None),
+    "Cloudtop": (71, "pink", ["stones", "pad", "hills"], [True, True, False], None),
+    "Fudge": (93, "blue", ["gaps", "pushers", "bumps"], [True, True, False], None),
+    # docs/levels/gumdrop-gauntlet.md: hand-ordered, cut from seven sections to three. Its fork was Steps or
+    # Hills; the steps were no risk to a good player, so it now uses the shared hammer gauntlet (k_fork)
+    "Gumdrop": (5, "pink", ["gaps", "fork", "stones"], [True, True, False], None),
 }
 
 # road colours (MI_Kit_*) per palette, one per section in turn, as Race_Kit's COLOURS
@@ -100,8 +102,8 @@ class Course(k.KitBuilder):
         super().gap(length, dz)
         self.length += length
 
-    def gantry(self, back, lateral=0.0):
-        self.gantry_list.append((back, lateral, self.x, self.y, self.z, self.yaw))
+    def gantry(self, back, lateral=0.0, swing=62.0):
+        self.gantry_list.append((back, lateral, self.x, self.y, self.z, self.yaw, self.hw, swing))
 
 
 # ---------------------------------------------------------------- sections (all start and end at the cursor)
@@ -299,6 +301,19 @@ def lane(b, kind, length, sx, colour=None, drop=0.0):
         b.piece("slab1600", sx, colour=colour, drop=drop)
         b.haz("pusher", 1100, Slide=200.0 * sx - 190.0, Period=r.uniform(2.6, 3.4), Phase=0.0)
         b.haz("pusher", 400, Slide=200.0 * sx - 190.0, Period=r.uniform(2.6, 3.4), Phase=0.5)
+    elif kind == "gauntlet":
+        # the fork's short way: a 4 m lane under three hammers a third of a period apart, with one hop between
+        # the first two. A hammer covers the whole lane, so even a good player has to time it, and a bump from
+        # another ball here can mean the milk
+        period = r.uniform(2.4, 2.8)
+        b.piece("slab800", sx, colour=colour, drop=drop)
+        for i in range(3):
+            if i == 1:
+                b.gap(300.0)
+            b.piece("slab1600", sx, colour=colour, drop=drop)
+            # 52 degrees still carries the whole head past the lane's edge (its inner end reaches about 265 out)
+            b.haz("hammer", 800, Period=period, Phase=i / 3.0 + r.uniform(-0.04, 0.04), Swing=52.0)
+            b.gantry(800, swing=52.0)
     elif kind == "spinner":
         b.piece("slab800", sx, colour=colour, drop=drop)
         b.piece("square", sx / 2.0, 2.0, colour=colour, drop=drop)
@@ -307,33 +322,36 @@ def lane(b, kind, length, sx, colour=None, drop=0.0):
 
 
 def k_fork(b):
-    """Two lanes that split and rejoin: a wide loop out to one side, or a straight narrow lane.
-    The riskier lane kind runs straight (shorter), the safer one takes the loop."""
+    """Two lanes that split and rejoin: a short, narrow lane with real risk straight ahead, or a wide, safe
+    loop out to one side about 40% longer (about 4.5 s at full speed).
+
+    The risk has to hold for good players (Richard, 16 December 2026: a lane of plain gaps was no risk to a
+    competent player, so nobody had a reason to choose). So the short lane is a hammer gauntlet: the hammers
+    are on a clock the player can read from the split but not control, and other balls can knock you off.
+    The loop is hills, which pay back with downhill momentum (bSlopeSpeed)."""
     r = b.rng
-    kinds = list(b.fork_kinds or r.sample(["pushers", "spinner", "steps", "hills"], 2))
-    risky = [kd for kd in kinds if kd == "steps"]
-    straight_kind = risky[0] if risky else kinds[0]
-    loop_kind = [kd for kd in kinds if kd != straight_kind][0] if len(set(kinds)) > 1 else kinds[1]
+    straight_kind, loop_kind = b.fork_kinds or ("gauntlet", "hills")
     b.straighten()
     b.piece("square", 1.5, 0.75)
     start = b.state()
     sign = r.choice([-1, 1])
     L0 = b.length
-    mid = r.uniform(1600, 2100)
-    b.turn(45, sign)
-    b.piece("slab800")
-    b.turn(45, -sign)
-    lane(b, loop_kind, mid, W)
-    b.turn(45, -sign)
-    b.piece("slab800")
-    b.turn(45, sign)
+    mid = r.uniform(3300, 3600)
+    # 90-degree turns: the side legs add length to the loop without adding to the straight
+    b.turn(90, sign)
+    b.piece("slab800", W, 0.5)
+    b.turn(90, -sign)
+    lane(b, loop_kind, mid, WIDE)
+    b.turn(90, -sign)
+    b.piece("slab800", W, 0.5)
+    b.turn(90, sign)
     end = b.state()
     loop_len = b.length - L0
     b.forks_loop = (start, end)
     b.restore(start)
     b.sec += 1
     forward = math.hypot(end[0] - start[0], end[1] - start[1])
-    lane(b, straight_kind, forward, 1.0 if straight_kind == "steps" else W, drop=1.0)
+    lane(b, straight_kind, forward, 1.0 if straight_kind in ("steps", "gauntlet") else W, drop=1.0)
     b.length = L0 + max(loop_len, forward)     # count one lane, not both
     b.restore(end)
     b.sec += 1
@@ -421,10 +439,10 @@ def build(name):
     for mesh, loc, yaw, sc, label, sec, colour in b.pieces:
         top = g.KIT("MI_Kit_%s" % (colour or cols[sec % len(cols)]))
         g.spawn_sm(g.KIT(mesh), loc, [top], label, "Race/Track", rot=(0, 0, yaw), scale=sc, collision="BlockAll")
-    for back, lateral, x, y, z, yaw in b.gantry_list:
+    for back, lateral, x, y, z, yaw, half, swing in b.gantry_list:
         saved = (b.x, b.y, b.z, b.yaw)
         b.x, b.y, b.z, b.yaw = x, y, z, yaw
-        k.KitBuilder.gantry(b, back, lateral)
+        k.KitBuilder.gantry(b, back, lateral, half, swing)
         b.x, b.y, b.z, b.yaw = saved
     g.spawn_bp("%s/BP_CourseRules" % g.RACE, (-1100, 0, 2400), 0, "CourseRules", "Race", dict(JumpSpeed=450.0))
     g.populate(b, name, palette, seed)

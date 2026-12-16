@@ -654,7 +654,7 @@ def hazard_props(kind, p):
         return dict(SpinRate=0.0, SwingDegrees=0.0, SlideOffset=V(0, p["Slide"], 0), Period=p["Period"], Phase=p.get("Phase", 0.0),
                     PivotHeight=0.0, HitMesh=KIT("SM_Pusher_Head"), HitMaterial=KIT("MI_Kit_CandyRed"), HitOffset=V(0, 0, 75),
                     HitScale=V(1.0, 1.0, 1.0), RodScale=V(0, 0, 0), RodOffset=V(0, 0, 0), KnockSpeed=700.0, KnockLift=320.0)
-    return dict(SpinRate=0.0, SwingDegrees=62.0, SlideOffset=V(0, 0, 0), Period=p["Period"], Phase=p.get("Phase", 0.0),
+    return dict(SpinRate=0.0, SwingDegrees=p.get("Swing", 62.0), SlideOffset=V(0, 0, 0), Period=p["Period"], Phase=p.get("Phase", 0.0),
                 PivotHeight=560.0, HitMesh=KIT("SM_Hammer_Head"), HitMaterial=KIT("MI_Kit_CandyRed"), HitOffset=V(0, 0, -480),
                 HitScale=V(1.0, 1.0, 1.0), RodScale=V(1.0, 1.0, 1.0), RodOffset=V(0, 0, -210), KnockSpeed=550.0, MaxKnockSpeed=550.0, KnockLift=350.0)
 

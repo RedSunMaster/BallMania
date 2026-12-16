@@ -10,7 +10,7 @@
 
 Not used any more in `Playground`: its geometry was rebuilt with engine cubes at the original positions (ramps are tilted slabs, so their sides are open).
 
-`CookieRun` (four railings) still references the plugin. **Don't save that map** until the pieces are replaced, or they are dropped (git has the originals). `CookieCrumble`'s ground box was replaced with an engine cube.
+The old `Maps/CookieRun` (four railings) referenced the plugin; it was unused and was deleted on 16 December 2026. `CookieCrumble`'s ground box was replaced with an engine cube.
 
 ## Editing from Claude Code
 

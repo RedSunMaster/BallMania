@@ -72,7 +72,9 @@ Events a game mode can override:
 
 Set `ViewScale` on the game mode above 1 to pull the wide cameras back for a big arena. Name balls with `BallName` on the game state, and use `Shout` on the game mode for a big on-screen callout.
 
-Per-game movement goes on the game's controller: `maxRollSpeed`, `JumpZ` (0 keeps the default 700) and `AirControlOverride` (below 0 keeps 1.0). A controller that handles `IA_Move` itself must set `bCustomMove`, or the base handler moves the ball as well: Blueprint input bindings in a parent and a child both run.
+Per-game movement goes on the game's controller: `maxRollSpeed`, `JumpZ` (0 keeps the default 700) and `AirControlOverride` (below 0 keeps 1.0). `bCanDraft` turns on the slipstream (rolling close behind another ball builds up to `DraftBonus`, 20%, more top speed; Cookie Dash uses it), and the shared HUD then shows its bar. `bSlopeSpeed` adds downhill momentum: rolling down a slope raises top speed by up to `SlopeBonus` (35%), fading over about a second afterwards. Both are worked out on the host and the owning machine from replicated positions, with no RPC.
+
+For a game that ranks players live rather than by score (a race), set `Placement` on the player states during play and `bRankByPlace` on the game state: the shared scoreboard then lists players in place order under PLACES, and the HUD shows your place big with "UP TO 2ND!" pops. The game must still set the final placements before `FinishMinigame`. A controller that handles `IA_Move` itself must set `bCustomMove`, or the base handler moves the ball as well: Blueprint input bindings in a parent and a child both run.
 
 The shared intro sweeps in from above `ArenaCentre` and ends level with the player's ball, so it needs open sky above the arena out to about 2200 x `ViewScale` units. Check it with captures along the path after building tall scenery.
 
@@ -98,7 +100,7 @@ For the moment that decides a game, set `FinalePoint` and then `bFinale` on the 
 
 ## Turn-based games and custom pieces
 
-Learned from Bowling (16 December 2026).
+Learned from Bowling (16 December 2026; since deleted, in git).
 
 - **Avoid turns in a game for up to 12.** Bowling began turn-based and a full lobby waited about 6 minutes between goes. If each player only affects their own space, let everyone play at once.
 - **A space per player without networking it:** spawn and simulate each player's props on their own machine from their player controller, and send the host only results. No lag and no replicated physics, but the host has to trust them. Show others with cheap replicated events (Bowling rolls a ghost ball).
@@ -222,7 +224,7 @@ After editing a Blueprint graph or widget by script, restart the editor before t
 | Lobby: pick a game or a showdown, ready check, return afterwards | Built. A single game and a five-game showdown ran with two players |
 | Template map and `new_minigame` | Built |
 | Cookie Run rebuilt with Score and Timer | Built. Ran with two players, launched from the lobby |
-| A game with its own playing piece, controls and camera | Done: Bowling (tested by script only) |
+| A game with its own playing piece, controls and camera | Done: Bowling (tested by script only, deleted 16 December 2026; in git) |
 | Standings screen, board game | Not started |
 
 Not tested: playing by hand, the first-to-X rules, more than two players, a player joining or leaving mid-match, network lag, split screen, Standalone or a packaged build.

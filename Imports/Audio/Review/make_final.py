@@ -29,5 +29,4 @@ save("S_Countdown_Tick", s1.tone(523.25, 0.5, s1.BELL, 0.18))
 save("S_Countdown_Go", unit(go_1()))
 save("S_Splash", splash_a())
 save("S_Win", s1.win_b())
-save("S_Music_Main", s1.music_b())
-save("S_Music_Intense", s1.music_c())
+# The music is now written by ../Review2/make_final_music.py (Stroll and Crunch).

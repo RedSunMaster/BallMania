@@ -5,16 +5,16 @@ Low-poly multiplayer party game made of minigames: players roll balls, bump each
 ## Current state (16 December 2026)
 
 - Converted in place to **UE 5.9** (`BallMania.uproject`); assets are still saved as 5.3. Not yet play-tested.
-- Blockout Tools is gone. `Playground` is rebuilt without it; **don't save `CookieRun`** until its pieces are replaced. See [docs/unreal/ue59-upgrade.md](docs/unreal/ue59-upgrade.md).
+- Blockout Tools is gone. `Playground` is rebuilt without it; the old `Maps/CookieRun`, the last map using it, was deleted on 16 December 2026. See [docs/unreal/ue59-upgrade.md](docs/unreal/ue59-upgrade.md).
 - **Blueprint game logic.** The one C++ piece is `Plugins/BallSession` (Steam lobbies). Building it needs Visual Studio Build Tools and the .NET Framework 4.8 SDK, with the editor closed.
-- **Lobby** is built (ready-up, host setup menu, ready check before every minigame); tested only by script. **Steam join codes and invites are untested.** See [docs/lobby.md](docs/lobby.md).
+- **Lobby** is built (ready-up, host setup menu, ready check before every minigame), with Among Us style stations to roll up to (game settings, customise: not built yet); tested only by script. **Steam join codes and invites are untested.** See [docs/lobby.md](docs/lobby.md).
 - Current goal: **Cookie Run vertical slice** plus stylised rocks, house, trees and grass.
 - Online joining, movement, bounce, jump and boost work; `CookieCrumble` is the vertical slice: main menu, lobby, networked rounds, spectating, intro and winner cameras, test sounds, with stylised art in `Art/Stylised`; Read [docs/implementation.md](docs/implementation.md) first.
 - **Sumo** (`Maps/Sumo`) is a first version, tested only by script; not yet played by hand.
 - **Minigame framework** is built, with Cookie Crumble, Sumo, Cookie Run, Cookie Dash and Hot Bomb (folder `HotCookie`) on it, free play and showdowns; tested only by script.
-- **Cookie Run** is rebuilt in `Minigames/CookieRun` (the old `Maps/CookieRun` is unused); not yet played by hand.
-- **Cookie Dash** (race, `Minigames/Race`): obstacle course to a finish line. Richard has played it and says it works well; network play only tested by script. All courses except the classic `Race` map are built from art kit pieces (`Tools/race_kit_gen.py`); not yet played by hand.
-- **Pins vs Balls** (`Minigames/PinsVsBalls`): half the players are bowling balls and half are pins, swapping each run; tested only by script. It replaces `Minigames/Bowling`, which is disabled but holds art it uses.
+- **Cookie Run** is rebuilt in `Minigames/CookieRun` (the old map and `Core/Gamemodes/CookieRun` were deleted); not yet played by hand.
+- **Cookie Dash** (race, `Minigames/Race`): obstacle course to a finish line. Richard has played it and says it works well; network play only tested by script. All courses except the classic `Race` map are built from art kit pieces (`Tools/race_kit_gen.py`); not yet played by hand. Richard found races boring (alone, decided early, long), so on 16 December 2026 they got a slipstream, downhill momentum, live places on the HUD, forks with a hammer lane against a longer hills loop, and generated courses (and `Race_Kit`) cut to two or three sections; tested by script only.
+- **Pins vs Balls** (`Minigames/PinsVsBalls`): half the players are bowling balls and half are pins, swapping each run; tested only by script. It replaced Bowling, which was deleted on 16 December 2026; its meshes stay in the art kit (`SM_Bowling_*`, `MI_Kit_Bowl_*`) and its spectator balls became `BP_PvB_NPC`.
 - **Player names** float over balls: Steam names with Steam (untested on real Steam), otherwise colours.
 
 ## Rules
@@ -33,7 +33,7 @@ Every minigame must work in free play, showdown and the future board game. Read 
 ## Layout
 
 - `Content/BallMania/Core/`: character, player controller, game modes, pickups, input
-- `Content/BallMania/Maps/`: `Playground`, `CookieRun` (old, unused), `CookieCumble` (folder name is misspelt)
+- `Content/BallMania/Maps/`: `Playground`, `Sumo`, `CookieCumble` (folder name is misspelt)
 - `Content/BallMania/Placeables/BreakawayFloor/`: crumbling platforms
 - `Content/BallMania/Minigames/`: minigame bases, modules, definitions and the template
 - `Tools/`: editor Python scripts

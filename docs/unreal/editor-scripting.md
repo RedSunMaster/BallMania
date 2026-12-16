@@ -20,6 +20,9 @@ The MCP server doesn't start by itself. Launch the editor with `-ExecCmds="Model
 - The same catches any `bind` of a pure call that reads something you change later: an array length bound before adding to the array, or an `Array_Find` bound before removing the item, gives the new answer. Bowling's scorecard and leaver handling both broke this way. `set` a variable instead.
 - `PrimitiveComponent` physics calls need named pins (``:`self` ``, ``:`NewVel` ``).
 - `KismetMathLibrary.Ease` can't be placed by DSL; use `FInterpEaseInOut`.
+- A whole-asset `Write` holding only new entries kept the other entries but **dropped their comment boxes** (`BP_Character` lost four). Add new entries with `Write` and then check `ListCommentBoxes`, or add them with `Edit` on a fresh `Read`. Restore lost comments by `Edit`ing `; text` lines back in before saving.
+- A variable only shows as a `SpawnActorFromClass` pin when it is both expose-on-spawn and instance editable (`SetVariableInstanceEditable`).
+- Set a Blueprint variable's default by setting it on the class default object after compiling, then save; it survives later compiles.
 
 ## Python (`execute_python`)
 
@@ -27,8 +30,15 @@ The MCP server doesn't start by itself. Launch the editor with `-ExecCmds="Model
 - Imports go at the top level. `await asyncio.sleep` lets the game tick.
 - `execute_python` takes `script={'language':'Python','content':...}`. It runs `await call_tool(name, **args)` for other tools.
 - Stop PIE before changing a Blueprint. Adding a variable to `BP_PlayerController_Base` during a play test reinstanced the live controllers and crashed the editor.
+- Python drops a boolean's leading `b`, so `bInDraft` and `Draft` on one Blueprint clashed: `get_editor_property('Draft')` read the boolean. Don't give a boolean the same name as another variable with `b` in front.
+- A module that uses `call_tool` loses it on reload: `call_tool` is a global of the `execute_python` script, not of an imported module. After `importlib.reload(race_wire_kit)`, set `race_wire_kit.call_tool = call_tool` before awaiting it, or it fails with a NameError. Its functions are coroutines, so `await` them; calling one without `await` silently does nothing.
+- Long Blueprint DSL is easier to send from a file: write it to disk, then `call_tool('BlueprintToolsets.BlueprintDslToolset.Write', assetPath=..., dsl=open(path).read())`. Inline in a tool call, its backticks and quotes broke the JSON.
+- A widget's "Is Variable" isn't a Python property: use `UMGEditor.WidgetBlueprintEditorSubsystem.ToggleWidgetAsVariable`. Components are added to a Blueprint with `SubobjectDataSubsystem.add_new_subobject`, then set on `SubobjectDataBlueprintFunctionLibrary.get_object`.
+- An actor spawned by Python doesn't rerun its construction script when you set its properties, and there is no `rerun_construction_scripts` in Python. Moving it (`set_actor_location`) reruns it.
 - PIE worlds come from `unreal.EditorLevelLibrary.get_pie_worlds(False)`; index 0 is the listen server. Actor names repeat across worlds: `BP_PvB_Character_C_22` in two worlds can be two different pawns, so find a player's pawn from `get_player_controller(world, 0)`.
 - `InputToolset.ApplyInput` with `world` set drives that world's local player, so a PIE client can be played by script. A Pins vs Balls run lasts a few seconds, so wait for a state and act on it in one script.
+- `ApplyInput` returns only after the keys are released, so the ball has already slowed. To read or screenshot something while a key is held, start it with `asyncio.ensure_future(call_tool(...))`, sleep, act, then await it.
+- The editor can be shared with another session. "The Unreal Editor is running a slow task" can be someone else's build: read `Saved/Logs/BallMania.log` to see what is running, and check which map is open before starting PIE.
 
 ## Enhanced Input in Blueprint subclasses
 
