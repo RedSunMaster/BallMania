@@ -145,14 +145,14 @@ Menus are mouse only: gamepad focus isn't set up. Escape also ends Play In Edito
 Style: chunky low-poly, cel-shaded, warm and whimsical (Peak as inspiration). Everything is in `Content/BallMania/Art/Stylised`:
 
 - `M_CelShade`: post process for stepped light and thin outlines, applied by `PostProcess_Crumble`.
-- `M_Stylised` and its `MI_*` colours, `M_CookiePiece` with the `MI_Cookie<flavour>_<Top|Dough|Chip>` set, `M_Milk`, `M_SkyStylised`, `M_Cloud`, `M_Ball`.
+- `M_Stylised` and its `MI_*` colours, `M_CookiePiece` with the `MI_Cookie<flavour>_<Top|Dough|Chip>` set, `M_Milk`, `M_SkyStylised` (Sumo uses recoloured copies, `M_SumoSea` and `M_SumoSky`), `M_Cloud`, `M_Ball`.
 - `Pieces/SM_PieceS_*` and `SM_PieceL_*` (cookie chunks), `SM_CookieDisc` (cookies in the milk), cliffs, boulder, puff and pine trees, grass tuft, clouds, milk sheet. Generated in the editor with Geometry Script. `SM_CookieTile` and `M_CookieTile` are the old square tile, now only the floor Blueprint's placeholder.
 
 The level dressing is under the `Environment` Outliner folder. Scenery has no collision. Balls are eliminated as they reach the milk (z 470), by `BP_BreakawayEliminationZone`, which every minigame map can use.
 
 ## Sumo
 
-Added 15 December 2026. Knock the other balls off a raised duel arena; the last one on it wins (still over the milk until the sea backdrop is made). Blueprints are in `Core/Gamemodes/Sumo`, the map is `Maps/Sumo/Sumo` (a copy of Cookie Crumble's scenery) and the menu's **Game** button picks it.
+Added 15 December 2026. Knock the other balls off a raised duel arena; the last one on it wins (over a sea with palm islands, under its own blue sky). Blueprints are in `Core/Gamemodes/Sumo`, the map is `Maps/Sumo/Sumo` and the menu's **Game** button picks it.
 
 `BP_Sumo_GM`, `_GS` and `_PC` are children of the minigame bases, so the lobby, countdown, spectating, cameras, HUD and round wins are shared with Cookie Crumble. A change to Crumble's own Blueprints no longer affects Sumo.
 
@@ -165,7 +165,9 @@ Added 15 December 2026. Knock the other balls off a raised duel arena; the last 
 
 `BP_Character` gained one hook for this: `ModifyLaunch(Attacker, Velocity)` writes `LaunchOut`, which the bounce then uses. By default it passes the velocity through.
 
-The platform is 37 `BP_SumoSegment` actors (`Ring` 0 the dot, 3 the gold ring round it, 1 blue, 2 red; replicated `State`: solid, blinking, falling). Meshes are the `SM_Duel_*` kit pieces (`Tools/blender/assets/duel_ring.py`); the old ones in `Art/Stylised/Sumo` are unused. Material slot 2 is the one that blinks. The fourth ring was tested on 16 December with a listen server and one client by script.
+The platform is 37 `BP_SumoSegment` actors (`Ring` 0 the dot, 3 the gold ring round it, 1 blue, 2 red; replicated `State`: solid, blinking, falling). Meshes are the `SM_Duel_*` kit pieces (`Tools/blender/assets/duel_ring.py`); the old ones in `Art/Stylised/Sumo` are unused. Material slot 2 is the one that blinks. The fourth ring and the warning blink were tested on 16 December with a listen server and one client by script.
+
+Under the deck is `SM_Duel_Pillar`; around it `SM_Duel_Island` and `SM_Duel_Palm` (`assets/duel_scenery.py`, plus a few puff trees and boulders) on the sea sheet `SM_Sea`, in the `Environment/Islands` Outliner folder. The sheet's top is still at z 470, where balls are eliminated.
 
 Tested in Play In Editor with a listen server and one client, driving the balls from script: rounds, dash from both sides, smash, knockout, ring drops and reset. Dash, smash and ring drops were not retested after the move to the minigame bases. **Not played by hand**, no lag emulation, and not tried with more than two players. There are no CPU opponents, so a solo round never ends.
 

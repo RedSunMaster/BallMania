@@ -394,5 +394,31 @@
       "Seam": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelSeam",
       "Under": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelUnder"
     }
+  },
+  "SM_Duel_Pillar": {
+    "fbx": "SM_Duel_Pillar.fbx",
+    "slots": {
+      "Stone": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelSide",
+      "Trim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelTrim",
+      "Stripe": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelRed",
+      "Rock": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DuelUnder"
+    }
+  },
+  "SM_Duel_Island": {
+    "fbx": "SM_Duel_Island.fbx",
+    "slots": {
+      "Sand": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sand",
+      "Grass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_IslandGrass",
+      "GrassSide": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_IslandGrassDark"
+    }
+  },
+  "SM_Duel_Palm": {
+    "fbx": "SM_Duel_Palm.fbx",
+    "slots": {
+      "Trunk": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PalmTrunk",
+      "TrunkRing": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PalmRing",
+      "Leaf": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PalmLeaf",
+      "Coconut": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Coconut"
+    }
   }
 }

@@ -70,7 +70,7 @@ def build_wedge(name, r_in, r_out):
 def build_dot(name="SM_Duel_Dot", radius=DOT, sides=48):
     """The last stand: a small red disc left when every ring has gone."""
     m = Mesh(name, ORDER, seed=1)
-    pts = [(radius - 0.14, 0.0, "Trim"), (radius, -0.10, "Side"), (radius, -0.52, "Side"),
+    pts = [(radius - 0.04, 0.0, "Trim"), (radius, -0.03, "Side"), (radius, -0.52, "Side"),
            (radius - 0.04, -0.66, "Under"), (radius - 0.34, -DEPTH, "Under")]
     loops = [add_ring(m, [polar(r, 360.0 * i / sides, z) for i in range(sides)]) for r, z, _ in pts]
     cap(m, loops[0], "Band")
