@@ -31,6 +31,10 @@ The MCP server doesn't start by itself. Launch the editor with `-ExecCmds="Model
 - Reimporting a mesh with no `UCX_` hulls generates a convex hull again, alongside any simple collision you added. A rolling ball then hops like a die. Remove collisions and add the sphere after every import (`Tools/bowling_import.py` does).
 - A `UUserWidget` rounded box defaults to half-height corners, which turns a tall thin bar into a petal. Use fixed radius.
 
+## Scaling a level by script
+
+Skip attached actors when moving and scaling a set of actors about a point. They already follow their parent, so doing both applies it twice: the bowling crowd's hats ended up outside the building.
+
 ## Saving
 
 Save after each change. A dropped session or a closed editor loses whatever wasn't saved, so check what survived before carrying on.

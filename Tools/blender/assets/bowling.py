@@ -99,13 +99,19 @@ def build_lane():
     wide = HALF + GUTTER
     box(m, DECK_END, PIT_END, -wide, wide, -1.9, -1.6, "Pit")
     box(m, PIT_END, PIT_END + 0.3, -wide - KERB, wide + KERB, -1.9, 2.2, "Pit")
-    hulls = [((APPROACH, 0.0), (-HALF - GUTTER - KERB, HALF + GUTTER + KERB), (-0.45, 0.0)),
+    edge = wide + KERB
+    for s in (-1, 1):                                  # boards beside the pins, so none leave the lane
+        box(m, 35.0, 40.7, *sorted((s * (edge - 0.22), s * edge)), 0.2, 1.3, "Kerb", 0.06)
+    # the far end is solid: the room's frames are scenery, so their collision lives here
+    hulls = [((APPROACH, 0.0), (-edge, edge), (-0.45, 0.0)),
              ((0.0, DECK_END), (-HALF, HALF), (-0.45, 0.0)),
              ((DECK_END, PIT_END), (-wide, wide), (-1.9, -1.6)),
-             ((PIT_END, PIT_END + 0.3), (-wide - KERB, wide + KERB), (-1.9, 2.2))]
+             ((PIT_END, PIT_END + 0.3), (-edge, edge), (-1.9, 5.6)),
+             ((40.7, 41.4), (-edge, edge), (2.5, 5.6))]              # header
     for s in (-1, 1):
         hulls.append(((0.0, DECK_END), sorted((s * HALF, s * wide)), (-0.65, -GUTTER_DEPTH)))
-        hulls.append(((0.0, PIT_END), sorted((s * wide, s * (wide + KERB))), (-1.9, 0.22)))
+        hulls.append(((0.0, PIT_END), sorted((s * wide, s * edge)), (-1.9, 0.22)))
+        hulls.append(((35.0, PIT_END), sorted((s * (edge - 0.22), s * edge)), (0.2, 2.5)))    # boards, post, pit side
     pts = [[(x, y, z) for x in xs for y in ys for z in zs] for xs, ys, zs in hulls]
     return [m.finish()] + collision_hulls("SM_Bowling_Lane", pts)
 

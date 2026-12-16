@@ -91,12 +91,27 @@ For the moment that decides a game, set `FinalePoint` and then `bFinale` on the 
 
 Learned from Bowling (16 December 2026).
 
-- **The playing piece needn't be the pawn.** Leave the character frozen as a spectator seat (override `StageBall`, and freeze again after the parent `StartRound`, which unfreezes) and spawn your own actor. Colour it from `BallIndex` and name it with `BallName`.
+- **Avoid turns in a game for up to 12.** Bowling began turn-based and a full lobby waited about 6 minutes between goes. If each player only affects their own space, let everyone play at once.
+- **A space per player without networking it:** spawn and simulate each player's props on their own machine from their player controller, and send the host only results. No lag and no replicated physics, but the host has to trust them. Show others with cheap replicated events (Bowling rolls a ghost ball).
+- **Split screen** then shares one world, so offset each local player's copy far enough to be out of sight.
+- **Actors that must stay local** call `SetReplicates false` in `BeginPlay`. Turning off Replicates on a `StaticMeshActor` child's defaults by script did not stop the host sending them.
+- **Widgets for local players:** create them when play starts, not in the controller's `BeginPlay` (a second split-screen player isn't attached yet), and use `AddToPlayerScreen`.
+- **The playing piece needn't be the pawn.** Leave the character frozen and spawn your own actor. Colour it from `BallIndex` and name it with `BallName`.
 - **Own camera:** override `ChooseView` on a child of `BP_Minigame_PC`, call `SetViewMode` with a number of your own and set `CamGoal`, `CamLook` and `CamSpeed`. Also call `SetViewTargetWithBlend` whenever the view target isn't `Cam`: a joining client gets reset to its pawn after the shared code has set it once.
-- **Timing games:** let each screen run the swing from when it hears of the new step, and have the bowler send the value they saw.
 - **The shared HUD:** set `bHideCount` on the game state to drop "balls left" in a game with no elimination. A Score module with a `Unit` still gives the scoreboard and `Shout` callouts.
-- **Turn state** that every screen needs goes on a child game state; per-player history on a child player state (call `ForceNetUpdate` after changing it, or it arrives late).
-- **A player leaving** must hand on their turn (`K2_OnLogout`).
+- **Per-player history** goes on a child player state (call `ForceNetUpdate` after changing it, or it arrives late).
+- **Scenery meshes** imported without `UCX_` hulls get one hull round the whole thing. Set them to no collision and put anything solid in a mesh with its own hulls.
+
+## Games with roles
+
+Learned from Pins vs Balls (16 December 2026).
+
+- **Keep the shared character as the pawn when players still roll about.** A child of `BP_Character` with a replicated role that swaps meshes got prediction, jump and boost for nothing. Set speed per role on the player controller (`maxRollSpeed`), because the base controller writes `MaxWalkSpeed`.
+- **AI can be that same character with no controller.** Turn on `Run Physics with No Controller` and have the game mode call `AddMovementInput`. Input scale also scales top speed, so an AI that must reach a speed needs an input of 1.
+- **Override `ModifyLaunch`** on the character to change what a bump does between two roles without touching the shared bounce.
+- **Actor scale doesn't replicate.** Replicate a size variable and apply it on every machine, or only the host sees big players.
+- **A long or indoor arena needs its own intro camera.** The shared orbit and intro assume a round arena in the open.
+- **A tiebreak is a child of the Score module** overriding `ModuleEnded`; the shared scoreboard still works.
 
 ## Modules
 
@@ -108,7 +123,7 @@ Actor components on the game mode (rules, host only). Each is a child of `BP_Min
 | `BP_MGModule_Score` | `AddScore(Controller, Amount)`, ranks by total | `Unit` | Built |
 | `BP_MGModule_Timer` | Clock, finishes the game at zero | `Duration` (60 s) | Built |
 | `BP_MGModule_Course` (in `Minigames/Race`) | Checkpoints, finish order, 30 s closing countdown, ranks the rest by progress | `FinishWindow` | Built. Needs `BP_Race_PS` as the player state |
-| Turns | One player active at a time | | Not built. Bowling keeps turn order in its own game mode; pull it out when a second turn-based game needs it |
+| Turns | One player active at a time | | Not built |
 | Rounds | Repeats play inside one minigame and totals it | | Not built |
 | Roles | Per-player role that can change mid-game | | Not built |
 

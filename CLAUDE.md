@@ -14,7 +14,7 @@ Low-poly multiplayer party game made of minigames: players roll balls, bump each
 - **Minigame framework** is built, with Cookie Crumble, Sumo, Cookie Run, Cookie Dash and Hot Bomb (folder `HotCookie`) on it, free play and showdowns; tested only by script.
 - **Cookie Run** is rebuilt in `Minigames/CookieRun` (the old `Maps/CookieRun` is unused); not yet played by hand.
 - **Cookie Dash** (race, `Minigames/Race`): obstacle course to a finish line. Richard has played it and says it works well; network play only tested by script.
-- **Bowling** (`Minigames/Bowling`): turn-based, you are the ball, stop a swinging arm for aim then speed, real strike and spare scoring; tested only by script.
+- **Pins vs Balls** (`Minigames/PinsVsBalls`): half the players are bowling balls and half are pins, swapping each run; tested only by script. It replaces `Minigames/Bowling`, which is disabled but holds art it uses.
 - **Player names** float over balls: Steam names with Steam (untested on real Steam), otherwise colours.
 
 ## Rules
