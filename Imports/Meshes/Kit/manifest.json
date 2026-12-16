@@ -728,5 +728,98 @@
     "slots": {
       "Star": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_CerealLoop"
     }
+  },
+  "SM_Bowling_Pin": {
+    "fbx": "SM_Bowling_Pin.fbx",
+    "slots": {
+      "Body": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_PinWhite",
+      "Stripe": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_PinRed"
+    }
+  },
+  "SM_Bowling_Ball": {
+    "fbx": "SM_Bowling_Ball.fbx",
+    "slots": {
+      "Body": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Gutter",
+      "Hole": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Hole"
+    }
+  },
+  "SM_Bowling_Lane": {
+    "fbx": "SM_Bowling_Lane.fbx",
+    "slots": {
+      "Approach": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Approach",
+      "Lane": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Lane",
+      "LaneAlt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_LaneAlt",
+      "Foul": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_PinRed",
+      "Gutter": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Gutter",
+      "Kerb": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Kerb",
+      "Mark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Mark",
+      "Pit": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_PitBack"
+    }
+  },
+  "SM_Bowling_Return": {
+    "fbx": "SM_Bowling_Return.fbx",
+    "slots": {
+      "Shell": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Frame",
+      "Trim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Blue",
+      "Dark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_PitBack",
+      "Rail": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Rail",
+      "Button": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Yellow"
+    }
+  },
+  "SM_Bowling_Arrow": {
+    "fbx": "SM_Bowling_Arrow.fbx",
+    "slots": {
+      "Arrow": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Arrow",
+      "Edge": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Cream"
+    }
+  },
+  "SM_Bowling_Room": {
+    "fbx": "SM_Bowling_Room.fbx",
+    "slots": {
+      "Approach": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Approach",
+      "Lane": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Lane",
+      "LaneAlt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_LaneAlt",
+      "Gutter": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Gutter",
+      "Kerb": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Kerb",
+      "Mark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Mark",
+      "Carpet": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Carpet",
+      "Speck": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Speck",
+      "Wall": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Wall",
+      "Wood": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Wood",
+      "Ceiling": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Ceiling",
+      "Light": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Light",
+      "Sky": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Sky",
+      "Cloud": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Cloud",
+      "Frame": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Frame",
+      "Red": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Red",
+      "Blue": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Blue",
+      "Green": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Green",
+      "Yellow": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Yellow",
+      "PinRed": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_PinRed",
+      "PitBack": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_PitBack",
+      "Screen": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Screen",
+      "Pin": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_PinWhite"
+    }
+  },
+  "SM_Bowling_HatParty": {
+    "fbx": "SM_Bowling_HatParty.fbx",
+    "slots": {
+      "Hat": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Red",
+      "Trim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Yellow"
+    }
+  },
+  "SM_Bowling_HatCap": {
+    "fbx": "SM_Bowling_HatCap.fbx",
+    "slots": {
+      "Hat": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Blue",
+      "Trim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Frame"
+    }
+  },
+  "SM_Bowling_HatTop": {
+    "fbx": "SM_Bowling_HatTop.fbx",
+    "slots": {
+      "Hat": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_PitBack",
+      "Trim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Red"
+    }
   }
 }

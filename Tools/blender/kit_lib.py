@@ -24,7 +24,14 @@ class Mesh:
     """bmesh wrapper that keeps a list of material slot names and a seeded RNG."""
     def __init__(self, name, slots, seed=0):
         self.name, self.slots, self.bm = name, list(slots), bmesh.new()
+        self.one_sided_faces = []
         self.rnd = random.Random(seed)
+
+    def one_sided(self, points, slot, normal):
+        """A lone flat face (a decal or panel) that must be seen from the `normal` side."""
+        f = self.face([self.bm.verts.new(p) for p in points], slot)
+        self.one_sided_faces.append((f, Vector(normal)))
+        return f
 
     def face(self, verts, slot):
         f = self.bm.faces.new(verts)
@@ -37,6 +44,11 @@ class Mesh:
             bmesh.ops.triangulate(self.bm, faces=[f for f in self.bm.faces if len(f.verts) > 4],
                                   quad_method="BEAUTY", ngon_method="EAR_CLIP")
         bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces[:])
+        # a lone face has no inside, so recalculating can turn it either way: put these back
+        self.bm.normal_update()
+        for f, want in self.one_sided_faces:
+            if f.normal.dot(want) < 0:
+                f.normal_flip()
         me = bpy.data.meshes.new(self.name)
         self.bm.to_mesh(me)
         self.bm.free()

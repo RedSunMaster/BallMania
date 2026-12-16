@@ -17,11 +17,19 @@ The MCP server doesn't start by itself. Launch the editor with `-ExecCmds="Model
 - Variables are added and removed with `BlueprintToolset` (`AddVariable`, `RemoveVariable`), or added with `unreal.BlueprintEditorLibrary`.
 
 - A pure node is run again for every node that reads it. A random pick used in a loop must be stored in a variable first, or it changes on each pass.
+- The same catches any `bind` of a pure call that reads something you change later: an array length bound before adding to the array, or an `Array_Find` bound before removing the item, gives the new answer. Bowling's scorecard and leaver handling both broke this way. `set` a variable instead.
+- `PrimitiveComponent` physics calls need named pins (``:`self` ``, ``:`NewVel` ``).
+- `KismetMathLibrary.Ease` can't be placed by DSL; use `FInterpEaseInOut`.
 
 ## Python (`execute_python`)
 
 - The result is the value of the last expression, not a `result` variable.
 - Imports go at the top level. `await asyncio.sleep` lets the game tick.
+
+## Meshes and physics
+
+- Reimporting a mesh with no `UCX_` hulls generates a convex hull again, alongside any simple collision you added. A rolling ball then hops like a die. Remove collisions and add the sphere after every import (`Tools/bowling_import.py` does).
+- A `UUserWidget` rounded box defaults to half-height corners, which turns a tall thin bar into a petal. Use fixed radius.
 
 ## Saving
 

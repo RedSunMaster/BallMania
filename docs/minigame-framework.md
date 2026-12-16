@@ -87,6 +87,17 @@ For the moment that decides a game, set `FinalePoint` and then `bFinale` on the 
 
 - `BP_ArenaExtension` (in `Core`): place it in a map and tag actors `Extension`; they open only when there are `MinPlayers` or more.
 
+## Turn-based games and custom pieces
+
+Learned from Bowling (16 December 2026).
+
+- **The playing piece needn't be the pawn.** Leave the character frozen as a spectator seat (override `StageBall`, and freeze again after the parent `StartRound`, which unfreezes) and spawn your own actor. Colour it from `BallIndex` and name it with `BallName`.
+- **Own camera:** override `ChooseView` on a child of `BP_Minigame_PC`, call `SetViewMode` with a number of your own and set `CamGoal`, `CamLook` and `CamSpeed`. Also call `SetViewTargetWithBlend` whenever the view target isn't `Cam`: a joining client gets reset to its pawn after the shared code has set it once.
+- **Timing games:** let each screen run the swing from when it hears of the new step, and have the bowler send the value they saw.
+- **The shared HUD:** set `bHideCount` on the game state to drop "balls left" in a game with no elimination. A Score module with a `Unit` still gives the scoreboard and `Shout` callouts.
+- **Turn state** that every screen needs goes on a child game state; per-player history on a child player state (call `ForceNetUpdate` after changing it, or it arrives late).
+- **A player leaving** must hand on their turn (`K2_OnLogout`).
+
 ## Modules
 
 Actor components on the game mode (rules, host only). Each is a child of `BP_MinigameModule` and can react to `ModuleSetup`, `ModuleStarted`, `ModuleEnded`, `ModulePlayerOut` and `ModulePlayerLeft`.
@@ -97,7 +108,7 @@ Actor components on the game mode (rules, host only). Each is a child of `BP_Min
 | `BP_MGModule_Score` | `AddScore(Controller, Amount)`, ranks by total | `Unit` | Built |
 | `BP_MGModule_Timer` | Clock, finishes the game at zero | `Duration` (60 s) | Built |
 | `BP_MGModule_Course` (in `Minigames/Race`) | Checkpoints, finish order, 30 s closing countdown, ranks the rest by progress | `FinishWindow` | Built. Needs `BP_Race_PS` as the player state |
-| Turns | One player active at a time | | Not built |
+| Turns | One player active at a time | | Not built. Bowling keeps turn order in its own game mode; pull it out when a second turn-based game needs it |
 | Rounds | Repeats play inside one minigame and totals it | | Not built |
 | Roles | Per-player role that can change mid-game | | Not built |
 
@@ -182,7 +193,7 @@ After editing a Blueprint graph or widget by script, restart the editor before t
 | Lobby: pick a game or a showdown, ready check, return afterwards | Built. A single game and a five-game showdown ran with two players |
 | Template map and `new_minigame` | Built |
 | Cookie Run rebuilt with Score and Timer | Built. Ran with two players, launched from the lobby |
-| A game with a different pawn, controls and camera (Balance Beams or Bowling) | Not done: this part of the design is unproven |
+| A game with its own playing piece, controls and camera | Done: Bowling (tested by script only) |
 | Standings screen, board game | Not started |
 
 Not tested: playing by hand, the first-to-X rules, more than two players, a player joining or leaving mid-match, network lag, split screen, Standalone or a packaged build.

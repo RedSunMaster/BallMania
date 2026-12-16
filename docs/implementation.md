@@ -7,7 +7,7 @@ Read on 15 December 2026 by loading a copy of the project in UE 5.9 headless and
 - Offline, one player: rolling, camera, jump, boost, bounce, cookie pickup logic, crumbling floor logic.
 - **Online:** joining players get a ball, and movement, bouncing, jump and boost work (tested in Play In Editor, listen server with two clients, 60 ms simulated lag each way, on all three maps). The minigames replicate their match state.
 - Split screen: set `localPlayers` on the game mode (default 1). Only applies offline; not tested above 1.
-- Minigames: Cookie Crumble, Sumo, Cookie Run, Cookie Dash and Hot Cookie run on a shared framework with free play and showdowns. See [minigame-framework.md](minigame-framework.md); the notes below were updated to match.
+- Minigames: Cookie Crumble, Sumo, Cookie Run, Cookie Dash, Hot Cookie and Bowling run on a shared framework with free play and showdowns. See [minigame-framework.md](minigame-framework.md); the notes below were updated to match.
 - Lobby: players roll around, ready up and the host picks the games, then everyone returns after the match. Steam join codes and invites are written but untested. See [lobby.md](lobby.md).
 - UI: main menu, pause menu, lobby, the minigame in-round display, live scoreboard and floating player names (see [Screens and cameras](#screens-and-cameras)).
 
@@ -101,6 +101,22 @@ Added 15 December 2026. Race to the finish line. Everything is in `Minigames/Rac
 - **Controls:** move, jump and boost (`maxRollSpeed` 750, `BoostPower` 2.2).
 
 The map was laid out by script, so it can be edited by hand. Tested in Play In Editor by a scripted ball and, with a listen server and one client, the finish countdown and results. Richard has played it. Not tried: lag, more than two players, split screen.
+
+## Bowling
+
+Added 16 December 2026. You are the bowling ball; players take turns and the highest score wins. Everything is in `Minigames/Bowling`; the definition is `DA_MG_Bowling`. It uses the Score module.
+
+- **A turn:** your ball rises out of the ball return and rolls along the rack, then appears on the approach. A pink arrow and an on-screen arm swing side to side: jump (Space, left mouse or gamepad A) locks the aim. The arrow and a bar then grow and shrink: press again to lock the speed. After 15 s (aim) or 10 s (speed) it locks by itself.
+- **Frames:** 5 with up to 3 players, 3 with up to 6, otherwise 2 (`StartRound` on `BP_MG_Bowling_GM`). Each player bowls a whole frame before the next one. Strikes add the next two balls, spares the next one; the last frame has a third ball after a strike or spare.
+- **Rules (host only):** the game mode steps `TurnState` on `BP_Bowl_GS` (0 return, 1 aim, 2 speed, 3 rolling, 4 result). Rolls are on `BP_Bowl_PS`; `Tally` writes the replicated `Marks` text and the player's `Points`.
+- **Physics:** `BP_Bowl_Ball` (260 kg) and `BP_Bowl_Pin` (18 kg) are `StaticMeshActor` children simulating on every machine, with the host's movement replicated and `PM_Bowl` (low friction and bounce). On the lane the host cancels any upward speed, or the ball rides over fallen pins. A pin counts as down if it has tipped or dropped.
+- **Who sees what:** everyone watches the bowler through their own local camera and swing (`BP_MG_Bowling_PC`, `WBP_BowlingHUD`). The bowler's client sends the value it saw, so lag doesn't spoil timing. Waiting players sit frozen on benches behind the lane; the bowler's own character is hidden.
+- **HUD art:** the aim dial, needle and speed tube in `WBP_BowlingHUD` are drawn by `Tools/bowling_hud_art.py` into `Imports/UI`, imported as `UI/Style/T_Bowl_*`.
+- **Art:** `Tools/blender/assets/bowling.py` and `Tools/bowling_import.py` (lane with gutters, pins, ball, ball return, aim arrow, and the hall). The hall is bright and friendly in the spirit of Wii Sports bowling, which Richard asked for on 16 December 2026: pale lanes side by side, a coloured header over each, windows, a lit ceiling, hanging screens and a sofa lounge. The level's sun comes from behind the players and its exposure is raised, unlike the other minigames.
+- **Ball returns** are part of the hall: a track from the pins between two lanes, rising into a hood and cradle. Ours is its own actor at (-250, 560), which the game mode's return animation depends on; the others are baked into the room mesh.
+- **NPC balls** (`BP_Bowl_NPC`, placed in the level's `NPCs` folder, hats attached): scenery only, with no collision or networking. `Kind` 0 idles, 1 cheers, 2 bowls on a neighbouring lane; `Colour` and `Phase` vary each one. Keep them off our lane and the approach behind the ball.
+- **Tested** by script in Play In Editor: a whole solo game; two players (listen server and client) with a client-thrown strike; launch from the lobby; the client leaving on their own turn. **Not played by hand**: swing speeds, how often strikes happen and the sounds are untried. Not tried: more than two players, lag, split screen.
+- **Not built:** moving left or right before aiming, and spin.
 
 ## Cookie Crumble
 
