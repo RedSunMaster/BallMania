@@ -69,11 +69,23 @@ Events a game mode can override:
 | `RespawnBall` | New ball, dropped in over `ArenaCentre` |
 | `ResetArena` | Does nothing. Rebuild your level here between rounds |
 
-For a deciding moment, set `FinalePoint` and `bFinale` on the game state: every screen swoops to that point with widescreen bars until you clear `bFinale`. Clear it before finishing the game, and in `ResetArena`.
-
 Set `ViewScale` on the game mode above 1 to pull the wide cameras back for a big arena. Name balls with `BallName` on the game state, and use `Shout` on the game mode for a big on-screen callout.
 
 Call the parent event unless you mean to replace it. Set `ArenaCentre` to the middle of your playing surface: staging, respawns, the winner lift and the cameras all use it.
+
+## Finale
+
+For the moment that decides a game, set `FinalePoint` and then `bFinale` on the game state: every screen swoops to that point with widescreen bars until `bFinale` is cleared. Hot Bomb (`StartFinale`, `FinaleBoom`, `FinaleEnd`) is the example.
+
+- Freeze the balls, and stop the game's own timers and rule events (no passing, no second explosion).
+- Delay `EliminatePlayer` or `FinishMinigame` until the shot is over; those start the winner camera.
+- Clear `bFinale` before finishing, and in `ResetArena` along with the finale timers.
+- For slow motion, slow the effect itself (`BP_BombBlast.Slow`), not global time: dilation also slows the host's timers.
+- Have a way back if the game is somehow still in play afterwards, so it can't hang.
+
+## Optional pieces
+
+- `BP_ArenaExtension` (in `Core`): place it in a map and tag actors `Extension`; they open only when there are `MinPlayers` or more.
 
 ## Modules
 
@@ -148,6 +160,15 @@ Then:
 The template (`Minigames/Template`, disabled) is the Cookie Crumble scenery with a flat round platform, and is playable as it is.
 
 After editing a Blueprint graph or widget by script, restart the editor before trusting a play test. In a live session this led to two crashes and one blank main menu.
+
+## Testing by script
+
+- Set Play In Editor to two clients for anything networked, and set it back to one afterwards.
+- Hold Enter for about 13 s to force past the ready check. Don't send Semicolon (debug camera).
+- Check state on both machines, not only the host.
+- To screenshot a brief effect, set global time dilation near zero on the server. This doesn't reliably slow the client. `CaptureGameViewport` shows what the player sees; `Capture` with the PIE world shoots from any camera.
+- With two players the first elimination ends the game, so test mid-game behaviour with three or more. Hot Bomb's quick blasts followed by its finale are still untested.
+- A script can't judge sound or feel. Say so, and play it by hand.
 
 ## Status
 

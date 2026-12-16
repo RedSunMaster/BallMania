@@ -91,6 +91,22 @@ Mario Kart's blue shell shows how a handout makes good play meaningless. Give tr
 
 Never slow the leader or speed up the pack. Players notice and resent it.
 
+## Arenas: what Hot Bomb taught us
+
+From reviewing Hot Bomb's arena with Richard, 16 December 2026.
+
+- **Ground it in a place.** A platform floating high over the sea read worse than a dock on a beach. Put the play space somewhere believable.
+- **The border is part of the set.** A ring of boulders read as brown blobs. Use things that belong there and have a clear shape: a log palisade and a grass bank.
+- **Give it height.** A flat floor felt empty. Lookouts with ramps, reachable by jumping (about 2.5 m at most) or driving up, add choices.
+- **Size for the player count.** Build the large arena, then close part of it for small games (`BP_ArenaExtension`: actors tagged `Extension` open at `MinPlayers`).
+
+## Tension and payoff
+
+- **Build readably, end unpredictably.** A fuse that is random from start to finish gave no tension. One that ramps up the same way every time, then sits at full speed for a random while, does.
+- **Show the danger on the thing itself and in the sound.** The bomb rattles, reddens and ticks higher; no timer on screen.
+- **Don't let the camera miss the deciding moment.** The winner shot cut away from the last explosion. Give it a finale (see [minigame-framework.md](minigame-framework.md#finale)), and only for the moment that decides the game, so play isn't interrupted.
+- **Judge effects from the closest camera that will see them.** A ring that looked fine in play filled the screen in the close-up.
+
 ## Before you call a level done
 
 A level passes when each answer is yes:

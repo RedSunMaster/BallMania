@@ -107,6 +107,14 @@ The other Race and Cookie Dash levels and `Tools/race_course_gen.py` still use g
 - Hammers, slabs, gantries and the track ribbons are still the old shapes.
 - Not play-tested: check gate collision, spinner and pusher knock-back, and how the hub and bar read at speed.
 
+## Effects built from kit meshes
+
+`BP_BombBlast` is the example: a few low-poly meshes moved and scaled by a short Blueprint, spawned replicated by the host.
+
+- **Order the layers.** Fire first, smoke a beat later; together, the dark smoke hid the fire.
+- **Bright unlit colours clip.** An emissive with high red and green turns yellow or white. For orange keep green low (`M_Kit_BlastFire`: 2.2, 0.32, 0.01).
+- **Check a material name isn't taken** before making an instance. `MI_Kit_Rope` already existed and had its colour overwritten.
+
 ## Gotcha: FBX flips Y
 
 A Blender +Y arrives in UE as -Y (X and Z are unchanged). `track_pieces.py` bends and tilts toward -Y in Blender for this reason, so the piece travels +Y in UE. Symmetric pieces do not care, but anything directional must be checked with `GetActorBounds` after import.
