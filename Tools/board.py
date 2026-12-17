@@ -121,10 +121,16 @@ SHEETS = {
 }
 
 
+# every kind of ticket ends with this section, just above its checklist
+TEST = ("How to test", "Steps to check it alone with the dev menu (F6, docs/testing.md), what counts as a pass, "
+        "and what still needs real players.")
+
+
 def body(kind, pitch="", fields=None, done=()):
     """Markdown design sheet. Hints are HTML comments: seen when editing, hidden when reading."""
     fields = fields or {}
     sections, checklist = SHEETS[kind]
+    sections = sections + [TEST]
     out = [pitch.strip() or "<!-- The idea in a sentence or two. -->", ""]
     for heading, hint in sections:
         out.append("## " + heading)

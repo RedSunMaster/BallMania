@@ -7,7 +7,7 @@ Low-poly multiplayer party game made of minigames: players roll balls, bump each
 - Converted in place to **UE 5.9** (`BallMania.uproject`); assets are still saved as 5.3. Not yet play-tested.
 - Blockout Tools is gone. `Playground` is rebuilt without it; the old `Maps/CookieRun`, the last map using it, was deleted on 16 December 2026. See [docs/unreal/ue59-upgrade.md](docs/unreal/ue59-upgrade.md).
 - **Blueprint game logic.** The one C++ piece is `Plugins/BallSession` (Steam lobbies). Building it needs Visual Studio Build Tools and the .NET Framework 4.8 SDK, with the editor closed.
-- **Lobby** is built (ready-up, host setup menu, ready check before every minigame), with Among Us style stations to roll up to (game settings, customise: not built yet); tested only by script. **Steam join codes and invites are untested.** See [docs/lobby.md](docs/lobby.md).
+- **Lobby** is built (ready-up, host setup menu, ready check before every minigame), with Among Us style stations to roll up to (game settings, customise); tested only by script. **Steam join codes and invites are untested.** See [docs/lobby.md](docs/lobby.md).
 - Current goal: **Cookie Run vertical slice** plus stylised rocks, house, trees and grass.
 - Online joining, movement, bounce, jump and boost work; `CookieCrumble` is the vertical slice: main menu, lobby, networked rounds, spectating, intro and winner cameras, test sounds, with stylised art in `Art/Stylised`; Read [docs/implementation.md](docs/implementation.md) first.
 - **Sumo** (`Maps/Sumo`) is a first version, tested only by script; not yet played by hand.
@@ -17,12 +17,17 @@ Low-poly multiplayer party game made of minigames: players roll balls, bump each
 - **Pins vs Balls** (`Minigames/PinsVsBalls`): half the players are bowling balls and half are pins, swapping each run; tested only by script. It replaced Bowling, which was deleted on 16 December 2026; its meshes stay in the art kit (`SM_Bowling_*`, `MI_Kit_Bowl_*`) and its spectator balls became `BP_PvB_NPC`.
 - **v1.5 playtest fixes** (16 December 2026, tested by script only): balls no longer block the camera, turning keeps speed, launches don't stutter on clients, Sumo's dash works for clients, plus fixes in Pins vs Balls, Hot Bomb and Cookie Crumble. See [docs/implementation.md](docs/implementation.md#v15-playtest-fixes-16-december-2026).
 - **Zombie Tag** (`Minigames/ZombieTag`, 17 December 2026): AI zombie balls chase players round a night graveyard, the infected turn and hunt too, survivors win at 2 minutes. Map built by `Tools/zombietag_build.py`; tested only by script with two players, and its music and bite sound are unheard.
+- **Dev mode** (17 December 2026): F6 in Play In Editor opens a dev menu (jump to any game, skip waits, end rounds, lag, sound test) and makes the other play windows drive themselves as test players. See [docs/testing.md](docs/testing.md); tested by script only.
+- **One boost for every game** (17 December 2026): Sumo's separate dash is gone, and Sumo now uses the base boost settings too (no fixed speed, hop or "DASH" label); roll, jump and boost are shared code set up by properties on each game's controller, a frozen ball can't boost, and the boost goes the way the player is pressing (not in Pins vs Balls). See [docs/minigame-framework.md](docs/minigame-framework.md#what-the-bases-provide); tested by script only.
+- **Key and button icons** (17 December 2026): prompts show icons from the Input Prompts Pack for keyboard, PlayStation and Xbox, not bracketed text. Seen by script only; nothing in game picks which gamepad's icons to show yet. See [Key and button prompts](docs/unreal/conventions-and-resources.md#key-and-button-prompts).
+- **Customise** (17 December 2026): at the lobby's customise station the ball floats up (on your screen only) into a tabbed menu: main and trim colour (Q/E, L2/R2), 12 patterns, 11 hats that lean with speed. Saved per computer, shown in every game and on the ready cards. Tested by script with two players; the mouse is untested. See [docs/customise.md](docs/customise.md).
+- **Pad navigation in every menu** (17 December 2026): the main menu, pause and game setup move with the d-pad, stick and arrows, and the focused button gets a yellow sticker rim (`UI/WBP_MenuBase`, `Tools/menu_nav.py`); customise has DONE on its cursor and equal-width tabs. Tested by script only. See [Menu navigation](docs/unreal/conventions-and-resources.md#menu-navigation-pad-and-keys).
 - **Player names** float over balls: Steam names with Steam (untested on real Steam), otherwise colours.
 
 ## Rules
 
 - UI is allowed: Richard lifted the board's "no UI yet" note on 15 December 2026.
-- UI looks consistent throughout the game. Follow [UI style](docs/unreal/conventions-and-resources.md#ui-style) for any new screen or HUD.
+- UI looks consistent throughout the game. Follow [UI style](docs/unreal/conventions-and-resources.md#ui-style) for any new screen or HUD. A key or button is shown as its icon with `WBP_PromptLine`, never as text.
 - `.uasset` and `.umap` files are binary. Don't edit, move or rename them outside the Unreal Editor.
 - Save assets as you go.
 - Work directly in this folder, not in a copy. With the editor open, edit through its MCP server so changes show live.
@@ -52,7 +57,8 @@ Every minigame must work in free play, showdown and the future board game. Read 
 - [Implementation](docs/implementation.md): what exists and known problems
 - [Game design](docs/game-design.md): design and game modes, including where sources disagree
 - [Roadmap](docs/roadmap.md): the live ticket board (private GitHub Project, tickets added with `Tools/board.py`) and the old Trello snapshot
-- [Minigame framework](docs/minigame-framework.md) and [Lobby](docs/lobby.md)
+- [Minigame framework](docs/minigame-framework.md), [Lobby](docs/lobby.md) and [Customise](docs/customise.md)
+- [Testing alone](docs/testing.md): the dev menu and test players; every ticket's "How to test" section uses it
 - [Art kit](docs/art-kit.md): how reusable level pieces are generated in Blender and imported (platform done, rest of the kit planned)
 - [Level design](docs/level-design.md): principles and checklist for fun, replayable levels; first paper design is [Gumdrop Gauntlet](docs/levels/gumdrop-gauntlet.md) (not built)
 - [Gameplay framework](docs/unreal/framework.md): which class holds what

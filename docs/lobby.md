@@ -8,7 +8,7 @@
 - The host invites with a key, or reads out a join code shown on screen.
 - Players ready up in the lobby; the host can force start.
 - Each minigame has a ready check that auto-readies after some seconds; the host can force start.
-- Everyone sees who is and isn't ready: a 2D picture of each player's ball, with or without a tick. Balls will be customisable later.
+- Everyone sees who is and isn't ready: a 2D picture of each player's ball, with or without a tick. Balls are customised at the Customise station ([Customise](customise.md)).
 - Game mode and settings are chosen in the lobby, in an easy menu only the host has.
 - Use Steam.
 
@@ -54,13 +54,13 @@ Added 16 December 2026, after Among Us's lobby: things in the world you roll up 
 | Station | Colour | Use |
 |---|---|---|
 | Game settings | Pink | Host: opens the host menu (same as Tab); use again to close it. Others: the card says HOST ONLY and flashes ONLY THE HOST CAN |
-| Customise | Lilac, a party hat spinning over the pad | Not built: flashes COMING SOON! |
+| Customise | Lilac, a paint palette (`SM_Station_Palette`) spinning over the pad | Opens the customise menu: the ball floats up and you change its colours, pattern and hat. See [Customise](customise.md) |
 
 - **Look:** a frosted kit disc pad under a kit checkpoint arch, in the station's colour, with a sticker sign floating over the pad showing its name.
-- **Highlight:** while your ball is on the pad (within `Radius`, 190, of its centre and 250 in height), the pad and the arch's stripes turn gold, the sign's name grows and a card pops up with the key and what it does, e.g. `[E] CHANGE SETTINGS`. Only your own screen shows it.
-- **How:** `BP_Lobby_PC.UpdateStations` finds the nearest station each frame and calls its `Focus` (key label and action); the station stays lit while that keeps coming (0.15 s). `UseStation` acts on E / R1. `KeyLabel("interact")` gives the key text.
-- **Not built yet:** a ball should lose its collision while its player has a station's menu open, so nobody can knock it about (Richard, 16 December 2026). `UseStation` has a note where it goes.
-- **Tested** by script in Play In Editor with one player: the highlight, E opening and closing the host menu, and COMING SOON. Not tried: a client (HOST ONLY), gamepad, split screen (two players on two pads share one screen-space sign each).
+- **Highlight:** while your ball is on the pad (within `Radius`, 190, of its centre and 250 in height), the pad and the arch's stripes turn gold, the sign's name grows and a card pops up with the key's icon and what it does, e.g. the E key and CHANGE SETTINGS. Only your own screen shows it.
+- **How:** `BP_Lobby_PC.UpdateStations` finds the nearest station each frame and calls its `Focus` (prompt token and action); the station stays lit while that keeps coming (0.15 s). `UseStation` acts on E / R1. The token is `{interact}`, drawn by the sign's `KeyLine` (see [Key and button prompts](unreal/conventions-and-resources.md#key-and-button-prompts)).
+- **Collision:** a ball loses its collision with other balls while its player is customising (`bCustomising`, set by the host), so nobody can knock it about. The host menu doesn't do this yet.
+- **Tested** by script in Play In Editor with one player: the highlight, E opening and closing the host menu, and (17 December 2026) the customise menu with one player and with a client. The gamepad icon was seen by script on 17 December 2026 (a scripted stick push), not with a real pad. Not tried: a client (HOST ONLY), using a station from a gamepad, split screen (two players on two pads share one screen-space sign each).
 
 ## Host menu
 
@@ -81,7 +81,7 @@ Gamepad focus starts on the first button, but moving round the menu with a gamep
 | `Lobby/WBP_Ready`, `WBP_ReadyCard` | Ball portraits, ticks and prompt |
 | `Lobby/WBP_Lobby`, `WBP_HostMenu`, `WBP_GameToggle` | Code card, hints, host menu |
 | `Lobby/BP_LobbyStation`, `WBP_StationPrompt` | Stations: pad, arch, prop and sign; `Kind` 0 settings, 1 customise; `Title`, `Colour`, `Radius` are set on each placed one |
-| `Lobby/BP_BallStudio`, `M_UI_BallPortrait` | Photographs a ball of each colour off screen for the portraits |
+| `Lobby/BP_BallStudio`, `M_UI_BallPortrait` | Photographs a ball of each colour off screen for the portraits, in its player's whole look (pattern, trim, hat) |
 | `LobbyMode`, `ShowdownGames`, `PointTarget`, `ReadySeconds`, `Excluded`, `Chosen` on `BP_BallMania_GI` | The host's choices, kept between maps |
 | `Plugins/BallSession` (C++) | Steam lobby, join code and invites |
 
@@ -107,6 +107,5 @@ The lobby map is a small round island over the milk with a parkour loop around i
 ## Still to build
 
 - Per-game settings (time limit, ring speed and so on) in the host menu.
-- Ball customisation behind the Customise station.
-- No collision for a ball whose player is in a station's menu.
+- No collision for a ball whose player is in the host menu (customising already has it).
 - A read-only settings view for players who aren't the host.

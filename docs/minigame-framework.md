@@ -73,7 +73,25 @@ Events a game mode can override:
 
 Set `ViewScale` on the game mode above 1 to pull the wide cameras back for a big arena. Name balls with `BallName` on the game state, and use `Shout` on the game mode for a big on-screen callout.
 
-Per-game movement goes on the game's controller: `maxRollSpeed`, `JumpZ` (0 keeps the default 700) and `AirControlOverride` (below 0 keeps 1.0). `bCanDraft` turns on the slipstream (rolling close behind another ball builds up to `DraftBonus`, 20%, more top speed; Cookie Dash uses it), and the shared HUD then shows its bar. `bSlopeSpeed` adds downhill momentum: rolling down a slope raises top speed by up to `SlopeBonus` (35%), fading over about a second afterwards. Both are worked out on the host and the owning machine from replicated positions, with no RPC.
+Per-game movement goes on the game's controller, never on a ball subclass or in a `DoBoost` override. Every ball is a `BP_Character` and every game uses the same roll, jump and boost code; a game only changes these class defaults on its controller (category Movement):
+
+| Property | Default | What it does |
+|---|---|---|
+| `maxRollSpeed` | 1000 (500 on `BP_Minigame_PC`) | Top rolling speed |
+| `Acceleration`, `Braking`, `GroundFriction` | 0 = keep the ball's 1000, 500, 5 | How quickly the ball picks up speed, stops and grips |
+| `JumpZ` | 0 = keep 700 | Jump height |
+| `AirControlOverride` | below 0 = keep 1.0 | Steering in the air |
+| `bCanBoost`, `AbilityName` | on, "BOOST" | Whether the game has a boost, and its HUD label |
+| `BoostPower` | 3.0 | Boost speed is `maxRollSpeed * BoostPower * 0.7` |
+| `BoostFixedSpeed` | 0 = use `BoostPower` | A set boost speed instead |
+| `BoostLift` | 0 | Upward hop added to the boost |
+| `bBoostSteer` | on (off in Pins vs Balls) | Boost goes the way the player is pressing. With nothing pressed, or with this off, it goes where the ball is rolling, or where the camera looks from a stop |
+| `BoostCarry` | 1.1 | Seconds the raised top speed lasts; 0 makes it a short lunge |
+| `BoostCooldown` | 2.5 | Seconds between boosts; the HUD meter and the host's check both use it |
+
+The boost is refused while the ball is `Frozen` (before the round, winner on show), so the meter can't be spent before play starts. The host sets `BP_Character.BoostHitUntil` for 0.45 s after a boost; a game that wants boosting balls to hit harder reads it in `ModifyLaunch` (Sumo does).
+
+`bCanDraft` turns on the slipstream (rolling close behind another ball builds up to `DraftBonus`, 20%, more top speed; Cookie Dash uses it), and the shared HUD then shows its bar. `bSlopeSpeed` adds downhill momentum: rolling down a slope raises top speed by up to `SlopeBonus` (35%), fading over about a second afterwards. Both are worked out on the host and the owning machine from replicated positions, with no RPC.
 
 For a game that ranks players live rather than by score (a race), set `Placement` on the player states during play and `bRankByPlace` on the game state: the shared scoreboard then lists players in place order under PLACES, and the HUD shows your place big with "UP TO 2ND!" pops. The game must still set the final placements before `FinishMinigame`. A controller that handles `IA_Move` itself must set `bCustomMove`, or the base handler moves the ball as well: Blueprint input bindings in a parent and a child both run.
 
@@ -219,6 +237,8 @@ After editing a Blueprint graph or widget by script, restart the editor before t
 
 ## Testing by script
 
+To test by hand alone, use the dev menu and test players: [testing.md](testing.md). Play In Editor now sets `net.AllowPIESeamlessTravel 1` by itself.
+
 - Set Play In Editor to two clients for anything networked, and set it back to one afterwards.
 - Hold Enter for about 13 s to force past the ready check. Don't send Semicolon (debug camera).
 - Check state on both machines, not only the host.
@@ -227,7 +247,13 @@ After editing a Blueprint graph or widget by script, restart the editor before t
 - A script can't judge sound or feel. Say so, and play it by hand.
 - `InputToolset.ApplyInput` with a PIE world drives that machine's player, client included. Short-lived states (a Pins vs Balls run lasts seconds) need waiting and acting in one script.
 - Stop PIE before changing a Blueprint: adding a variable mid-session crashed the editor.
-- **Test every ability from the client, not the host.** Sumo's dash passed its script tests for days because they pressed the key on the host; on a client it had never worked (see [networking](unreal/networking.md#movement-and-bouncing)). For each ability, check a server-side variable changed (`LastDashServer`), not only that the client moved.
+- **Test every ability from the client, not the host.** Sumo's dash passed its script tests for days because they pressed the key on the host; on a client it had never worked (see [networking](unreal/networking.md#movement-and-bouncing)). For each ability, check a server-side variable changed (`LastBoostTime` on the host's copy of the client's controller), not only that the client moved.
+- **Test an ability with the keys pointing somewhere else.** The boost passed every script test because they held one direction and pressed boost. Rolling one way and boosting while pressing another launched the ball along its old roll, the input then cancelled the launch, and it stopped dead: Richard felt it at once. Test each ability while turning, reversing and with nothing held.
+- **A ball over its top speed can't be steered by the engine.** `CharacterMovementComponent` skips its turn toward the input whenever the speed is over `MaxWalkSpeed`, so anything that eases top speed down (boost, slipstream, downhill momentum) took steering away while it faded. `BP_Character.KeepTurnSpeed` now does the turn in that case. A new effect that sets velocity or top speed needs a steering test while it runs.
+- **Measure movement on clear, flat ground.** `Playground` near the spawn has ramps, walls and wander balls, and three test runs were spoiled by them before the ball was moved to open ground (2800, 2300, facing yaw 50) first. Log height and movement mode with the speed so a ramp or a wall shows up in the numbers. In the ball's tick, `GetVelocity` is already this frame's result from the movement component and `LastVelocity` is what went into it.
+- **Two keys pressed by script on the same frame aren't a held key.** The boost reads last frame's movement input, so a direction key and boost sent together boost the old way. Start the direction key, wait until `GetCurrentAcceleration` has changed, then press boost.
+- **Settings can fork an ability as surely as code.** After Sumo's dash became the shared boost, `BP_Sumo_PC` still set a fixed speed, a hop and no carry to imitate the old dash. Later fixes to the boost (carry, steering while it fades) act on a raised top speed on the ground, so they never reached Sumo, and it looked as if Sumo had the old code. When changing a shared ability, compare each game controller's class defaults against the base (`BlueprintDslToolset.Diff` of two controllers lists them) and test the change in every game that overrides one.
+- **Don't give a game its own copy of a shared ability.** Sumo's dash was a separate `DoBoost` override with its own sound, cooldown timer and server event. It drifted: different sound, no burst, and the shared input handler still ran the meter before the round. If a game needs the ability to behave differently, add a property to the shared code and set it on the game's controller.
 - To measure rubber-banding, set `NetEmulation.PktLag 50` and `p.NetShowCorrections 1` on both worlds and count `Server: Error for` lines added to `Saved/Logs/BallMania.log` during the move. Zero is the pass mark.
 - A marker's height is part of the test. `StageBall` puts the ball 65 below the marker, so a marker must sit 92 above the floor; one Sumo marker sat on the floor and started its ball inside the deck. Check every marker's height above a trace, not only that it is over ground.
 - Check a saved map against the doc that describes it. Crumble's wider cookies were described in the docs but the map had never been saved with them, so the playtest ran on the old narrow ones.

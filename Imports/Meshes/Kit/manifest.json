@@ -913,5 +913,106 @@
       "Dirt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveDirt",
       "DirtDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_GraveDirtDark"
     }
+  },
+  "SM_Hat_Party": {
+    "fbx": "SM_Hat_Party.fbx",
+    "slots": {
+      "Tint": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Lilac",
+      "Trim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cream",
+      "Pom": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sun"
+    }
+  },
+  "SM_Hat_TopHat": {
+    "fbx": "SM_Hat_TopHat.fbx",
+    "slots": {
+      "Body": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BombIron",
+      "Tint": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Lilac"
+    }
+  },
+  "SM_Hat_Cap": {
+    "fbx": "SM_Hat_Cap.fbx",
+    "slots": {
+      "Tint": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Lilac",
+      "Peak": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cream",
+      "Button": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cream"
+    }
+  },
+  "SM_Hat_Crown": {
+    "fbx": "SM_Hat_Crown.fbx",
+    "slots": {
+      "Gold": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold",
+      "Tint": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Lilac"
+    }
+  },
+  "SM_Hat_Beanie": {
+    "fbx": "SM_Hat_Beanie.fbx",
+    "slots": {
+      "Tint": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Lilac",
+      "Fold": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cream",
+      "Pom": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cream"
+    }
+  },
+  "SM_Hat_Cowboy": {
+    "fbx": "SM_Hat_Cowboy.fbx",
+    "slots": {
+      "Body": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cocoa",
+      "Tint": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Lilac"
+    }
+  },
+  "SM_Hat_Chef": {
+    "fbx": "SM_Hat_Chef.fbx",
+    "slots": {
+      "White": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MilkWhite",
+      "Tint": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Lilac"
+    }
+  },
+  "SM_Hat_Propeller": {
+    "fbx": "SM_Hat_Propeller.fbx",
+    "slots": {
+      "Tint": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Lilac",
+      "Cream": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cream",
+      "Blade": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_CandyRed",
+      "Stalk": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sun"
+    }
+  },
+  "SM_Hat_Viking": {
+    "fbx": "SM_Hat_Viking.fbx",
+    "slots": {
+      "Metal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Silver",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cocoa",
+      "Horn": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cream"
+    }
+  },
+  "SM_Hat_Cupcake": {
+    "fbx": "SM_Hat_Cupcake.fbx",
+    "slots": {
+      "Tint": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Lilac",
+      "Frosting": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Frosting",
+      "Cherry": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_CandyRed",
+      "Sprinkle": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sun"
+    }
+  },
+  "SM_Hat_Flower": {
+    "fbx": "SM_Hat_Flower.fbx",
+    "slots": {
+      "Petal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MilkWhite",
+      "Centre": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sun",
+      "Leaf": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Mint",
+      "Tint": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Lilac"
+    }
+  },
+  "SM_Station_Palette": {
+    "fbx": "SM_Station_Palette.fbx",
+    "slots": {
+      "Wood": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DockWoodLight",
+      "Red": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_CandyRed",
+      "Yellow": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sun",
+      "Green": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Mint",
+      "Blue": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Blueberry",
+      "Purple": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Lilac",
+      "Pink": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Frosting",
+      "Handle": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_CandyRed",
+      "Ferrule": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Silver"
+    }
   }
 }

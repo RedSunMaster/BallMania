@@ -9,6 +9,7 @@ Read on 15 December 2026 by loading a copy of the project in UE 5.9 headless and
 - Split screen: set `localPlayers` on the game mode (default 1). Only applies offline; not tested above 1.
 - Minigames: Cookie Crumble, Sumo, Cookie Run, Cookie Dash, Hot Cookie, Pins vs Balls and Zombie Tag run on a shared framework with free play and showdowns. See [minigame-framework.md](minigame-framework.md); the notes below were updated to match.
 - Lobby: players roll around, ready up and the host picks the games, then everyone returns after the match. Steam join codes and invites are written but untested. See [lobby.md](lobby.md).
+- Customise (17 December 2026): main and trim colours, 12 patterns and 11 hats, chosen at the lobby's customise station, saved on the player's computer and worn in every game; hats lean with speed. See [customise.md](customise.md).
 - UI: main menu, pause menu, lobby, the minigame in-round display, live scoreboard and floating player names (see [Screens and cameras](#screens-and-cameras)).
 
 ## Framework
@@ -44,7 +45,7 @@ The game modes use `BP_Character` as Default Pawn Class, so the engine spawns a 
     - Each ball also pops slightly in size (`bouncePop` 0.18), more for the one launched harder.
   - The ball mesh has no collision; only the capsule collides.
 - `BP_PlayerController_Base` handles input. Picks up the character whenever it is possessed or replaced and sets max speed (`maxRollSpeed` 1000, Crumble 500). A game can also set the jump there: `JumpZ` (0 keeps the ball's 700) and `AirControlOverride` (below 0 keeps 1.0). A child controller with its own `IA_Move` handler sets `bCustomMove`, because the parent's handler runs as well.
-- Boost: disabled in Crumble. `DoBoost` calls `Server_Boost` (reliable, run on server), which enforces the cooldown and speed cap; a joining player also launches locally straight away so it feels instant. Current speed and cooldown are under "Second playtest fixes" below.
+- Boost: disabled in Crumble. `DoBoost` calls `Server_Boost` (reliable, run on server), which enforces the cooldown and speed cap; a joining player also launches locally straight away so it feels instant. Current speed and cooldown are under "Second playtest fixes" below, and the per-game settings under [One boost for every game](#one-boost-for-every-game-17-december-2026).
 - **Speed feel** (16 December 2026), all in `BP_Character.UpdateSpeedFeel`, run from Tick on every machine:
   - `SpeedFeel` (0 to 1) follows speed from `SpeedFeelStart` 400 to `SpeedFeelFull` 1300, counting half the vertical speed so falls count too. At 750 it is about 0.4.
   - Field of view is `BaseFOV` 90 + `SpeedFOV` 10 x `SpeedFeel` + `BoostFOV` 12 x `BoostFX`.
@@ -52,7 +53,7 @@ The game modes use `BP_Character` as Default Pawn Class, so the engine spawns a 
   - Camera boom lag is on (speed 10, at most 150), so the ball surges ahead of the camera when it speeds up.
   - Boost (`PlayBoostFX`): `BoostFX` jumps to 1 and fades (rate 2.5), the ball pops in size (`BounceSquash` 0.7), `S_Boost` whooshes, and for 0.45 s a `BP_BoostGhost` is dropped every 35 ms. A ghost is a copy of the ball in its colour, see-through with a bright rim (`M_BoostGhost`), fading over 0.28 s. It exists on that machine only.
   - Networking: `Server_Boost` calls `Boost_Multicast` (reliable) so everyone sees and hears a boost; the joining player's machine already played it from `DoBoost` and skips the multicast.
-  - Sumo's dash overrides `DoBoost` and keeps its own `DashFx`; it gets the speed effects but not the boost burst.
+  - Sumo's dash used to override `DoBoost` with its own `DashFx`; since 17 December 2026 it uses the shared boost and gets the same burst and sound.
   - `S_Boost` is synthesised by `Tools/audio/make_boost_whoosh.py` (filtered noise sweep with a low thump).
   - Tested by script in `Race_Gumdrop` (screenshots at cruise and boost). **Not played by hand**, not tested online or in split screen, and the sound is unjudged.
 
@@ -186,7 +187,7 @@ Widgets are in `Content/BallMania/UI`; the logic is in their graphs.
 
 - `WBP_MainMenu` (map `Maps/MainMenu`, the game's start map, with `Core/Gamemodes/Menu`): play solo or host (both open the lobby), join by code or IP address, settings (graphics quality, fullscreen), quit.
 - `WBP_MinigameHUD` (replaces the Crumble HUD): title from the game's definition, countdown, balls left or time left, your colour, "is out" messages, spectating bar, results card with each player's cookie payout and total (`WBP_ResultRow`), showdown champion.
-- `WBP_ScoreHUD`: only in games that keep score. Live scoreboard, the how-to card during the ready check, "+N" pops, callouts and the boost meter (a bar with "BOOST READY" and the key, the same in every mode that allows boost; `AbilityName` on the PC names it, "DASH" in Sumo).
+- `WBP_ScoreHUD`: only in games that keep score. Live scoreboard, the how-to card during the ready check (text, then a Controls list with a picture and key for jump and boost; see [Key and button prompts](unreal/conventions-and-resources.md#key-and-button-prompts)), "+N" pops, callouts and the boost meter (a bar with "BOOST READY" and the key, the same in every mode that allows boost; `AbilityName` on the PC names it; every game uses "BOOST").
 - `WBP_NameTag`: the name floating over each ball in a minigame or the lobby, drawn by `BP_Character`. Your own is hidden unless two or more players share the screen.
 - `WBP_Pause`: resume, leave to the main menu, quit. The game keeps running.
 
@@ -222,11 +223,11 @@ Added 15 December 2026. Knock the other balls off a raised duel arena; the last 
 
 `BP_Sumo_GM`, `_GS` and `_PC` are children of the minigame bases, so the lobby, countdown, spectating, cameras, HUD and round wins are shared with Cookie Crumble. A change to Crumble's own Blueprints no longer affects Sumo.
 
-- **Dash** (boost button): a lunge the way you steer. `DashSpeed` 1300, `DashCooldown` 2.5 s on the PC; the host runs it (`Server_Dash`, Run on Server). Until the v1.5 fixes that event wasn't replicated, so only the host could really dash: a client lunged on its own screen and was dragged back. With that fixed and the launch trust window ([networking](unreal/networking.md#movement-and-bouncing)), a client's dash at 50 ms lag draws no server corrections.
-- **Smash:** hitting a ball while dashing throws it `SmashPower` (1.2) harder, and the dasher takes 0.35 of the knockback. Two dashers meet as normal.
+- **Boost** (boost button): the shared boost with the base settings, labelled "BOOST" as in every other game. `BP_Sumo_PC` sets no boost property of its own, so the speed is `maxRollSpeed` 700 x `BoostPower` 3.0 x 0.7 = 1470, with the 1.1 s carry and 2.5 s cooldown. Until late on 17 December 2026 it was a "DASH": the shared code, but with Sumo's own settings (a fixed 1300, a hop of 110, no carry), which made it a short hop that the carry and mid-boost steering never reached. Sumo's own `DoBoost` override, `Server_Dash`, `DashFx` and the `Dash*` variables went earlier the same day. See [the shared boost](#one-boost-for-every-game-17-december-2026).
+- **Smash:** hitting a ball while boosting throws it `SmashPower` (1.2) harder, and the booster takes 0.35 of the knockback. Two boosters meet as normal. "Boosting" is `BP_Character.BoostHitUntil`, set by the host for 0.45 s after any boost, so the smash window is shorter than the 1.1 s the boost now carries.
 - **Heat:** each knock makes a ball fly further (+0.1, +0.22 for a smash, up to +1.0). Shown as "KNOCKBACK %" and an orange pulse.
 - **Shrinking:** the outer ring blinks at 21 s and drops at 25 s, the inner ring at 41 s and 45 s, and the gold centre ring (ring 3) at 61 s and 65 s, leaving only the red dot. Sudden death at 60 s (knockback x1.5). Times are on `BP_Sumo_GM`.
-- **Feel:** `BP_Sumo_Ball` is slippier than the base ball (ground friction 3, air control 0.45), with its own bounce values (`bounceRestitution` 1.0, `maxBounceSpeed` 700, `bounceLift` 150). The camera shakes on a hard knock.
+- **Feel:** Sumo is slippier than other games (ground friction 3, air control 0.45, acceleration 1400, braking 400). These are now set on `BP_Sumo_PC`, not on the ball. `BP_Sumo_Ball` keeps its own bounce values (`bounceRestitution` 1.0, `maxBounceSpeed` 700, `bounceLift` 150). The camera shakes on a hard knock.
 - **Callouts:** `Callout` and `CalloutId` on the game state ("SMASH!", "BLUE knocked out RED!"), drawn by `UI/WBP_SumoHUD`.
 
 `BP_Character` gained one hook for this: `ModifyLaunch(Attacker, Velocity)` writes `LaunchOut`, which the bounce then uses. By default it passes the velocity through.
@@ -356,19 +357,19 @@ From Richard's online playtest of v1.5. Per-game changes are in each game's sect
 
 - **Collision:** boulders, cliffs and trees had no collision in the meshes and the placed actors. Meshes now have convex hulls (rocks, cliffs) or a trunk box (trees); the actors in Race, CookieRun, Sumo, CookieCrumble, Playground and Lobby are `BlockAll`. Clouds, grass and the cookie discs on the milk stay non-colliding.
 - **Rolling dust:** takes the material of whatever the ball stands on (any primitive component, not just static meshes), else `M_Rolling`.
-- **Prompts:** `BP_PlayerController_Base` tracks `bUsingGamepad` (last device touched; checked every tick on the local controller) and `KeyLabel(Action)` returns `[SHIFT]` or `(B)` etc. Actions: boost, jump, ready, start, pause, next, prev, overview. Used by the ready card, lobby hint, spectate text, boost/dash cards and the how-to card. No icon art yet, just bracketed text.
+- **Prompts:** `BP_PlayerController_Base` tracks `bUsingGamepad` (last device touched; checked every tick on the local controller) and `KeyLabel(Action)` returns `[SHIFT]` or `(B)` etc. Actions: boost, jump, ready, start, pause, next, prev, overview. Used by the ready card, lobby hint, spectate text, boost/dash cards and the how-to card. Replaced by icons on 17 December 2026: `KeyLabel` is gone, see [Key and button prompts](unreal/conventions-and-resources.md#key-and-button-prompts).
 - **Boost:** the Cookie Dash controller had `bCanBoost` off. `WBP_ScoreHUD` only refreshed in games with a score; its `Tick` now also drives the boost and how-to cards in games without one.
 - **Cookie Dash:** added a bounce-pad shortcut from the second rest stop over the crumbling stones (`Pad_Shortcut`, aimed by calculation, **not flown**), extra pushers on the last rest stop, a spinner before the finish, and balloons. Folders `Course/Added`, `Environment/Balloons`.
 - **Cookie Run:** a spinner on the cake's lower tier and a pusher on each bridge; respawns slowed (regular 12-18 s, silver 15-22 s, gold 24-32 s, cake top 30-40 s) so a ring of cookies can't be farmed.
 
 ## Second playtest fixes, 15 December 2026
 
-- **Prompts:** `KeyLabel` also has `setup` ([TAB] / (VIEW)) and `invite` ([I] / (D-PAD UP)); the lobby hint and the "invite friends" line on the join-code card use them.
+- **Prompts:** `setup` (Tab / Share) and `invite` (I / D-pad up) were added; the lobby hint and the "invite friends" line on the join-code card use them.
 - **Trees:** now have 8 convex hulls over the whole mesh (leaves included), not just the trunk.
 - **Join codes:** the lobby ID rebuilt from a code used the wrong instance flags, so Steam found no lobby. `LobbyFromAccount` now sets `k_EChatInstanceFlagLobby | k_EChatInstanceFlagMMSLobby` (needs a C++ rebuild). `WBP_MainMenu.IPInput` upper-cases as you type.
 - **How-to card:** much smaller (font 15/18, tighter padding, wraps at 340).
 - **Jitter:** `BP_Character` smoothing times raised (simulated 0.16 s, listen-server view 0.1 s; rotation 0.1 / 0.08).
-- **Boost:** direction is the current roll direction, or the camera direction when standing still, so it works from a stop. Speed is `maxRollSpeed * BoostPower * 0.7`; `MaxWalkSpeed` is raised and eased back over 1.1 s (in `BP_PlayerController_Base.ReceiveTick`, on server and owning client) so it isn't braked away at once. Z is kept. Cooldown is 2.5 s on the client (`BoostReadyAt`, no timeline now) and 2.0 s on the server.
+- **Boost:** direction is the current roll direction, or the camera direction when standing still, so it works from a stop (since 17 December 2026 the way the player is pressing comes first: see [One boost for every game](#one-boost-for-every-game-17-december-2026)). Speed is `maxRollSpeed * BoostPower * 0.7`; `MaxWalkSpeed` is raised and eased back over 1.1 s (in `BP_PlayerController_Base.ReceiveTick`, on server and owning client) so it isn't braked away at once. Z is kept. Cooldown is 2.5 s on the client (`BoostReadyAt`, no timeline now) and 2.0 s on the server.
 - **Controller:** not found. `IMC_Default` has gamepad mappings for move, look, jump and boost, and it is a default mapping context. Needs a test with the actual pad; Steam Input may be remapping it.
 
 Not played by hand.
@@ -383,3 +384,61 @@ Not played by hand.
 - Not played by hand. Hazards still use fixed settings per course.
 - **16 December 2026:** the seven generated courses were rebuilt from art kit pieces by `Tools/race_kit_gen.py`, in Race_Kit's style, keeping each course's sections and order. See [art-kit.md](art-kit.md#the-generated-courses-on-the-kit-16-dec-2026). Later that day they were cut to two or three sections each (17,700 to 22,300 units, down from 33,000 to 39,500). `Race_Kit` was cut from about 45,000 to about 23,500 (start, spinner run, bumper field, the hammer fork, pusher finale). The classic `Race` (25,000) is unchanged.
 
+
+## One boost for every game (17 December 2026)
+
+Richard found that in Sumo you could "dash" before the round started (nothing moved, but the meter emptied) and that the dash sounded different from the boost in other games.
+
+- **Cause:** Sumo had its own dash: a `DoBoost` override, `Server_Dash`, a `DashReady` timer and `DashFx` (a squash and the jump sound pitched up). The shared `IA_Boost` handler in `BP_PlayerController_Base` still ran first and spent the meter, and it never checked whether the ball was frozen.
+- **Now:** one boost in `BP_PlayerController_Base` for every game, set up by class defaults on each game's controller (table in [minigame-framework.md](minigame-framework.md#what-the-bases-provide)). New properties: `BoostCooldown`, `BoostFixedSpeed`, `BoostLift`, `bBoostSteer`, `BoostCarry`, and `Acceleration`, `Braking`, `GroundFriction` for handling. Sumo's dash became these settings, not separate code, and later the same day Sumo dropped its own boost settings altogether (below).
+- **Frozen balls can't boost** in any game, on the pressing machine and on the host, so the meter stays full until the round starts.
+- **Balls:** every ball was already a child of `BP_Character`. Only `BP_Sumo_Ball` had its own movement values; they moved to `BP_Sumo_PC` and the ball now matches the base. `BP_Sumo_Ball` keeps its bounce values and `ModifyLaunch`.
+- **Smash** reads `BP_Character.BoostHitUntil` (host only, 0.45 s after a boost) in place of Sumo's `DashUntil`.
+- The HUD meter reads the controller's `BoostCooldown` in place of a fixed 2.5.
+- Other games' numbers are unchanged: Cookie Run 750 x 2.5, Cookie Dash 750 x 2.2, Pins vs Balls 1150 x 1.8, all with a 1.1 s carry and 2.5 s cooldown. The host's cooldown check is `BoostCooldown` less 0.5 s.
+
+- **Boost goes where you press** (later on 17 December 2026). Richard found the ball stopped when he boosted. The boost followed the roll direction even when the keys pointed another way, so the launch and the input cancelled: rolling at 1000 in `Playground` and boosting while pressing the opposite way went 2040 to 0 in 0.3 s. `bBoostSteer` is now on for every controller except `BP_PvB_PC` (a bowling ball must not boost sideways or backwards), so the boost goes the way the player is pressing, and only falls back to the roll direction, or the camera from a stop, with nothing pressed. The input must be over 0.5 in the flat to count, so the small downhill push `BP_Character` adds on a slope doesn't aim the boost. Tested by script on the host in `Playground`: reversing and sideways boosts launch at 2100 the way pressed, and a straight boost is unchanged. **Not tested:** on a client, in the minigames, on a gamepad, by hand.
+- **Steering during a boost** (same day). Richard then found he couldn't steer mid-boost. Cause: `CharacterMovementComponent` only turns the velocity toward the input while the ball is at or under its top speed; over it, it brakes and skips the turn. The boost's top speed eases down every frame, so the ball was over it for the whole 1.1 s and the keys only added the plain 1000 of acceleration: a sideways key turned the ball about 5 degrees in 0.17 s. `KeepTurnSpeed` then gave back what the braking took, so a ball steered sideways kept about 2000 after the top speed was back at 1000. Fix, in `BP_Character.KeepTurnSpeed`: when last frame's speed was over top speed (by the engine's own 0.5 % margin) and a key is held, the ball does the same turn itself (the blend by `GroundFriction` x frame time), keeps the speed the engine braked it to, and skips the give-back. A reversal still brakes. This covers every over-speed case, not only the boost: slipstream and downhill momentum fading, and a bump after its 0.3 s. Tested by script on the host on flat ground in `Playground`: a sideways key mid-boost turns 90 degrees in about 0.8 s, the same as without a boost, and the speed follows the easing top speed; reversing mid-boost stops and turns back; a straight boost is unchanged. **Not tested:** on a client, in the minigames, by hand.
+- **Sumo takes the base boost** (same day). Richard found Sumo still didn't have the adjusted boost. It ran the shared code, but `BP_Sumo_PC` overrode four settings to imitate the old dash: `AbilityName` "DASH", `BoostFixedSpeed` 1300, `BoostLift` 110 and `BoostCarry` 0. With no carry and a hop, top speed was never raised and the ball was in the air, so the carry and the mid-boost steering never applied. All four are back at the base values, so Sumo boosts at 1470 (700 x 3.0 x 0.7) with a 1.1 s carry; its roll handling (`Acceleration` 1400, `Braking` 400, `GroundFriction` 3, air control 0.45) is unchanged. Tested by script, listen server and one client, pressing on the client in a live round: launch at 1443 the way pressed, top speed easing from 1443 to 700 over 1.1 s, a sideways key turning the ball 87 degrees in about 0.8 s mid-boost, and the host recording `LastBoostTime` and `BoostHitUntil`. **Not tested:** the smash, and whether 1470 with a carry is too much for the ring (the boost covers roughly 1100 units, and the scripted ball rolled off the edge); `BoostPower` on `BP_Sumo_PC` is the dial. Not played by hand.
+- **Not fixed:** with no key held the ball still brakes to a stop after a boost (about 1.6 s from 2100), as it does after any roll.
+
+Tested by script after an editor restart, listen server and one client: in Sumo and Cookie Run, Shift before the round does nothing on either machine (`bCanBoost` stays on, `BoostReadyAt` 0); in the round both boost, the host's copy of the client's controller records `LastBoostTime`, and the meter refills after 2.5 s. Sumo lunged at about 1100 to 1300 with `BoostHitUntil` set on the host; Cookie Run reached about 1000 with top speed raised to 1224 and eased back to 750. **Not tested:** the smash after the change, Cookie Dash and Pins vs Balls boosts, and anything by ear or by hand.
+
+## Blueprint runtime errors cleared (17 December 2026)
+
+Richard asked for every Blueprint runtime error to be fixed. They were read from `Saved/Logs` (search for `Blueprint Runtime Error`): one kind in the day's log, about twenty more in the morning's. None stopped the game, but each one filled the message log after Play.
+
+| Error | Where | Fix |
+|---|---|---|
+| Index -1 into `BallColours` (520 times in one `Playground` session) | `BP_Character.UpdateSpeedFeel`, the boost ghost. A ball with no colour yet has `ColorIndex` -1, and -1 mod 12 is -1 | Index from `Max(ColorIndex, 0)`; the same in `ApplyColour` |
+| `HitComponent` None | `BP_Character.ReceiveTick`, the dust material: `GetMaterial` on a floor with no component | Check the component first |
+| `StopJumping` on a destroyed ball | `BP_PlayerController_Base`, `IA_Jump` Completed | `IsValid` check |
+| `AddToViewport` on None (HUD, score, ready card, pause, dev menu) | `BP_Minigame_PC`: `CreateWidget` returns nothing while a client is leaving | `IsValid` before each `AddToViewport` |
+| `GetPawn` None in `Set CamLook` and `Set CamGoal` | `BP_Minigame_PC.AimIntro`: a Select reads both of its inputs, so the ball's height was read even with no ball | Read the height from the ball, or from the camera when there is no ball |
+| Game state "pending kill" (controller, score HUD, lobby and ready widgets, one frame at a map change) | Ticks that read the game state as the map is torn down | `BP_Minigame_PC.ReceiveTick` and the three widgets' `Tick` do nothing without a valid game state |
+| `BallSessionSubsystem` None | `WBP_MainMenu` (Construct, Tick, host, join) and `WBP_Lobby.Tick`, in a client window that is closing | `IsValid` checks |
+| Ball "pending kill" in `PlayerFell` | `BP_Minigame_GM` and `BP_CookieCrumble_GM`: a ball that fell twice before it was destroyed | Do nothing for an invalid ball |
+| `HotBall` pending kill | `BP_MG_HotCookie_GM.StartFinale` | `IsValid` check |
+
+Errors in older logs that were already gone: the score HUD's `KeyLabel` on a missing controller, `PickMapPath` reading one past the end of `AltMaps`, and everything in the deleted Bowling.
+
+Tested by script: a boost in `Playground`, and a three-player Cookie Crumble session (ready check, a round with two falls and the finale, the winner, the next ready check) logged no runtime errors. **Not rerun:** Hot Bomb, the main menu with clients leaving, and a map change in a showdown, which is where several of these came from. The checks there are simple, but they are unproven.
+
+## Customise (17 December 2026)
+
+Richard asked for character customisation from a sketch: a floating preview ball on the left, a tabbed card on the right. Built as [customise.md](customise.md) describes. What was learned:
+
+- **One ball material for every look.** `M_Ball` now takes a black and white pattern texture and two colours, so a pattern is a texture, not a material. Patterns are mapped from the mesh position round the sphere (equirectangular), with a seam-free gradient so the wrap seam doesn't show a line of blurred pixels. Drawing the textures on the sphere (`Tools/ball_patterns.py`) rather than flat keeps dots round at the poles.
+- **The main colour stays the player's identity.** Names, callouts, portraits and the HUD all use `BallIndex`, so the main colour stays unique and the host checks it; the trim, pattern and hat are free. A new player now gets the first unused colour (`FreeColour`) instead of the next in turn.
+- **Client-only menus are cheap to make private.** The preview is a local actor and other balls are hidden locally; only `bCustomising` (collision) goes through the host.
+- **The preview camera was framed by projecting.** The first framing, worked out from the field of view, put the ball at 12% across the screen and too big. `ProjectWorldToScreen` on the ball's centre and top gave the real numbers, and `CamDistance` 340, `CamShift` 52 put it at 28% across, a quarter of the screen wide. The editor's own play viewport is very wide, so judge framing in a 4:3 or 16:9 client window.
+- Tested by script: opening, every tab, picks, a taken colour refused, keys and pad buttons by `ApplyInput`, closing, the look reaching the host and the other player, the portrait, hiding and collision on host and client, the saved look coming back on the next Play. Not tested: the mouse, by hand, split screen.
+
+## Menu navigation with the pad (17 December 2026)
+
+After testing the customise menu, Richard asked for controller support in every menu, a clear highlight on the control the pad is on, DONE reachable by pad, and customise tabs of equal width. The main menu, pause and game setup became children of `UI/WBP_MenuBase`, which moves focus and lights the focused control. The customise menu got DONE on its cursor. How to use the base is in [Menu navigation](unreal/conventions-and-resources.md#menu-navigation-pad-and-keys). What was learned:
+
+- **Why the pad didn't navigate:** the menus opened in Game and UI mode with nothing focused, so d-pad and stick presses went to the game, not to Slate's navigation. Handling the keys in the menu's own `OnKeyDown`, with focus kept inside the menu, settles it whatever the input mode.
+- **UMG buttons have no focus look**, and the hover sticker was only a shade lighter. The highlight swaps the button's style for a copy with a yellow-rimmed sticker, worked out ahead of time by `Tools/menu_nav.py`, rather than building brushes at run time.
+- **The first slider highlight was invisible.** Tinting the handle did nothing because the handle is a cookie picture. The whole row grows instead, and the bar turns yellow.
+- Tested by script on the main menu (all three pages, back from each), pause (buttons, sliders, B), game setup (both modes, the game toggles, focus kept when the mode changes, B) and customise (Down to DONE, Up back, A closes from the hat tab). Not tested: a real gamepad, by hand, clicks after a key highlight, the IP box with a pad.
