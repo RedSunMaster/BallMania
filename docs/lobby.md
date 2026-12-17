@@ -81,7 +81,7 @@ Gamepad focus starts on the first button, but moving round the menu with a gamep
 | `Lobby/WBP_Ready`, `WBP_ReadyCard` | Ball portraits, ticks and prompt |
 | `Lobby/WBP_Lobby`, `WBP_HostMenu`, `WBP_GameToggle` | Code card, hints, host menu |
 | `Lobby/BP_LobbyStation`, `WBP_StationPrompt` | Stations: pad, arch, prop and sign; `Kind` 0 settings, 1 customise; `Title`, `Colour`, `Radius` are set on each placed one |
-| `Lobby/BP_BallStudio`, `M_UI_BallPortrait` | Photographs a ball of each colour off screen for the portraits, in its player's whole look (pattern, trim, hat) |
+| `Lobby/BP_BallStudio`, `M_UI_BallPortrait` | Photographs a ball of each colour off screen for the portraits, in its player's whole look (pattern, trim, hat). The shot is 256 × 320 with one framing for every hat; the material draws a dark disc and white ring at the bottom of a 120 × 150 card and the ball and hat over it with a white outline, so a hat breaks out above the ring. The mask comes from the base colour capture, where empty pixels are exactly black (it writes no alpha). `WBP_ReadyCard.PortraitBox` sits 52 above its slot so the cards keep their height, and `WBP_Ready.PromptCard` has 54 below it to leave room for the hats |
 | `LobbyMode`, `ShowdownGames`, `PointTarget`, `ReadySeconds`, `Excluded`, `Chosen` on `BP_BallMania_GI` | The host's choices, kept between maps |
 | `Plugins/BallSession` (C++) | Steam lobby, join code and invites |
 

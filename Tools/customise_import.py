@@ -1,6 +1,6 @@
 """Import the ball customisation assets. Run in the editor after:
 
-    blender --background --python Tools/blender/build_kit.py -- hats     (hat meshes, station palette)
+    blender --background --python Tools/blender/build_kit.py -- hats pedestal     (hat meshes, station palette, the stage pedestal)
     blender --background --python Tools/blender/hat_icons.py             (hat icons for the menu)
     python Tools/ball_patterns.py                                        (pattern masks)
 
@@ -58,7 +58,7 @@ def import_textures():
 async def import_meshes():
     manifest = json.load(open(MESH_SRC + "manifest.json"))
     meshes = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
-    names = [n for n in manifest if n.startswith("SM_Hat_")] + ["SM_Station_Palette"]
+    names = [n for n in manifest if n.startswith("SM_Hat_")] + ["SM_Station_Palette", "SM_Customise_Pedestal"]
     for name in names:
         await call_tool("EditorToolset.StaticMeshToolset.ImportFile", folderPath=KIT, assetName=name,
                         sourceFile=MESH_SRC + name + ".fbx", bImportMaterials=False, bImportTextures=False,

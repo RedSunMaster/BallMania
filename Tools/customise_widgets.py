@@ -36,14 +36,26 @@ def _sticker(tex="T_Sticker_White", bottom=0.34):
     return b
 
 
-def _pill(tex, height):
-    """A pill sticker (Tools/pill_stickers.py) for a one-line widget `height` high: half-circle ends at h/2."""
-    b = unreal.SlateBrush()
-    b.set_editor_property("resource_object", unreal.load_asset(STYLE + tex))
-    b.set_editor_property("draw_as", unreal.SlateBrushDrawType.BOX)
-    b.set_editor_property("margin", unreal.Margin(0.25, 0, 0.25, 0))
-    b.set_editor_property("image_size", unreal.Vector2D(height * 2, height))
-    return b
+PILL = "/Game/BallMania/UI/Widgets/WBP_Pill.WBP_Pill_C"   # the shared sticker pill (Tools/ui_button.py)
+
+
+async def _pill(bp, name, parent, colour, padding):
+    """A WBP_Pill (rounded box drawn by Slate, any size) with its colour and content padding."""
+    pill = await _add(bp, unreal.load_class(None, PILL), name, parent)
+    pill.set_editor_property("Colour", colour)
+    pill.set_editor_property("ContentPadding", padding)
+    return pill
+
+
+async def _into_pill(bp, cls, name, pill, var=True):
+    """Make a widget as the content of a WBP_Pill (its Content named slot)."""
+    r = await call_tool("UMGEditor.WidgetBlueprintEditorSubsystem.SetNamedSlotContent", widgetBlueprint=bp,
+                        slotName="Content", widgetClass=cls, widgetName=name, hostWidget=pill)
+    w = unreal.find_object(None, r["widget"]["refPath"])
+    if var:
+        await call_tool("UMGEditor.WidgetBlueprintEditorSubsystem.ToggleWidgetAsVariable", widgetBlueprint=bp,
+                        widget=r["widget"], bIsVariable=True)
+    return w
 
 
 def _text(w, text, size, colour, outline=0, justify="Center", shadow=False):
@@ -171,12 +183,10 @@ async def _tab(bp, row, i, label):
 
 
 async def _chip(bp, row, name, key, label):
-    chip = await _add(bp, unreal.Border, name + "Chip", row)
-    chip.set_editor_property("background", _pill("T_Pill_White", 72))      # 72 high, measured in play
-    chip.set_editor_property("padding", unreal.Margin(44, 8, 44, 14))
+    chip = await _pill(bp, name + "Chip", row, unreal.LinearColor(0.955, 0.955, 1.0, 1.0), unreal.Margin(44, 5, 44, 5))
     chip.set_editor_property("visibility", unreal.SlateVisibility.VISIBLE)
     chip.get_editor_property("slot").set_editor_property("padding", unreal.Margin(0, 0, 12, 0))
-    h = await _add(bp, unreal.HorizontalBox, name + "Row", chip, var=False)
+    h = await _into_pill(bp, unreal.HorizontalBox, name + "Row", chip, var=False)
     keyline = await _add(bp, unreal.load_class(None, "/Game/BallMania/UI/WBP_PromptLine.WBP_PromptLine_C"),
                          name + "Key", h)
     keyline.set_editor_property("Line", key)
@@ -235,14 +245,12 @@ async def build_menu():
     name = await _add(bp, unreal.TextBlock, "ItemName", col)
     _text(name, "RED", 32, INK)
     name.get_editor_property("slot").set_editor_property("padding", unreal.Margin(0, 10, 0, 6))
-    done = await _add(bp, unreal.Border, "Done", col)
-    done.set_editor_property("background", _pill("T_Pill_Green", 69))      # 69 high, measured in play
-    done.set_editor_property("padding", unreal.Margin(42, 8, 42, 15))
+    done = await _pill(bp, "Done", col, unreal.LinearColor(0.009, 0.445, 0.145, 1.0), unreal.Margin(42, 5.5, 42, 5.5))
     done.set_editor_property("visibility", unreal.SlateVisibility.VISIBLE)
     done.get_editor_property("slot").set_editor_property("horizontal_alignment",
                                                           unreal.HorizontalAlignment.H_ALIGN_CENTER)
     _angle(done, -2.0)
-    dt = await _add(bp, unreal.TextBlock, "DoneText", done)
+    dt = await _into_pill(bp, unreal.TextBlock, "DoneText", done)
     _text(dt, "DONE", 30, WHITE, shadow=True)
     hints = await _add(bp, unreal.load_class(None, "/Game/BallMania/UI/WBP_PromptLine.WBP_PromptLine_C"), "Hints",
                        root)

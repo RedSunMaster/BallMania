@@ -438,7 +438,41 @@ Richard asked for character customisation from a sketch: a floating preview ball
 
 After testing the customise menu, Richard asked for controller support in every menu, a clear highlight on the control the pad is on, DONE reachable by pad, and customise tabs of equal width. The main menu, pause and game setup became children of `UI/WBP_MenuBase`, which moves focus and lights the focused control. The customise menu got DONE on its cursor. How to use the base is in [Menu navigation](unreal/conventions-and-resources.md#menu-navigation-pad-and-keys). What was learned:
 
-- **Why the pad didn't navigate:** the menus opened in Game and UI mode with nothing focused, so d-pad and stick presses went to the game, not to Slate's navigation. Handling the keys in the menu's own `OnKeyDown`, with focus kept inside the menu, settles it whatever the input mode.
+- **Why the pad didn't navigate:** the menus opened in Game and UI mode with nothing focused, so d-pad and stick presses went to the game, not to Slate's navigation. Handling the keys in the menu itself, with focus kept inside the menu, settles it whatever the input mode. (This was `OnKeyDown` at first; it is `OnPreviewKeyDown` since the skipping fix below.)
 - **UMG buttons have no focus look**, and the hover sticker was only a shade lighter. The highlight swaps the button's style for a copy with a yellow-rimmed sticker, worked out ahead of time by `Tools/menu_nav.py`, rather than building brushes at run time.
 - **The first slider highlight was invisible.** Tinting the handle did nothing because the handle is a cookie picture. The whole row grows instead, and the bar turns yellow.
 - Tested by script on the main menu (all three pages, back from each), pause (buttons, sliders, B), game setup (both modes, the game toggles, focus kept when the mode changes, B) and customise (Down to DONE, Up back, A closes from the hat tab). Not tested: a real gamepad, by hand, clicks after a key highlight, the IP box with a pad.
+
+## Reusable buttons and pills (17 December 2026)
+
+Richard saw the per-colour, per-state, per-height pill textures and asked for UI built to be reusable and changeable: parent widgets with variables for colour, hover colour and size. Every pill button is now a `UI/Widgets/WBP_Button` and every one-line strip a `UI/Widgets/WBP_Pill`, drawn by `BFL_UI.MakePillLayer` (Slate's Rounded Box), with no textures at all (the shadow is the same pill, darker and lower). About 70 textures and `Tools/pill_stickers.py` were deleted. How to use them is in [UI style](unreal/conventions-and-resources.md#ui-style). Converted: main menu, pause, game setup and its game toggles, the lobby hint and summary, the ready prompt, the station prompt, and customise's chips and DONE. What was learned:
+
+- **Textures were the wrong tool for a shape the engine can draw.** Richard asked to keep custom textures for the look, but a texture-drawn pill only keeps round ends at its own height (Slate's 9-slice), so he chose the engine shape with a shadow texture. The shadow texture went too: stretched to a button's size its ends didn't match the button's (Richard: "not the same shape as the buttons"), so the shadow is now the button's own pill shape.
+- **Replacing widgets by script breaks click events and wrapper references**; see [editor-scripting.md](unreal/editor-scripting.md#changing-a-widgets-class-by-script). A half-finished swap broke game setup's `Refresh` (it hid the whole menu), and it was rebuilt by hand.
+- **A Rounded Box outline ignored render opacity**, which left white outlines where the lobby faded out under the customise menu, until `bUseBrushTransparency` was set.
+- Tested by script in play: the pause menu (focus ring, Resume clicked through `WBP_Button` closes it), game setup in both modes (labels set at run time, toggles lit), the main menu's front and settings pages (run-time labels, focus), the lobby strips, and customise (chips recoloured, DONE lit). No Blueprint errors in the log. Not tested: by hand, with a real gamepad, the mouse hovering and pressing, the designer preview, or the join page. `Tools/customise_widgets.py` was changed to make `WBP_Pill`s but not rerun.
+
+### Fixes after Richard's look (17 December 2026)
+
+Richard said the button shadows and edges were clipping and the controller skipped items in menus.
+
+- **Edges:** the pill's edge was the widget's own edge, cut hard and stair-stepped when tilted. Rim and fill are now separate layers drawn 2 units inside the widget (`MakePillLayer`), so each edge is smoothed.
+- **Shadow:** the soft texture's edge was cut off, and on tall buttons its ends were a different shape from the button's. The shadow is now the button's own pill in `ShadowColour`, moved down, and `T_UI_PillShadow` is deleted.
+- **Skipping:**
+  - Arrows and the d-pad never reached the menu's `OnKeyDown`. The focused Button used Slate's "nearest control on screen" navigation, which skipped items on the tilted buttons. The base now takes them in `OnPreviewKeyDown`.
+  - The stick moved focus twice (its key presses plus Slate's own stick navigation); the base now keeps the stick's axis.
+  - A hidden menu behind another (game setup under pause) took focus back every frame.
+- **Two stray buttons** (GAME and PLAY, unused and hidden) had appeared at the top of the main menu: converting them dropped their wrapper's hidden visibility.
+- Tested by script with real key events (`WidgetExecutor` PressKey): pause, game setup, pause over game setup, the main menu's three pages including the IP box, d-pad, arrows and stick, sliders keeping left and right. Each press moved exactly one item. Edges and shadows were checked in zoomed captures. Not tested with a real gamepad.
+
+### Customise rework (17 December 2026)
+
+Richard's second look at customise: the cursor ring wasn't on the item, too much white space, he wanted one card size with scrolling instead of pages, DONE was small, the plinth should be a pedestal, and the menu should be built from real reusable widgets. Details in [Customise](customise.md#how-it-works).
+
+- Tabs, card and chips are `WBP_Pill`s (new `CornerRadius` variable for the rounder panels), DONE a large `WBP_Button`, tiles round `WBP_LookTile`s whose ring and disc are Rounded Box circles.
+- The card is a fixed 540 × 690; the grid is a three-row scroll box, centred, that follows the cursor.
+- `SM_Customise_Pedestal`, from `Tools/blender/assets/pedestal.py`, replaces the cake plinth.
+- **Lesson:** converting widgets with `ReplaceWidgetWithTemplate` had copied the old Border's padding onto the new pill's outside, so the chips overflowed the card; the lobby hint, summary, ready and station prompt cards had the same stray margin, now removed. See [editor-scripting.md](unreal/editor-scripting.md).
+- **Third look, same day:** Richard found the scrolling poor (a scrollbar, the next row cut off) and the MAIN/TRIM chips wrong: they were meant as keys that set the colour under the cursor as main or trim, not two separate lists. Now COLOUR is one grid of 16 (Q main, E trim, green and pink tick badges), and the grid shows a faded peek of the next row and glides with no scrollbar. The fade is the Scroll Box's own shadow brushes with a white gradient tinted the card's colour; the badges are a new reusable `WBP_Badge` (the old tick texture had its green baked in, so it couldn't be tinted pink).
+- Tested by script with real key events on all three tabs, setting main and trim with Q and E, scrolling to the 4th row and back, and DONE. Richard's look was put back afterwards.
+- **Then:** hats on the ready-card portraits break out above the ring (a taller portrait, see [Lobby](lobby.md)), and the customise ball goes back to the equipped look when the cursor is on DONE or the mouse is off the tiles. Tested by script: captures of the lobby portrait with the chef hat, and the preview on a tile, on DONE and back. Not tested: mouse wheel, clicks and a real pad. The lobby's hint and ready prompt cards were checked in a capture after losing their margin and look right.

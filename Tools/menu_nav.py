@@ -1,8 +1,9 @@
 """Pad and key navigation for menus: fills each menu's focus styles.
 
-Menus that have UMG buttons (main menu, pause, host setup) are children of
+Menus (main menu, pause, host setup) are children of
 /Game/BallMania/UI/WBP_MenuBase, which moves focus with the d-pad, left stick
-and arrows and lights the focused control. A button is lit by swapping in a
+and arrows and lights the focused control. A WBP_Button lights itself
+(SetFocused) and needs nothing here. A plain sticker Button (only the gear) is lit by swapping in a
 copy of its style whose Normal and Hovered brushes use the sticker's _Focus
 texture (made by Tools/sticker_focus.py). Those copies are worked out here and
 stored on each menu's class defaults (FocusNames / FocusStyles), so run

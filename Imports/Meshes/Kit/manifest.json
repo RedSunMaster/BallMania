@@ -1014,5 +1014,12 @@
       "Handle": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_CandyRed",
       "Ferrule": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Silver"
     }
+  },
+  "SM_Customise_Pedestal": {
+    "fbx": "SM_Customise_Pedestal.fbx",
+    "slots": {
+      "Stone": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Sugar",
+      "Trim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_China"
+    }
   }
 }

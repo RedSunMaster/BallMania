@@ -2,21 +2,46 @@
 
 ## UI style
 
-"Sticker book". Richard, 15 December 2026: screens needn't be identical, but the look is consistent throughout the game. Textures and the font (`F_Sticker`, Lilita One) are in `Content/BallMania/UI/Style`.
+"Sticker book". Richard, 15 December 2026: screens needn't be identical, but the look is consistent throughout the game. Textures and the font (`F_Sticker`, Lilita One) are in `Content/BallMania/UI/Style`; the reusable widgets are in `Content/BallMania/UI/Widgets`.
 
 | Element | Look |
 |---|---|
-| Button | A pill: `T_Pill_<Colour>` with its `_Hover`, `_Down` and `_Focus`, white text with a soft shadow, tilted 1 to 3 degrees. Bright colours for actions, Slate for back and close. Give it a fixed height (a SizeBox) |
-| One-line strip or chip (ready prompt, hint line, title tag, station prompt) | `T_Pill_White` (or a colour), with side padding at least half its height plus 8 so the words clear the round ends |
+| Button | A `WBP_Button`: a pill with white text, tilted 1 to 3 degrees. Bright colours for actions, Slate (69, 74, 92) for back and close |
+| One-line strip or chip (ready prompt, hint line, title tag, station prompt) | A `WBP_Pill` holding the content, white (or coloured), with side padding at least half its height so the content clears the round ends |
 | Card or panel | `T_Sticker_White`, box margin 0.34, tilted 1 to 3 degrees, deeper padding at the bottom. Dark ink text, pink titles, blue hints |
 | Menu over play | A card in the middle with a background blur behind (pause, game setup) |
 | Text straight on the world | White with a dark purple outline and shadow. Big headlines are pink with a white outline |
 | Bars | Rounded pill with a dark outline and pink fill |
-| Focus (pad or keys on a control) | The sticker's `_Focus` texture: the hover sticker with a thick sun-yellow rim (255, 200, 30), and the control grows 7%. A sound slider's whole row grows 6% and its bar turns the same yellow |
+| Focus (pad or keys on a control) | A thicker sun-yellow rim and the control grows 7% (`WBP_Button.SetFocused`). The gear's sticker swaps to its `_Focus` texture instead. A sound slider's whole row grows 6% and its bar turns the same yellow |
 
 Don't leave an engine default (grey button, stock progress bar) on screen.
 
-**Pills, not squashed boxes** (Richard, 17 December 2026). The square stickers are 9-slice boxes, and on anything shorter than their two corners the corners squash into pointed ovals, and the words run into the ends. A pill brush is drawn as a Box with margins 0.25 left and right, 0 top and bottom, and an image size of (2h, h) for a widget h high, so its ends keep their shape at any size and only the middle stretches. The ends are blunted (superellipse halves, `END` 2.8 in the script), not half-circles: Richard found true half-circle ends still read as pointed on a long, tilted button. `Tools/pill_stickers.py` draws the pills (`make`), imports them (`import_pills`) and converts the widgets listed in it (`await apply()`). Buttons take h from their SizeBox. Strips are content-sized, so their h was measured in play (`get_desired_size()`) and is listed in the script: **after changing a strip's font or padding, measure it again and rerun `apply()`**, then `Tools/menu_nav.py` `fill()` for the focus styles. Square stickers stay for cards and panels with several lines, and for the customise tabs.
+**Reusable sticker widgets** (Richard, 17 December 2026: "UI elements should be built to be reusable and changeable"). Every button and one-line strip is a copy of one widget, set up by variables on the placed copy, not a texture per colour, state or size:
+
+- **`WBP_Button`** (a pill button). In the designer, set on the placed copy (category Button):
+  - `Label`, `Colour`, `TextColour` and `FontSize`.
+  - `Height` (the ends are always half circles) and `Width` (0 fits the words).
+  - `Tilt` in degrees.
+  - Optionally `HoverColour` and `PressedColour`. Left clear (alpha 0), they are `Colour` lightened 20% and darkened 18%.
+  - `RimColour`, `RimWidth` (8), `FocusColour`, `FocusRimWidth` (11), `ShadowColour` and `ShadowDrop`, which only need changing for something special.
+
+  A menu handles a click with the copy's `OnClicked` event, exactly as on a plain Button. At run time it calls `SetLabel` and `SetColour`. `SetFocused` is called by `WBP_MenuBase`.
+- **`WBP_Pill`** (a pill or rounded panel holding anything, in its `Content` slot): `Colour`, `CornerRadius`, `ContentPadding`, `ContentHAlign` and `ContentVAlign`, plus the same rim and shadow variables; `SetColour` and `SetFocused` at run time.
+- **`WBP_Badge`** (a small round sticker with a white glyph, such as the equipped tick): `Colour`, `Size` (42), `Icon` (a white glyph texture; the tick `T_UI_TickGlyph` is in the designer). The disc is `MakePillLayer` on a square, so any colour needs no new texture; `SetColour` at run time.
+- **How they draw:** three layers, bottom to top:
+  1. `Shadow`: an Image drawn with the same pill as the button (`MakePillLayer(ShadowColour, 2)`) and moved `ShadowDrop` units down, so it is always exactly the button's shape. It is a crisp sticker shadow; there is no texture.
+  2. `Rim`: an Image.
+  3. The fill: the Button's style, or `WBP_Pill`'s `Body` Border.
+
+  Layers 2 and 3 each use `BFL_UI.MakePillLayer(Colour, Inset, Radius)`. That is Slate's **Rounded Box** brush; with `Radius` 0 its corners are half its height, so the ends are round at any size, and a larger panel (a card, a tab) passes a fixed radius instead: `WBP_Pill`'s `CornerRadius` variable (0 by default) feeds all three layers. On a square, half-height corners make a circle, which is how `WBP_LookTile` draws its round tiles. Its outline is see-through and `Inset` wide, so the visible shape stops short of the widget's edge. The rim uses an inset of 2 and the fill 2 + `RimWidth`, so the rim is one width all round.
+- **Why the inset:** the Rounded Box shader draws its shape to the widget's edge and cuts its smoothing there. That gave hard edges, stair-stepped on a tilted button. With a see-through outline as the outer band, every visible edge is the shader's smooth one.
+- **Change a colour or size** on the placed copy. Nothing needs regenerating or rerunning. Leave the placed copy's own `Padding` (in the Details panel, under the widget's layout) at 0: it pads the whole pill from outside. Space inside goes in `ContentPadding`.
+- **Change the look of every button** in `WBP_Button`, or in `MakePillLayer` for both widgets.
+- **Make a new kind** (a round icon button, say) as a child Blueprint or a new widget that stacks `MakePillLayer` brushes the same way.
+
+Old buttons were converted by `Tools/ui_button.py` (`convert` for buttons, `convert_strips` for strips). It keeps names, slots, click handlers and graph calls; see [editor-scripting.md](editor-scripting.md#changing-a-widgets-class-by-script) for what that took.
+
+Before this (until 17 December 2026) every pill was a texture per colour, state and height, about 70 of them. Slate cuts a 9-slice Box by the texture's own pixel size, so each texture only kept round ends on a widget its own height. Square stickers (`T_Sticker_*`) still draw cards, panels, the customise tabs and the gear; making them reusable widgets too is a later step.
 
 ### Menu navigation (pad and keys)
 
@@ -24,11 +49,13 @@ Every menu works with the pad and keys as well as the mouse (Richard, 17 Decembe
 
 - **Base:** a menu with buttons is a child of `UI/WBP_MenuBase` (main menu, pause and game setup are). The base has no layout, only the navigation:
   - It keeps a list of the menu's controls in screen order and gives focus to one of them.
-  - D-pad, left stick and arrow keys move up and down the list (left and right too, except on a slider, which takes them itself). It wraps round.
+  - D-pad, left stick and arrow keys move up and down the list (left and right too, except on a slider or text box, which takes them itself). It wraps round. Each press moves exactly one item in list order.
+  - The keys are handled in `OnPreviewKeyDown`, which runs before the focused control sees them. In `OnKeyDown` they never arrived: a focused Button answers arrows itself with Slate's own navigation. That jumps to whatever control is nearest on screen in that direction, and on the tilted buttons it skipped items (Main Menu to Master volume, past Quit).
+  - `OnAnalogValueChanged` keeps the stick's axis. The stick also sends `Gamepad_LeftStick_*` key presses, which move the list; without this, Slate moved focus a second time from the axis.
   - A, Enter and Space press the focused button (Slate's own button handling).
   - B or Esc calls `NavBack`.
   - It lights the focused control.
-  - It takes focus back if a click behind the menu took it, so the pad never drives the game behind an open menu.
+  - It takes focus back if a click behind the menu took it, so the pad never drives the game behind an open menu. It leaves focus alone if another open menu has it (`NavOtherHasFocus`). Without that, pause opened over game setup fought it for focus every frame.
   - It hides the highlight once the mouse moves (hover takes over), and sets `bUsingGamepad` so prompt icons follow the device.
 - **A child menu must:**
   1. In `Construct` (and whenever its page or mode changes), call `NavClear`, then `NavAdd` once per visible control from top to bottom, then `NavDone(Start)`. `Start` is the index to focus, or -1 to stay on the focused control if it's still there.
@@ -36,10 +63,11 @@ Every menu works with the pad and keys as well as the mouse (Richard, 17 Decembe
   3. Override `NavBack`: close the menu, or go back a page.
 
   For example, the main menu's `ShowPage(Page, Start)` switches page and list together, and coming back from settings lands on the gear.
-- **Button highlight:** each menu's class defaults hold `FocusNames` / `FocusStyles`, copies of each button's style with the `_Focus` sticker as Normal and Hovered. `Tools/menu_nav.py` (`await fill()`) fills them: **run it after adding a button to a menu or changing its colour**. The `_Focus` textures come from `Tools/sticker_focus.py`, which paints the rim onto the hover stickers. A button not in the list still grows, but without the rim.
+- **Button highlight:** `NavShow` tries each kind of control in its own function (a failed cast stops a graph). A `WBP_Button` lights itself (`SetFocused`: yellow rim, 7% bigger), so a new button needs nothing more. A plain sticker Button (only the gear now) swaps to a copy of its style with the `_Focus` sticker, from the menu's `FocusNames` / `FocusStyles`, which `Tools/menu_nav.py` (`await fill()`) fills: run it after adding or restyling one of those. The `_Focus` stickers come from `Tools/sticker_focus.py`.
+- **Focus into a reusable widget:** `NavFocus` focuses the item in the list. `WBP_Button` is focusable and names its inner Button as its desired focus widget (`SetDesiredFocusWidget` in `Construct`), so the focus goes on to the Button and A, Enter and Space press it.
 - **No engine focus box:** Slate draws its own thin blue rectangle round a control focused by keys or pad. Richard saw it on 17 December 2026 ("like I'm hitting tab"). `RenderFocusRule=Never` in `Config/DefaultEngine.ini` (Project Settings, User Interface, Render Focus Rule) turns it off, leaving only the yellow rim. The editor reads the setting at start-up.
 - **Sliders:** `RequiresControllerLock` is off, so left and right change a focused slider straight away, 5% a step. Volumes are saved when the menu closes (`WBP_SoundSettings` `Destruct`), as well as at the end of a mouse drag. `WBP_SoundSettings.Light` lights a row.
-- **A menu with its own grid** (customise) doesn't use the base: it takes UI only input and reads the keys itself (below). It still uses the same yellow focus sticker on its DONE button.
+- **A menu with its own grid** (customise) doesn't use the base: it takes UI only input and reads the keys itself (below). Its DONE is a `WBP_Pill` lit with `SetFocused`, the same yellow rim.
 - **Opening:** pause and game setup still open in Game and UI input mode. The base keeps focus inside the menu, and the keys it handles never reach the game. Start (Options) still toggles pause, because the menu leaves that key unhandled.
 
 ### Key and button prompts
