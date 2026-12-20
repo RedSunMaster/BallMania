@@ -1,0 +1,44 @@
+(event `self.ReceiveBeginPlay`
+  ; parked on the first rail stop, beside the temple
+  (bind _outactors (`GameplayStatics.GetAllActorsOfClass` "@SPACEC"))
+  (for _array_element _outactors
+    (bind (_sp _ok) (cast `@SPACE` _array_element :!pure true))
+    (if _ok
+      (if (== (`@SPACE.Kind` _sp) 6)
+        (`self.ParkAt` (`@SPACE.Next` _sp))))))
+
+(event `ParkAt`
+  (params (Space :type "@SPACE Object Reference"))
+  (if (`KismetSystemLibrary.IsValid` Space)
+    (`self.ParkNear` Space)))
+
+(event `ParkNear`
+  (params (Space :type "@SPACE Object Reference"))
+  (`self.K2_SetActorLocation` (`Actor.K2_GetActorLocation` Space) false false)
+  (set `self.LastLoc` (`Actor.K2_GetActorLocation` Space))
+  (if (`KismetSystemLibrary.IsValid` (`@SPACE.Next` Space))
+    (`self.K2_SetActorRotation` (`KismetMathLibrary.MakeRotFromX` (- (`Actor.K2_GetActorLocation` (`@SPACE.Next` Space)) (`Actor.K2_GetActorLocation` Space))) false)))
+
+(event `self.ReceiveTick`
+  (params (DeltaSeconds :type "Float (single-precision)"))
+  (if (`KismetSystemLibrary.IsValid` (`GameplayStatics.GetGameState`))
+    (`self.CartTick`)))
+
+(event `CartTick`
+  ; under the riding piece (its ball sits 95 cm over the rails), facing the way it goes; otherwise it stays where the ride ended
+  $GSB
+  (bind (_ps _ok) (cast `@PS` (`@GS.TurnPlayer` _gs) :!pure true))
+  (if (and _ok (`@GS.bRiding` _gs))
+    (`self.Ride` _ps)))
+
+(event `Ride`
+  (params (Player :type "@PS Object Reference"))
+  (if (`KismetSystemLibrary.IsValid` (`@PS.Piece` Player))
+    (`self.RideTo` (- (`Actor.K2_GetActorLocation` (`@PS.Piece` Player)) (`KismetMathLibrary.MakeVector` 0.0 0.0 95.0)))))
+
+(event `RideTo`
+  (params (To :type "Vector Structure"))
+  (if (> (`KismetMathLibrary.Vector_Distance` To (`self.LastLoc`)) 4.0)
+    (`self.K2_SetActorRotation` (`KismetMathLibrary.RInterpTo` (`self.K2_GetActorRotation`) (`KismetMathLibrary.MakeRotFromX` (- To (`self.LastLoc`))) (`GameplayStatics.GetWorldDeltaSeconds`) 14.0) false))
+  (`self.K2_SetActorLocation` To false false)
+  (set `self.LastLoc` To))

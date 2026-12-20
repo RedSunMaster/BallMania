@@ -23,6 +23,8 @@ Arrow keys move and change, Enter runs the row, F6 closes. The ball keeps rollin
 | PLAY A GAME | Lists every enabled minigame, and each Cookie Dash course by name. Takes everyone there in free play: the game repeats until you leave |
 | SHOWDOWN OF 3 GAMES | Starts a real showdown of three random games, then returns to the lobby |
 | FIRST TO 20 COOKIES | Starts a first-to-20 match, then returns to the lobby |
+| BOARD RACE OF 3 ROUNDS | Starts a Magma Foundry board race (first to the temple) of three rounds, with a minigame between rounds, then returns to the lobby |
+| COOKIE JAR BOARD OF 3 ROUNDS | The same in the cookie jar mode (`BoardMode` 1): shards, jars and the mine cart. See [board-game.md](board-game.md#two-modes) |
 | BACK TO THE LOBBY | Ends any match and takes everyone to the lobby |
 | HOLD THE START | ON: no game leaves its waiting phase until you pick SKIP THE WAIT, so there is time to set a test up. It applies to every round and to the lobby, and is remembered between Play sessions (saved with the volume settings). The host sees "START HELD" on the right while it waits |
 | SKIP THE WAIT | Skips the wait for players, then the countdown (press it twice). In the lobby it starts the match the host menu has set up |
@@ -51,13 +53,37 @@ The other Play In Editor windows are real network clients, so anything they do i
 - They don't ready up. In the lobby, use SKIP THE WAIT, or hold Enter.
 - To drive one yourself, set STAND STILL and click its window.
 
+## Multiplayer scenarios by script
+
+`Tools/mp_test` plays scripted scenarios in real network sessions (a listen server plus client windows), from a terminal, with the editor open:
+
+    python Tools/mp_test/run.py Tools/mp_test/pvb_round.py
+
+- `run.py` sends a scenario to the editor's Python with `helpers.py` in front of it and prints what the scenario's last line returns.
+- `helpers.py`: start and stop Play In Editor with N windows, press keys on any machine's own player (`key`, `kick`), screenshot what a player sees (`shot`, saved to `Saved/MpTest`), add lag (`set_lag`), and for Pins vs Balls wait for the next live run, steer a ball at a pin and record every callout.
+- `pvb_round.py`: a whole Pins vs Balls round with three players, one scenario per run (the only pin dodging, a pin walking into a gutter, a pin walking off the back edge, a chain knock). It returns roles, each pin's camera facing, every callout, points before and after, and where everyone ended.
+- `pvb_lag.py`: one run at a set lag, marked in the log so the server's movement corrections can be counted.
+- `board_turns.py` and `board_paths.py`: the board game with a host and a client: turns and dice, then a yellow boost, a fork chosen from the client and the ending. See [board-game.md](board-game.md#testing).
+- `board_minigame.py`: three players, two board rounds with the minigame between them; checks the order it sets and the pieces restored. Set `MODE` (0 race, 1 cookie jars) and `JARS` at the top; it calls the Game Instance's `SetBoardMode`. `board_leave.py`: a client leaves on its turn and rejoins.
+- `board_jars.py`: the cookie jar mode and the new spaces with a host and a client: the jar placed away from the start, opened from the host, skipped from the client, the mine-cart ride from the temple to the start, swap, eruption, chance, red, a lava chute in a race, and the last jar winning. It uses the game mode's dev events `DevMode`, `DevJar`, `DevPurse` and `DevPlace`. See [board-game.md](board-game.md#testing).
+
+Lessons from writing it (18 December 2026):
+
+- Runs keep going between scripts, so a scenario must wait for a run and act on it in one script; several "missing" runs were just played out while the next script was being sent.
+- With HOLD THE START saved on, call `StartMatch` then `StartRound` on the game mode to release the round. `StartMatch` alone waits on the held countdown; `StartRound` alone leaves the ready check's "Press R" strip on screen through the round.
+- Seamless travel passes through the `Transition` map; a scenario that waits for the next map must skip it.
+- `ApplyInput` key presses don't reach Slate menus such as the host menu; use `WidgetExecutor.WidgetExecutorSubsystem.PressKey`.
+- A character's `Frozen` can't be set from Python. To keep balls out of the way, move them back to the start every 0.05 s.
+- A callout that arrives in the same frame as another one is never seen: `Rec` counts how many were sent between two reads.
+- Movement corrections are only logged while `p.NetShowCorrections 1` is set, so count them with it on at 0 ms as well, for a baseline.
+
 ## What it can't do
 
 - **Feel and fun.** Speeds, knockback and round length can be judged alone, but whether a game is fun with a full lobby needs real players.
 - **Steam.** Join codes, invites, Steam names and real internet lag need two machines with two Steam accounts.
 - **More than about four players.** Each window costs memory and frame rate. BIG ARENA covers arenas that grow with the player count.
 - **A gamepad on a test player**, and split screen.
-- **A player leaving mid-game** has no row: close a test-player window instead.
+- **A player leaving mid-game** has no row: close a test-player window instead, or run `disconnect` on it from a script (`board_leave.py`).
 
 ## How it is built
 

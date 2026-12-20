@@ -1,0 +1,74 @@
+(event `self.ReceiveTick`
+  (params (DeltaSeconds :type "Float (single-precision)"))
+  ; not while the map is changing: the game state is then being destroyed
+  (if (`KismetSystemLibrary.IsValid` (`GameplayStatics.GetGameState`))
+    (`self.DieTick` DeltaSeconds)))
+
+(event `DieTick`
+  (params (DeltaSeconds :type "Float (single-precision)"))
+  ; over the turn player's ball: tumbles while they roll, then shows this screen the number rolled, then the spaces left.
+  ; Stage 7 is the player die (ball colours) and stage 8 the number die of an event
+  (set `self.Shown` false)
+  $GSB
+  (bind _stage (`@GS.Stage` _gs))
+  (bind (_ps _ok) (cast `@PS` (`@GS.TurnPlayer` _gs) :!pure true))
+  ; over an event's target (FocusPS) while it is hit, else over the turn player
+  (bind (_f _fok) (cast `@PS` (`@GS.FocusPS` _gs) :!pure true))
+  (bind _value (`KismetMathLibrary.SelectInt` (`KismetMathLibrary.SelectInt` 1 (`@GS.MovesLeft` _gs) (== _stage 7)) (`@GS.Dice` _gs) (or (== _stage 2) (== _stage 8))))
+  (if (and _ok (or (and (>= _stage 1) (<= _stage 4)) (or (== _stage 7) (== _stage 8))))
+    (if _fok
+      (`self.Follow` _f _stage _value (`self.Tumbles` _gs) DeltaSeconds)
+      (else
+        (`self.Follow` _ps _stage _value (`self.Tumbles` _gs) DeltaSeconds))))
+  (`self.PickFace` (== _stage 7) _gs)
+  (set `self.Pop` (`KismetMathLibrary.FMax` (- (`self.Pop`) (* DeltaSeconds 3.0)) 0.0))
+  ; the player die is drawn a little bigger: its colours have to read from the board camera
+  (bind _size (+ (`KismetMathLibrary.SelectFloat` 1.4 1.0 (== _stage 7)) (* 0.45 (`self.Pop`))))
+  (`self.SetActorScale3D` (`KismetMathLibrary.MakeVector` _size _size _size))
+  (`self.SetActorHiddenInGame` (not (`self.Shown`))))
+
+(fn `Tumbles`
+  (params (State :type "@GS Object Reference"))
+  (returns (Tumble :type Boolean))
+  ; while a roll is waiting, an event's number die is rolling, or the player die is spinning
+  (bind _stage (`@GS.Stage` State))
+  (return (or (== _stage 1) (or (and (== _stage 8) (== (`@GS.Dice` State) 0)) (and (== _stage 7) (< (`@GS.PickResult` State) 0))))))
+
+(event `Follow`
+  (params (Player :type "@PS Object Reference") (Stage :type Integer) (Value :type Integer) (Tumble :type Boolean) (DeltaSeconds :type "Float (double-precision)"))
+  (bind _piece (`@PS.Piece` Player))
+  (if (and (`KismetSystemLibrary.IsValid` _piece) (or (or Tumble (>= Stage 7)) (> Value 0)))
+    (set `self.Shown` true)
+    (bind _goal (+ (`Actor.K2_GetActorLocation` _piece) (`KismetMathLibrary.MakeVector` 0.0 0.0 (+ 165.0 (* 12.0 (`KismetMathLibrary.DegSin` (* (`GameplayStatics.GetTimeSeconds`) 200.0)))))))
+    (`self.K2_SetActorLocation` (`KismetMathLibrary.SelectVector` _goal (`KismetMathLibrary.VInterpTo` (`self.K2_GetActorLocation`) _goal DeltaSeconds 14.0) (> (`KismetMathLibrary.Vector_Distance` (`self.K2_GetActorLocation`) _goal) 800.0)) false false)
+    (`self.Turn` Tumble Value DeltaSeconds)))
+
+(event `Turn`
+  (params (Tumble :type Boolean) (Value :type Integer) (DeltaSeconds :type "Float (double-precision)"))
+  (if Tumble
+    (set `self.LastDice` 0)
+    (`self.K2_AddActorWorldRotation` (`KismetMathLibrary.MakeRotator` (* DeltaSeconds 260.0) (* DeltaSeconds 340.0) (* DeltaSeconds 470.0)) false false)
+    (else
+      ; face N turned to +X (FaceRots), then +X turned to this screen's camera
+      (`self.K2_SetActorRotation` (`KismetMathLibrary.RInterpTo` (`self.K2_GetActorRotation`) (`KismetMathLibrary.ComposeRotators` (`|GetArrayItem` (`self.FaceRots`) (`KismetMathLibrary.Clamp` Value 1 6)) (`KismetMathLibrary.FindLookAtRotation` (`self.K2_GetActorLocation`) (`PlayerCameraManager.GetCameraLocation` (`GameplayStatics.GetPlayerCameraManager` 0)))) DeltaSeconds 16.0) false)
+      (if (!= Value (`self.LastDice`))
+        (set `self.LastDice` Value)
+        (set `self.Pop` 1.0)))))
+
+(event `PickFace`
+  (params (bPlayerDie :type Boolean) (State :type "@GS Object Reference"))
+  ; the player die is the same actor with the colour die shown instead of the number die
+  (`SceneComponent.SetVisibility` (`self.PlayerDie`) bPlayerDie false)
+  (`SceneComponent.SetVisibility` (`self.Mesh`) (not bPlayerDie) false)
+  (if bPlayerDie
+    (`self.Tint` State)))
+
+(event `Tint`
+  (params (State :type "@GS Object Reference"))
+  ; cycles through the colours of the players it can land on, then holds the one it picked
+  (if (not (`KismetSystemLibrary.IsValid` (`self.DieMat`)))
+    (set `self.DieMat` (`PrimitiveComponent.CreateDynamicMaterialInstance` (`self.PlayerDie`) 0 null "None")))
+  (bind _n (`KismetArrayLibrary.Array_Length` (`@GS.PickBalls` State)))
+  (if (> _n 0)
+    (set `self.ShownBall` (`KismetMathLibrary.SelectInt` (`@GS.PickResult` State) (`|GetArrayItem` (`@GS.PickBalls` State) (mod (`KismetMathLibrary.FTrunc` (* (`GameplayStatics.GetTimeSeconds`) 7.0)) _n)) (>= (`@GS.PickResult` State) 0)))
+    (`MaterialInstanceDynamic.SetVectorParameterValue` (`self.DieMat`) "Color" (`|GetArrayItem` (`self.Colours`) (mod (`KismetMathLibrary.Max` (`self.ShownBall`) 0) 12)))))

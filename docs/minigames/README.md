@@ -1,0 +1,216 @@
+# Minigame build playbook
+
+How to take a game from [minigame-ideas.md](../minigame-ideas.md) to a finished, played minigame, written 20 December 2026. Each game has a spec in this folder. Check each spec for build and playtest status. Its numbers are starting points to tune by playing.
+
+Read [minigame-framework.md](../minigame-framework.md) before starting any of them.
+
+## The specs
+
+| Game | Spec | Cost | Tier |
+|---|---|---|---|
+| Lightning Rod | [lightning-rod.md](lightning-rod.md) | S | Build first |
+| High and Dry | [high-and-dry.md](high-and-dry.md) | S | Playable, scripted tests |
+| Rock Paper Stampede | [rock-paper-stampede.md](rock-paper-stampede.md) | S | Build first |
+| Mole in One | [mole-in-one.md](mole-in-one.md) | S | Build first |
+| Up and Away | [up-and-away.md](up-and-away.md) | S | Build first |
+| Shade Parade | [shade-parade.md](shade-parade.md) | S | Build first |
+| Meltdown | [meltdown.md](meltdown.md) | S | Build first |
+| Gate Crashers | [gate-crashers.md](gate-crashers.md) | M | Build first |
+| Red Rag Rodeo | [red-rag-rodeo.md](red-rag-rodeo.md) | M | Strong |
+| Hey Presto | [hey-presto.md](hey-presto.md) | S | Strong |
+| Polar Shuffle | [polar-shuffle.md](polar-shuffle.md) | M | Strong |
+| Button It | [button-it.md](button-it.md) | M | Strong |
+| Shunt! | [shunt.md](shunt.md) | M | Strong |
+| Scrap Heap | [scrap-heap.md](scrap-heap.md) | M | Strong |
+| Ducks in a Row | [ducks-in-a-row.md](ducks-in-a-row.md) | M | Strong |
+| Light Sleeper | [light-sleeper.md](light-sleeper.md) | M | Strong |
+| Crate Expectations | [crate-expectations.md](crate-expectations.md) | M | Strong |
+| Demolition Day | [demolition-day.md](demolition-day.md) | M | Strong |
+| Wet Paint | [wet-paint.md](wet-paint.md) | M | Strong |
+| Buzzer Round | [buzzer-round.md](buzzer-round.md) | M | Strong |
+| Roll Up, Roll Up | [roll-up-roll-up.md](roll-up-roll-up.md) | M | Strong |
+| Order Up | [order-up.md](order-up.md) | M | Stretch |
+| Bale Out | [bale-out.md](bale-out.md) | M | Stretch |
+| Ball in Play | [ball-in-play.md](ball-in-play.md) | L | Stretch |
+| Glow Net | [glow-net.md](glow-net.md) | M | Stretch |
+| Leaf It Late | [leaf-it-late.md](leaf-it-late.md) | M | Stretch |
+| Drum Roll | [drum-roll.md](drum-roll.md) | M | Stretch |
+
+## The stages
+
+Every game goes through the same seven stages, numbered 0 to 6. Each spec has a ready-to-paste prompt for each stage. Start each stage in a fresh Claude Code session, with the editor open and not playing.
+
+| Stage | What it produces | Gate before the next stage |
+|---|---|---|
+| 0. Ticket | A Minigame card on the board (`Tools/board.py`) with the spec linked | None |
+| 1. Grey-box | The rules, running on cubes and kit pieces, with the shared HUD and the game's modules (Score, or placements written by the game mode) | **The fun gate** (below). Stop here if it fails |
+| 2. Network | Works from a client, at 150 ms of lag, with 2 to 4 windows and a `Tools/mp_test` scenario | No movement corrections from the game's own systems, and the same scores seen on every machine |
+| 3. UI | The game's HUD and callouts, built from the HTML mock-up Richard picked | Readable in a screenshot at 12 balls, and by a first-time player in ten seconds |
+| 4. Art | Blender scripts, imported meshes, a map build script and a gallery group | Each piece reviewed in the lit viewport and in the gallery |
+| 5. Sound | Synthesised or reused sounds and music, wired in | Heard by Richard; a script can't judge it |
+| 6. Playtest | Played by hand with real players; lessons added to the docs | Richard says it's fun |
+
+**Grey-box before art, always.** Most of these ideas will change when played. Art made before the fun gate is usually thrown away.
+
+## The fun gate (stage 1)
+
+Run after the grey-box works. A game passes only if all of these hold.
+
+1. **Lazy tests** (dev menu, TEST PLAYERS):
+   - STAND STILL: a ball that does nothing finishes last, or tied for last on zero.
+   - WANDER: a wandering ball finishes below anyone actually trying.
+   - Hold one button the whole round (boost or jump): it must not win. Check each separately.
+   - Hide in a corner or on the safest spot: it must not win.
+2. **Pace and readability, measured from the fun log** (below):
+   - Everyone scores, or is in contention, at least once every 15 s. In a game that pays at set moments (waves, gates, balloons), everyone must have a real chance at every one.
+   - The leader changes at least twice in a typical round with 3 or more players.
+   - The result isn't settled before the last 15 s. Check whether the player first at 75% of the clock still won.
+   - No ball is out of control, flattened or waiting for more than 3 s at a time.
+3. **By hand:** Richard plays three rounds against test players and answers:
+   - Did I always know what to do?
+   - Did I want another go?
+   - Did losing feel funny or fair, rather than random?
+
+   Any "no" means tune or rework before stage 2.
+
+Each spec lists its own hypotheses, metrics and kill criteria on top of these. A failed kill criterion means rework the rules or drop the game. Don't push it through to art.
+
+### The fun log
+
+A shared piece to build once, with the first game, then reuse. **Not built yet.**
+
+- Each game mode prints one line per meaningful event to the output log:
+
+  ```
+  FUN|<seconds since start>|<event>|<player index>|<value>
+  ```
+
+  Events: `score` (points added), `lead` (new leader), `hit` (bump, with speed), `out` (setback start), `back` (setback end), `idle` (no input for 3 s) and the game's own events.
+- `Tools/fun_report.py` reads `Saved/Logs/BallMania.log` and prints, per round:
+  - final score spread and whether the leader at 75% won
+  - leader changes
+  - longest gap without scoring, per player
+  - longest setback
+  - hits per minute
+  - each game event per minute
+- Put the `FUN|` print behind a game-mode variable `bFunLog` (on by default in Play In Editor only).
+
+## UI rules for every game
+
+From [UI style](../unreal/conventions-and-resources.md#ui-style). Every spec's UI section follows these.
+
+- **Definition text:**
+  - `DisplayName` in capitals.
+  - `HowToPlay` is a tagline of about 28 characters ("Don't be highest!").
+  - `Tagline` is the three-word pitch.
+  - `ControlHints` lists only the actions the game uses.
+- **How-to card:** the shared `HowCard` in `WBP_ScoreHUD`. Jump and boost rows show only when the game has them. Per-player text goes in `HowCardTitle` / `HowCardText` on the controller, with `bHowCardShow` to show it during play.
+- **Keys** are icons, never text. Use `WBP_PromptLine` with `{boost}`, `{jump}` and so on.
+- **Strips and chips** are `WBP_Pill`; badges are `WBP_Badge`; buttons are `WBP_Button`. Never a new texture per colour or size.
+- **Callouts:** `Shout` on the game mode has one replicated slot, so two shouts in one frame show only the second. For per-player events (catches, steals, strikes), use the per-player pop below, not `Shout`.
+- **Per-player pop:** a shared piece to build once with the first game that needs it, then reuse. **Not built yet.**
+  - A client RPC on `BP_Minigame_PC` (`Pop(Text, Colour, Size)`) adds a `WBP_Pill` that rises and fades over 1.2 s, stacking up to three.
+  - A number over a ball (`+4`) is a world-space text widget spawned locally from a multicast or a replicated counter, white with a dark purple outline.
+- **Your ball:** at 12 players the player must never lose their own ball. Any game with a fixed or far camera adds a ring or arrow under the local ball.
+- **Colour and shape:** every role or team marker differs in shape as well as colour (ring vs. triangle, solid vs. dashed) for colour-blind players.
+- **Show a draft first:** each spec's UI prompt asks for an HTML mock-up with the real font (`Imports/UI/LilitaOne-Regular.ttf`) and icon PNGs (`Imports/UI/Prompts`), with two or three options. Richard picks before any widget is built.
+
+## Art rules for every game
+
+From [art-kit.md](../art-kit.md) and [level-design.md](../level-design.md).
+
+- **Scripts:**
+  - One script per set: `Tools/blender/assets/<game>.py`.
+  - Helpers from `kit_lib.py`; every tunable number at the top marked `TUNE`.
+  - Built with `blender.exe --background --python Tools/blender/build_kit.py -- <game>`.
+- **Import:**
+  - Into `/Game/BallMania/Art/Stylised/Kit`, then set materials from `manifest.json` and turn Nanite off.
+  - Use a `Tools/<game>_import.py` like `graveyard_import.py`.
+- **Materials:**
+  - Only instances of `M_Kit_Master` (`MI_Kit_<Name>`).
+  - Check the name isn't taken first, and reuse an existing instance where one fits.
+- **Map:** a `Tools/<game>_build.py` like `zombietag_build.py`. It deletes what it made, then places everything, so it can be rerun.
+- **Colour language** (one meaning per look in every map):
+  - Safe floor: pale and matte.
+  - Will move or break: warm edge.
+  - Hazard: strong contrast, always moving before it can reach you.
+  - Help or score: bright and glowing.
+  - Out: water, lava or open air, never hidden.
+- **Gallery:** add a group to `KitGallery` further along X, with a folder and a label.
+- **Animated props** (dragon, bull, mole, crane) are rigid parts, one mesh each, moved by a Blueprint timeline from a replicated stage number. The pipeline has no rigging.
+- **Gotchas:** FBX flips Y. Lone flat faces need `Mesh.one_sided`. Use simple collision boxes (`UCX_`) on walking surfaces.
+
+## Sound rules for every game
+
+- **Reuse what is in `Content/BallMania/Audio`** before making anything:
+  - `S_Hit_Soft`, `S_Hit_Hard` for bumps.
+  - `S_Boost`, `S_Jump`, `S_Splash`, `S_Milk_Splash`.
+  - `S_Countdown_Tick`, `S_Countdown_Go` for countdowns.
+  - `S_Win` for the winner.
+  - `S_Music_Main`, `S_Music_Intense` for music.
+- **New sounds** are synthesised by a numpy script like `Tools/audio/make_zombie_audio.py`. It writes WAVs to `Imports/Audio/Final`, which are imported to `/Game/BallMania/Audio` (music looping, in `SCL_Music`; effects in `SCL_Effects`).
+- **Music** loops without a click, and each game gets an intense version for its last 15 to 20 s.
+- **Sounds carry warnings** (a crackle before a strike, a horn before a wave). Each spec names the sounds that do, and those must be heard by Richard before the game is called done.
+
+## Networking rules for every game
+
+From [networking.md](../unreal/networking.md) and the design rules in the ideas doc.
+
+- **The host decides:**
+  - Every score, catch and touch, by distance on a timer, never by hit events.
+  - Read speed from before contact.
+- **Never move collision under or against predicted balls.** Movers are overlap-only planes that launch balls from the host. Currents, wind and tilt are a pull added as owner input.
+- **Precise timing, height or stillness** is judged on the owning machine and reported to the host (the bowling-lane trust pattern), or given a generous dead zone.
+- **Per-ball state** (role, carried count, flattened) is a replicated variable applied in every machine's tick. Call `ForceNetUpdate` after changing it.
+- **Scenery that changes between rounds** is replicated actors with an expose-on-spawn variable, or placed actors switched by replicated state.
+- **Test every ability from a client, while turning, reversing and with nothing held** (see the framework's testing notes).
+
+## Shared pieces
+
+Several games need the same pieces. Build each one the first time a game needs it, in the shared bases, then reuse it. Each spec says which it needs.
+
+| Piece | First needed by | Specified in | Where it goes |
+|---|---|---|---|
+| Fun log and `Tools/fun_report.py` | Lightning Rod | [lightning-rod.md](lightning-rod.md) | `BP_Minigame_GM` (`FunLog(Event, Player, Value)`) |
+| Per-player pop | Lightning Rod | [lightning-rod.md](lightning-rod.md) | `BP_Minigame_PC` and a `UI/WBP_Pop` |
+| Zone pay helper. Height mode first; Distance mode, with a lag allowance, added by Shade Parade. `HeightSource` added by Crate Expectations | Lightning Rod | [lightning-rod.md](lightning-rod.md), [shade-parade.md](shade-parade.md) | A module, `BP_MGModule_ZonePay` |
+| Head-count scaling (`PlayersAtStart`, set in `StartMatch`) and the `MinPlayers` filter fixed for free play and a match's first game | Lightning Rod (bolts per player) | [high-and-dry.md](high-and-dry.md) | `BP_Minigame_GM`, `BP_MatchRules` |
+| Telegraph kit (ground shadow with a shrinking ring, horn, countdown) | High and Dry | [high-and-dry.md](high-and-dry.md) | `Minigames/Core/BP_Telegraph` and `Telegraph(...)` on `BP_Minigame_GM` |
+| Pull as owner input (`GetPull`, added to the stick on the owning machine and the host for AI; `StickInput` keeps the player's own input for `KeepTurnSpeed` and boost aim) | Meltdown | [meltdown.md](meltdown.md) | `BP_Minigame_PC` |
+| `BrakingFriction` movement property, so a coast or slide doesn't stop within a metre | Mole in One | [mole-in-one.md](mole-in-one.md) | Controller movement properties |
+| Per-ball speed scale and boost mode (`SetSpeedScale`, `SetBoostMode`: normal, refused, replaced by a game action), lifted from Zombie Tag's ball | Red Rag Rodeo | [red-rag-rodeo.md](red-rag-rodeo.md) | `BP_Character` and the shared boost path on `BP_PlayerController_Base` |
+| Steal helper (a swept distance check inside the boost window, not a hit event; launch the thief clear, immunity, callout) | Red Rag Rodeo | [red-rag-rodeo.md](red-rag-rodeo.md) | A module, `BP_MGModule_Steal` |
+| Flattened state with immunity (`Flatten(Seconds, ImmuneAfter)`) | Button It | [button-it.md](button-it.md) | `BP_Character` |
+| Host-driven puck (overlap-only, position plus velocity, extrapolated on clients; a one-axis mode for Shunt!) | Button It | [button-it.md](button-it.md) | `Minigames/Core/BP_Puck` |
+| Team support (split in `StageBall`, `TeamIndex`, a ring per team that differs in shape, team totals for two to six sides, personal points plus a win bonus, AI filler, a playlist rule against back-to-back team games) | Shunt! | [shunt.md](shunt.md) | A module, `BP_MGModule_Teams` (a child of Score), so the bases still don't assume teams |
+| Owner-judged result (`ReportResult` from the client, `JudgeResult` sanity check on the host) | Roll Up, Roll Up | [roll-up-roll-up.md](roll-up-roll-up.md) | `BP_Minigame_PC`, `BP_Minigame_GM` |
+| Owner-applied move (`ReportSnap`, `ClientMoveTo`): the host tells the owner where its ball now is, the owner moves it, with `TrustUntil` | Hey Presto | [hey-presto.md](hey-presto.md) | `BP_Minigame_PC`. Overlaps the owner-judged result: build them together if both are near |
+
+Build order matters where specs depend on each other:
+
+- Lightning Rod's stage 1 builds the fun log, the per-player pop, the zone pay helper's Height mode and `PlayersAtStart`.
+- Bale Out and Glow Net come after Shunt!.
+- Order Up comes after Red Rag Rodeo.
+- Demolition Day and Scrap Heap come after Button It, or build the flattened state with whichever comes first.
+
+### Rules that apply to several specs
+
+- **Clock-driven events read time left, not time since the start,** so the dev menu's CLOCK TO 10 SECONDS still reaches every ending.
+- **The finale freezes balls.** A game whose ending is itself play (Hey Presto, Buzzer Round) skips the finale camera or freezes only after the last moment.
+- **A fixed or indoor camera** needs its own `ChooseView` and its own intro camera; the shared sweep needs open sky above the arena.
+- **Intense music** for the last 15 to 20 s, unless the game is a song (Drum Roll) or under 45 s (Up and Away, Leaf It Late).
+
+### Still to settle when first built
+
+- **How-to card for a replaced action:** the card shows a jump row only when `bCanJump` is on. Roll Up, Roll Up and Order Up replace an action rather than remove it. Pick one fix (a `bHowJumpRow` flag, or a custom row) when the first of them is built.
+- **Dev menu GAME SPEED** doesn't change music, so Drum Roll can't be tested at double speed.
+
+When a shared piece is built, update [minigame-framework.md](../minigame-framework.md) and mark it built here.
+
+## After each game
+
+- Add what was learned to the docs, not only what was built:
+  - a section in [implementation.md](../implementation.md);
+  - lessons in [minigame-framework.md](../minigame-framework.md);
+  - pieces in [art-kit.md](../art-kit.md).
+- Update the game's spec with what changed and why, and tick its checklist.

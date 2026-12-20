@@ -69,6 +69,10 @@ Each map holds one minigame and varies in size.
 | Musical Chairs | Claim a chair before the music stops |
 | Ball Balance | Stay on a platform while knocking others off |
 
+### New ideas (20 December 2026)
+
+[minigame-ideas.md](minigame-ideas.md) has 27 further ideas across many themes and styles, none built. From this backlog it reworks King of the Hill (as Shade Parade) and Musical Chairs (as High and Dry, Up and Away and Gate Crashers); Football is left for later.
+
 ## Open questions
 
 - Which mode list is current? The design document and the board overlap only loosely (Sumo, King of the Hill and Ball Balance are similar).

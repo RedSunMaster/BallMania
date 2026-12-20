@@ -1,0 +1,116 @@
+(event `self.Tick`
+  (params (MyGeometry :type "Geometry Structure") (InDeltaTime :type "Float (single-precision)"))
+  ; not while the map is changing: the game state is then being destroyed
+  (if (`KismetSystemLibrary.IsValid` (`GameplayStatics.GetGameState`))
+    (`self.HudTick`)
+    (`self.DrawCallout`)))
+
+(event `DrawCallout`
+  ; the game mode's callouts (Shout), for 2.2 s with a pop, as WBP_ScoreHUD shows them. One already up when this HUD
+  ; appears isn't shown again
+  $GSB
+  (if (< (`self.LastCallout`) 0)
+    (set `self.LastCallout` (`@MGS.CalloutId` _gs)))
+  (if (!= (`@MGS.CalloutId` _gs) (`self.LastCallout`))
+    (set `self.LastCallout` (`@MGS.CalloutId` _gs))
+    (set `self.CalloutUntil` (+ (`GameplayStatics.GetTimeSeconds`) 2.2))
+    (`TextBlock.SetText` (`self.CalloutText`) (`KismetTextLibrary.Conv_StringToText` (`@MGS.Callout` _gs))))
+  (bind _pop (+ 1.0 (* (`KismetMathLibrary.FMax` (- (`self.CalloutUntil`) (+ (`GameplayStatics.GetTimeSeconds`) 1.9)) 0.0) 2.5)))
+  (`Widget.SetRenderScale` (`self.CalloutText`) (`KismetMathLibrary.MakeVector2D` _pop _pop))
+  (if (< (`GameplayStatics.GetTimeSeconds`) (`self.CalloutUntil`))
+    (`self.SetVisibility` (`self.CalloutCap`) "HitTestInvisible")
+    (else
+      (`self.SetVisibility` (`self.CalloutCap`) "Collapsed"))))
+
+(event `HudTick`
+  ; the board's own HUD, over the minigame HUD: round and turn at the top, what to do at the bottom, turn order on the left
+  $GSB
+  (if (== (`@MGS.Phase` _gs) 1)
+    (`self.SetVisibility` (`self.Root`) "HitTestInvisible")
+    (`self.DrawBoard` _gs)
+    (else
+      (`self.SetVisibility` (`self.Root`) "Collapsed"))))
+
+(event `DrawBoard`
+  (params (State :type "@GS Object Reference"))
+  (bind (_turn _ok) (cast `@PS` (`@GS.TurnPlayer` State) :!pure true))
+  (bind _mine (== (`@GS.TurnPlayer` State) (`Controller.PlayerState` (`self.GetOwningPlayer` self))))
+  (`TextBlock.SetText` (`self.RoundText`) (`KismetTextLibrary.Conv_StringToText` (`self.RoundLine` State)))
+  (set `self.Who` "")
+  (if _ok
+    (`self.TurnName` State _turn))
+  (`TextBlock.SetText` (`self.TurnText`) (`KismetTextLibrary.Conv_StringToText` (`KismetMathLibrary.SelectString` "YOUR TURN" (`KismetStringLibrary.Concat_StrStr` (`self.Who`) "'S TURN") _mine)))
+  (`self.DrawPrompt` State (`@GS.Stage` State) _mine)
+  (`self.DrawOrder` State))
+
+(fn `RoundLine`
+  (params (State :type "@GS Object Reference"))
+  (returns (Line :type String))
+  ; ROUND n / max, or ROUND n with no round limit; with cookie jars, the jars to win
+  (bind _round (`KismetStringLibrary.Concat_StrStr` "ROUND " (`KismetStringLibrary.Conv_IntToString` (`KismetMathLibrary.Max` (`@GS.BoardRound` State) 1))))
+  (bind _of (`KismetMathLibrary.SelectString` (`KismetStringLibrary.Concat_StrStr` " / " (`KismetStringLibrary.Conv_IntToString` (`@GS.MaxRounds` State))) "" (> (`@GS.MaxRounds` State) 0)))
+  (bind _jars (`KismetMathLibrary.SelectString` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` "     FIRST TO " (`KismetStringLibrary.Conv_IntToString` (`@GS.JarTarget` State))) (`KismetMathLibrary.SelectString` " JAR" " JARS" (== (`@GS.JarTarget` State) 1))) "" (== (`@GS.Mode` State) 1)))
+  (return (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` _round _of) _jars)))
+
+(event `TurnName`
+  (params (State :type "@GS Object Reference") (Player :type "@PS Object Reference"))
+  (set `self.Who` (`@MGS.BallName` State (`@MPS.BallIndex` Player)))
+  (`TextBlock.SetColorAndOpacity` (`self.TurnText`) (make `SlateColor` (`|GetArrayItem` (`self.Colours`) (mod (`KismetMathLibrary.Max` (`@MPS.BallIndex` Player) 0) 12)))))
+
+(event `DrawPrompt`
+  (params (State :type "@GS Object Reference") (Stage :type Integer) (Mine :type Boolean))
+  (set `self.Line` "")
+  (if (== Stage 1)
+    (set `self.Line` (`KismetMathLibrary.SelectString` "Press {jump} to roll!" (`KismetStringLibrary.Concat_StrStr` (`self.Who`) " is rolling...") Mine))
+    (elif (== Stage 2)
+      (set `self.Line` (`KismetStringLibrary.Concat_StrStr` (`KismetMathLibrary.SelectString` "You" (`self.Who`) Mine) (`KismetStringLibrary.Concat_StrStr` " rolled a " (`KismetStringLibrary.Conv_IntToString` (`@GS.Dice` State)))))
+      (elif (== Stage 3)
+        (`self.MoveLine` State)
+        (elif (== Stage 4)
+          (`self.ForkLine` State Mine)
+          (elif (== Stage 7)
+            (set `self.Line` (`KismetStringLibrary.Concat_StrStr` (`@GS.EventText` State) "  Who will it be?"))
+            (elif (== Stage 8)
+              (set `self.Line` (`KismetStringLibrary.Concat_StrStr` (`@GS.EventText` State) (`KismetMathLibrary.SelectString` (`KismetStringLibrary.Concat_StrStr` " " (`KismetStringLibrary.Conv_IntToString` (`@GS.Dice` State))) "..." (> (`@GS.Dice` State) 0))))
+              (elif (== Stage 9)
+                (`self.JarPrompt` State Mine))))))))
+  (if (`KismetStringLibrary.IsEmpty` (`self.Line`))
+    (`self.SetVisibility` (`self.PromptPill`) "Collapsed")
+    (else
+      (`self.SetVisibility` (`self.PromptPill`) "HitTestInvisible")))
+  (`@PL.SetLine` (`self.Prompt`) (`self.Line`)))
+
+(event `MoveLine`
+  (params (State :type "@GS Object Reference"))
+  (if (`@GS.bRiding` State)
+    (set `self.Line` "All aboard the mine cart!")
+    (elif (<= (`@GS.MovesLeft` State) 0)
+      (set `self.Line` "")
+    (else
+      (set `self.Line` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`@GS.MovesLeft` State)) (`KismetMathLibrary.SelectString` " space to go" " spaces to go" (== (`@GS.MovesLeft` State) 1))))))))
+
+(event `JarPrompt`
+  (params (State :type "@GS Object Reference") (Mine :type Boolean))
+  (set `self.Line` (`KismetMathLibrary.SelectString` "{prev} Go on          {jump} Open the cookie jar" (`KismetStringLibrary.Concat_StrStr` (`self.Who`) " is at the cookie jar...") Mine)))
+
+(event `ForkLine`
+  (params (State :type "@GS Object Reference") (Mine :type Boolean))
+  (bind _fork (`@GS.ForkSpace` State))
+  (if (`KismetSystemLibrary.IsValid` _fork)
+    (set `self.Line` (`KismetMathLibrary.SelectString` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` "{prev} " (`@SPACE.NextLabel` _fork)) "          ") (`KismetStringLibrary.Concat_StrStr` (`@SPACE.AltLabel` _fork) " {next}")) (`KismetStringLibrary.Concat_StrStr` (`self.Who`) " is choosing a way...") Mine))))
+
+(event `DrawOrder`
+  (params (State :type "@GS Object Reference"))
+  ; turn order, with each player's progress; the turn player is marked
+  (set `self.Lines` "")
+  (for _array_element (`@GS.Order` State)
+    (bind (_ps _ok) (cast `@PS` _array_element :!pure true))
+    (if _ok
+      (`self.AddRow` State _ps)))
+  (`TextBlock.SetText` (`self.OrderText`) (`KismetTextLibrary.Conv_StringToText` (`self.Lines`))))
+
+(event `AddRow`
+  (params (State :type "@GS Object Reference") (Player :type "@PS Object Reference"))
+  ; racing: spaces to the temple; with cookie jars: jars and shards
+  (if (`KismetSystemLibrary.IsValid` (`@PS.Space` Player))
+    (set `self.Lines` (`KismetStringLibrary.Concat_StrStr` (`self.Lines`) (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` (`KismetMathLibrary.SelectString` "> " "   " (== Player (`@GS.TurnPlayer` State))) (`@MGS.BallName` State (`@MPS.BallIndex` Player))) (`KismetMathLibrary.SelectString` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` "   " (`KismetStringLibrary.Conv_IntToString` (`@PS.Jars` Player))) (`KismetStringLibrary.Concat_StrStr` " jars   " (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`@MPS.MatchPoints` Player)) " shards"))) (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` "   " (`KismetStringLibrary.Conv_IntToString` (`@SPACE.ToGoal` (`@PS.Space` Player)))) " to go") (== (`@GS.Mode` State) 1))) (`self.NL`))))))

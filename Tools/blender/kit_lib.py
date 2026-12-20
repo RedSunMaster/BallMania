@@ -38,12 +38,15 @@ class Mesh:
         f.material_index = self.slots.index(slot)
         return f
 
-    def finish(self, triangulate=False):
-        """triangulate=True splits n-gons (needed when a big top face is bent into a concave shape)."""
+    def finish(self, triangulate=False, recalc=True):
+        """triangulate=True splits n-gons (needed when a big top face is bent into a concave shape).
+        recalc=False keeps the winding the faces were made with (open sheets such as terrain, where the
+        recalculation can turn the whole sheet upside down)."""
         if triangulate:
             bmesh.ops.triangulate(self.bm, faces=[f for f in self.bm.faces if len(f.verts) > 4],
                                   quad_method="BEAUTY", ngon_method="EAR_CLIP")
-        bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces[:])
+        if recalc:
+            bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces[:])
         # a lone face has no inside, so recalculating can turn it either way: put these back
         self.bm.normal_update()
         for f, want in self.one_sided_faces:

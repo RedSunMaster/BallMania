@@ -1,0 +1,30 @@
+(event `self.ReceiveTick`
+  (params (DeltaSeconds :type "Float (single-precision)"))
+  ; not while the map is changing: the game state is then being destroyed
+  (if (`KismetSystemLibrary.IsValid` (`GameplayStatics.GetGameState`))
+    (`self.JarTick` DeltaSeconds)))
+
+(event `JarTick`
+  (params (DeltaSeconds :type "Float (single-precision)"))
+  ; the cookie jar floats and turns over its space, in its beam of light; only with cookie jars, and not over the
+  ; winner's piece once the game is over
+  $GSB
+  (if (and (and (== (`@GS.Mode` _gs) 1) (== (`@MGS.Phase` _gs) 1)) (`KismetSystemLibrary.IsValid` (`@GS.JarSpace` _gs)))
+    (`self.ShowAt` (`@GS.JarSpace` _gs) DeltaSeconds)
+    (else
+      (`self.SetActorHiddenInGame` true))))
+
+(event `ShowAt`
+  (params (Space :type "@SPACE Object Reference") (DeltaSeconds :type "Float (double-precision)"))
+  (if (!= Space (`self.LastSpace`))
+    (set `self.LastSpace` Space)
+    (set `self.Pop` 1.0)
+    (`self.K2_SetActorLocation` (`Actor.K2_GetActorLocation` Space) false false))
+  (`self.SetActorHiddenInGame` false)
+  ; a new jar grows in from nothing
+  (set `self.Pop` (`KismetMathLibrary.FMax` (- (`self.Pop`) (* DeltaSeconds 1.6)) 0.0))
+  (bind _t (`GameplayStatics.GetTimeSeconds`))
+  (bind _s (- 1.0 (* (`self.Pop`) (`self.Pop`))))
+  (`SceneComponent.K2_SetRelativeLocationAndRotation` (`self.Mesh`) (`KismetMathLibrary.MakeVector` 0.0 0.0 (+ 260.0 (* 28.0 (`KismetMathLibrary.DegSin` (* _t 140.0))))) (`KismetMathLibrary.MakeRotator` 0.0 0.0 (* _t 45.0)) false false)
+  (`SceneComponent.SetRelativeScale3D` (`self.Mesh`) (`KismetMathLibrary.MakeVector` _s _s _s))
+  (`SceneComponent.SetRelativeScale3D` (`self.Beam`) (`KismetMathLibrary.MakeVector` _s _s 1.0)))

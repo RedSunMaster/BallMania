@@ -1,0 +1,1062 @@
+(event `self.ReceiveBeginPlay`
+  (`parent.ReceiveBeginPlay`)
+  (`self.FindStart`)
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `/Game/BallMania/Minigames/Core/BP_Minigame_GS.bHideCount` _gs true)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.MaxRounds` _gs (`self.MaxRounds`)))
+
+(event `FindStart`
+  ; the start space, and every space by its Index (how a piece's space is saved while a minigame is played)
+  (if (not (`KismetSystemLibrary.IsValid` (`self.StartSpace`)))
+    (bind _outactors (`GameplayStatics.GetAllActorsOfClass` "/Game/BallMania/Board/Core/BP_BoardSpace.BP_BoardSpace_C"))
+    (for _array_element _outactors
+      (bind (_sp _ok) (cast `/Game/BallMania/Board/Core/BP_BoardSpace` _array_element :!pure true))
+      (if _ok
+        (`KismetArrayLibrary.Array_Set` (`self.SpaceList`) (`/Game/BallMania/Board/Core/BP_BoardSpace.Index` _sp) _sp true)
+        (if (== (`/Game/BallMania/Board/Core/BP_BoardSpace.Kind` _sp) 0)
+          (set `self.StartSpace` _sp))))))
+
+(event `self.StageBall`
+  (params (NewPlayer :type "Controller Object Reference"))
+  ; a player's ball is their piece, unpossessed so that only the host moves it: a ball its owner controls would be pulled back to the owner's position
+  (`self.FindStart`)
+  (bind _ball (cast `/Game/BallMania/Core/Characters/BP_Character` (`Controller.K2_GetPawn` NewPlayer)))
+  (bind _ps (cast `/Game/BallMania/Board/Core/BP_Board_PS` (`Controller.PlayerState` NewPlayer)))
+  (set `/Game/BallMania/Core/Characters/BP_Character.Frozen` _ball true)
+  (set `/Game/BallMania/Core/Characters/BP_Character.ColorIndex` _ball (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` _ps))
+  (if (not (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Board/Core/BP_Board_PS.Space` _ps)))
+    (set `/Game/BallMania/Board/Core/BP_Board_PS.Space` _ps (`self.StartSpace`)))
+  (`self.RestorePS` _ps)
+  (if (and (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Board/Core/BP_Board_PS.Piece` _ps)) (!= (`/Game/BallMania/Board/Core/BP_Board_PS.Piece` _ps) _ball))
+    (`Actor.K2_DestroyActor` (`/Game/BallMania/Board/Core/BP_Board_PS.Piece` _ps)))
+  (set `/Game/BallMania/Board/Core/BP_Board_PS.Piece` _ps _ball)
+  (`Controller.UnPossess` NewPlayer)
+  (`self.SettlePieces`))
+
+(event `SettlePieces`
+  ; every piece that isn't hopping goes to its spot: the middle of its space, or round it when it shares the space
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (for _array_element (`GameStateBase.PlayerArray` _gs)
+    (bind (_ps _ok) (cast `/Game/BallMania/Board/Core/BP_Board_PS` _array_element :!pure true))
+    (if (and _ok (not (and (== _array_element (`/Game/BallMania/Board/Core/BP_Board_GS.TurnPlayer` _gs)) (or (== (`/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs) 3) (== (`/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs) 4)))))
+      (`self.Settle` _ps))))
+
+(event `Settle`
+  (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference"))
+  (if (and (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Board/Core/BP_Board_PS.Piece` Player)) (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Board/Core/BP_Board_PS.Space` Player)))
+    (`Actor.K2_SetActorLocation` (`/Game/BallMania/Board/Core/BP_Board_PS.Piece` Player) (`self.SpotFor` Player) false true)))
+
+(event `DevPlace`
+  (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference") (Space :type "/Game/BallMania/Board/Core/BP_BoardSpace Object Reference"))
+  ; tests and the dev menu: put a piece on any space
+  (set `/Game/BallMania/Board/Core/BP_Board_PS.Space` Player Space)
+  (`self.Settle` Player))
+
+(fn `SpotFor`
+  (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference"))
+  (returns (Spot :type "Vector Structure"))
+  (locals (Others :type Integer))
+  (set `local.Others` 0)
+  (for _array_element (`GameStateBase.PlayerArray` (`GameplayStatics.GetGameState`))
+    (bind (_o _ok) (cast `/Game/BallMania/Board/Core/BP_Board_PS` _array_element :!pure true))
+    ; nested, not one `and`: an `and` reads both sides, and a player state that isn't the board's (during travel) has no Space
+    (if _ok
+      (if (and (!= _o Player) (== (`/Game/BallMania/Board/Core/BP_Board_PS.Space` _o) (`/Game/BallMania/Board/Core/BP_Board_PS.Space` Player)))
+        (set `local.Others` (+ (`local.Others`) 1)))))
+  (bind _space (`/Game/BallMania/Board/Core/BP_Board_PS.Space` Player))
+  (bind _angle (* (`KismetMathLibrary.Conv_IntToDouble` (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` Player)) 30.0))
+  (bind _radius (* (`KismetMathLibrary.SelectFloat` 160.0 70.0 (== (`/Game/BallMania/Board/Core/BP_BoardSpace.Kind` _space) 0)) (`KismetMathLibrary.SelectFloat` 1.0 0.0 (or (> (`local.Others`) 0) (== (`/Game/BallMania/Board/Core/BP_BoardSpace.Kind` _space) 0)))))
+  (return (+ (`Actor.K2_GetActorLocation` _space) (`KismetMathLibrary.MakeVector` (* (`KismetMathLibrary.DegCos` _angle) _radius) (* (`KismetMathLibrary.DegSin` _angle) _radius) (`self.SpaceZ` _space)))))
+
+(fn `SpaceZ`
+  (params (Space :type "/Game/BallMania/Board/Core/BP_BoardSpace Object Reference"))
+  (returns (Z :type "Float (double-precision)"))
+  ; a ball's height over a space: lower on the flat start and goal pads, and sat in the mine cart on a rail stop
+  (return (`KismetMathLibrary.SelectFloat` 95.0 (`KismetMathLibrary.SelectFloat` 30.0 52.0 (or (== (`/Game/BallMania/Board/Core/BP_BoardSpace.Kind` Space) 0) (== (`/Game/BallMania/Board/Core/BP_BoardSpace.Kind` Space) 6))) (== (`/Game/BallMania/Board/Core/BP_BoardSpace.Kind` Space) 11))))
+
+(fn `ToGoalOf`
+  (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference"))
+  (returns (Spaces :type Integer))
+  (if (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Board/Core/BP_Board_PS.Space` Player))
+    (return (`/Game/BallMania/Board/Core/BP_BoardSpace.ToGoal` (`/Game/BallMania/Board/Core/BP_Board_PS.Space` Player))))
+  (return 999))
+
+(fn `ShardsOf`
+  (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference"))
+  (returns (Shards :type Integer))
+  ; cookie shards are the match's cookies (MatchPoints): minigames pay them, the board's spaces add and take them
+  (return (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.MatchPoints` Player)))
+
+(fn `IsAhead`
+  (params (A :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference") (B :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference"))
+  (returns (Ahead :type Boolean))
+  ; race: nearer the temple. Cookie jars: more jars, then more shards. Level on those, earlier in the turn order (the
+  ; last minigame's finishing order) is ahead, so there is always one winner
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (bind _first (< (`KismetArrayLibrary.Array_Find` (`/Game/BallMania/Board/Core/BP_Board_GS.Order` _gs) A) (`KismetArrayLibrary.Array_Find` (`/Game/BallMania/Board/Core/BP_Board_GS.Order` _gs) B)))
+  (if (== (`/Game/BallMania/Board/Core/BP_Board_GS.Mode` _gs) 1)
+    (return (or (> (`/Game/BallMania/Board/Core/BP_Board_PS.Jars` A) (`/Game/BallMania/Board/Core/BP_Board_PS.Jars` B)) (and (== (`/Game/BallMania/Board/Core/BP_Board_PS.Jars` A) (`/Game/BallMania/Board/Core/BP_Board_PS.Jars` B)) (or (> (`self.ShardsOf` A) (`self.ShardsOf` B)) (and (== (`self.ShardsOf` A) (`self.ShardsOf` B)) _first))))))
+  (return (or (< (`self.ToGoalOf` A) (`self.ToGoalOf` B)) (and (== (`self.ToGoalOf` A) (`self.ToGoalOf` B)) _first))))
+
+(fn `RankOf`
+  (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference"))
+  (returns (Rank :type Integer))
+  (locals (Ahead :type Integer))
+  ; 1 is the leader (IsAhead breaks every tie)
+  (set `local.Ahead` 0)
+  (for _array_element (`GameStateBase.PlayerArray` (`GameplayStatics.GetGameState`))
+    (bind (_o _ok) (cast `/Game/BallMania/Board/Core/BP_Board_PS` _array_element :!pure true))
+    (if _ok
+      (if (and (!= _o Player) (`self.IsAhead` _o Player))
+        (set `local.Ahead` (+ (`local.Ahead`) 1)))))
+  (return (+ (`local.Ahead`) 1)))
+
+(fn `FwdChance`
+  (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference"))
+  (returns (Chance :type "Float (double-precision)"))
+  ; a chance space's odds of good luck: 35% for the leader up to 75% for last place
+  (bind _n (`KismetMathLibrary.Max` (- (`KismetArrayLibrary.Array_Length` (`GameStateBase.PlayerArray` (`GameplayStatics.GetGameState`))) 1) 1))
+  (return (+ 0.35 (* 0.4 (/ (`KismetMathLibrary.Conv_IntToDouble` (- (`self.RankOf` Player) 1)) (`KismetMathLibrary.Conv_IntToDouble` _n))))))
+
+(fn `FarFromAll`
+  (params (Space :type "/Game/BallMania/Board/Core/BP_BoardSpace Object Reference"))
+  (returns (Far :type Boolean))
+  (locals (Near :type Boolean))
+  ; a new cookie jar goes at least JarAway from every piece
+  (set `local.Near` false)
+  (for _array_element (`GameStateBase.PlayerArray` (`GameplayStatics.GetGameState`))
+    (bind (_o _ok) (cast `/Game/BallMania/Board/Core/BP_Board_PS` _array_element :!pure true))
+    (if _ok
+      (if (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Board/Core/BP_Board_PS.Space` _o))
+        (if (< (`KismetMathLibrary.Vector_Distance` (`Actor.K2_GetActorLocation` (`/Game/BallMania/Board/Core/BP_Board_PS.Space` _o)) (`Actor.K2_GetActorLocation` Space)) (`self.JarAway`))
+          (set `local.Near` true)))))
+  (return (not (`local.Near`))))
+
+(event `ClearTurnTimers`
+  (`KismetSystemLibrary.K2_ClearTimer` self "StartTurn")
+  (`KismetSystemLibrary.K2_ClearTimer` self "AutoRoll")
+  (`KismetSystemLibrary.K2_ClearTimer` self "BeginMove")
+  (`KismetSystemLibrary.K2_ClearTimer` self "HopNext")
+  (`KismetSystemLibrary.K2_ClearTimer` self "HopTick")
+  (`KismetSystemLibrary.K2_ClearTimer` self "AutoFork")
+  (`KismetSystemLibrary.K2_ClearTimer` self "AutoJar")
+  (`KismetSystemLibrary.K2_ClearTimer` self "JarOn")
+  (`KismetSystemLibrary.K2_ClearTimer` self "BackStep")
+  (`KismetSystemLibrary.K2_ClearTimer` self "PickReveal")
+  (`KismetSystemLibrary.K2_ClearTimer` self "PickGo")
+  (`KismetSystemLibrary.K2_ClearTimer` self "NumberShow")
+  (`KismetSystemLibrary.K2_ClearTimer` self "NumberGo")
+  (`KismetSystemLibrary.K2_ClearTimer` self "EndTurn"))
+
+(event `DropPiece`
+  (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference"))
+  (if (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Board/Core/BP_Board_PS.Piece` Player))
+    (`Actor.K2_DestroyActor` (`/Game/BallMania/Board/Core/BP_Board_PS.Piece` Player)))
+  (set `/Game/BallMania/Board/Core/BP_Board_PS.Piece` Player null))
+
+(event `self.ResetArena`
+  ; a new board game (free play repeats): everyone back to the start
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (`self.ClearTurnTimers`)
+  (`KismetSystemLibrary.K2_ClearTimer` self "FinishMinigame")
+  (for _array_element (`GameStateBase.PlayerArray` _gs)
+    (bind (_ps _ok) (cast `/Game/BallMania/Board/Core/BP_Board_PS` _array_element :!pure true))
+    (if _ok
+      (`self.DropPiece` _ps)
+      (set `/Game/BallMania/Board/Core/BP_Board_PS.Space` _ps null)
+      (set `/Game/BallMania/Board/Core/BP_Board_PS.Jars` _ps 0)))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs 0)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.TurnPlayer` _gs null)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Dice` _gs 0)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.MovesLeft` _gs 0)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.BoardRound` _gs 0)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.ForkSpace` _gs null)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.JarSpace` _gs null)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.FocusPS` _gs null)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.bRiding` _gs false)
+  (`KismetArrayLibrary.Array_Clear` (`self.TmpOrder`))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Order` _gs (`self.TmpOrder`))
+  (set `self.HopPS` null))
+
+(event `self.StartRound`
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `/Game/BallMania/Minigames/Core/BP_Minigame_GS.Phase` _gs 1)
+  (set `self.roundStarted` (`GameplayStatics.GetTimeSeconds`))
+  (`self.BeginBoard`))
+
+(event `RestorePS`
+  (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference"))
+  ; back from a minigame, or rejoining during a round: the piece goes back to its saved space with its shards and jars
+  (bind _gi (cast `/Game/BallMania/Minigames/Core/BP_BallMania_GI` (`GameplayStatics.GetGameInstance`)))
+  (bind _i (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` Player))
+  (if (and (and (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.MatchType` _gi) 4) (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardActive` _gi)) (and (>= _i 0) (< _i (`KismetArrayLibrary.Array_Length` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardSpaces` _gi)))))
+    (`self.RestoreAt` Player (`|GetArrayItem` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardSpaces` _gi) _i) (`|GetArrayItem` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardTokens` _gi) _i)))
+  (if (and (and (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.MatchType` _gi) 4) (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardActive` _gi)) (and (>= _i 0) (< _i (`KismetArrayLibrary.Array_Length` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardJars` _gi)))))
+    (set `/Game/BallMania/Board/Core/BP_Board_PS.Jars` Player (`|GetArrayItem` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardJars` _gi) _i))))
+
+(event `RestoreAt`
+  (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference") (Saved :type Integer) (Shards :type Integer))
+  ; Saved is the space's Index + 1; 0 means the player had no space (joined during the minigame). Shards: a player back
+  ; from a minigame carries more than were saved (its payout); one who rejoined has none and gets the saved ones back
+  (if (and (> Saved 0) (< (- Saved 1) (`KismetArrayLibrary.Array_Length` (`self.SpaceList`))))
+    (bind _sp (`|GetArrayItem` (`self.SpaceList`) (- Saved 1)))
+    (if (`KismetSystemLibrary.IsValid` _sp)
+      (set `/Game/BallMania/Board/Core/BP_Board_PS.Space` Player _sp)
+      (set `/Game/BallMania/Minigames/Core/BP_Minigame_PS.MatchPoints` Player (`KismetMathLibrary.Max` (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.MatchPoints` Player) Shards)))))
+
+(event `BeginBoard`
+  ; a board match lives on the game instance. A board opened on its own starts one, so the minigames between rounds work there too
+  (bind _gi (cast `/Game/BallMania/Minigames/Core/BP_BallMania_GI` (`GameplayStatics.GetGameInstance`)))
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (if (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.MatchType` _gi) 0)
+    (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BeginMatch` _gi 4 (`self.MaxRounds`))
+    (set `/Game/BallMania/Minigames/Core/BP_BallMania_GI.bFromLobby` _gi false)
+    (`self.ReadMatch`))
+  ; the mode and its settings come from the lobby (GI BoardMode, BoardJarTarget, and Target for the rounds: 0, no limit, only with cookie jars)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Mode` _gs (`KismetMathLibrary.Clamp` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardMode` _gi) 0 1))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.JarTarget` _gs (`KismetMathLibrary.Max` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardJarTarget` _gi) 1))
+  (if (or (> (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Target` _gi) 0) (== (`/Game/BallMania/Board/Core/BP_Board_GS.Mode` _gs) 1))
+    (set `self.MaxRounds` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Target` _gi)))
+  (set `self.bResume` (and (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardActive` _gi) (> (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardRound` _gi) 0)))
+  (if (`self.bResume`)
+    (`self.ResumeOrder`)
+    (else
+      (`self.FreshOrder`)))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.MaxRounds` _gs (`self.MaxRounds`))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs 0)
+  (set `self.TurnIndex` 0)
+  (`KismetSystemLibrary.K2_SetTimer` self "StartTurn" 2.4 false))
+
+(event `FreshOrder`
+  ; the first round's order is random
+  (bind _gi (cast `/Game/BallMania/Minigames/Core/BP_BallMania_GI` (`GameplayStatics.GetGameInstance`)))
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (`KismetArrayLibrary.Array_Clear` (`self.TmpOrder`))
+  (for _array_element (`GameStateBase.PlayerArray` _gs)
+    (`KismetArrayLibrary.Array_Add` (`self.TmpOrder`) _array_element))
+  (`KismetArrayLibrary.Array_Shuffle` (`self.TmpOrder`))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Order` _gs (`self.TmpOrder`))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.BoardRound` _gs 1)
+  (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.StartBoard` _gi (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.MapPath` (`self.Definition`)))
+  (if (== (`/Game/BallMania/Board/Core/BP_Board_GS.Mode` _gs) 1)
+    (`self.PrepJars`))
+  (`self.AnnounceRound` ""))
+
+(event `PrepJars`
+  ; cookie jars: everyone starts with StartTokens shards and no jars, and the first jar goes somewhere away from the start
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (for _array_element (`GameStateBase.PlayerArray` _gs)
+    (bind (_ps _ok) (cast `/Game/BallMania/Board/Core/BP_Board_PS` _array_element :!pure true))
+    (if _ok
+      (set `/Game/BallMania/Minigames/Core/BP_Minigame_PS.MatchPoints` _ps (`self.StartTokens`))
+      (set `/Game/BallMania/Board/Core/BP_Board_PS.Jars` _ps 0)))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.JarSpace` _gs null)
+  (`self.MoveJar`))
+
+(event `ResumeOrder`
+  ; after a minigame: its finishing order is the turn order; anyone it didn't place goes last
+  (bind _gi (cast `/Game/BallMania/Minigames/Core/BP_BallMania_GI` (`GameplayStatics.GetGameInstance`)))
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (`KismetArrayLibrary.Array_Clear` (`self.TmpOrder`))
+  (for _b (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardOrder` _gi)
+    (for _array_element (`GameStateBase.PlayerArray` _gs)
+      (bind _ps (cast `/Game/BallMania/Minigames/Core/BP_Minigame_PS` _array_element))
+      (if (== (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` _ps) _b)
+        (`KismetArrayLibrary.Array_AddUnique` (`self.TmpOrder`) _array_element))))
+  (for _array_element_2 (`GameStateBase.PlayerArray` _gs)
+    (`KismetArrayLibrary.Array_AddUnique` (`self.TmpOrder`) _array_element_2))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Order` _gs (`self.TmpOrder`))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.BoardRound` _gs (+ (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardRound` _gi) 1))
+  (`self.ResumeJar`)
+  (bind _first (cast `/Game/BallMania/Minigames/Core/BP_Minigame_PS` (`|GetArrayItem` (`self.TmpOrder`) 0)))
+  (`self.AnnounceRound` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` "  -  " (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.BallName` _gs (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` _first))) " ROLLS FIRST")))
+
+(event `ResumeJar`
+  ; the jar is back where it was before the minigame
+  (bind _gi (cast `/Game/BallMania/Minigames/Core/BP_BallMania_GI` (`GameplayStatics.GetGameInstance`)))
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.JarSpace` _gs null)
+  (bind _j (- (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardJarSpace` _gi) 1))
+  (if (and (>= _j 0) (< _j (`KismetArrayLibrary.Array_Length` (`self.SpaceList`))))
+    (set `/Game/BallMania/Board/Core/BP_Board_GS.JarSpace` _gs (`|GetArrayItem` (`self.SpaceList`) _j)))
+  (if (and (== (`/Game/BallMania/Board/Core/BP_Board_GS.Mode` _gs) 1) (not (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Board/Core/BP_Board_GS.JarSpace` _gs))))
+    (`self.MoveJar`)))
+
+(event `AnnounceRound`
+  (params (Extra :type String))
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (`self.Shout` (`KismetStringLibrary.Concat_StrStr` (`KismetMathLibrary.SelectString` "FINAL ROUND!" (`KismetStringLibrary.Concat_StrStr` "ROUND " (`KismetStringLibrary.Conv_IntToString` (`/Game/BallMania/Board/Core/BP_Board_GS.BoardRound` _gs))) (== (`/Game/BallMania/Board/Core/BP_Board_GS.BoardRound` _gs) (`self.MaxRounds`))) Extra)))
+
+(event `JoinOrder`
+  (params (Player :type "PlayerState Object Reference"))
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `self.TmpOrder` (`/Game/BallMania/Board/Core/BP_Board_GS.Order` _gs))
+  (`KismetArrayLibrary.Array_AddUnique` (`self.TmpOrder`) Player)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Order` _gs (`self.TmpOrder`)))
+
+(event `StartTurn`
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (if (>= (`self.TurnIndex`) (`KismetArrayLibrary.Array_Length` (`/Game/BallMania/Board/Core/BP_Board_GS.Order` _gs)))
+    (`self.EndBoardRound`)
+    (else
+      (`self.TryTurn`))))
+
+(event `TryTurn`
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (bind (_ps _ok) (cast `/Game/BallMania/Board/Core/BP_Board_PS` (`|GetArrayItem` (`/Game/BallMania/Board/Core/BP_Board_GS.Order` _gs) (`self.TurnIndex`)) :!pure true))
+  (set `self.bTurnOK` false)
+  (if _ok
+    (set `self.bTurnOK` (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Board/Core/BP_Board_PS.Piece` _ps))))
+  (if (`self.bTurnOK`)
+    (set `/Game/BallMania/Board/Core/BP_Board_GS.TurnPlayer` _gs _ps)
+    (set `/Game/BallMania/Board/Core/BP_Board_GS.Dice` _gs 0)
+    (set `/Game/BallMania/Board/Core/BP_Board_GS.MovesLeft` _gs 0)
+    (set `/Game/BallMania/Board/Core/BP_Board_GS.ForkSpace` _gs null)
+    (set `/Game/BallMania/Board/Core/BP_Board_GS.FocusPS` _gs null)
+    (set `/Game/BallMania/Board/Core/BP_Board_GS.PickResult` _gs -1)
+    (set `/Game/BallMania/Board/Core/BP_Board_GS.EventText` _gs "")
+    (set `/Game/BallMania/Board/Core/BP_Board_GS.bRiding` _gs false)
+    (set `/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs 1)
+    (set `/Game/BallMania/Board/Core/BP_Board_GS.StageDeadline` _gs (+ (`GameStateBase.GetServerWorldTimeSeconds` _gs) (`self.RollWait`)))
+    (set `self.ForkChoice` -1)
+    (set `self.bEffectMove` false)
+    (set `self.HopMode` 0)
+    (`KismetSystemLibrary.K2_SetTimer` self "AutoRoll" (`self.RollWait`) false)
+    (else
+      ; a player who has left: skip them
+      (set `self.TurnIndex` (+ (`self.TurnIndex`) 1))
+      (`KismetSystemLibrary.K2_SetTimer` self "StartTurn" 0.05 false))))
+
+(event `RequestRoll`
+  (params (Player :type "PlayerState Object Reference"))
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (if (and (and (== (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.Phase` _gs) 1) (== (`/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs) 1)) (== (`/Game/BallMania/Board/Core/BP_Board_GS.TurnPlayer` _gs) Player))
+    (`self.DoRoll`)))
+
+(event `AutoRoll`
+  ; nobody rolled in time (an idle player, or a test player): the game rolls for them
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (if (== (`/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs) 1)
+    (`self.DoRoll`)))
+
+(event `DoRoll`
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (`KismetSystemLibrary.K2_ClearTimer` self "AutoRoll")
+  (bind _roll (`KismetMathLibrary.RandomIntegerInRange` 1 6 :!pure false))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Dice` _gs _roll)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.MovesLeft` _gs _roll)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs 2)
+  (`KismetSystemLibrary.K2_SetTimer` self "BeginMove" 1.4 false))
+
+(event `BeginMove`
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs 3)
+  (set `self.HopMode` 0)
+  (`self.HopNext`))
+
+(event `HopNext`
+  ; one space at a time: the mine cart's rail stops are ridden through without using a move; stop when no moves are
+  ; left or at the temple (racing), ask at a fork, else hop on
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (bind (_ps _ok) (cast `/Game/BallMania/Board/Core/BP_Board_PS` (`/Game/BallMania/Board/Core/BP_Board_GS.TurnPlayer` _gs) :!pure true))
+  (if (not _ok)
+    (`self.EndTurn`)
+    (elif (not (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Board/Core/BP_Board_PS.Space` _ps)))
+      (`self.EndTurn`)
+      (elif (== (`/Game/BallMania/Board/Core/BP_BoardSpace.Kind` (`/Game/BallMania/Board/Core/BP_Board_PS.Space` _ps)) 11)
+        (`self.HopOn` _ps)
+        (elif (<= (`/Game/BallMania/Board/Core/BP_Board_GS.MovesLeft` _gs) 0)
+          (`self.Land`)
+          (elif (and (== (`/Game/BallMania/Board/Core/BP_BoardSpace.Kind` (`/Game/BallMania/Board/Core/BP_Board_PS.Space` _ps)) 6) (== (`/Game/BallMania/Board/Core/BP_Board_GS.Mode` _gs) 0))
+            (`self.Land`)
+            (elif (and (and (== (`/Game/BallMania/Board/Core/BP_BoardSpace.Kind` (`/Game/BallMania/Board/Core/BP_Board_PS.Space` _ps)) 5) (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Board/Core/BP_BoardSpace.AltNext` (`/Game/BallMania/Board/Core/BP_Board_PS.Space` _ps)))) (< (`self.ForkChoice`) 0))
+              (`self.AskFork` (`/Game/BallMania/Board/Core/BP_Board_PS.Space` _ps))
+              (else
+                (`self.HopOn` _ps)))))))))
+
+(event `AskFork`
+  (params (Fork :type "/Game/BallMania/Board/Core/BP_BoardSpace Object Reference"))
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.ForkSpace` _gs Fork)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs 4)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.StageDeadline` _gs (+ (`GameStateBase.GetServerWorldTimeSeconds` _gs) (`self.ForkWait`)))
+  (`KismetSystemLibrary.K2_SetTimer` self "AutoFork" (`self.ForkWait`) false))
+
+(event `RequestFork`
+  (params (Player :type "PlayerState Object Reference") (Choice :type Integer))
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (if (and (== (`/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs) 4) (== (`/Game/BallMania/Board/Core/BP_Board_GS.TurnPlayer` _gs) Player))
+    (`self.TakeFork` Choice)))
+
+(event `AutoFork`
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (if (== (`/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs) 4)
+    (`self.TakeFork` 0)))
+
+(event `TakeFork`
+  (params (Choice :type Integer))
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (`KismetSystemLibrary.K2_ClearTimer` self "AutoFork")
+  (set `self.ForkChoice` (`KismetMathLibrary.Clamp` Choice 0 1))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.ForkSpace` _gs null)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs 3)
+  (`self.HopNext`))
+
+(event `HopOn`
+  (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference"))
+  ; a fork's choice is used once, by the hop that leaves the fork. Onto a rail stop is a quick, flat ride in the cart
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `self.NextSpace` (cast `/Game/BallMania/Board/Core/BP_BoardSpace` (`KismetMathLibrary.SelectObject` (`/Game/BallMania/Board/Core/BP_BoardSpace.AltNext` (`/Game/BallMania/Board/Core/BP_Board_PS.Space` Player)) (`/Game/BallMania/Board/Core/BP_BoardSpace.Next` (`/Game/BallMania/Board/Core/BP_Board_PS.Space` Player)) (== (`self.ForkChoice`) 1)) :!pure true))
+  (set `self.ForkChoice` -1)
+  (if (and (`KismetSystemLibrary.IsValid` (`self.NextSpace`)) (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Board/Core/BP_Board_PS.Piece` Player)))
+    (set `/Game/BallMania/Board/Core/BP_Board_GS.bRiding` _gs (== (`/Game/BallMania/Board/Core/BP_BoardSpace.Kind` (`self.NextSpace`)) 11))
+    (set `self.HopMode` 0)
+    (`self.StartHop` Player (`self.NextSpace`) (`KismetMathLibrary.SelectFloat` (`self.RideTime`) (`self.HopTime`) (`/Game/BallMania/Board/Core/BP_Board_GS.bRiding` _gs)) (`KismetMathLibrary.SelectFloat` 0.0 (`self.HopHeight`) (`/Game/BallMania/Board/Core/BP_Board_GS.bRiding` _gs)))
+    ; a ride starts at rail-stop height (the cart hangs 95 cm under the piece), even from the goal's low pad,
+    ; so the cart doesn't start buried in the plateau
+    (if (`/Game/BallMania/Board/Core/BP_Board_GS.bRiding` _gs)
+      (bind _lift (- (+ (`KismetMathLibrary.Dot_VectorVector` (`Actor.K2_GetActorLocation` (`/Game/BallMania/Board/Core/BP_Board_PS.Space` Player)) (`KismetMathLibrary.MakeVector` 0.0 0.0 1.0)) 95.0) (`KismetMathLibrary.Dot_VectorVector` (`self.HopFrom`) (`KismetMathLibrary.MakeVector` 0.0 0.0 1.0))))
+      (set `self.HopFrom` (+ (`self.HopFrom`) (`KismetMathLibrary.MakeVector` 0.0 0.0 (`KismetMathLibrary.FMax` _lift 0.0)))))
+    (else
+      (`self.Land`))))
+
+(event `StartHop`
+  (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference") (Space :type "/Game/BallMania/Board/Core/BP_BoardSpace Object Reference") (Duration :type "Float (double-precision)") (Arc :type "Float (double-precision)"))
+  ; every move on the board is a hop from the piece to a space, Duration long and Arc high; HopMode says what it is
+  (set `self.HopPS` Player)
+  (set `self.HopSpace` Space)
+  (set `self.HopFrom` (`Actor.K2_GetActorLocation` (`/Game/BallMania/Board/Core/BP_Board_PS.Piece` Player)))
+  (set `self.HopTo` (+ (`Actor.K2_GetActorLocation` Space) (`KismetMathLibrary.MakeVector` 0.0 0.0 (`self.SpaceZ` Space))))
+  (set `self.HopDur` (`KismetMathLibrary.FMax` Duration 0.01))
+  (set `self.HopArc` Arc)
+  (set `self.HopStart` (`GameplayStatics.GetTimeSeconds`))
+  (`KismetSystemLibrary.K2_SetTimer` self "HopTick" 0.01 true))
+
+(event `HopTick`
+  ; the hop: an arc from space to space, moved on the host only (the ball's movement replicates)
+  (bind _a (`KismetMathLibrary.FClamp` (/ (- (`GameplayStatics.GetTimeSeconds`) (`self.HopStart`)) (`self.HopDur`)) 0.0 1.0))
+  (if (`KismetSystemLibrary.IsValid` (`self.HopPS`))
+    (`self.HopPlace` (`self.HopPS`) _a))
+  (if (>= _a 1.0)
+    (`KismetSystemLibrary.K2_ClearTimer` self "HopTick")
+    (`self.HopDone`)))
+
+(event `HopPlace`
+  (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference") (Alpha :type "Float (double-precision)"))
+  (if (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Board/Core/BP_Board_PS.Piece` Player))
+    (`Actor.K2_SetActorLocation` (`/Game/BallMania/Board/Core/BP_Board_PS.Piece` Player) (+ (`KismetMathLibrary.VLerp` (`self.HopFrom`) (`self.HopTo`) Alpha) (`KismetMathLibrary.MakeVector` 0.0 0.0 (* (`self.HopArc`) (* 4.0 (* Alpha (- 1.0 Alpha)))))) false true))
+  ; a swap flies both pieces at once
+  (if (and (== (`self.HopMode`) 2) (`KismetSystemLibrary.IsValid` (`self.SwapPS`)))
+    (`self.SwapPlace` Alpha)))
+
+(event `SwapPlace`
+  (params (Alpha :type "Float (double-precision)"))
+  (if (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Board/Core/BP_Board_PS.Piece` (`self.SwapPS`)))
+    (`Actor.K2_SetActorLocation` (`/Game/BallMania/Board/Core/BP_Board_PS.Piece` (`self.SwapPS`)) (+ (`KismetMathLibrary.VLerp` (`self.FlyFrom`) (`self.FlyTo`) Alpha) (`KismetMathLibrary.MakeVector` 0.0 0.0 (* (`self.HopArc`) (* 4.0 (* Alpha (- 1.0 Alpha)))))) false true)))
+
+(event `HopDone`
+  (if (`KismetSystemLibrary.IsValid` (`self.HopPS`))
+    (`self.HopPlace` (`self.HopPS`) 1.0)
+    (`self.Arrive`)
+    (else
+      (`self.EndTurn`))))
+
+(event `Arrive`
+  (if (== (`self.HopMode`) 0)
+    (`self.ArriveMove`)
+    (elif (== (`self.HopMode`) 1)
+      (`self.ArriveBack`)
+      (else
+        (`self.ArriveSwap`)))))
+
+(event `ArriveMove`
+  ; a move: a space used (not a rail stop); the temple ends a race; the cookie jar is offered when passed or landed on
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `/Game/BallMania/Board/Core/BP_Board_PS.Space` (`self.HopPS`) (`self.HopSpace`))
+  (if (!= (`/Game/BallMania/Board/Core/BP_BoardSpace.Kind` (`self.HopSpace`)) 11)
+    (set `/Game/BallMania/Board/Core/BP_Board_GS.MovesLeft` _gs (- (`/Game/BallMania/Board/Core/BP_Board_GS.MovesLeft` _gs) 1)))
+  (if (and (== (`/Game/BallMania/Board/Core/BP_BoardSpace.Kind` (`self.HopSpace`)) 6) (== (`/Game/BallMania/Board/Core/BP_Board_GS.Mode` _gs) 0))
+    (`self.ReachGoal`)
+    (elif (and (== (`/Game/BallMania/Board/Core/BP_Board_GS.Mode` _gs) 1) (== (`self.HopSpace`) (`/Game/BallMania/Board/Core/BP_Board_GS.JarSpace` _gs)))
+      (`self.AskJar` (`self.HopPS`))
+      (else
+        (`KismetSystemLibrary.K2_SetTimer` self "HopNext" (`KismetMathLibrary.SelectFloat` 0.01 0.08 (`/Game/BallMania/Board/Core/BP_Board_GS.bRiding` _gs)) false)))))
+
+(event `ArriveBack`
+  (set `/Game/BallMania/Board/Core/BP_Board_PS.Space` (`self.HopPS`) (`self.HopSpace`))
+  (set `self.BackLeft` (- (`self.BackLeft`) 1))
+  (`self.BackStep`))
+
+(event `ArriveSwap`
+  (set `/Game/BallMania/Board/Core/BP_Board_PS.Space` (`self.HopPS`) (`self.HopSpace`))
+  (if (`KismetSystemLibrary.IsValid` (`self.SwapPS`))
+    (set `/Game/BallMania/Board/Core/BP_Board_PS.Space` (`self.SwapPS`) (`self.SwapSpace`)))
+  (`self.EventDone` 1.4))
+
+(event `Land`
+  ; the space's effect; a piece that got here by an effect's own move ends its turn (effects don't chain)
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs 5)
+  (set `self.EndWait` 1.8)
+  (bind (_ps _ok) (cast `/Game/BallMania/Board/Core/BP_Board_PS` (`/Game/BallMania/Board/Core/BP_Board_GS.TurnPlayer` _gs) :!pure true))
+  (if (`self.bEffectMove`)
+    (set `self.EndWait` 0.6)
+    (elif _ok
+      (`self.SpaceEffect` _ps)))
+  (`self.AfterEffect`))
+
+(event `AfterEffect`
+  ; EndWait: how long before the turn ends; -1 moves on by MovesLeft (a boost); -2 the effect carries on by itself
+  (if (< (`self.EndWait`) -1.5)
+    _
+    (elif (< (`self.EndWait`) 0.0)
+      (set `self.bEffectMove` true)
+      (`KismetSystemLibrary.K2_SetTimer` self "BeginMove" 1.4 false)
+      (else
+        (`KismetSystemLibrary.K2_SetTimer` self "EndTurn" (`self.EndWait`) false)))))
+
+(event `EventDone`
+  (params (Wait :type "Float (double-precision)"))
+  (`KismetSystemLibrary.K2_SetTimer` self "EndTurn" Wait false))
+
+(event `SpaceEffect`
+  (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference"))
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (bind _name (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.BallName` _gs (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` Player)))
+  (if (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Board/Core/BP_Board_PS.Space` Player))
+    (`self.Effect` Player (`/Game/BallMania/Board/Core/BP_BoardSpace.Kind` (`/Game/BallMania/Board/Core/BP_Board_PS.Space` Player)) _name)))
+
+(event `Effect`
+  (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference") (Kind :type Integer) (Name :type String))
+  ; docs/board-game.md has the table: what each space does racing and with cookie jars
+  (if (== Kind 1)
+    (`self.BlueSpace` Player Name)
+    (elif (== Kind 2)
+      (`self.RedSpace` Player Name)
+      (elif (== Kind 3)
+        (`self.Forward` Name 3 "  BOOST!  +3 SPACES")
+        (elif (== Kind 9)
+          (`self.Forward` Name 8 "  GEYSER!  +8 SPACES")
+          (elif (== Kind 4)
+            (`self.Chance` Player)
+            (elif (== Kind 7)
+              (`self.StartPick` 7)
+              (elif (== Kind 8)
+                (`self.StartPick` 8)
+                (elif (== Kind 10)
+                  (`self.Shout` (`KismetStringLibrary.Concat_StrStr` Name "  LAVA CHUTE!  BACK 8"))
+                  (`self.BackMove` Player 8)
+                  (else
+                    (set `self.EndWait` 0.9)))))))))))
+
+(event `BlueSpace`
+  (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference") (Name :type String))
+  ; racing, blue is a safe space
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (if (== (`/Game/BallMania/Board/Core/BP_Board_GS.Mode` _gs) 1)
+    (set `/Game/BallMania/Minigames/Core/BP_Minigame_PS.MatchPoints` Player (+ (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.MatchPoints` Player) 3))
+    (`self.Shout` (`KismetStringLibrary.Concat_StrStr` Name "  +3 COOKIE SHARDS"))
+    (else
+      (set `self.EndWait` 0.9))))
+
+(event `RedSpace`
+  (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference") (Name :type String))
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (if (== (`/Game/BallMania/Board/Core/BP_Board_GS.Mode` _gs) 1)
+    (set `/Game/BallMania/Minigames/Core/BP_Minigame_PS.MatchPoints` Player (`KismetMathLibrary.Max` (- (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.MatchPoints` Player) 3) 0))
+    (`self.Shout` (`KismetStringLibrary.Concat_StrStr` Name "  -3 COOKIE SHARDS"))
+    (else
+      (`self.Shout` (`KismetStringLibrary.Concat_StrStr` Name "  RED SPACE!  BACK 3"))
+      (`self.BackMove` Player 3))))
+
+(event `Forward`
+  (params (Name :type String) (Spaces :type Integer) (Text :type String))
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.MovesLeft` _gs Spaces)
+  (set `self.EndWait` -1.0)
+  (`self.Shout` (`KismetStringLibrary.Concat_StrStr` Name Text)))
+
+(event `BackMove`
+  (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference") (Spaces :type Integer))
+  ; a piece hops back along Prev, Spaces times, stopping at the start; then the turn ends
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `self.EndWait` -2.0)
+  (set `self.BackPS` Player)
+  (set `self.BackLeft` Spaces)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs 10)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.FocusPS` _gs Player)
+  (`KismetSystemLibrary.K2_SetTimer` self "BackStep" 1.0 false))
+
+(event `BackStep`
+  (if (> (`self.BackLeft`) 0)
+    (`self.BackTry`)
+    (else
+      (`self.EventDone` 1.2))))
+
+(event `BackTry`
+  (set `self.NextSpace` null)
+  (if (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Board/Core/BP_Board_PS.Space` (`self.BackPS`)))
+    (set `self.NextSpace` (`/Game/BallMania/Board/Core/BP_BoardSpace.Prev` (`/Game/BallMania/Board/Core/BP_Board_PS.Space` (`self.BackPS`)))))
+  (if (`KismetSystemLibrary.IsValid` (`self.NextSpace`))
+    (if (!= (`/Game/BallMania/Board/Core/BP_BoardSpace.Kind` (`self.NextSpace`)) 11)
+      (`self.BackHop`)
+      (else
+        (`self.EventDone` 1.2)))
+    (else
+      (`self.EventDone` 1.2))))
+
+(event `BackHop`
+  (set `self.HopMode` 1)
+  (`self.StartHop` (`self.BackPS`) (`self.NextSpace`) 0.3 110.0))
+
+(event `Chance`
+  (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference"))
+  ; the number die says how far (or how many shards); trailing players are more likely to be lucky
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `self.EndWait` -2.0)
+  (set `self.PickPS` Player)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.FocusPS` _gs null)
+  (set `self.bFwd` (< (`KismetMathLibrary.RandomFloat` :!pure false) (`self.FwdChance` Player)))
+  (set `self.Amount` (`KismetMathLibrary.RandomIntegerInRange` 2 (`KismetMathLibrary.SelectInt` 6 5 (== (`/Game/BallMania/Board/Core/BP_Board_GS.Mode` _gs) 1)) :!pure false))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.EventText` _gs (`KismetMathLibrary.SelectString` (`KismetMathLibrary.SelectString` "CHANCE!  WIN" "CHANCE!  LOSE" (`self.bFwd`)) (`KismetMathLibrary.SelectString` "CHANCE!  FORWARD" "CHANCE!  BACK" (`self.bFwd`)) (== (`/Game/BallMania/Board/Core/BP_Board_GS.Mode` _gs) 1)))
+  (`self.NumberDie` 4))
+
+(event `NumberDie`
+  (params (Kind :type Integer))
+  ; the number die tumbles over the turn player's ball, then lands on Amount
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `self.PickKind` Kind)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Dice` _gs 0)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs 8)
+  (`KismetSystemLibrary.K2_SetTimer` self "NumberShow" 1.1 false))
+
+(event `NumberShow`
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Dice` _gs (`self.Amount`))
+  (`KismetSystemLibrary.K2_SetTimer` self "NumberGo" 1.3 false))
+
+(event `NumberGo`
+  (if (== (`self.PickKind`) 4)
+    (`self.ChanceGo`)
+    (else
+      (`self.EruptGo`))))
+
+(event `ChanceGo`
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (bind _name (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.BallName` _gs (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` (`self.PickPS`))))
+  (bind _n (`KismetStringLibrary.Conv_IntToString` (`self.Amount`)))
+  (if (== (`/Game/BallMania/Board/Core/BP_Board_GS.Mode` _gs) 1)
+    (`self.ChanceShards` _name _n)
+    (elif (`self.bFwd`)
+      (`self.Shout` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` _name "  +") (`KismetStringLibrary.Concat_StrStr` _n " SPACES")))
+      (set `/Game/BallMania/Board/Core/BP_Board_GS.MovesLeft` _gs (`self.Amount`))
+      (set `self.bEffectMove` true)
+      (`self.BeginMove`)
+      (else
+        (`self.Shout` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` _name "  BACK ") _n))
+        (`self.BackMove` (`self.PickPS`) (`self.Amount`))))))
+
+(event `ChanceShards`
+  (params (Name :type String) (N :type String))
+  (if (`self.bFwd`)
+    (set `/Game/BallMania/Minigames/Core/BP_Minigame_PS.MatchPoints` (`self.PickPS`) (+ (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.MatchPoints` (`self.PickPS`)) (`self.Amount`)))
+    (`self.Shout` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` Name "  +") (`KismetStringLibrary.Concat_StrStr` N " COOKIE SHARDS")))
+    (else
+      (set `/Game/BallMania/Minigames/Core/BP_Minigame_PS.MatchPoints` (`self.PickPS`) (`KismetMathLibrary.Max` (- (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.MatchPoints` (`self.PickPS`)) (`self.Amount`)) 0))
+      (`self.Shout` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` Name "  -") (`KismetStringLibrary.Concat_StrStr` N " COOKIE SHARDS")))))
+  (`self.EventDone` 1.8))
+
+(event `StartPick`
+  (params (Kind :type Integer))
+  ; swap (7) and eruption (8): the player die picks another player, weighted to the leaders. Alone, nothing happens
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `self.EndWait` -2.0)
+  (set `self.PickKind` Kind)
+  (`self.FillCands`)
+  (if (< (`KismetArrayLibrary.Array_Length` (`self.Cands`)) 1)
+    (`self.Shout` (`KismetMathLibrary.SelectString` "NOBODY TO SWAP WITH" "NOBODY TO ERUPT ON" (== Kind 7)))
+    (`self.EventDone` 1.4)
+    (else
+      (`self.SpinPick`))))
+
+(event `FillCands`
+  ; everyone else with a piece; a player's weight is (players - rank + 1) squared, so the leader comes up most
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (`KismetArrayLibrary.Array_Clear` (`self.Cands`))
+  (`KismetArrayLibrary.Array_Clear` (`self.Weights`))
+  (`KismetArrayLibrary.Array_Clear` (`self.TmpBalls`))
+  (set `self.WeightSum` 0.0)
+  (for _array_element (`GameStateBase.PlayerArray` _gs)
+    (bind (_o _ok) (cast `/Game/BallMania/Board/Core/BP_Board_PS` _array_element :!pure true))
+    (if _ok
+      (if (and (!= _array_element (`/Game/BallMania/Board/Core/BP_Board_GS.TurnPlayer` _gs)) (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Board/Core/BP_Board_PS.Piece` _o)))
+        (`self.AddCand` _o))))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.PickBalls` _gs (`self.TmpBalls`)))
+
+(event `AddCand`
+  (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference"))
+  (bind _r (+ (- (`KismetArrayLibrary.Array_Length` (`GameStateBase.PlayerArray` (`GameplayStatics.GetGameState`))) (`self.RankOf` Player)) 1))
+  (bind _w (`KismetMathLibrary.Conv_IntToDouble` (* _r _r)))
+  (`KismetArrayLibrary.Array_Add` (`self.Cands`) Player)
+  (`KismetArrayLibrary.Array_Add` (`self.Weights`) _w)
+  (set `self.WeightSum` (+ (`self.WeightSum`) _w))
+  (`KismetArrayLibrary.Array_Add` (`self.TmpBalls`) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` Player)))
+
+(event `SpinPick`
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.PickResult` _gs -1)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.FocusPS` _gs null)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.EventText` _gs (`KismetMathLibrary.SelectString` "SWAP!" "ERUPTION!" (== (`self.PickKind`) 7)))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs 7)
+  (set `self.PickRoll` (* (`KismetMathLibrary.RandomFloat` :!pure false) (`self.WeightSum`)))
+  (set `self.PickPS` (`|GetArrayItem` (`self.Cands`) 0))
+  (set `self.bLooking` true)
+  (set `self.Better` 0)
+  (for _c (`self.Cands`)
+    (`self.PickStep` _c))
+  (`KismetSystemLibrary.K2_SetTimer` self "PickReveal" (`self.PickTime`) false))
+
+(event `PickStep`
+  (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference"))
+  (if (`self.bLooking`)
+    (set `self.PickRoll` (- (`self.PickRoll`) (`|GetArrayItem` (`self.Weights`) (`self.Better`))))
+    (set `self.PickPS` Player)
+    (set `self.bLooking` (> (`self.PickRoll`) 0.0)))
+  (set `self.Better` (+ (`self.Better`) 1)))
+
+(event `PickReveal`
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (if (`KismetSystemLibrary.IsValid` (`self.PickPS`))
+    (set `/Game/BallMania/Board/Core/BP_Board_GS.PickResult` _gs (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` (`self.PickPS`)))
+    (set `/Game/BallMania/Board/Core/BP_Board_GS.FocusPS` _gs (`self.PickPS`))
+    (`self.Shout` (`KismetStringLibrary.Concat_StrStr` (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.BallName` _gs (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` (`self.PickPS`))) "!"))
+    (`KismetSystemLibrary.K2_SetTimer` self "PickGo" 1.5 false)
+    (else
+      (`self.EventDone` 0.5))))
+
+(event `PickGo`
+  (if (== (`self.PickKind`) 7)
+    (`self.SwapGo`)
+    (else
+      (`self.EruptHit`))))
+
+(event `EruptHit`
+  ; racing, the number die says how far back (3 to 5); with cookie jars the target drops 5 shards
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (if (== (`/Game/BallMania/Board/Core/BP_Board_GS.Mode` _gs) 1)
+    (set `/Game/BallMania/Minigames/Core/BP_Minigame_PS.MatchPoints` (`self.PickPS`) (`KismetMathLibrary.Max` (- (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.MatchPoints` (`self.PickPS`)) 5) 0))
+    (`self.Shout` (`KismetStringLibrary.Concat_StrStr` (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.BallName` _gs (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` (`self.PickPS`))) "  DROPPED 5 COOKIE SHARDS"))
+    (`self.EventDone` 1.8)
+    (else
+      (set `self.Amount` (`KismetMathLibrary.RandomIntegerInRange` 3 5 :!pure false))
+      (set `/Game/BallMania/Board/Core/BP_Board_GS.EventText` _gs "ERUPTION!  BACK")
+      (`self.NumberDie` 8))))
+
+(event `EruptGo`
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (`self.Shout` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.BallName` _gs (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` (`self.PickPS`))) "  BACK ") (`KismetStringLibrary.Conv_IntToString` (`self.Amount`))))
+  (`self.BackMove` (`self.PickPS`) (`self.Amount`)))
+
+(event `SwapGo`
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (bind (_me _ok) (cast `/Game/BallMania/Board/Core/BP_Board_PS` (`/Game/BallMania/Board/Core/BP_Board_GS.TurnPlayer` _gs) :!pure true))
+  (if _ok
+    (`self.SwapFly` _me)
+    (else
+      (`self.EventDone` 0.5))))
+
+(event `SwapFly`
+  (params (Me :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference"))
+  ; both pieces fly to each other's space at once (HopPlace moves SwapPS too)
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `self.SwapPS` (`self.PickPS`))
+  (set `self.SwapSpace` (`/Game/BallMania/Board/Core/BP_Board_PS.Space` Me))
+  (set `self.HopMode` 2)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs 10)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.FocusPS` _gs null)
+  (set `self.FlyFrom` (`Actor.K2_GetActorLocation` (`/Game/BallMania/Board/Core/BP_Board_PS.Piece` (`self.PickPS`))))
+  (set `self.FlyTo` (`Actor.K2_GetActorLocation` (`/Game/BallMania/Board/Core/BP_Board_PS.Piece` Me)))
+  (`self.Shout` "SWAP!")
+  (`self.StartHop` Me (`/Game/BallMania/Board/Core/BP_Board_PS.Space` (`self.PickPS`)) 1.1 650.0))
+
+(event `AskJar`
+  (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference"))
+  ; the cookie jar, passed or landed on: open it for JarCost shards, or go on
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (if (>= (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.MatchPoints` Player) (`self.JarCost`))
+    (set `/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs 9)
+    (set `/Game/BallMania/Board/Core/BP_Board_GS.StageDeadline` _gs (+ (`GameStateBase.GetServerWorldTimeSeconds` _gs) (`self.JarWait`)))
+    (`KismetSystemLibrary.K2_SetTimer` self "AutoJar" (`self.JarWait`) false)
+    (else
+      (`self.Shout` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` "A JAR COSTS " (`KismetStringLibrary.Conv_IntToString` (`self.JarCost`))) " COOKIE SHARDS"))
+      (`KismetSystemLibrary.K2_SetTimer` self "JarOn" 1.6 false))))
+
+(event `RequestJar`
+  (params (Player :type "PlayerState Object Reference") (Choice :type Integer))
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (if (and (== (`/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs) 9) (== (`/Game/BallMania/Board/Core/BP_Board_GS.TurnPlayer` _gs) Player))
+    (`self.TakeJar` Choice)))
+
+(event `AutoJar`
+  ; nobody chose in time: open it (they can afford it)
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (if (== (`/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs) 9)
+    (`self.TakeJar` 1)))
+
+(event `TakeJar`
+  (params (Choice :type Integer))
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (`KismetSystemLibrary.K2_ClearTimer` self "AutoJar")
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs 3)
+  (if (== Choice 1)
+    (`self.OpenJar`)
+    (else
+      (`self.JarOn`))))
+
+(event `OpenJar`
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (bind (_ps _ok) (cast `/Game/BallMania/Board/Core/BP_Board_PS` (`/Game/BallMania/Board/Core/BP_Board_GS.TurnPlayer` _gs) :!pure true))
+  (if _ok
+    (set `/Game/BallMania/Minigames/Core/BP_Minigame_PS.MatchPoints` _ps (- (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.MatchPoints` _ps) (`self.JarCost`)))
+    (set `/Game/BallMania/Board/Core/BP_Board_PS.Jars` _ps (+ (`/Game/BallMania/Board/Core/BP_Board_PS.Jars` _ps) 1))
+    (`self.JarOpened` _ps)
+    (else
+      (`self.JarOn`))))
+
+(event `JarOpened`
+  (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference"))
+  ; the last jar wins the game; else the jar moves somewhere away from everyone and the move goes on
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (bind _name (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.BallName` _gs (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` Player)))
+  (if (>= (`/Game/BallMania/Board/Core/BP_Board_PS.Jars` Player) (`/Game/BallMania/Board/Core/BP_Board_GS.JarTarget` _gs))
+    (set `/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs 6)
+    (`self.Shout` (`KismetStringLibrary.Concat_StrStr` _name " OPENED THE LAST JAR!"))
+    (`KismetSystemLibrary.K2_SetTimer` self "FinishMinigame" 2.5 false)
+    (else
+      (`self.Shout` (`KismetStringLibrary.Concat_StrStr` _name "  OPENED A COOKIE JAR!"))
+      (`self.MoveJar`)
+      (`KismetSystemLibrary.K2_SetTimer` self "JarOn" 2.8 false))))
+
+(event `JarOn`
+  ; the move goes on after the jar
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs 3)
+  (`self.HopNext`))
+
+(event `MoveJar`
+  ; a random blue space, at least JarAway from every piece; if none is that far, any other blue space
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (`KismetArrayLibrary.Array_Clear` (`self.JarCands`))
+  (for _array_element (`self.SpaceList`)
+    (if (`KismetSystemLibrary.IsValid` _array_element)
+      (if (and (== (`/Game/BallMania/Board/Core/BP_BoardSpace.Kind` _array_element) 1) (!= _array_element (`/Game/BallMania/Board/Core/BP_Board_GS.JarSpace` _gs)))
+        (if (`self.FarFromAll` _array_element)
+          (`KismetArrayLibrary.Array_Add` (`self.JarCands`) _array_element)))))
+  (if (< (`KismetArrayLibrary.Array_Length` (`self.JarCands`)) 1)
+    (`self.AnyJarSpace`))
+  (`self.PlaceJar`))
+
+(event `AnyJarSpace`
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (for _array_element (`self.SpaceList`)
+    (if (`KismetSystemLibrary.IsValid` _array_element)
+      (if (and (== (`/Game/BallMania/Board/Core/BP_BoardSpace.Kind` _array_element) 1) (!= _array_element (`/Game/BallMania/Board/Core/BP_Board_GS.JarSpace` _gs)))
+        (`KismetArrayLibrary.Array_Add` (`self.JarCands`) _array_element)))))
+
+(event `PlaceJar`
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (if (> (`KismetArrayLibrary.Array_Length` (`self.JarCands`)) 0)
+    (set `/Game/BallMania/Board/Core/BP_Board_GS.JarSpace` _gs (`|GetArrayItem` (`self.JarCands`) (`KismetMathLibrary.RandomIntegerInRange` 0 (- (`KismetArrayLibrary.Array_Length` (`self.JarCands`)) 1) :!pure false)))
+    (set `/Game/BallMania/Board/Core/BP_Board_GS.JarShowUntil` _gs (+ (`GameStateBase.GetServerWorldTimeSeconds` _gs) 2.6))))
+
+(event `EndTurn`
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs 0)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.MovesLeft` _gs 0)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.ForkSpace` _gs null)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.FocusPS` _gs null)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.bRiding` _gs false)
+  (set `self.HopPS` null)
+  (`self.SettlePieces`)
+  (set `self.TurnIndex` (+ (`self.TurnIndex`) 1))
+  (`KismetSystemLibrary.K2_SetTimer` self "StartTurn" 0.9 false))
+
+(event `EndBoardRound`
+  ; everyone has had a turn: the end after the last round (MaxRounds 0: no limit), else a minigame to set the next round's order
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `self.TurnIndex` 0)
+  (if (and (> (`self.MaxRounds`) 0) (>= (`/Game/BallMania/Board/Core/BP_Board_GS.BoardRound` _gs) (`self.MaxRounds`)))
+    (`self.Shout` "THAT'S THE LAST ROUND!")
+    (`KismetSystemLibrary.K2_SetTimer` self "FinishMinigame" 2.5 false)
+    (elif (`self.bMinigames`)
+      (`self.SaveBoard`)
+      (`self.Shout` "MINIGAME TIME!")
+      (`KismetSystemLibrary.K2_SetTimer` self "GoMinigame" 2.5 false)
+      (else
+        (`self.NextBoardRound`)))))
+
+(event `NextBoardRound`
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.BoardRound` _gs (+ (`/Game/BallMania/Board/Core/BP_Board_GS.BoardRound` _gs) 1))
+  (`self.AnnounceRound` "")
+  (`KismetSystemLibrary.K2_SetTimer` self "StartTurn" 2.2 false))
+
+(event `SaveBoard`
+  ; the game instance keeps every piece's space, shards and jars, the jar's space, and the rounds played, while the minigame is on
+  (bind _gi (cast `/Game/BallMania/Minigames/Core/BP_BallMania_GI` (`GameplayStatics.GetGameInstance`)))
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardRound` _gi (`/Game/BallMania/Board/Core/BP_Board_GS.BoardRound` _gs))
+  (set `/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardJarSpace` _gi 0)
+  (if (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Board/Core/BP_Board_GS.JarSpace` _gs))
+    (set `/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardJarSpace` _gi (+ (`/Game/BallMania/Board/Core/BP_BoardSpace.Index` (`/Game/BallMania/Board/Core/BP_Board_GS.JarSpace` _gs)) 1)))
+  (for _array_element (`GameStateBase.PlayerArray` _gs)
+    (bind (_ps _ok) (cast `/Game/BallMania/Board/Core/BP_Board_PS` _array_element :!pure true))
+    (if _ok
+      (`self.SavePS` _ps))))
+
+(event `SavePS`
+  (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference"))
+  (bind _gi (cast `/Game/BallMania/Minigames/Core/BP_BallMania_GI` (`GameplayStatics.GetGameInstance`)))
+  (if (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Board/Core/BP_Board_PS.Space` Player))
+    (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.SaveBoardPlayer` _gi (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` Player) (+ (`/Game/BallMania/Board/Core/BP_BoardSpace.Index` (`/Game/BallMania/Board/Core/BP_Board_PS.Space` Player)) 1) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.MatchPoints` Player))
+    (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.SaveBoardJars` _gi (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` Player) (`/Game/BallMania/Board/Core/BP_Board_PS.Jars` Player))))
+
+(event `GoMinigame`
+  ; a minigame from the playlist (the lobby's game list applies); its finishing order comes back as the turn order
+  (bind _gi (cast `/Game/BallMania/Minigames/Core/BP_BallMania_GI` (`GameplayStatics.GetGameInstance`)))
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (`self.ClearTurnTimers`)
+  (set `/Game/BallMania/Minigames/Core/BP_BallMania_GI.Expected` _gi (`KismetArrayLibrary.Array_Length` (`GameStateBase.PlayerArray` _gs)))
+  (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.PickFromPlaylist` _gi)
+  (if (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Current` _gi))
+    (`KismetSystemLibrary.ExecuteConsoleCommand` (`KismetStringLibrary.Concat_StrStr` "servertravel " (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.PickMapPath` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Current` _gi))))
+    (else
+      (`self.NextBoardRound`))))
+
+(event `ReachGoal`
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs 6)
+  (bind (_ps _ok) (cast `/Game/BallMania/Board/Core/BP_Board_PS` (`self.HopPS`) :!pure true))
+  (if _ok
+    (`self.Shout` (`KismetStringLibrary.Concat_StrStr` (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.BallName` _gs (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` _ps)) " REACHED THE TEMPLE!")))
+  (`KismetSystemLibrary.K2_SetTimer` self "FinishMinigame" 2.5 false))
+
+(event `self.FinishMinigame`
+  ; the finishing order: racing, nearest the temple first; with cookie jars, most jars then most shards
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (`self.ClearTurnTimers`)
+  (if (== (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.Phase` _gs) 1)
+    (`self.RankBoard`))
+  ; the board match is over: the game instance then ends the match (back to the lobby, or a new board in free play)
+  (`self.EndBoardMatch`)
+  (`parent.FinishMinigame`))
+
+(event `EndBoardMatch`
+  (bind _gi (cast `/Game/BallMania/Minigames/Core/BP_BallMania_GI` (`GameplayStatics.GetGameInstance`)))
+  (set `/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardActive` _gi false))
+
+(event `RankBoard`
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs 6)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.bRiding` _gs false)
+  (for _array_element (`GameStateBase.PlayerArray` _gs)
+    (bind (_ps _ok) (cast `/Game/BallMania/Board/Core/BP_Board_PS` _array_element :!pure true))
+    (if _ok
+      (`self.RankOne` _ps))))
+
+(event `RankOne`
+  (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference"))
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `/Game/BallMania/Minigames/Core/BP_Minigame_PS.Placement` Player (`self.RankOf` Player))
+  (set `/Game/BallMania/Minigames/Core/BP_Minigame_PS.ResultText` Player (`KismetMathLibrary.SelectString` (`self.JarLine` Player) (`KismetMathLibrary.SelectString` "At the temple" (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`self.ToGoalOf` Player)) " spaces to go") (== (`self.ToGoalOf` Player) 0)) (== (`/Game/BallMania/Board/Core/BP_Board_GS.Mode` _gs) 1))))
+
+(fn `JarLine`
+  (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference"))
+  (returns (Line :type String))
+  (return (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`/Game/BallMania/Board/Core/BP_Board_PS.Jars` Player)) (`KismetMathLibrary.SelectString` " jar, " " jars, " (== (`/Game/BallMania/Board/Core/BP_Board_PS.Jars` Player) 1))) (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.MatchPoints` Player)) " shards"))))
+
+(event `self.DeclareWinner`
+  ; the winner camera orbits the winner's piece where it stands
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `self.aliveCount` 0)
+  (for _array_element (`GameStateBase.PlayerArray` _gs)
+    (bind (_ps _ok) (cast `/Game/BallMania/Board/Core/BP_Board_PS` _array_element :!pure true))
+    (if (and _ok (== (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.Placement` _ps) 1))
+      (set `self.aliveCount` (+ (`self.aliveCount`) 1))
+      (set `self.HopPS` _ps)))
+  (if (and (== (`self.aliveCount`) 1) (`KismetSystemLibrary.IsValid` (`self.HopPS`)))
+    (set `/Game/BallMania/Minigames/Core/BP_Minigame_PS.RoundWins` (`self.HopPS`) (+ (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.RoundWins` (`self.HopPS`)) 1))
+    (set `/Game/BallMania/Minigames/Core/BP_Minigame_GS.WinnerBall` _gs (`/Game/BallMania/Board/Core/BP_Board_PS.Piece` (`self.HopPS`)))
+    (set `/Game/BallMania/Minigames/Core/BP_Minigame_GS.WinnerName` _gs (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.BallName` _gs (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` (`self.HopPS`))))))
+
+(event `self.K2_OnRestartPlayer`
+  (params (NewPlayer :type "Controller Object Reference"))
+  (`parent.K2_OnRestartPlayer` NewPlayer)
+  ; a player who joins mid-game starts at the start and takes the last turn of each round
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (if (== (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.Phase` _gs) 1)
+    (`self.StageBall` NewPlayer)
+    (`self.JoinOrder` (`Controller.PlayerState` NewPlayer))))
+
+(event `self.K2_OnLogout`
+  (params (ExitingController :type "Controller Object Reference"))
+  (`parent.K2_OnLogout` ExitingController)
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (bind (_ps _ok) (cast `/Game/BallMania/Board/Core/BP_Board_PS` (`Controller.PlayerState` ExitingController) :!pure true))
+  ; keep their place: someone who drops out and comes back with the same colour carries on from there
+  (if _ok
+    (`self.SavePS` _ps)
+    (`self.DropPiece` _ps)
+    (`self.LeaveOrder` _ps))
+  ; their turn: on to the next player, who now has their place in the order
+  (if (and (and (== (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.Phase` _gs) 1) (!= (`/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs) 0)) (== (`/Game/BallMania/Board/Core/BP_Board_GS.TurnPlayer` _gs) (`Controller.PlayerState` ExitingController)))
+    (`self.ClearTurnTimers`)
+    (`KismetSystemLibrary.K2_SetTimer` self "TurnGone" 0.3 false))
+  ; the player state is about to be destroyed: nothing replicated may still point at it
+  (if (== (`/Game/BallMania/Board/Core/BP_Board_GS.TurnPlayer` _gs) (`Controller.PlayerState` ExitingController))
+    (set `/Game/BallMania/Board/Core/BP_Board_GS.TurnPlayer` _gs null))
+  (if (== (`/Game/BallMania/Board/Core/BP_Board_GS.FocusPS` _gs) (`Controller.PlayerState` ExitingController))
+    (set `/Game/BallMania/Board/Core/BP_Board_GS.FocusPS` _gs null)))
+
+(event `LeaveOrder`
+  (params (Player :type "PlayerState Object Reference"))
+  ; out of the turn order. TurnIndex is the turn being played (EndTurn moves it on), so it steps back when someone before it leaves
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `self.Better` (`KismetArrayLibrary.Array_Find` (`/Game/BallMania/Board/Core/BP_Board_GS.Order` _gs) Player))
+  (if (>= (`self.Better`) 0)
+    (set `self.TmpOrder` (`/Game/BallMania/Board/Core/BP_Board_GS.Order` _gs))
+    (`KismetArrayLibrary.Array_Remove` (`self.TmpOrder`) (`self.Better`))
+    (set `/Game/BallMania/Board/Core/BP_Board_GS.Order` _gs (`self.TmpOrder`))
+    (if (< (`self.Better`) (`self.TurnIndex`))
+      (set `self.TurnIndex` (- (`self.TurnIndex`) 1)))))
+
+(event `TurnGone`
+  ; like EndTurn, without moving TurnIndex on: the next player is already at it
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs 0)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.MovesLeft` _gs 0)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.ForkSpace` _gs null)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.FocusPS` _gs null)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.bRiding` _gs false)
+  (set `self.HopPS` null)
+  (`self.SettlePieces`)
+  (`KismetSystemLibrary.K2_SetTimer` self "StartTurn" 0.9 false))
+
+(event `DevMode`
+  (params (Mode :type Integer) (Jars :type Integer))
+  ; tests: the game state's mode and jars to win (the lobby sets them through the game instance)
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Mode` _gs Mode)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.JarTarget` _gs Jars))
+
+(event `DevJar`
+  (params (Space :type "/Game/BallMania/Board/Core/BP_BoardSpace Object Reference"))
+  ; tests: put the cookie jar on a space (none: no jar)
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.JarSpace` _gs Space))
+
+(event `DevPurse`
+  (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference") (Shards :type Integer) (Jars :type Integer))
+  ; tests: a player's cookie shards and jars
+  (set `/Game/BallMania/Minigames/Core/BP_Minigame_PS.MatchPoints` Player Shards)
+  (set `/Game/BallMania/Board/Core/BP_Board_PS.Jars` Player Jars))

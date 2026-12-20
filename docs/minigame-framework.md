@@ -71,7 +71,7 @@ Events a game mode can override:
 | `BumpScale` (variable) | 1. Scales the kick and lift a ball takes from another ball. A game on small or fragile ground lowers it (Cookie Crumble 0.45) instead of changing `BP_Character` |
 | `OnBump` | Does nothing. Called on the host when one ball rams another (`Initiator`, `Victim`, closing `Speed`); head-on clashes have no victim. Cookie Run knocks cookies loose with it |
 
-Set `ViewScale` on the game mode above 1 to pull the wide cameras back for a big arena. Name balls with `BallName` on the game state, and use `Shout` on the game mode for a big on-screen callout.
+Set `ViewScale` on the game mode above 1 to pull the wide cameras back for a big arena. Name balls with `BallName` on the game state, and use `Shout` on the game mode for a big on-screen callout. `Shout` fills one replicated slot (`Callout`, `CalloutId` on the game state), so two shouts in the same frame show only the second: when an event can end the round in the frame it is announced, hold the end message back a second or so (Pins vs Balls does this in `EndRun`).
 
 Per-game movement goes on the game's controller, never on a ball subclass or in a `DoBoost` override. Every ball is a `BP_Character` and every game uses the same roll, jump and boost code; a game only changes these class defaults on its controller (category Movement):
 
@@ -128,7 +128,7 @@ Learned from Bowling (16 December 2026; since deleted, in git).
 - **Widgets for local players:** create them when play starts, not in the controller's `BeginPlay` (a second split-screen player isn't attached yet), and use `AddToPlayerScreen`.
 - **The playing piece needn't be the pawn.** Leave the character frozen and spawn your own actor. Colour it from `BallIndex` and name it with `BallName`.
 - **Own camera:** override `ChooseView` on a child of `BP_Minigame_PC`, call `SetViewMode` with a number of your own and set `CamGoal`, `CamLook` and `CamSpeed`. Also call `SetViewTargetWithBlend` whenever the view target isn't `Cam`: a joining client gets reset to its pawn after the shared code has set it once.
-- **The shared HUD:** set `bHideCount` on the game state to drop "balls left" in a game with no elimination. A Score module with a `Unit` still gives the scoreboard and `Shout` callouts.
+- **The shared HUD:** set `bHideCount` on the game state to drop "balls left" in a game with no elimination. Set `bHideGo` for a game that freezes everyone after the countdown (a get-ready of its own), so the shared "GO!" isn't shown while nobody can move. A Score module with a `Unit` still gives the scoreboard and `Shout` callouts.
 - **Per-player history** goes on a child player state (call `ForceNetUpdate` after changing it, or it arrives late).
 - **Scenery meshes** imported without `UCX_` hulls get one hull round the whole thing. Set them to no collision and put anything solid in a mesh with its own hulls.
 
@@ -157,7 +157,16 @@ Learned from Pins vs Balls (16 December 2026).
 - **Actor scale doesn't replicate.** Replicate a size variable and apply it on every machine, or only the host sees big players.
 - **A long or indoor arena needs its own intro camera.** The shared orbit and intro assume a round arena in the open.
 - **A tiebreak is a child of the Score module** overriding `ModuleEnded`; the shared scoreboard still works.
-- **Restrict a role by taking moves away, not by policing them.** Richard's playtest found pins jumping and boosting while down and throwing themselves into the gutter to win. Pins now get sideways input only, no jump or boost, and are held on their spot each tick; a downed pin gets no input at all. Check what every role can do with every button, in every state (standing, knocked, between runs).
+- **Restrict a role by taking moves away, not by policing them.** Richard's playtest found pins jumping and boosting while down and throwing themselves into the gutter to win. Pins lost jump and boost, and a downed pin gets no input at all. Check what every role can do with every button, in every state (standing, knocked, between runs).
+- **But don't police position every frame.** Holding pins on their spot with `SetActorLocation` each tick looked jumpy, and Richard wanted them to move freely. Fence a role in with collision instead: a hidden wall that blocks only one object type (Pins vs Balls' pin line blocks Pawn, and balls are Vehicles, so they roll through). Make the risky edges a rule with a cost (a gutter loses points) rather than a wall.
+- **Split teams the moment players arrive.** Pins vs Balls queued everyone as a ball through the intro and moved the pins when the round began; Richard found it confusing and stuttery. Override `StageBall` to give each player their side and spot, so the ready check and intro already show it, and give each side its own intro camera.
+- **Tell each side what to do, every time it changes.** The shared how to play card has a per-player hook on `BP_PlayerController_Base`: `HowCardTitle` and `HowCardText` replace the title and line for that player, and `bHowCardShow` shows the card during play as well as before it. Pins vs Balls sets them from the player's side and shows the card during each run's get-ready.
+- **Two copies of one character can ignore each other** by object type: give one role a different object type (Vehicle) that ignores itself, and keep the other blocking it. Balls then pass through balls but still meet pins.
+- **Put a cosmetic on the mesh the role shows, not on the capsule.** A role mesh that is animated on its own (a pin's waddle and topple) moves away from anything fixed to the capsule, and the ball's hat lean adds a second, unrelated motion. Pins vs Balls attaches the hat to `PinMesh` at a head point in that mesh's space (`BP_PvB_Character.PinHat`). Attach rather than place it each tick: physics moves a body after the actor ticks, so a placed hat trails it by a frame.
+- **A knocked-out role can become a rigid body.** Pins vs Balls turns the pin model into a physics body on the host only and leaves the capsule with no collision and no movement, following the body so the camera and referee still work. Clients copy a replicated transform rather than simulating their own copy, because separate simulations drift apart. Disable movement every frame, not once: `BP_Character.ApplyFrozen` switches movement back on for any character that isn't `Frozen`, and gravity then pulled the client's capsule 100 units under the pin.
+- **An AI chaser that aims where its target is gets dodged.** Aim where the target will be when you arrive (its velocity times the time to reach it), and let the chaser turn hard near the end. Pins vs Balls' giant ball did both and went from missing by 118 to within 36.
+- **Put tuning numbers in variables on the game mode**, not literals in the graph, so a playtest note ("too slow", "too easy") is one default to change. Script tests can't change them on a running instance, though: set the class default and restart Play In Editor, or reach the state for real (Pins vs Balls' sudden death was tested by evening the scores before the last run ended).
+- **A scenery mesh nobody could reach may become reachable.** The bowling hall had no collision because only the main lane was played on, until thrown pins left the lane and fell through the world. For a big imported room, use complex collision as simple rather than its single convex hull, then trace across the playing surface to check gaps such as gutters stay open.
 - **Make a forced movement local.** The ball's auto-roll is added by its owning controller, like normal input, so it predicts smoothly on a client.
 
 ## Modules
@@ -202,6 +211,7 @@ The match lives on `BP_BallMania_GI`, which survives map changes. `BP_MatchRules
 | Free play (map opened directly, for testing) | Repeats | When the host leaves |
 | `BP_MatchRules_ShowdownCount` | Random, no repeat until all have been used | After N games |
 | `BP_MatchRules_ShowdownFirstTo` | Same | Someone reaches X points |
+| Board game (`MatchType` 4, base `BP_MatchRules`) | The board map, then a minigame from the playlist after every round, then the board again | The board's last round, or a piece reaching the goal |
 
 Every finished game pays out cookies by placement: 10, 7, 5, 4, 3, 2, then 1 (`PointTable`). The total is `MatchPoints` on the player state. It builds up over single games and starts from zero when a showdown begins. The results card (`WBP_MinigameHUD`, one `WBP_ResultRow` per player) shows each player's payout and total.
 
@@ -209,7 +219,7 @@ The host picks the mode and starts the match in the [lobby](lobby.md). Each game
 
 Maps change with `servertravel` and seamless travel, through `Minigames/Core/Transition`. Play In Editor needs `net.AllowPIESeamlessTravel 1` in the console.
 
-For the board game (not started): the finishing order is the roll order, and positions and tokens would live on the Game Instance.
+In a board game a minigame's finishing order is only the next round's roll order (`GI.BoardResults`), and the board's spaces and tokens live on the Game Instance by ball colour. A minigame needs nothing extra for it, except that its results card shouldn't claim a showdown win. See [board-game.md](board-game.md#minigames-between-rounds).
 
 ## Adding a minigame
 
@@ -272,7 +282,8 @@ To test by hand alone, use the dev menu and test players: [testing.md](testing.m
 | Cookie Run rebuilt with Score and Timer | Built. Ran with two players, launched from the lobby |
 | A game with its own playing piece, controls and camera | Done: Bowling (tested by script only, deleted 16 December 2026; in git) |
 | A game where nobody goes out, with AI opponents | Done: Zombie Tag (17 December 2026, tested by script only) |
-| Standings screen, board game | Not started |
+| Board game: a minigame between rounds sets the roll order | Built 19 December 2026. Ran with three and four players, launched from the lobby too (tested by script only) |
+| Standings screen | Not started |
 
 Not tested: playing by hand, the first-to-X rules, more than two players, a player joining or leaving mid-match, network lag, split screen, Standalone or a packaged build.
 

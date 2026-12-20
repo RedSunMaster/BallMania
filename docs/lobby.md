@@ -66,11 +66,20 @@ Added 16 December 2026, after Among Us's lobby: things in the world you roll up 
 
 Only the host can open it. Everyone sees a one-line summary at the top, such as "SHOWDOWN - 5 GAMES".
 
-- **Mode:** one game, showdown (5, 10 or 25 games) or first to a number of cookies (30, 50 or 100).
+- **Mode:** select One game, Showdown (5, 10 or 25 games), First to cookies (30, 50 or 100), Board race and Board cookie jars (`LobbyMode` 0 to 4). Both board modes are on Magma Foundry; see [board-game.md](board-game.md).
+  - **Board race:** "Rounds: 6/9/12". The summary reads "MAGMA FOUNDRY - RACE - 12 ROUNDS".
+  - **Board cookie jars:** Rounds 6, 9, 12 or No limit, and the third button becomes "Jars to win: n" (2 to 5, default 3; it can be reached with the pad). The summary reads e.g. "MAGMA FOUNDRY - 3 COOKIE JARS - NO ROUND LIMIT". Switching to the race with No limit set gives 12 rounds: the race always has a limit.
+  - `BP_Lobby_GM.StartMatch` sets the Game Instance's `BoardMode` (0 race, 1 jars) from `LobbyMode` and passes the rounds (0 for no limit); `BoardSummary` makes the summary. Added 20 December 2026; tested by script only.
 - **Game:** which one, for a single game. For the other modes, each game can be switched in or out. A new minigame appears by itself.
 - **Ready check:** off (the default), 10, 15 or 30 s.
 
-Gamepad focus starts on the first button, but moving round the menu with a gamepad is untested and the buttons have no separate focused look.
+The split [Game Setup](ui-concepts/playtest/setup-showdown.png) opens on the current mode. Blue marks the selected values, yellow marks focus. Up/down or the left stick move through the modes and pick each as focus lands on it, so the rules panel always shows the focused mode; Down from Cookie Jars reaches Done. Right enters the settings at the top visible row. Bumpers (Q/E) switch modes directly. Up/down in the settings follows the selected values and skips hidden rows. Left/right moves between choices. Select applies immediately. Back returns to the mode list, then closes. Done closes directly. Edit opens the horizontal catalogue and returns focus to Edit.
+
+The [Cookie Jars layout](ui-concepts/playtest/setup-cookie-jars.png) has a separate jar target. [One Game](ui-concepts/playtest/setup-single.png) shows the chosen game in a card (its catalogue render, name and tagline) under the rows.
+
+Layout (spacing pass, 20 December 2026, after a review of the first build): everything sits on one 8 px grid in the 1920x1080 design space. Both papers span y 192 to 872 with about 30 px between them. Both panels share one 96 px row pitch: each rules row lines up with a mode button, and the summary sits level with ONE GAME. Rules rows are built at their Cookie Jars positions and move up by whole rows when a row above is hidden (`PITCH` and `ROW_TOP` in `Tools/setup_menu.py`). Before this, hand-tuned per-mode offsets gave three different row spacings. Option values are the `WBP_Button`'s own label (`SetLabel`, and the new `SetTextColour` for white on blue), not a TextBlock laid over it, so they centre at any size. Text labels are auto-sized and placed by their centre line. The icon, title and summary share one left edge; the prompt pill and Done share one centre line and the papers' outer edges. Timer values read `10 SEC` because the button font uppercases `10s` into something that looks like `105`. Tested with synthetic Slate pad and keyboard input in PIE, including switching from unlimited to Board Race, editing the game pool and returning to the lobby. Physical controller testing remains open.
+
+The saved HostMenu Blueprint uses the shared menu base and prompt lines. To rebuild in editor Python outside PIE, run Tools/catalogue.py and Tools/setup_menu.py in the same namespace, then await install_setup(). The layout helpers reuse any existing widget with the same name, wherever it sits in the tree, so a new setup widget must not share a name with a catalogue widget. The game card's label is `CardName` because `GameName` is the catalogue's preview title. The mode icon sources in Imports/UI/Modes are Unreal scene captures with inverse alpha. The import settings in setup_menu.py restore their opacity.
 
 ## Pieces
 
@@ -82,7 +91,7 @@ Gamepad focus starts on the first button, but moving round the menu with a gamep
 | `Lobby/WBP_Lobby`, `WBP_HostMenu`, `WBP_GameToggle` | Code card, hints, host menu |
 | `Lobby/BP_LobbyStation`, `WBP_StationPrompt` | Stations: pad, arch, prop and sign; `Kind` 0 settings, 1 customise; `Title`, `Colour`, `Radius` are set on each placed one |
 | `Lobby/BP_BallStudio`, `M_UI_BallPortrait` | Photographs a ball of each colour off screen for the portraits, in its player's whole look (pattern, trim, hat). The shot is 256 × 320 with one framing for every hat; the material draws a dark disc and white ring at the bottom of a 120 × 150 card and the ball and hat over it with a white outline, so a hat breaks out above the ring. The mask comes from the base colour capture, where empty pixels are exactly black (it writes no alpha). `WBP_ReadyCard.PortraitBox` sits 52 above its slot so the cards keep their height, and `WBP_Ready.PromptCard` has 54 below it to leave room for the hats |
-| `LobbyMode`, `ShowdownGames`, `PointTarget`, `ReadySeconds`, `Excluded`, `Chosen` on `BP_BallMania_GI` | The host's choices, kept between maps |
+| `LobbyMode`, `ShowdownGames`, `PointTarget`, `BoardRounds`, `BoardMode`, `ReadySeconds`, `Excluded`, `Chosen` on `BP_BallMania_GI` | The host's choices, kept between maps |
 | `Plugins/BallSession` (C++) | Steam lobby, join code and invites |
 
 The lobby map is a small round island over the milk with a parkour loop around it (rebuilt 15 December 2026): stepping stones, a beam, pillar hops, zigzag pads and a climb to a lookout above the start. It has 12 spawn points and no sound pads, cookies or other toys. Falling into the milk (`BP_SplashPool2`) puts you back in the middle of the island; there are no checkpoints. The gaps were sized from the jump settings and **nobody has played the course**.

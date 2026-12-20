@@ -1,0 +1,26 @@
+(event `self.ReceiveBeginPlay`
+  ; every machine has its own die, cookie jar and mine cart (not replicated): they only show what this game state says
+  (bind _die (`|SpawnActorFromClass` "/Game/BallMania/Board/Core/BP_BoardDie.BP_BoardDie_C" (`KismetMathLibrary.MakeTransform` (`KismetMathLibrary.MakeVector` 0.0 0.0 -50000.0)) "AlwaysSpawn" "MultiplyWithRoot" null null))
+  (set `self.Die` _die)
+  (bind _jar (`|SpawnActorFromClass` "/Game/BallMania/Board/Core/BP_BoardJar.BP_BoardJar_C" (`KismetMathLibrary.MakeTransform` (`KismetMathLibrary.MakeVector` 0.0 0.0 -50000.0)) "AlwaysSpawn" "MultiplyWithRoot" null null))
+  (set `self.Jar` _jar)
+  (bind _cart (`|SpawnActorFromClass` "/Game/BallMania/Board/Core/BP_BoardCart.BP_BoardCart_C" (`KismetMathLibrary.MakeTransform` (`KismetMathLibrary.MakeVector` 0.0 0.0 -50000.0)) "AlwaysSpawn" "MultiplyWithRoot" null null))
+  (set `self.Cart` _cart))
+
+(event `self.ReceiveTick`
+  (params (DeltaSeconds :type "Float (single-precision)"))
+  ; the pieces are unpossessed balls, so each machine gives them their player's look and colour (the ball's look isn't replicated)
+  (for _array_element (`GameStateBase.PlayerArray` self)
+    (bind (_ps _ok) (cast `/Game/BallMania/Board/Core/BP_Board_PS` _array_element :!pure true))
+    (if _ok
+      (`self.SyncLook` _ps))))
+
+(event `SyncLook`
+  (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference"))
+  (bind _piece (`/Game/BallMania/Board/Core/BP_Board_PS.Piece` Player))
+  (if (`KismetSystemLibrary.IsValid` _piece)
+    (set `/Game/BallMania/Core/Characters/BP_Character.LookSecondary` _piece (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.LookSecondary` Player))
+    (set `/Game/BallMania/Core/Characters/BP_Character.LookPattern` _piece (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.LookPattern` Player))
+    (set `/Game/BallMania/Core/Characters/BP_Character.LookHat` _piece (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.LookHat` Player))
+    ; the colour too: a saved customise colour arrives after the ball is unpossessed, so it changes BallIndex without reaching the piece
+    (set `/Game/BallMania/Core/Characters/BP_Character.ColorIndex` _piece (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` Player))))

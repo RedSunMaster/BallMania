@@ -40,12 +40,22 @@ The MCP server doesn't start by itself. Launch the editor with `-ExecCmds="Model
 - `for` has no index form: count with a member variable (`LoopI`) set before the loop and increased at the end of its body, or loop over `(|MakeArray 0 1 2 ...)` when the numbers are known.
 - A statement after an `if` inside a branch is moved out of the branch when the text is read back (it runs after the whole `if`, for every case). Put it before the inner `if` instead.
 - `Write` upserts: a document holding only the new entries adds them and leaves the rest, with a warning per entry left out. Changing an event's parameters makes every call to it read back with default arguments (`0 0 0`), so fix the callers after.
+- Because `Write` upserts, an event taken out of the source stays in the Blueprint: the board's old `LavaLuck` event is still in `BP_Board_GM` after its source was deleted. Delete a removed event by hand in the editor.
 - A function graph made with `AddFunctionGraph` before writing is replaced by the `fn` form in a `Write` of only that entry; there is no duplicate.
 - To cut a statement out of DSL text, find its whole balanced form, not its line: the line also carries the closing brackets of the `if` or `else` around it. `_` is a statement that does nothing and can stand in for it.
 - `(cast X obj)` is an exec cast: when it fails, **the rest of the graph after it doesn't run**, though `Read` shows it like any `bind`. `WBP_MenuBase.NavShow` tried a Button cast and then a sound-card cast in one function, and a slider (not a Button) never reached the second. Give each cast its own small function (`NavShowButton`, `NavShowSound`), or put it last.
 - `make Vector2D` fails ("has a native make function"): use `KismetMathLibrary.MakeVector2D`.
 - A child Blueprint overrides its Blueprint parent's function with `AddFunctionGraph` of the same name: the new graph starts as a call to `parent.<name>`. Replace it with a `Write` of the `fn`. `unreal.BlueprintEditorLibrary.reparent_blueprint(bp, parent_class)` reparents (a widget onto a widget Blueprint with no layout of its own is fine).
 - `AddVariable` doesn't know "Array of ButtonStyle". Give the struct's path (`/Script/SlateCore.ButtonStyle`) with `options={'containerType':'Array'}`.
+- Engine structs take the word Structure: `AddVariable` refuses "Array of Rotator" but takes "Array of Rotator Structure" (and "Array of LinearColor Structure").
+- `ListVariables` returns a plain list when called from `execute_python` (a dict with `variables` over MCP); handle both.
+
+## Maps and asset paths
+
+- **`EditorAssetLibrary.duplicate_asset` on a map only makes the copy in memory.** `EditorLoadingAndSavingUtils.load_map` reads from disk, so loading the copy failed without an error and left the previous map open. A build script then rebuilt and saved *that* map: on 19 December 2026 the minigame template was overwritten with the Magma Foundry board and had to be restored from git. Save the copy first (`save_asset(path, only_if_is_dirty=False)`), and have a build script check `get_editor_world().get_path_name()` before it changes anything (`magma_build._check_open`).
+- **A package path with `//` in it is a fatal error that closes the editor** ("Attempted to create a package with name containing double slashes"). `load_asset(KIT + "/Engine/BasicShapes/Cube")` did it. Never put a folder in front of a path that may already be a full path.
+- After a crash, the editor writes to a new log (`BallMania_2.log`), so check the newest file in `Saved/Logs`. Relaunch with `-ExecCmds="ModelContextProtocol.StartServer"` (the executable is under `G:/Programs/Epic Games/UE_5.9/Engine/Binaries/Win64/`).
+- `SceneCaptureToolset.Capture` with the editor world from `ListWorlds`, mode `Lit` and any camera location and rotation renders a map for review without touching the viewport.
 
 ## Changing a widget's class by script
 
@@ -68,6 +78,7 @@ Swapping Buttons for `WBP_Button` (17 December 2026, `Tools/ui_button.py`) added
 - A tool's result in Python is an object with the output schema's fields (`r['dsl']`, `r['revision']`), not wrapped in `returnValue`.
 - `call_method` can run a Blueprint event but not a function that returns a value, and can't pass an `FKey` ("call() takes at most 0 arguments"). Add a test event that takes an index into a fixed list of keys (`WBP_Customise.PressKey`).
 - A button's `OnClicked` handler can be run from Python: it is the function `BndEvt__<Blueprint>_<Button>_K2Node_ComponentBoundEvent_<n>_OnButtonClickedEvent__DelegateSignature`; find `n` with `unreal.find_object(None, cls.get_path_name() + ':' + name)` for n from 0, then `widget.call_method(name)`.
+- After removing widgets from a widget tree by script, call `unreal.SystemLibrary.collect_garbage()` before adding new ones with the same names, or the names resolve to the removed widgets ("TopRow is not a valid Widget").
 - A widget in a PIE world is found with `[o for o in unreal.ObjectIterator(cls) if o.get_world() == world]`; `WidgetBlueprintLibrary` isn't in Python. A widget's outer is its owner's `WidgetTree`, whose outer is the owning user widget.
 - A `ProgressBar`'s colour is its style's fill tint times `FillColorAndOpacity`, so a pink tint can't be turned yellow at run time. Make the tint white and put the colour in `FillColorAndOpacity` (`WBP_SoundSettings`).
 - `InputToolset.ApplyInput` feeds the player controller's input, not Slate: a menu in UI only mode never sees it. Call the menu's own handler instead.
@@ -94,7 +105,7 @@ Swapping Buttons for `WBP_Button` (17 December 2026, `Tools/ui_button.py`) added
 - Saving an asset while Play In Editor runs is refused ("The Editor is currently in a play mode"); save again after `StopPIE`.
 - Imports go at the top level. `await asyncio.sleep` lets the game tick.
 - `execute_python` takes `script={'language':'Python','content':...}`. It runs `await call_tool(name, **args)` for other tools.
-- Stop PIE before changing a Blueprint. Adding a variable to `BP_PlayerController_Base` during a play test reinstanced the live controllers and crashed the editor.
+- Stop PIE before changing a Blueprint. Adding a variable to `BP_PlayerController_Base` during a play test reinstanced the live controllers and crashed the editor. On 19 December 2026 running `board_setup.setup()` during PIE crashed it again: during PIE `does_asset_exist` returns False for assets that exist, so the script tried to make them again. `board_setup.py` now refuses to run while PIE worlds exist; give any setup script the same guard.
 - Python drops a boolean's leading `b`, so `bInDraft` and `Draft` on one Blueprint clashed: `get_editor_property('Draft')` read the boolean. Don't give a boolean the same name as another variable with `b` in front.
 - A module that uses `call_tool` loses it on reload: `call_tool` is a global of the `execute_python` script, not of an imported module. After `importlib.reload(race_wire_kit)`, set `race_wire_kit.call_tool = call_tool` before awaiting it, or it fails with a NameError. Its functions are coroutines, so `await` them; calling one without `await` silently does nothing.
 - Long Blueprint DSL is easier to send from a file: write it to disk, then `call_tool('BlueprintToolsets.BlueprintDslToolset.Write', assetPath=..., dsl=open(path).read())`. Inline in a tool call, its backticks and quotes broke the JSON.
@@ -103,16 +114,24 @@ Swapping Buttons for `WBP_Button` (17 December 2026, `Tools/ui_button.py`) added
 - `execute_python` returns nothing if the script raises, including what it had gathered so far. Do the risky call last, or wrap it.
 - An actor spawned by Python doesn't rerun its construction script when you set its properties, and there is no `rerun_construction_scripts` in Python. Moving it (`set_actor_location`) reruns it.
 - PIE worlds come from `unreal.EditorLevelLibrary.get_pie_worlds(False)`; index 0 is the listen server. Actor names repeat across worlds: `BP_PvB_Character_C_22` in two worlds can be two different pawns, so find a player's pawn from `get_player_controller(world, 0)`.
-- The tool's full name is `InputToolset.InputToolset.ApplyInput`. A key press that makes the map change fails with "target world was destroyed": catch it and carry on.
+- The tool's full name is `InputToolset.InputToolset.ApplyInput`. Its key presses don't reach Slate menus (the host menu ignored Enter); for those use `WidgetExecutor.WidgetExecutorSubsystem.PressKey` with `request={'key':'Enter'}`. A key press that makes the map change fails with "target world was destroyed": catch it and carry on.
 - `InputToolset.ApplyInput` with `world` set drives that world's local player, so a PIE client can be played by script. A Pins vs Balls run lasts a few seconds, so wait for a state and act on it in one script.
 - `ApplyInput` returns only after the keys are released, so the ball has already slowed. To read or screenshot something while a key is held, start it with `asyncio.ensure_future(call_tool(...))`, sleep, act, then await it.
 - To test steering, push input every frame from the script's own loop (`pawn.add_movement_input(...)` then `await asyncio.sleep(0)`), on the machine that controls the pawn. Separate `ApplyInput` holds leave gaps that look like speed loss, and a sampler task running beside an awaited `call_tool` collected nothing. This skips the controller's input handling, so it tests the pawn, not the key mapping.
 - With HOLD THE START saved on, a scripted round waits at the countdown for ever, and `bDevGo` can't be set from Python. Call the game mode's events instead: `gm.call_method('StartMatch')`, then `gm.call_method('StartRound')`.
 - A Blueprint variable that isn't instance editable can be read from Python but not set. Call a custom event instead (`pawn.call_method('RideStart')`).
-- Custom event nodes are found by path, `<asset>.<name>:EventGraph.K2Node_CustomEvent_<n>`, for `GetEventReplication` and `SetEventReplication`; try `n` from 0 upward with `unreal.find_object`. The node's event name isn't readable from Python, so match by order in the DSL and confirm in play.
+- The same goes for game state and Game Instance variables in Play In Editor: `set_editor_property` fails with "cannot be edited on instances". Give the game mode or Game Instance a dev event that sets them, and call that from the test (the board's `DevMode`, `DevJar`, `DevPurse` and GI `SetBoardMode`, 20 December 2026).
+- A test that shortens a wait (such as the board's `RollWait`) doesn't change a timer that is already running. Call the event the timer would call (`DoRoll`) instead of waiting for it.
+- In the editor's Python, `call_tool` returns an object, not a dict with `.get`: read `r["warnings"]`, not `r.get("returnValue")`.
+- A script that relies on the injected `call_tool` global (such as `Tools/board_setup.py`) must be `exec`'d in the `execute_python` script, not imported.
+- `Tools/board/mcp.py` is a small terminal client for the editor's MCP server: `read` and `write` (a DSL write and compile), `py` (runs a Python file in the editor and returns its last line's value) and `look out.png ex ey ez tx ty tz [fov]` (a scene capture of the editor world from a point toward a target).
+- Custom event nodes are found by path, `<asset>.<name>:EventGraph.K2Node_CustomEvent_<n>`, for `GetEventReplication` and `SetEventReplication`; try `n` from 0 upward with `unreal.find_object`. The node's event name isn't readable from Python, but `GetNodeInfos` on the node gives a reference such as `entry Custom|Server_Roll`, so match on that (`Tools/board_setup.py`, `server_events()`), then confirm with `GetEventReplication`.
 - `unreal.Vector` has no `get_safe_normal`; divide by the length.
 - A `Capture` camera placed blind is often inside a prop. Trace from the camera to the subject first and use the side that is clear.
 - The editor can be shared with another session. "The Unreal Editor is running a slow task" can be someone else's build: read `Saved/Logs/BallMania.log` to see what is running, and check which map is open before starting PIE.
+
+- `PrimitiveComponent.line_trace_component(start, end, trace_complex, show, single_sided)` returns `(location, normal, bone, hit)` with no hit flag in Python; a miss gives a zero location. Use it to place things on one mesh (the Magma terrain) without other actors getting in the way.
+- A placed Static Mesh Actor with `use_default_collision` on takes its collision from the mesh again every time the map loads, so a `NoCollision` set by script is lost after a reload. Turn `use_default_collision` off first, then set the profile and channel responses (`magma_build.spawn()`), and check by reloading the map from disk.
 
 ## Enhanced Input in Blueprint subclasses
 

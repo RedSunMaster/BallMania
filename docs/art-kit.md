@@ -82,6 +82,91 @@ Hats and the palette (17 December 2026, `assets/hats.py`, imported by `Tools/cus
 
 Customise pedestal (17 December 2026, `assets/pedestal.py`, `-- pedestal`, imported by `Tools/customise_import.py`): `SM_Customise_Pedestal`, a white stone column the preview ball stands on: round top slab, a key-pattern band (slot `Trim`, `MI_Kit_China`), a 12-flute shaft, two rings and a base slab (slot `Stone`, `MI_Kit_Sugar`). 16 sides, closed mesh, about 450 faces, origin at the top centre. No collision.
 
+Magma Foundry board (19 December 2026, `assets/magma.py`, imported by `Tools/magma_import.py`, materials `MI_Kit_Magma*` and `MI_Kit_Board*`; first pass, reviewed in the board map, see [board-game.md](board-game.md)):
+
+- Board spaces for every board: `SM_Board_Space_Blue`/`Red`/`Yellow`/`Purple`/`Green` (2.2 m pucks with a plus, minus, bolt, question mark or fork icon reading along +X; origin at ground level; no collision), `SM_Board_StartPad` (7 m checkered square on a stone slab) and `SM_Board_Die` (0.7 m rounded die, slots Body and Pip; faces in Unreal local axes +X 1, -Y 2, +Z 3, -Z 4, +Y 5, -X 6).
+- Built for this one layout from `Tools/magma_layout.py`, placed at the origin: `SM_Magma_Terrain` (the island as one faceted height field on a 1.5 m grid, about 12,000 triangles, routes as flat ledges, complex collision), `SM_Magma_Lava` (lake, river and fall, crust plates), `SM_Magma_Sea` (350 m faceted disc in three bands) and `SM_Magma_Foam` (surf round the coast).
+- Props, origin at the foot: `SM_Magma_Temple` (12 m stepped temple with a foundation 4 m deep, steps toward +X, a plinth for the trophy at 3.51 m), `SM_Magma_Trophy`, `SM_Magma_Totem` (glowing eyes), `SM_Magma_Crystal`, `SM_Magma_Gear_Large`/`_Small` (upright in the XZ plane, origin at the centre), `SM_Magma_Rock_A`/`B`/`C` (convex hulls with matching collision), `SM_Magma_Columns` (basalt columns), `SM_Magma_SeaStack`, `SM_Magma_Vent`, `SM_Magma_Tree` (charred, ember cracks), `SM_Magma_Pillar` (broken ruin), `SM_Magma_Brazier` (flame uses `M_Kit_BlastFire`), and ground cover with no collision: `SM_Magma_Fern`, `_Grass`, `_Shrub`, `_Pebbles`.
+- Paths: `SM_Magma_RopeBridge` (10 m along Blender +Y from its origin, deck top at 0), `SM_Magma_StoneBridge` (10 m arched, origin at the middle of the deck) and `SM_Magma_Stairs` (unit stairs rising 1 m over 1 m: scale X for width, Y for run, Z for rise). Stretch the bridges on Y and tilt them with roll (see the Y mirror note in [board-game.md](board-game.md#what-was-learned)).
+- New helpers in `magma.py`: `hull` (convex hull of points, for faceted rocks and crystals), `blob` (points on a lumpy ellipsoid), `prism` (extrude any 2D outline, used for icons) and `_ribbon` (a strip along a polyline at a given height). `Mesh.finish(recalc=False)` keeps hand-wound open sheets the right way up.
+- In the gallery as `Gallery/Magma` (x 94,500 to 101,000).
+- Added 20 December 2026 for the two board modes and the bigger island: `SM_Board_PlayerDie` (the die that picks a player; its body is tinted by a dynamic material's "Color"), `SM_Board_CookieJar` and `SM_Board_JarBeam` (the jar's gold beam, material `M_Board_Beam`), space pucks with icons `SM_Board_Space_Orange` (swap), `_Charcoal` (eruption), `_Cyan` (geyser) and `_Brown` (lava chute), `SM_Magma_MineCart`, `SM_Magma_Track`, `SM_Magma_TunnelArch`, `SM_Magma_Geyser`, the foundry pieces `SM_Magma_Crucible`, `_Gantry`, `_Smelter`, `_IronBridge` and `_Ingots`, `SM_Magma_CrystalBig`/`CrystalBlue` and `SM_Magma_RockArch`. The new colours and `M_Board_Beam` come from `Tools/magma_import.py` (`await import_magma([names])` imports only the named meshes).
+
+## General prop library (20 December 2026)
+
+511 general-purpose meshes in 30 packs, `Tools/blender/assets/props_*.py`, for any minigame arena or board, not tied to the dessert theme. Made by agents (research on stylised low-poly kits and party-game levels, a plan from [minigame-ideas.md](minigame-ideas.md) and the boards, then per pack a builder and an independent reviewer who both rendered and fixed every piece). **Imported into Unreal (`/Game/BallMania/Art/Stylised/Props/<pack>/`, 91 `MI_Kit_Prop*` materials in `Art/Stylised/Kit`); not yet reviewed in engine lighting or played on.** Each module's docstring lists every mesh with its size, pivot and collision.
+
+| Pack (prefix) | Count | What |
+|---|---|---|
+| `props_broadleaf` (`SM_Broadleaf_`) | 17 | Round, poplar, giant oak, autumn, blossom, fruit, birch, willow, sapling, topiary, bush, stump |
+| `props_conifer` (`SM_Conifer_`) | 16 | Pines, snowy pines, cypress, dead trees, stumps, logs, giant toadstool |
+| `props_shrub` (`SM_Shrub_`) | 17 | Bushes, flowering and berry bushes, tiling hedges (straight, corner, T, cross, end), ferns, reeds, lily pad, ivy |
+| `props_flora` (`SM_Flora_`) | 16 | Grass tufts, flowers, ground cover for foliage scatter (up normals, wind weight in vertex colour R) |
+| `props_stone` (`SM_Stone_`) | 16 | Boulders S/M/L, flat stones, a standing stone, pebbles, rubble, edging and steps |
+| `props_crag` (`SM_Crag_`) | 15 | Cliff walls, ends, corners, overhang, ledge, steps, pillars, arch, mesa, sea stack |
+| `props_cottage` (`SM_Cottage_`) | 16 | Modular walls, roofs, chimney, dormer, porch, plus three whole houses and a shed |
+| `props_town` (`SM_Town_`) | 12 | Shops, tavern, clock tower, terraces, market hall, chapel, bandstand, gate arch, statue |
+| `props_street` (`SM_Street_`) | 18 | Lamp post, bench, signpost, mailbox, well, fountain, picket and rail fences, stone wall, path tiles, planter, stall awning |
+| `props_yard` (`SM_Yard_`) | 18 | Back garden at human scale (the ball reads as a football), greenhouse |
+| `props_farm` (`SM_Farm_`) | 20 | Barn, silo, windmill, hay, pumpkins, corn, tractor, fences |
+| `props_beach` (`SM_Beach_`) | 17 | Sandcastles, umbrellas, lifeguard tower, surfboard, shells, driftwood |
+| `props_harbour` (`SM_Harbour_`) | 16 | Lighthouse, boats, nets, lobster pots, seagull (goes with `SM_Dock_*`) |
+| `props_frost` (`SM_Frost_`) | 22 | Ice sheet tiles, a breakable ice shelf in chunks, snow banks and drifts, igloo, ice block and spire, icicles, snowman, sled, snowy pine |
+| `props_desert` (`SM_Desert_`) | 18 | Bazaar and wild west: cacti, dune, parasol, stall, rugs, pots, saloon front, wanted board, arena fence, skull, tumbleweed, mesa |
+| `props_castle` (`SM_Castle_`) | 16 | Walls, towers, gatehouse, portcullis, drawbridge, battlement walk, stairs, moat edge, banners, torch, keep |
+| `props_ruins` (`SM_Ruins_`) | 16 | Mossy jungle temple tiers, columns, jungle tree and plants |
+| `props_cavern` (`SM_Cavern_`) | 16 | Cave walls, tunnel mouth, crystals, mine props, dragon hoard |
+| `props_haunt` (`SM_Haunt_`) | 15 | Cartoon spooky village: manor, crypt, twisted tree, pumpkins, cauldron, coffin, bat, ghost, swamp pool (goes with `SM_Grave_*`) |
+| `props_carnival` (`SM_Carnival_`) | 18 | Balloons, hot-air balloon, striped tent, bunting, carousel, Ferris wheel, game stall, stage, big screen, speakers, light truss, giant drum, confetti cannon |
+| `props_arcade` (`SM_Arcade_`) | 15 | Giant pinball table parts, pier arcade, claw machine, skee targets |
+| `props_arena` (`SM_Arena_`) | 17 | Podium set, bleachers, scoreboard, arena rims, start gate, goal, target, floor pad, barrier, trophy, small ramp, spotlight |
+| `props_works` (`SM_Works_`) | 19 | Rails, buffer stop, signal, open wagon, water tower, scaffold, crane, wrecking ball, cement mixer, skip, car hulk, tyres, oil drum, container |
+| `props_freight` (`SM_Freight_`) | 16 | Railway and night train, tunnel portal |
+| `props_giant` (`SM_Giant_`) | 19 | School desk, sewing box, bathtub and toys at ball scale (a pencil is a 6 m log) |
+| `props_sweets` (`SM_Candy_`) | 16 | Candy canes, lollipop tree, gumdrops, giant cupcake, donut ring, chocolate wall, marshmallow step, licorice fence, swirl hill, gingerbread house (stripes are faceted bands, not textures) |
+| `props_critter` (`SM_Critter_`) | 17 | Rigid-part animals: a dragon in parts (body, head, jaw, eyes, lids, wings, tail, legs), a bull, mole and molehill, rabbit, crow, sheep, firefly |
+| `props_gear` (`SM_Gear_`) | 25 | Gameplay dressing: crates, barrel, sack, chest (with separate lid), ladder, rope, arrow sign, flags, cannon (in parts), wooden gate, tent, campfire, lantern, coins, torch |
+| `props_span` (`SM_Span_`) | 14 | Plank and rope bridges, stone arch, boardwalk pieces, ramp, stepping stones, islands, shore edges, waterfall, pontoon |
+| `props_vista` (`SM_Vista_`) | 18 | Backdrops: hill rings, mountains, tree line, sea horizon, clouds, floating islands, beanstalk, sun, rainbow |
+
+How they are made and used:
+
+- **Colours:** `Tools/blender/props_palette.py` (about 75 shared `Prop*` colours, same format as `magma_import.COLOURS`). A pack adds its own as `EXTRA_COLOURS` (named `Prop<Pack>...`). Each becomes `MI_Kit_<Name>` of `M_Kit_Master`.
+- **Collision:** solid props carry `UCX_` hulls; each module's `NO_COLLISION` list (85 meshes: ground cover, decals, backdrops) imports without it. Tree canopies have no collision, trunks do.
+- **Preview while building:** `blender --background --python Tools/blender/preview_kit.py -- <module> [--only A,B]` exports the FBX without touching the manifest (so packs can build in parallel) and renders `Imports/Previews/<module>/` (front and back 3/4 views beside a pink 0.5 m ball, a lineup, and `stats.json` with triangles and bounds). Backface culling is on so flipped normals show as holes. Preview colours are approximate (Workbench, no cel shading).
+- **Build:** `build_kit.py -- props_<a> props_<b> ...` (run once, not in parallel) also records `module` and `collision` per mesh in `manifest.json` and writes `Imports/Meshes/Kit/props_materials.json`.
+- **Import:** imported into `Art/Stylised/Props/<pack>/` via `Tools/props_import.py` (supports both in-editor `await import_props(...)` and headless `UnrealEditor-Cmd.exe ... -ExecutePythonScript=Tools/props_import.py`). Makes the `MI_Kit_Prop*` material instances, preserves imported normals and vertex colours, turns Nanite off, and strips collision from `NO_COLLISION` meshes.
+- **Open points from the reviews:** a few pieces sit over the medium budget (tractor 2004, game stall 2348, carousel 1812); some multi-part buildings use 5 to 10 collision hulls; snow reads grey in previews, so check it against snow ground in Unreal; the greenhouse glass is opaque (`PropWindow`); several packs say they replace older placeholders (`SM_PuffTree*`, `SM_PineTree`, `SM_Boulder`, `SM_Cliff_A/B/C`, `SM_Cloud_A/B`), but nothing in a level was swapped.
+
+## Minigame art sets (20 December 2026)
+
+Art for six unbuilt minigames, made from their specs in [minigames/](minigames/README.md): 80 meshes in seven modules, 49 new `MI_Kit_*` materials and 47 sounds. First pass: seen in the gallery by script, **not reviewed by Richard, not on any map, sounds unheard**. Each spec's Art section says what was made, what is reused from the prop library and what differs from its table.
+
+| Module | Game | Meshes |
+|---|---|---|
+| `assets/beach.py` | [High and Dry](minigames/high-and-dry.md) | 10 `SM_Beach_*`: flats, post, mound, castle, lifeguard tower and ramp, rope barrier, wave crest, headland, bucket |
+| `assets/telegraph.py` | shared warning shapes | 4 `SM_Telegraph_*`: disc, square, striped square, ring |
+| `assets/desk.py` | [Rock Paper Stampede](minigames/rock-paper-stampede.md) | 19 `SM_Desk_*`: desk top and leg, book row, pencil pot, pencil, eraser, case, three notes, ruler, clip, lamp, three ball caps, three glyph icons |
+| `assets/garden.py` | [Mole in One](minigames/mole-in-one.md) | 10 `SM_Garden_*`: lawn, pond, bed, molehill, ridge, clod, and the mole in four parts |
+| `assets/balloon.py` | [Up and Away](minigames/up-and-away.md) | 19 `SM_Balloon_*`: meadow, two tiers, summit, ramp, step, three baskets with their rigging, envelope, flame, tether, pips, sandbag, fence post |
+| `assets/bazaar.py` | [Shade Parade](minigames/shade-parade.md) | 10 `SM_Bazaar_*`: floor, shade disc, parasol, mast, planter and its palm, cable, dust devil, star, arcade wall |
+| `assets/foundry.py` | [Meltdown](minigames/meltdown.md) | 8 `SM_Foundry_*`: floor, collar, shaft, wide lip overlay, swirl, wall arc, chimney, ember |
+
+- **One importer for any module:** `Tools/kit_import.py`, `await import_kit("beach", "telegraph")`. It reads the module's own `EXTRA_COLOURS` (new materials), `VARIATION_SCALE`, `NO_COLLISION` and `COMPLEX` lists as text, so there is no second copy of the colours in an import script, and no import script per game. `build_kit.py` now records every mesh's `module` in `manifest.json`, which is how the importer finds a module's meshes. Meshes go to `Art/Stylised/Kit`.
+- **Collision:** every mesh a ball can touch is in its module's `COMPLEX` list and collides with its visual mesh (Richard's rule of 20 December 2026, as Lightning Rod's pieces do). This replaces the "simple boxes" line under The look for new pieces. It means the visual mesh is the playing surface: tops flat and closed, marks drawn flush, nothing decorative standing on a walking surface (the castle's crenels are flush for this reason).
+- **Sounds:** `Tools/audio/make_beach_audio.py`, `make_desk_audio.py`, `make_garden_audio.py`, `make_balloon_audio.py`, `make_bazaar_audio.py` and `make_foundry_audio.py` write to `Imports/Audio/Final`; all 47 are imported to `/Game/BallMania/Audio` (loops looping, music in `SCL_Music`, the rest in `SCL_Effects`). Levels and loop joins were checked by numbers only.
+- **Gallery:** `Gallery/Beach`, `Telegraph`, `Desk`, `Garden`, `Balloon`, `Bazaar` and `Foundry`, from x 120,000 in steps of 7,000, built by `Tools/gallery_minigames.py` (safe to rerun). Each is the game's floor at full size with its pieces on it, assembled where that shows how they fit (the mole, four balloons, the tower and ramp, the whole foundry). View from the +Y side, for example from (group x, 13500, 4800) toward (group x, 7800, 1500). They start that far along because `Magma_Stairs` in `Gallery/Magma` has bounds 34 km wide (x 79,000 to 113,000) and swallowed the first attempt at x 108,000; it looks like a scaling mistake and was left alone.
+- **Not made:** maps, Blueprints, HUD glyphs (`T_UI_WaveGlyph`, `SeatGlyph`, `RockGlyph`, `PaperGlyph`, `ScissorsGlyph`, `SwirlGlyph`) and menu icons. Those belong to each game's build stages.
+
+What was learned:
+
+- **Check a glow in engine, not in the Blender preview.** The spec's lip orange (1.0, 0.38, 0.06) at glow 1.5 and `MI_Kit_MagmaGlow` (glow 3) both clipped to the same yellow and hid the floor's rings. Glow strengths near 1 with green at 0.2 to 0.3 of red stay orange.
+- **Near-black materials don't make a ring.** `MI_Kit_MagmaCrust` beside `MI_Kit_MagmaBasaltDark` showed no edge at all. Zones that pay differently need clearly different values, not two darks.
+- **Downward faces come out black** in the gallery's lighting. Anything seen from below (a balloon's underside) needs its own material with a little glow (`MI_Kit_Balloon*`, glow 0.3), the same fix as walls facing away from the sun.
+- **A spec's sizes can be impossible together.** Up and Away's ramps are longer than its tiers are wide; nobody saw it until the pieces were laid out. Lay a spec's plan out to scale before modelling.
+- **Reuse rule that worked:** take a prop library mesh when it does the same job at about the right size and no rule depends on its exact size; build new whenever a height or width is in the spec's jump checks. Seven of Mole in One's meshes came from the library; none of Meltdown's could.
+- **Give each part of an assembly its own mesh and write the offsets down** (the mole's sockets, the balloon's rigging, flame and envelope heights), in the module's docstring and the spec.
+
 ## Gallery
 
 `Art/Stylised/Kit/KitGallery` shows every piece in one place, grouped left to right (platforms, checkpoint arch and finish arch, pusher, spinner) on slab plinths at y 9000, z 1500, with a text label per group. Actors are in outliner folders `Gallery/<group>` with readable names. **When you add a piece, add it here as a new group further along X (spacing about 1,500) with its own folder and label.** View it from the +Y side (camera at y about 11300, yaw -90, pitch -28) so the sun lights the faces. It was copied from the minigame template map, so the template's cliffs and trees still stand around the origin; strip them if they bother you. `KitReview` is the older scratch copy of the Race map and can be deleted once the gallery covers everything.

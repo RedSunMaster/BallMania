@@ -1,0 +1,26 @@
+(event `self.ReceiveBeginPlay`
+  ; every machine has its own die, cookie jar and mine cart (not replicated): they only show what this game state says
+  (bind _die (`|SpawnActorFromClass` "@DIEC" (`KismetMathLibrary.MakeTransform` (`KismetMathLibrary.MakeVector` 0.0 0.0 -50000.0)) "AlwaysSpawn" "MultiplyWithRoot" null null))
+  (set `self.Die` _die)
+  (bind _jar (`|SpawnActorFromClass` "@JARC" (`KismetMathLibrary.MakeTransform` (`KismetMathLibrary.MakeVector` 0.0 0.0 -50000.0)) "AlwaysSpawn" "MultiplyWithRoot" null null))
+  (set `self.Jar` _jar)
+  (bind _cart (`|SpawnActorFromClass` "@CARTC" (`KismetMathLibrary.MakeTransform` (`KismetMathLibrary.MakeVector` 0.0 0.0 -50000.0)) "AlwaysSpawn" "MultiplyWithRoot" null null))
+  (set `self.Cart` _cart))
+
+(event `self.ReceiveTick`
+  (params (DeltaSeconds :type "Float (single-precision)"))
+  ; the pieces are unpossessed balls, so each machine gives them their player's look and colour (the ball's look isn't replicated)
+  (for _array_element (`GameStateBase.PlayerArray` self)
+    (bind (_ps _ok) (cast `@PS` _array_element :!pure true))
+    (if _ok
+      (`self.SyncLook` _ps))))
+
+(event `SyncLook`
+  (params (Player :type "@PS Object Reference"))
+  (bind _piece (`@PS.Piece` Player))
+  (if (`KismetSystemLibrary.IsValid` _piece)
+    (set `@CHAR.LookSecondary` _piece (`@MPS.LookSecondary` Player))
+    (set `@CHAR.LookPattern` _piece (`@MPS.LookPattern` Player))
+    (set `@CHAR.LookHat` _piece (`@MPS.LookHat` Player))
+    ; the colour too: a saved customise colour arrives after the ball is unpossessed, so it changes BallIndex without reaching the piece
+    (set `@CHAR.ColorIndex` _piece (`@MPS.BallIndex` Player))))
