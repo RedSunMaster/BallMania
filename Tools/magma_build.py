@@ -130,7 +130,7 @@ GALLERY_ROWS = [
      "SM_Board_PlayerDie", "SM_Board_CookieJar", "SM_Magma_MineCart", "SM_Magma_Geyser", "SM_Magma_Ingots",
      "SM_Magma_CrystalBlue"],
     ["SM_Magma_Gantry", "SM_Magma_Smelter", "SM_Magma_IronBridge", "SM_Magma_TunnelArch", "SM_Magma_CrystalBig",
-     "SM_Magma_RockArch", "SM_Board_JarBeam"],
+     "SM_Magma_RockArch", "SM_Board_JarBeam", "SM_Board_ForkArrow", "SM_Board_RouteGlint"],
 ]
 GX, GY, GZ = 95000.0, 9000.0, 1500.0
 WIDE = {"SM_Board_StartPad": 900, "SM_Magma_RopeBridge": 500, "SM_Magma_StoneBridge": 700, "SM_Magma_Columns": 500,
@@ -348,8 +348,11 @@ def _place_spaces():
         if s["kind"] == "Start":
             continue
         lab = "Space_%s_%02d_%s" % (s["route"].capitalize(), s["index"], s["kind"])
-        made[(s["route"], s["index"])] = _board_space(s["kind"], SPACE_MESH[s["kind"]], lab,
-                                                     L.to_ue(s["x"], s["y"], s["z"]), -s["yaw"])
+        loc = L.to_ue(s["x"], s["y"], s["z"])
+        # face the numeral up from this space's own turn camera, not along the route (21 of 49 pucks were over 90
+        # degrees off their camera with the route yaw)
+        made[(s["route"], s["index"])] = _board_space(s["kind"], SPACE_MESH[s["kind"]], lab, loc,
+                                                     L.puck_yaw(loc[0], loc[1]))
     # start pad: behind the first space on its own flat plaza, square to the route
     a, b = L.MAIN[0], L.MAIN[1]
     yaw = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))

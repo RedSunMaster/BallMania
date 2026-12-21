@@ -1,0 +1,29 @@
+(fn `BoardShards`
+  (params (Rank :type Integer) (Count :type Integer))
+  (returns (Shards :type Integer))
+  ; Cookie-jar board payout by finishing place (Tools/board_economy_sim.py table_base): first 8 falling to 0 for last,
+  ; round(8 * ((n - 1 - k) / (n - 1))^1.25); two players 7 and 1; alone 3. Free play and showdowns keep PointTable
+  (bind _n (`KismetMathLibrary.Max` Count 1))
+  (bind _k (`KismetMathLibrary.Clamp` (- Rank 1) 0 (- _n 1)))
+  (bind _share (/ (`KismetMathLibrary.Conv_IntToDouble` (- (- _n 1) _k)) (`KismetMathLibrary.FMax` (`KismetMathLibrary.Conv_IntToDouble` (- _n 1)) 1.0)))
+  (bind _curve (`KismetMathLibrary.Round` (* 8.0 (`KismetMathLibrary.MultiplyMultiply_FloatFloat` _share 1.25))))
+  (return (`KismetMathLibrary.SelectInt` 3 (`KismetMathLibrary.SelectInt` (`KismetMathLibrary.SelectInt` 7 1 (== _k 0)) _curve (== _n 2)) (== _n 1))))
+
+(event `ApplyBoardResults`
+  (params (State :type "GameStateBase Object Reference"))
+  ; ApplyResults for a minigame between cookie-jar board rounds: the same CookiesWon and MatchPoints, so the results
+  ; card shows what was paid, but from BoardShards over the ranked players (Placement > 0)
+  (set `self.RankedCount` 0)
+  (for _member (`GameStateBase.PlayerArray` State)
+    (bind (_counted _isps) (cast `/Game/BallMania/Minigames/Core/BP_Minigame_PS` _member :!pure true))
+    (if _isps
+      (if (> (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.Placement` _counted) 0)
+        (set `self.RankedCount` (+ (`self.RankedCount`) 1)))))
+  (for _array_element (`GameStateBase.PlayerArray` State)
+    (bind (_asbp_minigame_ps _bsuccess) (cast `/Game/BallMania/Minigames/Core/BP_Minigame_PS` _array_element :!pure true))
+    (if _bsuccess
+      (set `/Game/BallMania/Minigames/Core/BP_Minigame_PS.CookiesWon` _asbp_minigame_ps 0)
+      (if (> (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.Placement` _asbp_minigame_ps) 0)
+        (bind _resolvedrank (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.ResolvedRank` _asbp_minigame_ps))
+        (set `/Game/BallMania/Minigames/Core/BP_Minigame_PS.CookiesWon` _asbp_minigame_ps (`self.BoardShards` (`KismetMathLibrary.SelectInt` _resolvedrank (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.Placement` _asbp_minigame_ps) (> _resolvedrank 0)) (`self.RankedCount`)))
+        (set `/Game/BallMania/Minigames/Core/BP_Minigame_PS.MatchPoints` _asbp_minigame_ps (+ (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.MatchPoints` _asbp_minigame_ps) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.CookiesWon` _asbp_minigame_ps)))))))

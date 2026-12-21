@@ -97,7 +97,7 @@ The Score module ranks players by total and shares places on ties. AI balls have
 | `BoostCooldown` | 2.5 | `ShieldSeconds` must stay above it |
 | `bCanDraft`, `bSlopeSpeed` | off | |
 
-The inherited bump scale stays at 1.0. Stampede ignores capsule contact with other pawns. Same-type balls steer apart within 76 cm and cannot hard-block a hunter.
+The inherited bump scale stays at 1.0. Stampede ignores capsule contact with other pawns. Same-type balls steer apart within 76 cm and cannot hard-block a hunter. Passing through is deliberate (kept after hand play on 21 December 2026) and is now shown: on each machine, a ball within 80 cm of one of that machine's own balls (100 cm to let go) that neither can catch (same type, or either shielded) fades to half and plays `S_RPS_Pass` once a second at most. Shielded balls sit at 0.7. `BP_RPS_Ball.GhostLook` does it from replicated `Kind` and `ShieldUntil`; nothing new is replicated.
 
 **Every state against every button:** all three types have the same moves, so the restrictions are by state.
 
@@ -196,7 +196,7 @@ The shared pieces needed here (see the [playbook](README.md#shared-pieces)):
 
 - `DisplayName` ROCK PAPER STAMPEDE.
 - `Tagline` "Chase, flee, convert".
-- `HowToPlay` "Chase prey, flee hunters!" (25 characters).
+- `HowToPlay` "Chase prey, flee hunters! Balls pass through each other." (since 21 December 2026; was "Chase prey, flee hunters!").
 - `ControlHints`: move, jump, boost.
 - `AccentColour` pencil yellow (1.0, 0.72, 0.1).
 - `Icon`: the three type glyphs in a triangle of arrows.
@@ -501,6 +501,32 @@ docs/implementation.md and docs/minigame-framework.md. Tick the checklist.
 - **Movement.** Server trust applies to remote humans at thaw or admission for 0.35 s and after launch for at most 0.8 s. An active window cannot extend and is followed by a 0.35 s lockout. Both movement flags clear on expiry or rejection. The server allows a 70 cm burst above a budget of 850 cm/s, raised to 1750 during trust and launch recovery. A sample over budget or more than 150 cm/s above the current speed limit is rolled back and excluded from catches. This bounds a casual-game compromise. A logged prediction residual measures departure from constant velocity, distinct from network correction size or peer position gap.
 
 ## Playtest notes
+
+### 21 December 2026 — pass-through cue after hand play, scripted PIE only
+
+Richard asked why balls pass through each other. The pass-through is deliberate: a catch is a host distance check, and blocking would launch prey before the catch and let herds wall off a hunter. It stays, and now reads as intended:
+
+- New `M_RPS_Ball`: a copy of `M_Ball`, masked, with a `Fade` scalar through `DitherTemporalAA` into opacity mask. `ApplyColour` builds the type material from it instead of `M_Ball`, so other games' balls are untouched.
+- `BP_RPS_Ball.GhostLook(Now, Dt)` runs each tick on every machine. It handles the ghost range and the shielded 0.7 described in [Controls](#controls), easing at speed 12. Variables: `FadeNow`, `FadeSet`, `GhostNow`, `GhostWas`, `WhooshAt`, `GhostRange` 80.
+- New `S_RPS_Pass` (0.38 s soft band-passed whoosh, `Tools/audio/make_rps_pass.py`, `SCL_Effects`). Nobody has heard it.
+- `DA_MG_RockPaperStampede.HowToPlay` "Chase prey, flee hunters! Balls pass through each other."
+
+`Tools/mp_test/rps_ghost.py` (host and client, 150 ms one way, no runtime errors):
+
+| Case | Host's view of the client ball | Client's view of the host ball | Own balls |
+|---|---|---|---|
+| Same type, apart | 1.0 | 1.0 | 1.0 |
+| Same type, overlapping (host ball held on the client ball) | 0.5 steady | 0.51–0.95; the client sees the host ball 150 ms late while the test chases a ball that same-type steering pushes away | 1.0 |
+| Apart again | 1.0 | 1.0 | 1.0 |
+| Other type, shielded 3 s | 0.7 | 0.7 (its own ball) | 1.0 |
+
+The forced-contact regression (`Tools/mp_test/rock_paper_stampede.py`, round, 2 players, 150 ms) still converts. Rock caught on the client and paper on the host, with the swap and squeeze as before, and results 2–2. Captures are in `Saved/MinigamePass/RockPaperStampede/`. `rps_ghost_same_host.png` shows the dithered half-fade.
+
+Learned:
+
+- The type cap and icon on a faded ball stay solid. That helps you read what you passed through, but a hand check should confirm it doesn't look like a bug.
+- Teleporting a client-owned ball from a test fights its owner's moves. Move the host's own ball onto it instead.
+- After the first test the fade got a 20 cm let-go margin so it doesn't flicker at the edge of the range. That margin was not re-measured.
 
 ### 21 December 2026 — common decision cutoff, scripted PIE only
 

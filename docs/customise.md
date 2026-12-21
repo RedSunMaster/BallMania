@@ -62,7 +62,7 @@ The hat doesn't roll with the ball. It sits on top, faces the way the player is 
 - `OnKeyDown`: every key and pad button, through `HandleKey`. A, Enter and Space call `Accept`, which equips the cursor tile or, with `bOnDone`, closes (directions move and repeat while held; other keys act once; keys are ignored for 0.25 s after opening, while the E that opened it may still repeat).
 - `OnAnalogValueChanged`: both sticks, always handled so Slate never turns them into navigation. The left stick moves the cursor in `Sticks` (one step on a push, repeating after 0.4 s every 0.13 s); the right stick turns the ball.
 - `OnMouseButtonDown`, `OnMouseMove`, `OnMouseButtonUp`: clicks are hit-tested with `OverWidget` (the widget's drawn geometry, or Slate's hover); the root canvas is Visible, so clicks off the card arrive too and start a drag. The cursor follows the mouse over the grid.
-- Each handler sets the controller's `bUsingGamepad`, which the player controller can't see in UI only mode, so the prompt icons still follow the device.
+- Each handler sets the controller's `bUsingGamepad`, which the player controller can't see in UI only mode, so the prompt icons still follow the device. `OnMouseMove` clears it only on a real move (nonzero cursor delta): Slate sends a resting cursor a move every frame, and until 21 December 2026 that put the keyboard icons back a frame after every pad press.
 
 `Move` puts the cursor on DONE (`bOnDone`) when Down would leave the grid, and `Refresh` lights DONE (`WBP_Button.SetFocused`); the tile cursor hides meanwhile. Richard asked for this on 17 December 2026: DONE reachable only by mouse was "kinda pointless".
 

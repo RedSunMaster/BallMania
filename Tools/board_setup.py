@@ -13,6 +13,8 @@ Classes (all in Board/Core):
   BP_BoardDie     the dice over the turn player's ball (the number die and the player die); every machine spawns its own
   BP_BoardJar     the cookie jar and its beam of light over the jar's space (cookie jar mode); local, like the die
   BP_BoardCart    the mine cart under a piece riding the track (cookie jar mode); local, like the die
+  BP_BoardForkArrows  the two arrows standing on the board at a fork, the chosen one bouncing and yellow; local
+  BP_BoardRoute   the gold glints along the turn player's shortest route to the jar (or the temple); local
   BP_Board_PS     child of BP_Minigame_PS: Space, Tokens, Piece (the player's ball, unpossessed)
   BP_Board_GS     child of BP_Minigame_GS: turn order, turn player, stage, dice, moves left, board round
   BP_Board_GM     child of BP_Minigame_GM: turns, dice, hopping along spaces, forks, space effects, the winner
@@ -36,7 +38,11 @@ GM = CORE + "/BP_Board_GM"
 PC = CORE + "/BP_Board_PC"
 JAR = CORE + "/BP_BoardJar"
 CART = CORE + "/BP_BoardCart"
+FORKARROWS = CORE + "/BP_BoardForkArrows"
+ROUTE = CORE + "/BP_BoardRoute"
+RULES = MG + "/BP_MatchRules"
 HUD = UI + "/WBP_BoardHUD"
+FORKTAG = UI + "/WBP_ForkTag"                       # built by board_hud.build_fork_tag()
 CRATER = "/Game/BallMania/Board/DA_Board_MagmaLoop"
 DEFINITION = "/Game/BallMania/Board/DA_Board_MagmaFoundry"
 
@@ -46,6 +52,8 @@ CLASSES = [
     (DIE, "/Script/Engine.Actor"),
     (JAR, "/Script/Engine.Actor"),
     (CART, "/Script/Engine.Actor"),
+    (FORKARROWS, "/Script/Engine.Actor"),
+    (ROUTE, "/Script/Engine.Actor"),
     (PS, MG + "/BP_Minigame_PS.BP_Minigame_PS_C"),
     (GS, MG + "/BP_Minigame_GS.BP_Minigame_GS_C"),
     (GM, MG + "/BP_Minigame_GM.BP_Minigame_GM_C"),
@@ -109,11 +117,51 @@ VARIABLES = {
     CART: [
         ("LastLoc", "Vector", False, False, None),
     ],
+    FORKARROWS: [
+        ("Grow", "Float", False, False, "0"),
+        ("TagNum", "Integer", False, False, "-1"),        # PlaceTag/TagCount: spaces to go that way, -1 unknown
+        ("ShownPick", "Integer", False, False, "-1"),     # the highlighted way as this machine shows it
+        ("TagLabel0", "String", False, False, None),      # the pills' words, drawn by each player's WBP_BoardHUD
+        ("TagLabel1", "String", False, False, None),
+        ("TagNumber0", "String", False, False, None),
+        ("TagNumber1", "String", False, False, None),
+        ("TagJar", "Boolean", False, False, None),             # eased 0..1: the arrows pop up out of the puck and sink back
+        ("ShownFork", SPACE_REF, False, False, None),
+        ("LocalFork", SPACE_REF, False, False, None),     # the fork this machine's chooser is hovering on (BP_Board_PC)
+        ("LocalPick", "Integer", False, False, "-1"),     # and their highlight, shown with no network delay
+        ("Size0", "Float", False, False, "0"),
+        ("Size1", "Float", False, False, "0"),
+        ("Body0", "MaterialInstanceDynamic Object Reference", False, False, None),
+        ("Body1", "MaterialInstanceDynamic Object Reference", False, False, None),
+        ("Spark0", "MaterialInstanceDynamic Object Reference", False, False, None),
+        ("Spark1", "MaterialInstanceDynamic Object Reference", False, False, None),
+    ],
+    ROUTE: [
+        ("Key", "String", False, False, None),            # what the trail was built for; a change rebuilds it
+        ("Points", "Array of Vector Structure", False, False, None),
+        ("Cur", SPACE_REF, False, False, None),
+        ("Done", "Boolean", False, False, None),
+        ("Total", "Float", False, False, "0"),
+        ("NextAt", "Float", False, False, "0"),
+        ("SegStart", "Float", False, False, "0"),
+        ("Skip", "Float", False, False, "130"),
+        ("StartLoc", "Vector", False, False, None),
+        ("GlintMat", "MaterialInstanceDynamic Object Reference", False, False, None),
+        ("Built", "String", False, False, None),          # the Key the glints were last built for
+        ("JarIndex", "Integer", False, False, "-1"),
+        ("Here", SPACE_REF, False, False, None),
+        ("Way", "Integer", False, False, "0"),
+        ("At", "Float", False, False, "0"),
+    ],
+    RULES: [
+        ("RankedCount", "Integer", False, False, "0"),    # ApplyBoardResults: players the minigame ranked
+    ],
     PS: [
         ("Trail", "Array of Integer", False, False, None),
         ("ToJar", "Integer", True, False, "0"),
 
         ("OpeningFace", "Integer", True, False, None),
+        ("OpeningReady", "Boolean", True, False, None),   # pressed {jump} on the opening screen (stage 12)
         ("OpeningKey", "Integer", False, False, None),
         ("OpeningClock", "Float", False, False, None),
         ("OpeningDie", "Actor Object Reference", False, False, None),
@@ -135,7 +183,14 @@ VARIABLES = {
         ("EdgeType", "Integer", True, False, None),
         ("EdgeStart", "Vector", True, False, None),
         ("EdgeEnd", "Vector", True, False, None),
-        ("Price", "Integer", True, False, "15"),
+        ("Price", "Integer", True, False, "15"),          # the turn player's jar price (JarPrice), set before stage 9
+        ("JarBase", "Integer", True, False, "15"),        # GM JarCost and JarStep, for every machine's HUD
+        ("JarStep", "Integer", True, False, "0"),
+        ("ForkPick", "Integer", True, False, "-1"),       # the highlighted arrow at a fork (0 Next, 1 AltNext)
+        ("bRouteGuide", "Boolean", True, False, "true"),  # draw the gold route glints (BP_BoardRoute)
+        ("ForkArrows", FORKARROWS + " Object Reference", False, False, None),
+        ("Route", ROUTE + " Object Reference", False, False, None),
+        ("ViewPC", "PlayerController Object Reference", False, False, None),   # whose camera the pucks face
 
         ("TargetFace", "Integer", True, False, None),
         ("TieRound", "Integer", True, False, None),
@@ -169,6 +224,19 @@ VARIABLES = {
         ("EventText", "String", True, False, None),       # what an event is doing, for the prompt line
         ("bRiding", "Boolean", True, False, None),        # the turn player is in the mine cart
         ("FocusPS", "PlayerState Object Reference", True, False, None),   # the cameras watch this piece (an event's target)
+        # the opening fly-through (GM StartIntro, PC IntroPose), in server time and degrees round MapCentre
+        ("IntroAt", "Float", True, False, "0"),
+        ("IntroEnd", "Float", True, False, "0"),          # 0: not started yet (the camera waits at its first pose)
+        ("IntroStartYaw", "Float", True, False, "147"),
+        ("IntroSweep", "Float", True, False, "0"),
+        ("IntroOrbit", "Float", True, False, "0"),
+        ("IntroGlide", "Float", True, False, "0"),
+        ("IntroHold", "Float", True, False, "0"),
+        ("IntroFocus", "Vector", True, False, None),       # the jar, or the temple when racing
+        ("MapCentre", "Vector", False, False, None),       # MeasureMap: from the spaces, on every machine
+        ("MapMin", "Vector", False, False, None),
+        ("MapMax", "Vector", False, False, None),
+        ("MapRadius", "Float", False, False, "0"),
     ],
     GM: [
         ("RoutePoints", "Array of Vector Structure", False, False, None),
@@ -206,16 +274,18 @@ VARIABLES = {
         ("Better", "Integer", False, False, "0"),
         ("TmpOrder", "Array of PlayerState Object Reference", False, False, None),
         ("MaxRounds", "Integer", False, True, "9"),
-        ("StartTokens", "Integer", False, True, "15"),   # cookie shards each player starts a cookie jar game with
-        ("RollWait", "Float", False, True, "10"),        # seconds before the game rolls for an idle player
-        ("ForkWait", "Float", False, True, "8"),
+        ("StartTokens", "Integer", False, True, "5"),    # cookie shards each player starts a cookie jar game with
+        # 0: no time limit (21 Dec 2026). Above 0 only for test scripts: the game then acts for an idle player
+        ("RollWait", "Float", False, True, "0"),
+        ("ForkWait", "Float", False, True, "0"),
         ("HopTime", "Float", False, False, "0.47"),  # legacy, speed now controls travel
         ("HopHeight", "Float", False, True, "0"),
         ("bMinigames", "Boolean", False, True, "true"),   # a minigame after each round sets the next turn order
         ("SpaceList", "Array of " + SPACE_REF, False, False, None),   # the board's spaces by Index
         ("bResume", "Boolean", False, False, None),       # back from a minigame: pieces and order come from the game instance
-        ("JarCost", "Integer", False, True, "15"),        # cookie shards to open a jar
-        ("JarWait", "Float", False, True, "8"),           # seconds to choose at the jar before it opens for you
+        ("JarCost", "Integer", False, True, "15"),        # cookie shards to open your first jar (Tools/board_economy_sim.py)
+        ("JarStep", "Integer", False, True, "0"),         # added to the price for each jar the buyer already has (0: flat)
+        ("JarWait", "Float", False, True, "0"),           # 0: no time limit at the jar (test scripts may set one)
         ("PickTime", "Float", False, True, "2.1"),        # the player die's spin
         ("RideTime", "Float", False, True, "0.13"),       # one rail stop on the mine-cart ride
         ("HopMode", "Integer", False, False, "0"),        # what the hop under way is: 0 a move, 1 moving back, 2 a swap
@@ -240,6 +310,8 @@ VARIABLES = {
         ("bLooking", "Boolean", False, False, None),
         ("bFwd", "Boolean", False, False, None),          # a chance space's luck: forward (or shards won)
         ("JarAway", "Float", False, True, "4000"),        # a new cookie jar is at least this far (cm) from every piece
+        ("IntroTarget", "Vector", False, False, None),
+        ("IntroTurn", "Float", False, False, "0"),
     ],
     PC: [
         ("SkipJar", "Boolean", False, False, None),
@@ -252,6 +324,21 @@ VARIABLES = {
         ("Eye", "Vector", False, False, None),
         ("BoardHUD", "UserWidget Object Reference", False, False, None),
         ("BoardFocus", "Vector", False, False, None),
+        ("LastGoal", "Vector", False, False, None),
+        ("IntroEye", "Vector", False, False, None),
+        ("IntroLook", "Vector", False, False, None),
+        ("bInIntro", "Boolean", False, False, None),
+        ("AutoStage", "Integer", False, False, "-1"),     # DevBoard: a test player's last seen stage, and when it acts
+        ("AutoAt", "Float", False, False, "0"),
+        ("ViewClock", "Float", False, False, "0"),       # TickClock: server time as this camera plays it, smoothed
+        # the fork arrows (ForkInput): the local highlight, what was last sent, the stick edge and the mouse
+        ("ForkSeen", SPACE_REF, False, False, None),
+        ("ForkHover", "Integer", False, False, "-1"),
+        ("ForkSent", "Integer", False, False, "-1"),
+        ("StickHeld", "Boolean", False, False, None),
+        ("LastMouse", "Vector2D", False, False, None),
+        ("bForkMouse", "Boolean", False, False, None),
+        ("MouseOver", "Integer", False, False, "-1"),
     ],
     # the shared game instance keeps a board match across the minigames between rounds, by ball colour (BallIndex);
     # its graphs are edited in place (docs/board-game.md), not written from Tools/board
@@ -288,16 +375,19 @@ VARIABLES = {
         ("Lines", "String", False, False, None),
         ("LastCallout", "Integer", False, False, "-1"),   # the game state's CalloutId last shown (-1: not yet read)
         ("CalloutUntil", "Float", False, False, "0"),
+        ("Missing", "Integer", False, False, "0"),        # players not yet ready on the opening screen
+        ("bMeReady", "Boolean", False, False, None),
     ],
 }
 # pure functions, made before the graphs are written: blueprint -> [names]
-FUNCTIONS = {GM: ["SpotFor", "RouteAngle", "LaneSlot", "ToGoalOf", "RankOf", "ShardsOf", "SpaceZ", "IsAhead", "FwdChance", "FarFromAll", "JarLine"],
-             DIE: ["Tumbles", "FaceValue"], HUD: ["RoundLine", "PopFace"]}
+FUNCTIONS = {GM: ["SpotFor", "RouteAngle", "LaneSlot", "ToGoalOf", "RankOf", "ShardsOf", "SpaceZ", "IsAhead", "FwdChance", "FarFromAll", "JarLine", "GoalSpot", "JarPrice"],
+             DIE: ["Tumbles", "FaceValue"], HUD: ["RoundLine", "PopFace"],
+             SPACE: ["ExitCost", "BestExit", "ExitDir", "ArrowDir"], RULES: ["BoardShards"]}
 
 # Run on Server events: (blueprint, event name)
-SERVER_EVENTS = [(PC, "Server_Tour"), (PC, "Server_Roll"), (PC, "Server_Fork"), (PC, "Server_Jar")]
+SERVER_EVENTS = [(PC, "Server_Tour"), (PC, "Server_Roll"), (PC, "Server_Fork"), (PC, "Server_ForkHover"), (PC, "Server_Jar")]
 # graph files, in the order they can be written (a graph may only name classes that exist)
-GRAPHS = [SPACE, DIE, JAR, CART, GS, GM, HUD, PC]
+GRAPHS = [SPACE, DIE, JAR, CART, FORKTAG, FORKARROWS, ROUTE, GS, GM, HUD, PC]
 
 
 def _ref(path):
@@ -446,6 +536,8 @@ async def assets():
     log += _components(DIE, [("Mesh", unreal.StaticMeshComponent), ("PlayerDie", unreal.StaticMeshComponent), ("ActiveRing", unreal.StaticMeshComponent)])
     log += jar_parts()
     log += _components(CART, [("Mesh", unreal.StaticMeshComponent)])
+    log += _components(FORKARROWS, [("Arrow0", unreal.StaticMeshComponent), ("Arrow1", unreal.StaticMeshComponent)])
+    log += _components(ROUTE, [("Glints", unreal.InstancedStaticMeshComponent)])
     for path in VARIABLES:
         log += await _variables(path)
     for path, names in FUNCTIONS.items():
@@ -455,6 +547,7 @@ async def assets():
         await _compile(path)
     await _compile(HUD)
     await _compile(GI)
+    await _compile(RULES)
     return log
 
 
@@ -501,6 +594,83 @@ def cookie_meshes():
     unreal.EditorAssetLibrary.save_asset(JAR, False)
 
 
+GLINT_MAT = "/Game/BallMania/Board/Materials/M_Board_RouteGlint"
+
+
+def route_material():
+    """M_Board_RouteGlint: unlit additive gold for the route glints (BP_BoardRoute's instanced mesh). Per-instance
+    custom data 0 is metres along the route from the turn player's space. A soft pulse rolls toward the jar (one every
+    6 m at 3.5 m/s), glints past 40 m fade to 35%, each bobs 4 cm, and those behind the rolling piece (scalar Cut, m)
+    are dark. Strength scales it all (kept low: art direction, effects subtle). Safe to run again: it rebuilds."""
+    lib = unreal.MaterialEditingLibrary
+    folder, name = GLINT_MAT.rsplit("/", 1)
+    if unreal.EditorAssetLibrary.does_asset_exist(GLINT_MAT):
+        mat = unreal.load_asset(GLINT_MAT)
+        lib.delete_all_material_expressions(mat)
+    else:
+        mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, folder, unreal.Material, unreal.MaterialFactoryNew())
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
+    mat.set_editor_property("used_with_instanced_static_meshes", True)
+    data = lib.create_material_expression(mat, unreal.MaterialExpressionPerInstanceCustomData, -900, 0)
+    data.set_editor_property("data_index", 0)
+    time = lib.create_material_expression(mat, unreal.MaterialExpressionTime, -900, 150)
+    params = {}
+    for i, (pname, value) in enumerate((("Cut", 0.0), ("Strength", 1.0))):
+        node = lib.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -900, 300 + 120 * i)
+        node.set_editor_property("parameter_name", pname)
+        node.set_editor_property("default_value", value)
+        params[pname] = node
+    glow = lib.create_material_expression(mat, unreal.MaterialExpressionCustom, -450, 0)
+    bob = lib.create_material_expression(mat, unreal.MaterialExpressionCustom, -450, 350)
+    for node, ins, code, out in (
+            (glow, ("D", "T", "Cut", "Strength"), """
+float pulse = saturate(1 - abs(frac((D - T * 3.5) / 6) - 0.5) * 6);
+float fade = lerp(1, 0.35, saturate((D - 40) / 20));
+return float3(1.0, 0.72, 0.25) * (0.35 + 0.9 * pulse) * fade * step(Cut, D) * Strength;
+""", unreal.MaterialProperty.MP_EMISSIVE_COLOR),
+            (bob, ("D", "T"), "return float3(0, 0, 4 * sin(T * 3 + D * 1.7));", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)):
+        pins = []
+        for n in ins:
+            pin = unreal.CustomInput()
+            pin.set_editor_property("input_name", n)
+            pins.append(pin)
+        node.set_editor_property("inputs", pins)
+        node.set_editor_property("code", code)
+        node.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+        src = {"D": data, "T": time, "Cut": params["Cut"], "Strength": params["Strength"]}
+        for n in ins:
+            assert lib.connect_material_expressions(src[n], "", node, n), n
+        assert lib.connect_material_property(node, "", out)
+    lib.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_loaded_asset(mat, False)
+    return mat
+
+
+def wayfinding():
+    """Component defaults for the fork arrows and the route glints (meshes from Tools/blender/assets/board_wayfinding.py,
+    imported with kit_import.import_kit("board_wayfinding")): no collision, no shadows, hidden until used."""
+    kit = "/Game/BallMania/Art/Stylised/Kit/"
+    for name in ("Arrow0", "Arrow1"):
+        c = _template(FORKARROWS, name)
+        c.set_static_mesh(unreal.load_asset(kit + "SM_Board_ForkArrow"))
+        c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+        c.set_editor_property("generate_overlap_events", False)
+        c.set_editor_property("cast_shadow", False)
+        c.set_editor_property("visible", False)
+        c.set_absolute(True, True, True)
+    g = _template(ROUTE, "Glints")
+    g.set_static_mesh(unreal.load_asset(kit + "SM_Board_RouteGlint"))
+    g.set_material(0, route_material())
+    g.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    g.set_editor_property("generate_overlap_events", False)
+    g.set_editor_property("cast_shadow", False)
+    g.set_editor_property("num_custom_data_floats", 1)
+    g.set_absolute(True, True, True)
+    for path in (FORKARROWS, ROUTE):
+        unreal.EditorAssetLibrary.save_asset(path, False)
+
+
 def defaults():
     cookie_meshes()
     dress_faces()
@@ -521,8 +691,9 @@ def defaults():
     _template(DIE, "ActiveRing").set_editor_property("cast_shadow", False)
     _template(DIE, "PlayerDie").set_editor_property("visible", False)
     _template(JAR, "Mesh").set_editor_property("relative_location", unreal.Vector(0, 0, 260))
-    for path in (JAR, CART):
+    for path in (JAR, CART, FORKARROWS, ROUTE):
         unreal.get_default_object(_cls(path)).set_editor_property("replicates", False)
+    wayfinding()
     d = unreal.get_default_object(_cls(DIE))
     d.set_editor_property("replicates", False)
     # value N's face to +X (die faces in Unreal axes: +X 1, -Y 2, +Z 3, -Z 4, +Y 5, -X 6)
@@ -530,13 +701,16 @@ def defaults():
                                        unreal.Rotator(pitch=-90), unreal.Rotator(pitch=90), unreal.Rotator(yaw=-90),
                                        unreal.Rotator(yaw=180)])
     gm = unreal.get_default_object(_cls(GM))
-    gm.set_editor_property("JarCost",15)
-    gm.set_editor_property("StartTokens",15)
+    gm.set_editor_property("JarCost", 15)
+    gm.set_editor_property("JarStep", 0)
+    gm.set_editor_property("StartTokens", 5)
     gm.set_editor_property("PickTime", 2.1)
     gm.set_editor_property("RollDuration", 2.1)
     gm.set_editor_property("MaxRounds", 9)
     gm.set_editor_property("HopTime", 0.47)
     gm.set_editor_property("HopHeight", 0)
+    for wait in ("RollWait", "ForkWait", "JarWait"):    # no time limits on decisions
+        gm.set_editor_property(wait, 0.0)
     unreal.get_default_object(_cls(PS)).set_editor_property("net_update_frequency", 60)
     gm.set_editor_property("game_state_class", _cls(GS))
     gm.set_editor_property("player_state_class", _cls(PS))
@@ -591,7 +765,7 @@ def crater_definition():
         assert lib.duplicate_asset(DEFINITION, CRATER)
     da = unreal.load_asset(CRATER)
     for key,value in [("DisplayName","THE CRATER"),("Tagline","Chase the jar"),
-                      ("HowToPlay","Choose your route around the loop. Open jars for 15 shards or skip to keep moving."),
+                      ("HowToPlay","Win minigames and land on blue to earn shards. A cookie jar costs 15 shards."),
                       ("MapPath","/Game/BallMania/Board/Maps/Board_MagmaLoop")]:
         da.set_editor_property(key,value)
     lib.save_asset(CRATER,False)
@@ -601,7 +775,7 @@ async def crater_schema():
     _not_playing()
     crater_definition()
     log = {}
-    for path in [SPACE, PS, GS, GI, GM, PC]:
+    for path in [SPACE, PS, GS, GI, GM, PC, RULES]:
         log[path] = await _variables(path)
         await _compile(path)
         obj = unreal.get_default_object(_cls(path))
@@ -609,8 +783,9 @@ async def crater_schema():
             obj.set_editor_property("RaceDef",unreal.load_asset(DEFINITION))
             obj.set_editor_property("CraterDef",unreal.load_asset(CRATER))
         if path == GM:
-            obj.set_editor_property("StartTokens",15)
-            obj.set_editor_property("JarCost",15)
+            obj.set_editor_property("StartTokens", 5)
+            obj.set_editor_property("JarCost", 15)
+            obj.set_editor_property("JarStep", 0)
         unreal.EditorAssetLibrary.save_asset(path,False)
     return log
 
@@ -648,7 +823,7 @@ async def write_graphs(only=None):
         if only and path.rsplit("/", 1)[1] not in only:
             continue
         done.append(await write_graph(path))
-        if path == HUD:
+        if path in (HUD, FORKTAG):
             await call_tool("UMGEditor.WidgetBlueprintEditorSubsystem.CompileWidgetBlueprint",
                             widgetBlueprint=_ref(path))
         else:

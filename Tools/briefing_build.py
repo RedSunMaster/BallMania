@@ -265,7 +265,7 @@ async def variables():
     for name, cls in VARS:
         if name not in have:
             lib.add_member_variable(bp, name, lib.get_object_reference_type(unreal.load_class(None, cls)))
-    for name, kind in (("ReadyCount", "int"), ("bHasBoost", "bool")):
+    for name, kind in (("ReadyCount", "int"), ("bHasBoost", "bool"), ("bOff", "bool")):
         if name not in have:
             lib.add_member_variable(bp, name, lib.get_basic_type_by_name(kind))
     return "variables added"

@@ -95,7 +95,8 @@
     (bind _hit (`KismetMathLibrary.SelectFloat` (`KismetMathLibrary.FMax` 0.0 (- 1.0 (* 8.0 _t))) 0.0 _contact))
     (bind _size (* _base (+ 1.0 (* 0.16 _hit))))
     (`self.SetActorScale3D` (`KismetMathLibrary.MakeVector` _size _size _size))
-    (bind _span (`KismetMathLibrary.Lerp` 48.0 104.0 (`KismetMathLibrary.FMin` 1.0 (* 5.0 _t))))
+    ; the number die and the gold or silver die side by side: centres 2 m apart while waiting (a 76 cm die, room to tumble), 2.6 m after the throw
+    (bind _span (`KismetMathLibrary.Lerp` 100.0 130.0 (`KismetMathLibrary.FMin` 1.0 (* 5.0 _t))))
     (bind _offset (* _right (`KismetMathLibrary.SelectFloat` (`KismetMathLibrary.SelectFloat` _span (- 0.0 _span) (`self.Extra`)) 0.0 _pair)))
     (bind _arc (`KismetMathLibrary.FClamp` (/ _t 0.60) 0.0 1.0))
     (bind _bounce (`KismetMathLibrary.FClamp` (/ (- _t 0.60) 0.25) 0.0 1.0))

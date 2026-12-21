@@ -33,7 +33,9 @@
 (event `Draw`
   (params (GS :type "/Game/BallMania/Minigames/Core/BP_Minigame_GS Object Reference") (PC :type "/Game/BallMania/Core/Engine/BP_PlayerController_Base Object Reference"))
   ; shown from arriving in the game until the match starts (everyone ready, or the host's start). The intro sweep and countdown then have the screen
-  (if (and (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.Definition` GS)) (== (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.Phase` GS) 0) (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.LobbyOpen` GS))
+  ; bOff: the owner has no briefing (BP_Board_PC sets it: the board would flash it up on arrival). The board game
+  ; state is checked too, for any controller still carried over from the last map (seamless travel) on arrival
+  (if (and (not (`self.bOff`)) (not (`KismetMathLibrary.ClassIsChildOf` (`GameplayStatics.GetObjectClass` GS) "/Game/BallMania/Board/Core/BP_Board_GS.BP_Board_GS_C")) (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.Definition` GS)) (== (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.Phase` GS) 0) (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.LobbyOpen` GS))
     (`self.ShowAll` true)
     (`self.DrawInfo` GS PC)
     (`self.DrawFoot` GS PC)

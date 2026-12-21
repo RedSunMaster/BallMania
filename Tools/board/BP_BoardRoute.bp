@@ -1,0 +1,115 @@
+(event `self.ReceiveBeginPlay`
+  (set `self.GlintMat` (`PrimitiveComponent.CreateDynamicMaterialInstance` (`self.Glints`) 0 null "None")))
+
+(event `self.ReceiveTick`
+  (params (DeltaSeconds :type "Float (single-precision)"))
+  ; Sparse gold glints along the turn player's shortest way to the cookie jar (the temple when racing), in the spirit
+  ; of Pummel Party's goblet light. Local: built from replicated state (Distances, JarSpace, TurnPlayer, PS.Space,
+  ; Stage, ForkSpace), so host, clients, late joiners and split-screen seats all draw the same trail
+  (bind _state (`GameplayStatics.GetGameState`))
+  (if (`KismetSystemLibrary.IsValid` _state)
+    (bind (_gs _ok) (cast `/Game/BallMania/Board/Core/BP_Board_GS` _state :!pure true))
+    (if _ok
+      (`self.Follow` _gs))))
+
+(event `Follow`
+  (params (State :type "/Game/BallMania/Board/Core/BP_Board_GS Object Reference"))
+  ; shown while a turn is played out (rolling, moving, at a fork, landed); not in events, at the jar, in the opening,
+  ; the intro, the results or the mine-cart ride, nor before the jar's distances have arrived on a client
+  (bind _stage (`/Game/BallMania/Board/Core/BP_Board_GS.Stage` State))
+  (bind _when (or (or (or (== _stage 1) (== _stage 11)) (or (== _stage 2) (== _stage 3))) (or (== _stage 4) (== _stage 5))))
+  (bind _goal (or (== (`/Game/BallMania/Board/Core/BP_Board_GS.Mode` State) 0) (and (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Board/Core/BP_Board_GS.JarSpace` State)) (> (`KismetArrayLibrary.Array_Length` (`/Game/BallMania/Board/Core/BP_Board_GS.Distances` State)) 0))))
+  (set `self.Key` "")
+  (if (and (and _when _goal) (and (`/Game/BallMania/Board/Core/BP_Board_GS.bRouteGuide` State) (not (`/Game/BallMania/Board/Core/BP_Board_GS.bRiding` State))))
+    (bind (_ps _isps) (cast `/Game/BallMania/Board/Core/BP_Board_PS` (`/Game/BallMania/Board/Core/BP_Board_GS.TurnPlayer` State) :!pure true))
+    (if _isps
+      (if (`KismetSystemLibrary.IsValid` _ps)
+        (if (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Board/Core/BP_Board_PS.Space` _ps))
+          (`self.Refresh` State _ps)))))
+  (if (and (`KismetStringLibrary.IsEmpty` (`self.Key`)) (not (`KismetStringLibrary.IsEmpty` (`self.Built`))))
+    (`InstancedStaticMeshComponent.ClearInstances` (`self.Glints`))
+    (set `self.Built` "")))
+
+(event `Refresh`
+  (params (State :type "/Game/BallMania/Board/Core/BP_Board_GS Object Reference") (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference"))
+  ; rebuild when the turn player's space, the jar, the fork state or the distance table changes
+  (set `self.JarIndex` -1)
+  (if (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Board/Core/BP_Board_GS.JarSpace` State))
+    (set `self.JarIndex` (`/Game/BallMania/Board/Core/BP_BoardSpace.Index` (`/Game/BallMania/Board/Core/BP_Board_GS.JarSpace` State))))
+  (set `self.Key` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`/Game/BallMania/Board/Core/BP_BoardSpace.Index` (`/Game/BallMania/Board/Core/BP_Board_PS.Space` Player))) (`KismetStringLibrary.Concat_StrStr` "/" (`KismetStringLibrary.Conv_IntToString` (`self.JarIndex`)))) (`KismetStringLibrary.Concat_StrStr` (`KismetMathLibrary.SelectString` "/F" "/" (== (`/Game/BallMania/Board/Core/BP_Board_GS.Stage` State) 4)) (`KismetStringLibrary.Conv_IntToString` (`KismetArrayLibrary.Array_Length` (`/Game/BallMania/Board/Core/BP_Board_GS.Distances` State))))))
+  (if (not (`KismetStringLibrary.EqualEqual_StrStr` (`self.Key`) (`self.Built`)))
+    (`self.Build` State (`/Game/BallMania/Board/Core/BP_Board_PS.Space` Player) (== (`/Game/BallMania/Board/Core/BP_Board_GS.Stage` State) 4)))
+  ; glints the rolling piece has passed go dark (the trail is rebuilt when it arrives)
+  (if (`KismetSystemLibrary.IsValid` (`self.GlintMat`))
+    (`MaterialInstanceDynamic.SetScalarParameterValue` (`self.GlintMat`) "Cut" (`KismetMathLibrary.SelectFloat` (/ (`KismetMathLibrary.Vector_Distance2D` (`/Game/BallMania/Board/Core/BP_Board_PS.DrawPos` Player) (`self.StartLoc`)) 100.0) 0.0 (== (`/Game/BallMania/Board/Core/BP_Board_GS.Stage` State) 3)))))
+
+(event `Build`
+  (params (State :type "/Game/BallMania/Board/Core/BP_Board_GS Object Reference") (Start :type "/Game/BallMania/Board/Core/BP_BoardSpace Object Reference") (AtFork :type Boolean))
+  ; Walk down the distance table from Start (BP_BoardSpace.BestExit at each fork, so one-way slides are respected),
+  ; append each way's knots 40 cm up, then put a glint every 1.2 m, skipping the first 1.3 m (under the ball; at a
+  ; fork, up to the tip of the arrow on the best way) and the last 1.6 m (the jar's halo)
+  (set `self.Built` (`self.Key`))
+  (`InstancedStaticMeshComponent.ClearInstances` (`self.Glints`))
+  (`KismetArrayLibrary.Array_Clear` (`self.Points`))
+  (set `self.StartLoc` (`Actor.K2_GetActorLocation` Start))
+  (set `self.Cur` Start)
+  (set `self.Done` false)
+  (`KismetArrayLibrary.Array_Add` (`self.Points`) (+ (`Actor.K2_GetActorLocation` Start) (0.0 0.0 40.0)))
+  (for _step (range 0 64)
+    (if (not (`self.Done`))
+      (`self.Descend` State)))
+  (set `self.Skip` (`KismetMathLibrary.SelectFloat` 265.0 130.0 AtFork))
+  (set `self.Total` 0.0)
+  (for _i (range 1 (`KismetArrayLibrary.Array_Length` (`self.Points`)))
+    (set `self.Total` (+ (`self.Total`) (`KismetMathLibrary.Vector_Distance` (`|GetArrayItem` (`self.Points`) (- _i 1)) (`|GetArrayItem` (`self.Points`) _i)))))
+  (set `self.NextAt` 0.0)
+  (set `self.SegStart` 0.0)
+  (for _j (range 1 (`KismetArrayLibrary.Array_Length` (`self.Points`)))
+    (`self.Scatter` (`|GetArrayItem` (`self.Points`) (- _j 1)) (`|GetArrayItem` (`self.Points`) _j))))
+
+(event `Descend`
+  (params (State :type "/Game/BallMania/Board/Core/BP_Board_GS Object Reference"))
+  ; one step of the walk: stop at the jar (the temple when racing), else take the shorter way on
+  (if (not (`KismetSystemLibrary.IsValid` (`self.Cur`)))
+    (set `self.Done` true)
+    (else
+      (`self.Step` State))))
+
+(event `Step`
+  (params (State :type "/Game/BallMania/Board/Core/BP_Board_GS Object Reference"))
+  (set `self.Here` (`self.Cur`))
+  (if (or (== (`self.Here`) (`/Game/BallMania/Board/Core/BP_Board_GS.JarSpace` State)) (== (`/Game/BallMania/Board/Core/BP_BoardSpace.Kind` (`self.Here`)) 6))
+    (set `self.Done` true)
+    (else
+      (`self.TakeStep` State))))
+
+(event `TakeStep`
+  (params (State :type "/Game/BallMania/Board/Core/BP_Board_GS Object Reference"))
+  (set `self.Way` (`/Game/BallMania/Board/Core/BP_BoardSpace.BestExit` (`self.Here`) (`/Game/BallMania/Board/Core/BP_Board_GS.Distances` State)))
+  (if (== (`self.Way`) 1)
+    (for _p (`/Game/BallMania/Board/Core/BP_BoardSpace.AltPath` (`self.Here`))
+      (`KismetArrayLibrary.Array_Add` (`self.Points`) (+ _p (0.0 0.0 40.0))))
+    (set `self.Cur` (`/Game/BallMania/Board/Core/BP_BoardSpace.AltNext` (`self.Here`)))
+    (else
+      (for _q (`/Game/BallMania/Board/Core/BP_BoardSpace.NextPath` (`self.Here`))
+        (`KismetArrayLibrary.Array_Add` (`self.Points`) (+ _q (0.0 0.0 40.0))))
+      (set `self.Cur` (`/Game/BallMania/Board/Core/BP_BoardSpace.Next` (`self.Here`)))))
+  (if (`KismetSystemLibrary.IsValid` (`self.Cur`))
+    (`KismetArrayLibrary.Array_Add` (`self.Points`) (+ (`Actor.K2_GetActorLocation` (`self.Cur`)) (0.0 0.0 40.0)))
+    (else
+      (set `self.Done` true))))
+
+(event `Scatter`
+  (params (From :type "Vector Structure") (To :type "Vector Structure"))
+  ; the glints on one stretch of the trail: every 1.2 m of arc length, custom data 0 = metres from the start
+  (bind _length (`KismetMathLibrary.Vector_Distance` From To))
+  (if (> _length 0.5)
+    (for _n (range 0 (+ 2 (`KismetMathLibrary.FTrunc` (/ _length 120.0))))
+      (set `self.At` (`self.NextAt`))
+      (if (<= (`self.At`) (+ (`self.SegStart`) _length))
+        (set `self.NextAt` (+ (`self.At`) 120.0))
+        (if (and (>= (`self.At`) (`self.Skip`)) (<= (`self.At`) (- (`self.Total`) 160.0)))
+          (bind _pos (`KismetMathLibrary.VLerp` From To (/ (- (`self.At`) (`self.SegStart`)) _length)))
+          (bind _index (`InstancedStaticMeshComponent.AddInstance` (`self.Glints`) (`KismetMathLibrary.MakeTransform` _pos (`KismetMathLibrary.MakeRotator` 0.0 0.0 (* (`self.At`) 2.3))) true))
+          (`InstancedStaticMeshComponent.SetCustomDataValue` (`self.Glints`) _index 0 (/ (`self.At`) 100.0) true)))))
+  (set `self.SegStart` (+ (`self.SegStart`) _length)))

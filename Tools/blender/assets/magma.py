@@ -200,6 +200,16 @@ ICONS = {"Blue": icon_plus, "Red": icon_minus, "Yellow": icon_bolt, "Purple": ic
 SPACE_COLOURS = ("Blue", "Red", "Yellow", "Purple", "Green", "Orange", "Charcoal", "Cyan", "Brown", "Blank", "Loss")
 
 
+def three_glyph():
+    """The "3" (21 December 2026): a flat top, a diagonal and a round lower bowl, so it can't read as an E (or a
+    reversed one) from any angle. The old block 3 (three bars on a right-hand spine) read "E+" turned half round.
+    Same box as before: u (right) .03 to .35, v (up) -.75 to -.19, strokes about .09 thick; (u, v) -> (x = v, y = -u)."""
+    top = [(.03, -.1925), (.35, -.1925), (.35, -.2875), (.03, -.2875)]
+    slash = [(.255, -.2875), (.35, -.2875), (.20, -.47), (.10, -.47)]
+    bowl = arc_band(.18, -.575, .0825, .1725, 125, -150, 9)
+    return [ccw([(v, -u) for u, v in poly]) for poly in (top, slash, bowl)]
+
+
 def signed_mark(colour):
     # Raised strokes, in the near half of the puck with an arrow or cookie opposite.
     negative = colour in ("Red", "Brown", "Loss")
@@ -209,10 +219,13 @@ def signed_mark(colour):
     out = [bar(-.24, -.47, .36, .10)]
     if not negative:
         out.append(bar(-.24, -.47, .10, .36))
-    for v in (-.24, -.47, -.70):
-        out.append(bar(.19, v, .32, .095))
-    for u in ([.075, .305] if eight else [.305]):
-        out.append(bar(u, -.47, .09, .45))
+    if eight:
+        for v in (-.24, -.47, -.70):
+            out.append(bar(.19, v, .32, .095))
+        for u in (.075, .305):
+            out.append(bar(u, -.47, .09, .45))
+    else:
+        out += three_glyph()
     if colour in ("Blue", "Loss"):
         # A scalloped biscuit, with three chocolate chips inset below.
         for i in range(12):

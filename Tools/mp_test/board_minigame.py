@@ -5,7 +5,7 @@
 # minigame's finishing order, the travel back, and whether the pieces, cookie shards, jars and turn order came back right.
 # Screenshots: Saved/MpTest/board_minigame_time.png (the round's end) and board_resumed_client.png (the next round).
 # A minigame is ended by the script after MINIGAME_SECONDS (FinishMinigame) so the test doesn't wait on test players.
-PLAYERS, ROUNDS, MINIGAME_SECONDS, SECONDS = 3, 2, 5, 180
+PLAYERS, ROUNDS, MINIGAME_SECONDS, SECONDS = 3, 2, 5, 240
 FAST = False  # True skips first-round rolls and the restart check
 MODE, JARS = 1, 3          # 0 race to the temple, 1 cookie jars (shards paid by the minigame, jars kept)
 await start_board_pie(PLAYERS, MODE, JARS, ROUNDS)
@@ -57,6 +57,13 @@ while t < SECONDS:
         g.call_method('StartMatch'); g.call_method('StartRound'); phase_since = t
     if on_board:
         st = gp(s, 'Stage')
+        if st == 12 and gp(s, 'IntroEnd') > 0 and gp(s, 'BoardRound') == 1:
+            g.call_method('DevReadyAll')  # the opening waits for everyone to be ready, with no time limit (21 Dec 2026)
+        if st == 1 and gp(s,'BoardRound')==2 and gsv('BonusSides')>0 and not any(e[1]=='waiting'+str(gsv('BonusSides')) for e in log):
+            log.append((t,'waiting'+str(gsv('BonusSides'))))
+            await asyncio.sleep(1.6)
+            for x in worlds():
+                await shot(x,'bonuswait%d_%d_%s'%(PLAYERS,gsv('BonusSides'),'host' if x==w else 'client'),1280)
         if st == 13:
             assert gp(s,'BoardRound')==1
             for i,entry in enumerate(gp(s,'Order')):
@@ -109,6 +116,9 @@ while t < SECONDS:
     else:
         if ph == 1 and t - phase_since > MINIGAME_SECONDS and key_ not in ended:
             g.call_method('FinishMinigame'); ended.add(key_)
+        if ph == 2 and int(t * 2) % 4 == 0:
+            for x in worlds():  # a tie on the results screen rolls off: every tied player presses jump to throw
+                kick(x, ['SpaceBar'], 0.1)
         if ph == 2 and mg_places is None:
             await asyncio.sleep(0.5)
             mg_places = sorted((gp(p, 'Placement'), gp(p, 'BallIndex')) for p in gs().get_editor_property('player_array'))

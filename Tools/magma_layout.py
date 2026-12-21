@@ -129,6 +129,14 @@ def to_ue(x, y, z=0.0):
     return (x * 100.0, -y * 100.0, z * 100.0)
 
 
+def puck_yaw(ue_x, ue_y, centre=(200.0, 200.0)):
+    """Static UE yaw (degrees) for a board puck at (ue_x, ue_y) cm: its numeral's up (+X) points away from its own
+    turn camera. AimTurn's camera (and its high terrain fallback) sits outside the island, radially out from the
+    game mode's ArenaCentre (UE 200, 200), and looks in, so +X points at the centre. Both boards use this, so editor
+    shots and any frame without BP_Board_GS's tick read upright from the turn view (docs/board-loop.md)."""
+    return math.degrees(math.atan2(centre[1] - ue_y, centre[0] - ue_x))
+
+
 def _lerp(a, b, t):
     return a + (b - a) * t
 

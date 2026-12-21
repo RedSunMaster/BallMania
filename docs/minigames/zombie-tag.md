@@ -1,0 +1,101 @@
+# Zombie Tag
+
+Built 17 December 2026; rules, Blueprints and the original tests are in [implementation.md](../implementation.md#zombie-tag). This page keeps the playtest notes.
+
+## Playtest notes
+
+### 21 December 2026 · last one standing, the horde, the follow camera (tested by script only)
+
+Richard hand-played a two-player lobby and asked for four changes: end at one survivor, a camera that shows the whole map with controls that follow the screen, both players starting alive against AI, and a horde so the game always ends. After trying the first fixed camera he added: "the camera for the zombie tag is good, but the players look too small, it's kinda hard to see them."
+
+**What changed**
+
+| Change | Where | Old → new |
+|---|---|---|
+| Round ends when one survivor is left (two or more players at the start), or when nobody is left alive. A solo round still ends only at 0. | `BP_MG_ZombieTag_GM.TagTick`, `StartFinale` | ended at 0 survivors or the timer |
+| Finale shout names the last survivor (`TEAL SURVIVES!`) or `NOBODY SURVIVED!`; `LastStanding` holds the ball | `StartFinale` | no shout |
+| Horde: every `HordeEvery` (30 s) one more AI zombie rises from a random grave, up to `HordeMax` (4) extra, with the shout `THE DEAD MULTIPLY!` | new `HordeStep`, `RaiseBot` | fixed 2 or 3 bots |
+| AI zombies reach top speed sooner | `BotRampSeconds` | 100 → 90 |
+| Briefing line | `DA_MG_ZombieTag.HowToPlay` | "Don't get infected!" → "Last one alive wins!" |
+| Overhead camera (view mode 6) for every player during play; yaw held at 0 and look input ignored, so up on the stick is always up the screen | `BP_ZT_PC.ChooseView`, `FixLook` | the usual chase camera |
+| Follow framing: the camera frames the box round every ball (players and zombies) plus `FollowPad` (250), at least `FollowMinHalf` (450) each way, at most the whole plot (`PlotHalf` + 1 m), eased at `FollowSpeed` (1.2) | `BP_ZT_PC.FitCamera`, `FitBox`, `FitAim` | first version: fixed whole-map shot |
+| Split screen: each seat frames its own ball and every ball within `SplitReach` (700) of it | `FitCamera` | — |
+| Ground rings: cream under survivors, green under zombies, larger yellow under your own ball (the UI focus colour) | `BP_ZT_Ball.Marker` (`SM_Telegraph_Ring`, its own dynamic `MI_Kit_TelegraphRing`), `MarkerLook` | none |
+| Replicated plot size for the camera | new `BP_ZT_GS` (`PlotHalf`); the game mode's game state class | `BP_Minigame_GS` |
+
+The fit (`FitAim`): 60° pitch, look point slightly toward the near side, box kept between 12.5% from the top (under the HUD title) and 4% from the bottom, sides inside 95% of the seat's width. The camera keeps its vertical field of view (half-height tangent 0.3571 whatever the window shape), so only the width depends on the seat's aspect. Two-player split screen is top and bottom, so a seat is twice as wide. Nothing new is replicated: every machine works out its own camera from the ball positions it already has.
+
+**Apparent ball size** (ball diameter 50 cm, in pixels for a 1080-high window, measured by projecting each ball on each machine with `Tools/mp_test/zt_round.py`):
+
+| Shot | Before (fixed whole-map) | After |
+|---|---|---|
+| Balls spread to the four corners, 16:9 window | about 16 to 19 | 20 to 26 (the whole plot is still the widest shot) |
+| Same, square PIE host window (925 x 887) | about 16 to 19 | 18 to 23 |
+| Everyone within a few metres of the middle, 16:9 | about 16 to 19 | 55 to 64 |
+| Same, square host window | about 16 to 19 | 45 to 49 |
+| Two-player split screen (seat 540 high), players apart | about 8 to 10 (estimated: same framing, half the height) | 28 to 33 |
+
+The "before" numbers come from the old camera's position (4,260 cm from the middle of the plot at 65°), not a capture at 1080p. The Play In Editor windows are 1280 x 720 and 925 x 887, so the captures are at those sizes. The pixel figures are scaled to a 1080-high window.
+
+Captures in `Saved/MinigamePass/ZombieTag/`: `before_fixed_client.png`, `before_fixed_host.png`, `after_wholeplot_client.png`, `after_wholeplot_host.png`, `after_huddle_client.png`, `after_split_apart.png`, `after_split_huddle.png`, plus the end screens of the `three`, `solo` and `cap` runs.
+
+**Tested by script only** (`Tools/mp_test/zt_round.py`, modes `two`, `three`, `solo`, `cap`, `split`; listen server plus clients, no lag):
+
+- `two`: a bite at 17 s ends it; host 1st "Survived", client 2nd "Infected at 17 s", client callout `TEAL SURVIVES!`. W on the client moved its ball +X only (velocity up to 520, y 0); yaw stayed 0 after mouse input. Every ball stayed on screen on both machines in the spread and huddle holds.
+- `three`: the first bite leaves the round going (2 survivors); the second ends it; placements 1 Survived / 2 Infected at 4 s / 3 Infected at 3 s.
+- `solo`: ends only at 0 survivors, `NOBODY SURVIVED!`.
+- `cap`: one extra zombie rose about 25 s after the start (`THE DEAD MULTIPLY!`, 3 bots on both machines); at the time limit with two survivors both placed 1st, `SURVIVORS WIN!`.
+- `split`: a second local player on the host (made before the trip to the game). Both seats view mode 6, seat aspect 2.09, each seat's own ball in view and ringed yellow.
+- No Blueprint runtime errors in any run. `three`, `solo` and `cap` were run with the fixed-camera version; the follow camera and the rings were then run in `two` and `split` only.
+
+**Not tested:** lag, the large plot (7+ players), 3- and 4-seat split screen (the seat-aspect rule for three seats is written but not run), board and showdown routes after these changes (the ending and ranking code they use is the same), and anyone looking at it by hand.
+
+### 21 December 2026 · follow-up: screen-size role tags (tested by script only)
+
+Goal: players read bigger at 1080p on one screen without scaling the balls; about 32 px balls when spread out.
+
+**Camera: not changed, the plot is too large.** A model of the current fit (60° pitch, half-height tangent 0.3571, box between 12.5% from the top and 4% from the bottom) reproduces the measured sizes exactly (D = 2.925 × half-plot; corners 19.5 to 26.2 px). With the 2-to-6-player plot (`SmallHalf` 1050, box limit 1150) the shot is limited by depth, not width, so the viewport aspect has nothing left to give. Best cases for the whole plot at 1080p (far corner / middle / near corner, px):
+
+| Change | Far | Middle | Near |
+|---|---|---|---|
+| Now | 19.5 | 22.4 | 26.2 |
+| Box limit Half + 30 (balls can reach about Half + 125, so balls would leave the screen) | 20.6 | 23.8 | 28.2 |
+| Top margin 6% instead of 12.5% (top balls and tags under the HUD title) | 22.2 | 26.0 | 31.4 |
+| Plus pitch 50° | 23.5 | 29.3 | 39.0 |
+
+No whole-plot shot reaches 32 px for a far ball. Trade-offs if 32 px is required: (a) cap the zoom-out at about a 1,600 cm square (half 800), so balls past it leave the screen and need edge arrows; or (b) a smaller plot for 2 to 6 players (`SmallHalf` about 700 instead of 1050), which makes the chase much tighter. Both change the game, so neither was done.
+
+**Role tags (`WBP_ZT_Tag`, built by `Tools/zt_tag_build.py`).** A new screen-space widget component `RoleTag` on `BP_ZT_Ball` (62 cm over the ball, drawn at its desired size) shows a `WBP_Pill` with white outlined text, about 37 px tall at 1080p at any zoom:
+
+- your own ball: "YOU" on yellow with a yellow rim; once bitten, "YOU" on green with the yellow rim;
+- other survivors: their ball name on their ball colour, white rim;
+- zombies: green, white rim, with the player's name, or "ZOMBIE" for the AI horde.
+
+`MarkerLook` hides the shared `NameTag` on Zombie Tag balls and calls `WBP_ZT_Tag.Show` only when the text or role changes (`TagKey`). With two or more local players, "YOU" is replaced by the name (split screen was not run). The pill's rims are thinned for the small tag (`RimWidth` 8 → 4, `FocusRimWidth` 11 → 5, `ShadowDrop` 5 → 3, on this instance only).
+
+Measured (`Tools/mp_test/zt_round.py`, now with a 1920 × 1080 client window):
+
+| Hold | Balls (px at 1080p) |
+|---|---|
+| `two`, spread to the corners, 0 ms | 19.7 to 26.3 (own 26.3), unchanged |
+| `two`, huddle | 55.2 to 61.3 |
+| `three`, apart (±600 cm, horde in the corners), 150 ms | 22.5 to 29.5 |
+
+`three` at 150 ms: bites at 8.4 s and 12.7 s, the round went on after the first and ended after the second; the bitten player's own tag turned green with the yellow rim and the others saw a green "BLUE" pill. No Blueprint runtime errors in the `two` (0 ms) or `three` (150 ms) runs. Captures in `Saved/Followup/ZombieTag/`: `before_spread_1280.png` (the previous pass), `after_spread_1080.png`, `after_huddle_1080.png`, `after_bitten_own_view_1080.png`, `after_survivor_view_1080.png`.
+
+**Not tested:** split screen (out of scope), 7+ players (large plot), board and showdown routes, and anyone looking at it by hand.
+
+**Learned:** a screen-space `WidgetComponent` keeps its pixel size at any camera distance, so it is the cheap fix when a top-down shot has to show a large arena. Model the camera before tuning it: here the fit was already depth-limited and no margin or pitch change could reach the target.
+
+**Open**
+
+- With balls in opposite corners the camera shows the whole plot and balls are still only 20 to 26 px at 1080p. The graveyard is too big for 32 px balls in a whole-plot shot (see the follow-up above); the screen-size role tags carry it now.
+- In a split-screen seat the HUD title overlaps the "YOU ARE" pill (the HUD's layout, not the camera).
+- The `NEEDS 3 PLAYERS`-style shouts sit under the briefing until it closes (shared, not Zombie Tag's).
+
+**Learned**
+
+- A square arena on a 16:9 screen is limited by its depth, not its width, so a whole-map overhead shot can't make balls big. The fix is a camera that closes in when the action is together, with the whole map as its widest shot.
+- The camera here keeps its vertical field of view, so fit the depth with a fixed tangent and only scale the width by the seat's aspect. `GetViewportSize` returns the whole window, so split-screen seats need the seat count.
+- `MoveCamera` turns the camera to look at `CamLook` instantly, so a moving framing must ease the box itself, not rely on `CamSpeed`.
+- `IsLocallyControlled` is true for AI pawns on the host; check `bBot` too when marking "your" ball.

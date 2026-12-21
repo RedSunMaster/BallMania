@@ -27,10 +27,11 @@
 4. **Rams.** The shared bounce, `BumpScale` 1.0. The aggressor advantage means a boosted ram knocks the sitter out of the middle and the rammer mostly keeps the spot. No extra code.
 5. **Dust devils.** From `DevilFirst` (10 s), every `DevilEvery` (9 s):
    - The host picks a random active shadow and forecasts its centre `DevilLead` (2.5 s) ahead. If necessary it shifts the marked spot away from a planter to give 275 cm of centre clearance. The red ring and whistle count down the final two seconds.
-   - The funnel grows in place for 0.25 s without hitting anyone. It then drifts at 215 cm/s, about a third of normal roll speed. Its first bearing points roughly towards the nearest eligible ball with up to 16° of random deviation. A sinusoidal crosswind and a weak pull towards the chosen position steer subsequent steps. Players can leave it behind without boosting.
-   - Every two seconds it takes a fresh aim at the nearest validated ball, excluding its previous choice when another is available. A server shuffle decides equal distances rounded to a millimetre. Only one devil can be active. At a planter it follows the forward tangent. At the curb it turns back into the square.
+   - The funnel grows in place for 0.25 s without hitting anyone. It then drifts at `DevilSpeed` 300 cm/s, under half of normal roll speed (650). Its first bearing points roughly towards its chosen ball with up to 16° of random deviation. A sinusoidal crosswind and a weak pull towards the chosen position steer subsequent steps. Players can leave it behind without boosting.
+   - **It hunts the crown.** Every two seconds it takes a fresh aim: at the ball wearing the crown (`ShadeRank` 1 from the last payment; the nearer crown if there are two), even if that was its previous choice; otherwise at the nearest validated ball, excluding its previous choice when another is available. A server shuffle decides equal distances rounded to a millimetre. Only one devil can be active. At a planter it follows the forward tangent. At the curb it turns back into the square.
    - The full life is now 5.75 s, up from 3 s. In the final second travel, spin, sound, size and hit radius diminish together. The last devil has a shorter life so it winds down before bullseye scoring.
-   - A ball centre inside the current radius (initially 160 cm) receives the existing 900 cm/s upward and 500 cm/s horizontal launch once per devil. A kick projected through the curb points inward instead. The player's immunity lasts through the rest of that devil's life.
+   - A ball centre inside the current radius (`DevilRadius` 230 cm) is thrown `DevilUp` 550 up and `DevilOut` 1000 out once per devil: about 6.7 m and 1.1 s of air. A kick projected through the curb points inward instead. The player's immunity lasts through the rest of that devil's life.
+   - **Dizzy.** A thrown ball earns nothing for `DizzySeconds` (2.5 s), judged on the host from the host-time `ThrownAt`, even if it steers straight back over the centre. Three small cream stars circle its head on every machine, and its owner sees "DIZZY! NO POINTS".
 6. **The finish:**
    - From `FoldAt` (55 s) the parasols fold one at a time, every `FoldEvery` (3 s), until `FinalShades` remain: ceil(players / 6), so 1 up to 6 players and 2 for 7 to 12. A parasol flashes and its shadow's rim turns red for 2 s before it folds. The one with the fewest balls under it folds first.
    - From `BullseyeAt` (61 s) each remaining shadow pays only its nearest ball, and only if that ball is inside the bullseye: `PayBullseye` (6) per 0.5 s. The bullseye ring turns gold.
@@ -69,13 +70,14 @@ All on `BP_MG_ShadeParade_GM`, category `Tune`. Change the defaults, not the gra
 | `PayEvery` | 0.5 s | | |
 | `BullseyeRadius`, `PayBullseye` | 150, 6 | A friendlier finish | A harder one |
 | `DevilFirst`, `DevilEvery`, `DevilLead` | 10, 9, 2.5 s | Increase the interval for fewer devils | More pressure on the middle |
-| `DevilSpeed` | 215 cm/s | Cover more ground | Make escape easier |
+| `DevilSpeed` | 300 cm/s (215 before 21 December) | Cover more ground | Make escape easier |
 | `DevilTurnRate` | 60°/s | Tighten turns in open space | Let the wind carry it past |
 | `DevilPursuit` | 0.28 | Give the chosen position more influence | Let the crosswind dominate |
 | `DevilRetarget` | 2 s | Stay on a bearing longer | Change aim sooner, in 0.25 s steps |
 | `DevilLife` | 5.75 s | Keep the funnel around longer | Clear the lane sooner |
 | `DevilWindDown` | 1 s | Ease out earlier | End more abruptly |
-| `DevilRadius`, `DevilUp`, `DevilOut` | 160, 900, 500 | Punish the sitter more | Gentler |
+| `DevilRadius`, `DevilUp`, `DevilOut` | 230, 550, 1000 (160, 900, 500 before 21 December) | Punish the sitter more | Gentler |
+| `DizzySeconds` | 2.5 s | A throw costs more | A throw costs less |
 | `FoldAt`, `FoldEvery`, `BullseyeAt` | 55, 3, 61 s | | |
 
 ## Player counts
@@ -182,7 +184,7 @@ The shared pieces this game needs (see the [playbook](README.md#shared-pieces)):
 
 - `DisplayName` SHADE PARADE.
 - `Tagline` "Chase the shade".
-- `HowToPlay` "Hold the middle of the shade" (28 characters).
+- `HowToPlay` is three lines, one per rule: "Stand in the shade to score." / "The crown leads a shadow: +6." / "Devils throw you. Dizzy: no points." (21 December 2026 follow-up; it was "Stay in the shade. Closest to the middle wears the crown: +6. Dust devils hunt the crown."). Every game's briefing rules come from this one field (`WBP_Briefing.HowText`, also the host menu's catalogue description); there is no separate rules field. Keep each line to about 33 characters: at 1920x1080 a longer line wraps and the Boost control row falls off the bottom of the card.
 - `ControlHints`: move, boost.
 - `AccentColour` saffron (1.0, 0.62, 0.1).
 - `Icon`: a striped parasol over a blue disc.
@@ -197,15 +199,16 @@ The shared pieces this game needs (see the [playbook](README.md#shared-pieces)):
 
 **In the world:**
 
-- **Shadow cue.** Paving joints remain visible beneath eight gently shaded panels. A darker centre and a fine inner shadow mark the bullseye. The outer edge pulses red for the two-second fold warning. At 61 s the centre takes on a warm tint with a gold inner rim. The existing star still identifies first place.
-- **Leader star:** a small gold star (`SM_Bazaar_Star`) spins 90 cm over the ball ranked first in each shadow, on every machine, from a replicated `ShadeRank` on the player state. Shape plus colour, so it reads for colour-blind players.
+- **Shadow cue.** Paving joints remain visible beneath eight gently shaded panels. A darker centre and a fine inner shadow mark the bullseye. The outer edge pulses red for the two-second fold warning. At 61 s the centre takes on a warm tint with a gold inner rim. The crown still identifies first place.
+- **Leader crown:** a gold crown (`SM_Bazaar_Crown`, component `Crown` on `HatPivot`) sits on the ball ranked first in each shadow, on top of a worn hat when there is one (`BP_SP_Ball.CrownLook`), upright and not spinning. A thin gold ring (`CrownRing`, `SM_Telegraph_Ring` in `MI_Kit_Gold`) lies on the floor under it. Shown on every machine from the replicated `ShadeRank`. Shape plus colour, so it reads for colour-blind players. The old spinning `LeaderStar` is kept hidden.
+- **Dizzy stars:** `SM_Bazaar_Dizzy` (component `Dizzy`) spins over a thrown ball until the replicated `DizzyUntil`. Since the 21 December follow-up: scale 1 → (1.8, 1.8, 2.5) so the stars are chunky, material `MI_Kit_Cream` → `MI_Kit_BoardYellow` (cream vanished on the sand), height crown + 14 → crown + 24 cm, and a ±12° roll wobble at 400°/s on top of the 300°/s spin.
 - **Devil telegraph.** The red ring marks the spawn, follows the drifting funnel and shrinks with its hit radius in the last second.
 - **Numbers:** a white "+6" over a ball when its rank changes to first, not every pay tick (twice a second would flood the screen).
 
 **Per-player pops:**
 
-- "+6 SHADE!" (gold) the first time you're ranked first under a shadow after being outside.
-- "THROWN!" (red) when a devil launches you.
+- "+6 CROWN!" (gold) the first time you're ranked first under a shadow after being outside.
+- "DIZZY! NO POINTS" (red) when a devil launches you.
 
 **Shouts** (one at a time, global moments only): "PARASOLS CLOSING!" at 55 s, "BULLSEYE ONLY!" at 61 s.
 
@@ -236,7 +239,9 @@ The kit is in `KitGallery` under `Gallery/Bazaar` and in the playable map. The n
 | `SM_Bazaar_Planter` | Round stone tub, 2 m across, 0.6 m high, with a small palm. Origin at the foot | `Stone` (`MI_Kit_Clay`), `Leaf` (`MI_Kit_PalmLeaf`), `Trunk` (`MI_Kit_PalmTrunk`) | One 12-sided hull on the tub only |
 | `SM_Bazaar_Cable` | Unit cable, 1 m along X, 4 cm thick. Origin at one end; scaled on X between masts | `Rope` (`MI_Kit_Rope`) | None |
 | `SM_Bazaar_Devil` | Twisted cone of sand, 1.6 m across at the base, 5 m tall, three loose bands. Origin at the foot | `Dust` (`MI_Kit_BazaarDust`) | None |
-| `SM_Bazaar_Star` | Five-point star prism, 0.4 m across, 0.08 m thick. Origin at the centre | `Gold` (`MI_Kit_Gold`) | None |
+| `SM_Bazaar_Star` | Five-point star prism, 0.4 m across, 0.08 m thick. Origin at the centre. No longer shown | `Gold` (`MI_Kit_Gold`) | None |
+| `SM_Bazaar_Crown` | Hollow 10-sided band with points, 0.3 m across, 0.17 m tall. Origin at the foot | `Gold` (`MI_Kit_Gold`) | None |
+| `SM_Bazaar_Dizzy` | Three small four-point stars on a 0.32 m circle. Origin at the centre | `Cream` (`MI_Kit_Cream`) | None |
 | `SM_Bazaar_Stall` | Market stall, 4 x 3 m, 3.5 m tall, striped awning, crates of fruit and pots. Origin at the front foot | `CanvasA`, `CanvasB`, `Wood`, `Pot` (`MI_Kit_ClayMid`) | None (outside the walls) |
 | `SM_Bazaar_Arcade` | Arched wall section, 4 m long, 6 m high, pale plaster with a dark arch. Origin at the foot, centre | `Plaster` (`MI_Kit_BazaarStone`), `Shadow` (`MI_Kit_ClayDark`) | None (the invisible walls block) |
 | `SM_Bazaar_Rug` | Flat rug, 3 x 2 m, fringed, 1 cm thick. Origin at the centre | `Rug` (`MI_Kit_BazaarRug`), `Trim` (`MI_Kit_Gold`) | None. Lay it on the stalls' counters and arcade floors, never on the playing floor |
@@ -534,3 +539,54 @@ These are simultaneous distances from the rendered funnel to the server's last n
 An earlier warning check compared both views to host time across the spawn frame. It now checks each view's own pose clock. During an attempted 50 ms run the board session opened Lobby in the same frame as the PIE request. The timeout cleanup ended that board session. The harness now checks the origin package and remembers only matching game instances. The editor world getter is unavailable during PIE, so the check uses PIE package paths. The interrupted runs are excluded above.
 
 Use `python Saved/sp/devil/report.py 20261221-074951-726ff886 20261221-075933-6309460e` for the motion summary. The tie and obstacle checks are in `Saved/sp/runs/20261221-074656-c988ff87`. The 150 ms client stills are in `Saved/sp/devil/20261221-075933-6309460e/150-0/`.
+
+### 21 December 2026 — hand-playtest fixes: dizzy, crown, harder devils (tested by script only)
+
+Richard felt nothing when a dust devil hit, and read the spinning star as a pickup. Found in the graph: a thrown ball floated over the shadow and **kept being paid 6/3/1 the whole time**; the devil was slow (215 cm/s), small (160 cm) and aimed at whoever was nearest.
+
+**Changed:**
+
+- `BP_MG_ShadeParade_GM`: new Tune `DizzySeconds` 2.5. `DevilRadius` 160 → 230, `DevilSpeed` 215 → 300, `DevilUp` 900 → 550, `DevilOut` 500 → 1000. `Toss` sets `DizzyUntil`. `OneShade` counts a ball as outside while `now − ThrownAt < DizzySeconds`. `PickDrift` adds 10,000,000 to the gap of any ball not ranked 1, so a crowned ball always wins (nearer crown first) and a crowned previous target may be picked again.
+- `BP_SP_Ball`: `Crown`, `CrownRing` and `Dizzy` components, `DizzyUntil` (replicated), `CrownLook` replacing the star spin, pops "DIZZY! NO POINTS" and "+6 CROWN!". `ShadeRank` is now instance-editable so the test can force ranks.
+- Blender: `build_crown` and `build_dizzy` in `Tools/blender/assets/bazaar.py`.
+- `DA_MG_ShadeParade.HowToPlay` as above. **Not done:** the three briefing rule lines ("Shade pays: crown 6, then 3, 1", "Dust devils throw you out: 2.5 s no points", "At the end only the gold bullseye pays"). The definition has no rules field and `WBP_Briefing`'s graphs were out of bounds for this pass.
+
+**Measured** (`shade_parade.py` mode `fixes`, new; 2 players, host plus client):
+
+| Check | 0 ms | 150 ms |
+|---|---|---|
+| Crowned ball picked as first aim, 10 seeded runs, crowned ball farther than the other | 10/10 | 10/10 |
+| No crown: nearest ball first, then the other | 10/10 | 10/10 |
+| Two crowns: nearer crown / rank 2 only: nearest ball | 10/10, 10/10 | 10/10, 10/10 |
+| Throw reach, take-off to first touchdown (host ball; client ball), host and client views | 664–665; 667–672 cm | 668; 666–671 cm |
+| Pays after a throw, ball forced back over the moving centre | 0 ×5 (to 2.18 s), 6 at 2.68 s | 0 ×5 (to 2.07 s), 6 at 2.57 s |
+| Crown on the leader on both machines; ring shown, star hidden; crown 49.5 cm over the ball centre (on the hat); no crown on the ball in the sun | yes | yes |
+| Crown moves to the client when it drives (real input) to the centre | yes | yes |
+| Dizzy stars shown on both machines during the window, hidden after | yes | yes |
+
+Mode `devil` (existing fixture; correction logging is now switched on inside it, which it was not before, so earlier "0 corrections" from this mode meant nothing). Stationary camper thrown, runner at 650 cm/s escapes, both machines agree on the victim:
+
+| One-way lag | Held-check lines after the throw | Corrections after the throw | Camp client median / peak | Hit distance from camp spot |
+|---|---:|---:|---|---:|
+| 0 ms | 2 | 0 | 3.9 / 4.5 cm | 220 cm |
+| 50 ms | 8 | 0 | 5.3 / 6.0 cm | 231 cm |
+| 150 ms | 11 | 0 | 8.9 / 11.6 cm | 230 cm |
+
+Baseline (`Saved/sp/runs/collision2-devil`, 150 ms): 14 held lines and 2 corrections of about 21 cm. The other corrections in each log are the fixture's own teleports (0.15 cm settling, 1,260 cm and 2,860 cm jumps), the same artefacts the collision report saw. The mode still fails its own "no ignored checks" assertion, as the baseline did. Mode `round` at 150 ms: full round, 0 Blueprint runtime errors, 0 corrections, results 135–93; it also fails only on 65 held-check lines, about 22 after each remote launch (two devil throws and one ram). Earlier passing round runs (05:37) predate the shared launch hand-off.
+
+**Learned:**
+
+- **A launch that doesn't cost score has no felt effect.** The throw only matters once it stops pay; 2.5 s is five payments (up to 30 points for the crown).
+- **A floating, spinning marker reads as a pickup.** A marker that sits on the ball like a hat reads as status. The floor ring helps it read from far away.
+- Hunting the leader gives the devil a purpose and is self-balancing: the more you hold the middle, the more often you're thrown.
+- Test note: the ball's anti-teleport bucket (`Track`) rejects a large forced jump and snaps back; call `ResetTrail` (it doesn't clear `ThrownAt`) after any forced teleport.
+
+**Not tested:** human feel, 3 to 12 players, free play/showdown/board travel after this change, the "+6 CROWN!" pop by capture (only the "DIZZY! NO POINTS" pop was captured), the briefing text fit. The dizzy stars are small and faint in captures. Captures: `Saved/MinigamePass/ShadeParade/`; runs `Saved/sp/runs/pass21-*`.
+
+### 21 December 2026 — follow-up: briefing lines, dizzy stars, crown pop (tested by script only)
+
+- `DA_MG_ShadeParade.HowToPlay`: three single-line rules (see Rules text above). Captured at 1920x1080 in a client window (`Tools/mp_test/briefing_shot.py`): the first draft ("A crown marks each shadow's leader: worth +6." / "Dust devils throw you. No points while dizzy.") wrapped to five lines and pushed the Boost row off the card; the final text is three lines with the whole controls block inside the card. In the narrow in-editor viewport (924x887) any rules text wraps more; that was not judged.
+- `BP_SP_Ball.Dizzy`: scale, material, height and wobble as above. Before, the stars were two pale specks; after, three yellow stars clearly over the thrown ball (`Saved/Followup/ShadeParade/before_dizzyHost.png`, `after_dizzyHost.png`).
+- "+6 CROWN!" pop captured on both owners: host (`after_crownPopHost.png`) and client at 150 ms (`after_crownPopClient.png`). `shade_parade.py` `fixes` mode now shoots both as soon as the owner's `ShadeRank` turns 1, and re-places the ball after the capture (the capture stalls the parking loop; without `ResetTrail` the next sample failed the anti-teleport check and the ball lost the crown).
+- `SP_MODE=fixes`, 2 players, 150 ms: passed, 0 runtime errors, 0 PIE errors; pays after a throw 0, 0, 0, 0, 0 within 2.5 s, then 6; dizzy stars on both machines during the window and hidden after.
+- **Not done:** the host menu's catalogue description with the new line breaks was not captured; the dizzy stars weren't seen by a person.

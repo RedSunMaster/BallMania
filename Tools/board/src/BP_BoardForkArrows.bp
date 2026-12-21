@@ -1,0 +1,100 @@
+(event `self.ReceiveBeginPlay`
+  ; one material per arrow, so each can be tinted: Body (cream, or focus yellow when chosen) and Spark (the gold notch
+  ; on the arrow that leads to the jar)
+  (set `self.Body0` (`PrimitiveComponent.CreateDynamicMaterialInstance` (`self.Arrow0`) (`PrimitiveComponent.GetMaterialIndex` (`self.Arrow0`) "Body") null "None"))
+  (set `self.Body1` (`PrimitiveComponent.CreateDynamicMaterialInstance` (`self.Arrow1`) (`PrimitiveComponent.GetMaterialIndex` (`self.Arrow1`) "Body") null "None"))
+  (set `self.Spark0` (`PrimitiveComponent.CreateDynamicMaterialInstance` (`self.Arrow0`) (`PrimitiveComponent.GetMaterialIndex` (`self.Arrow0`) "Spark") null "None"))
+  (set `self.Spark1` (`PrimitiveComponent.CreateDynamicMaterialInstance` (`self.Arrow1`) (`PrimitiveComponent.GetMaterialIndex` (`self.Arrow1`) "Spark") null "None")))
+
+(event `self.ReceiveTick`
+  (params (DeltaSeconds :type "Float (single-precision)"))
+  ; Two arrows stand on the board while the turn player chooses a way (stage 4): they pop up out of the puck, the
+  ; chosen one bigger, bouncing and yellow. Everyone sees them; only the turn player's input counts (BP_Board_PC)
+  (bind _state (`GameplayStatics.GetGameState`))
+  (if (`KismetSystemLibrary.IsValid` _state)
+    (bind (_gs _ok) (cast `@GS` _state :!pure true))
+    (if _ok
+      (bind _show (and (== (`@GS.Stage` _gs) 4) (`KismetSystemLibrary.IsValid` (`@GS.ForkSpace` _gs))))
+      (if _show
+        (set `self.ShownFork` (`@GS.ForkSpace` _gs))
+        (`self.Animate` _gs true DeltaSeconds)
+        (else
+          (`self.Animate` _gs false DeltaSeconds))))))
+
+(event `Animate`
+  (params (State :type "@GS Object Reference") (Show :type Boolean) (Delta :type "Float (single-precision)"))
+  ; a chooser's own highlight lasts only while the fork is up (the same fork can come round again on another turn)
+  (set `self.LocalPick` (`KismetMathLibrary.SelectInt` (`self.LocalPick`) -1 Show))
+  (set `self.Grow` (`KismetMathLibrary.FInterpTo` (`self.Grow`) (`KismetMathLibrary.SelectFloat` 1.0 0.0 Show) Delta (`KismetMathLibrary.SelectFloat` 9.0 16.0 Show)))
+  (if (and (< (`self.Grow`) 0.02) (not Show))
+    (`SceneComponent.SetVisibility` (`self.Arrow0`) false false)
+    (`SceneComponent.SetVisibility` (`self.Arrow1`) false false)
+    (set `self.Size0` 0.0)
+    (set `self.Size1` 0.0)
+    (else
+      (if (`KismetSystemLibrary.IsValid` (`self.ShownFork`))
+        (`self.Paint` State (`self.ShownFork`) Delta)))))
+
+(event `Paint`
+  (params (State :type "@GS Object Reference") (Fork :type "@SPACE Object Reference") (Delta :type "Float (single-precision)"))
+  ; The highlight: this machine's chooser's own (LocalPick, set by their controller, no network delay), else the
+  ; server's (ForkPick, which starts on the way to the jar)
+  (bind _best (`@SPACE.BestExit` Fork (`@GS.Distances` State)))
+  (bind _server (`KismetMathLibrary.SelectInt` (`@GS.ForkPick` State) _best (>= (`@GS.ForkPick` State) 0)))
+  (bind _pick (`KismetMathLibrary.SelectInt` (`self.LocalPick`) _server (and (== (`self.LocalFork`) Fork) (>= (`self.LocalPick`) 0))))
+  (set `self.Size0` (`KismetMathLibrary.FInterpTo` (`self.Size0`) (`KismetMathLibrary.SelectFloat` 1.5 1.1 (== _pick 0)) Delta 14.0))
+  (set `self.Size1` (`KismetMathLibrary.FInterpTo` (`self.Size1`) (`KismetMathLibrary.SelectFloat` 1.5 1.1 (== _pick 1)) Delta 14.0))
+  (`self.PlaceArrow` Fork 0 (`self.Arrow0`) (`self.Body0`) (`self.Spark0`) (* (`self.Size0`) (`self.Grow`)) (== _pick 0) (== _best 0))
+  (`self.PlaceArrow` Fork 1 (`self.Arrow1`) (`self.Body1`) (`self.Spark1`) (* (`self.Size1`) (`self.Grow`)) (== _pick 1) (== _best 1))
+  (set `self.ShownPick` _pick)
+  (`self.PlaceTag` State Fork 0)
+  (`self.PlaceTag` State Fork 1))
+
+(event `PlaceArrow`
+  (params (Fork :type "@SPACE Object Reference") (K :type Integer) (Arrow :type "StaticMeshComponent Object Reference") (Body :type "MaterialInstanceDynamic Object Reference") (Spark :type "MaterialInstanceDynamic Object Reference") (Size :type "Float (double-precision)") (Chosen :type Boolean) (Best :type Boolean))
+  ; 2.05 m out from the fork's middle along its way (clear of the 1.1 m puck and the piece, which hid an arrow
+  ; pointing away from the camera at 1.75 m), nose up 16 degrees.
+  ; The chosen arrow bobs 20 cm at 2.2 Hz in the menus' focus yellow; the other is cream and still
+  (bind _dir (`@SPACE.ArrowDir` Fork K))
+  (bind _bob (`KismetMathLibrary.SelectFloat` (* 20.0 (`KismetMathLibrary.Abs` (`KismetMathLibrary.DegSin` (* (`GameplayStatics.GetTimeSeconds`) 400.0)))) 0.0 Chosen))
+  (bind _at (+ (+ (`Actor.K2_GetActorLocation` Fork) (* _dir 205.0)) (`KismetMathLibrary.MakeVector` 0.0 0.0 (+ 45.0 _bob))))
+  (`SceneComponent.K2_SetWorldLocationAndRotation` Arrow _at (`KismetMathLibrary.MakeRotator` 0.0 16.0 (`KismetMathLibrary.DegAtan2` (.y _dir) (.x _dir))) false false)
+  (`SceneComponent.SetWorldScale3D` Arrow (`KismetMathLibrary.MakeVector` (`KismetMathLibrary.FMax` Size 0.01) (`KismetMathLibrary.FMax` Size 0.01) (`KismetMathLibrary.FMax` Size 0.01)))
+  (`SceneComponent.SetVisibility` Arrow true false)
+  (if (`KismetSystemLibrary.IsValid` Body)
+    (bind _tint (`KismetMathLibrary.SelectColor` (make `LinearColor` 1.0 0.64 0.03 1.0) (make `LinearColor` 0.62 0.58 0.5 1.0) Chosen))
+    (`MaterialInstanceDynamic.SetVectorParameterValue` Body "Color" _tint)
+    (`MaterialInstanceDynamic.SetVectorParameterValue` Body "EmissiveColor" _tint)
+    (`MaterialInstanceDynamic.SetScalarParameterValue` Body "EmissiveStrength" (`KismetMathLibrary.SelectFloat` 0.6 0.1 Chosen)))
+  (if (`KismetSystemLibrary.IsValid` Spark)
+    (`MaterialInstanceDynamic.SetScalarParameterValue` Spark "EmissiveStrength" (`KismetMathLibrary.SelectFloat` 1.2 0.0 Best))))
+
+(event `PlaceTag`
+  (params (State :type "@GS Object Reference") (Fork :type "@SPACE Object Reference") (K :type Integer))
+  ; the words for the small pill by each arrow: where the way goes and how far the jar is that way ("VENTS [cookie]
+  ; 14"; racing: "12 TO THE TEMPLE"). Each player's own board HUD draws the pills (WBP_BoardHUD ForkTags, WBP_ForkTag)
+  ; at the arrow heads in its own view, so every split-screen seat sees them; the highlighted one (ShownPick) gets the
+  ; yellow rim
+  (bind _jars (== (`@GS.Mode` State) 1))
+  (set `self.TagNum` -1)
+  (`self.TagCount` State (`KismetMathLibrary.SelectInt` (`@SPACE.Index` (`@SPACE.AltNext` Fork)) (`@SPACE.Index` (`@SPACE.Next` Fork)) (== K 1)) (`KismetMathLibrary.SelectInt` (`@SPACE.ToGoal` (`@SPACE.AltNext` Fork)) (`@SPACE.ToGoal` (`@SPACE.Next` Fork)) (== K 1)))
+  (bind _n (`KismetStringLibrary.Conv_IntToString` (`self.TagNum`)))
+  (bind _number (`KismetMathLibrary.SelectString` (`KismetMathLibrary.SelectString` _n (`KismetStringLibrary.Concat_StrStr` _n " TO THE TEMPLE") _jars) "" (>= (`self.TagNum`) 0)))
+  (bind _label (`KismetMathLibrary.SelectString` (`@SPACE.AltLabel` Fork) (`@SPACE.NextLabel` Fork) (== K 1)))
+  (set `self.TagJar` (and _jars (>= (`self.TagNum`) 0)))
+  (if (== K 1)
+    (set `self.TagLabel1` _label)
+    (set `self.TagNumber1` _number)
+    (else
+      (set `self.TagLabel0` _label)
+      (set `self.TagNumber0` _number))))
+
+(event `TagCount`
+  (params (State :type "@GS Object Reference") (Index :type Integer) (ToGoal :type Integer))
+  ; spaces to go that way, counting the step onto it: the jar's distance table (it may not have arrived yet on a
+  ; client just joined), or the race's ToGoal
+  (if (== (`@GS.Mode` State) 1)
+    (if (< Index (`KismetArrayLibrary.Array_Length` (`@GS.Distances` State)))
+      (set `self.TagNum` (+ 1 (`|GetArrayItem` (`@GS.Distances` State) Index))))
+    (else
+      (set `self.TagNum` (+ 1 ToGoal)))))

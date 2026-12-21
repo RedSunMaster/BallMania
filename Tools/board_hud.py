@@ -198,6 +198,74 @@ async def build_jar_row():
     unreal.EditorAssetLibrary.save_loaded_asset(bp, False)
 
 
+TAG_PATH = "/Game/BallMania/Board/UI/WBP_ForkTag"
+
+
+async def build_fork_tag():
+    """The small pill by each fork arrow (BP_BoardForkArrows Tag0/Tag1, screen-space WidgetComponents): the way's
+    name, the cookie and the spaces to the jar ("VENTS [cookie] 14"), or racing "12 TO THE TEMPLE". Two WBP_Pills as
+    in WBP_JarRow: the paper one, and the yellow-rimmed Highlight shown over it for the highlighted way. The graph
+    (SetTag) is Tools/board/src/WBP_ForkTag.bp. Run before board_setup.setup(): the arrows' defaults load this class.
+
+        exec(open("G:/Documents/Projects/BallMania/Tools/board_hud.py").read()); await build_fork_tag()
+    """
+    if not unreal.EditorAssetLibrary.does_asset_exist(TAG_PATH):
+        factory = unreal.WidgetBlueprintFactory()
+        factory.set_editor_property("parent_class", unreal.UserWidget)
+        unreal.AssetToolsHelpers.get_asset_tools().create_asset(
+            "WBP_ForkTag", TAG_PATH.rsplit("/", 1)[0], unreal.WidgetBlueprint, factory)
+    bp = unreal.load_asset(TAG_PATH)
+    await _clear(bp)
+    root = await _add(bp, unreal.Overlay, "Root")
+    gold = unreal.LinearColor(1, .57758, 0, 1)
+    for name, fill, rim in (("Paper", PAPER, INK), ("Highlight", unreal.LinearColor(1, .89627, .43415, 1), gold)):
+        pill = await _pill(bp, name, root, fill, unreal.Margin(0, 0, 0, 0))
+        slot = pill.get_editor_property("slot")
+        slot.set_editor_property("horizontal_alignment", unreal.HorizontalAlignment.H_ALIGN_FILL)
+        slot.set_editor_property("vertical_alignment", unreal.VerticalAlignment.V_ALIGN_FILL)
+        pill.set_editor_property("RimColour", rim)
+        pill.set_editor_property("RimWidth", 4.0)
+        pill.set_editor_property("ShadowDrop", 3.0)
+    row = await _add(bp, unreal.HorizontalBox, "Row", root, False)
+    row.get_editor_property("slot").set_editor_property("padding", unreal.Margin(22, 7, 24, 9))
+    name = await _add(bp, unreal.TextBlock, "Name", row)
+    _text(name, "VENTS", 23, INK)                         # the jar rows' size
+    cookie = await _add(bp, unreal.Image, "Cookie", row)
+    cookie.set_brush_from_texture(unreal.load_asset(STYLE + "T_Cookie"))
+    cookie.set_desired_size_override(unreal.Vector2D(30, 30))
+    number = await _add(bp, unreal.TextBlock, "Number", row)
+    _text(number, "14", 23, INK)
+    for w, pad in ((name, (0, 0, 10, 0)), (cookie, (0, 0, 6, 0)), (number, (0, 0, 0, 0))):
+        s = w.get_editor_property("slot")
+        s.set_editor_property("vertical_alignment", unreal.VerticalAlignment.V_ALIGN_CENTER)
+        s.set_editor_property("padding", unreal.Margin(*pad))
+    await call_tool(WSUB + "CompileWidgetBlueprint", widgetBlueprint=bp)
+    unreal.EditorAssetLibrary.save_loaded_asset(bp, False)
+
+
+async def fork_tags(bp, root):
+    """ForkTag0/1: the pills by the fork arrows (WBP_ForkTag), placed each frame at the arrow heads by the graph's
+    ForkTags. Anchored top left and aligned on their bottom centre, so the render translation is the point."""
+    tag_class = unreal.load_class(None, TAG_PATH + ".WBP_ForkTag_C")
+    for i in (0, 1):
+        tag = await _add(bp, tag_class, "ForkTag%d" % i, root)
+        _anchor(tag, 0, 0, .5, 1)
+        tag.set_visibility(unreal.SlateVisibility.COLLAPSED)
+
+
+async def add_fork_tags():
+    """Add only the two fork pills to an existing board HUD (no rebuild, so the graph keeps its references)."""
+    bp = unreal.load_asset(HUD_PATH)
+    root = unreal.find_object(None, bp.get_path_name().rsplit(".", 1)[0] + ".WBP_BoardHUD:WidgetTree.Root")
+    if root is None:
+        info = await call_tool(WSUB + "GetWidgets", widgetBlueprint=bp)
+        ref = next(w["widget"] for w in info["widgets"] if w["widget"]["refPath"].endswith(".Root"))
+        root = unreal.find_object(None, ref["refPath"])
+    await fork_tags(bp, root)
+    unreal.EditorAssetLibrary.save_loaded_asset(bp)
+    return "fork tags added"
+
+
 async def build_board_hud():
     await build_jar_row()
     bp = unreal.load_asset(HUD_PATH)
@@ -291,6 +359,7 @@ async def build_board_hud():
     cap.set_visibility(unreal.SlateVisibility.COLLAPSED)
     await target_portrait(bp, root)
     await jar_card(bp, root)
+    await fork_tags(bp, root)
     # Replacing a tree disconnects references even when the new names match.
     graph = unreal.Paths.project_dir() + "Tools/board/WBP_BoardHUD.bp"
     with open(graph, encoding="utf-8") as source:
@@ -316,7 +385,7 @@ async def jar_card(bp,root):
     coin.set_height_override(40)
     icon=await _add(bp,unreal.Image,"ShardIcon",coin,False)
     icon.set_brush_from_material(shard_material())
-    _text(await _add(bp,unreal.TextBlock,"PriceText",heading)," 15 SHARDS",25,INK)
+    _text(await _add(bp,unreal.TextBlock,"PriceText",heading)," 15 SHARDS   HAVE 5",25,INK)
     choices=await _add(bp,unreal.HorizontalBox,"Choices",col,False)
     for key,colour in [("Open",unreal.LinearColor(1,.71,.05,1)),("Skip",unreal.LinearColor(.37,.82,1,1))]:
         pill=await _pill(bp,key+"Choice",choices,colour,unreal.Margin(26,6,26,9))

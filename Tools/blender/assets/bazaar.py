@@ -35,6 +35,11 @@ Scenery and effects (no collision):
                            Z. Origin at the foot.
   * SM_Bazaar_Star         leader star: five points, 0.4 m across, 0.08 m thick at the middle, standing in the XZ
                            plane (one point up) so a spin about Z shows it. Origin at its centre.
+  * SM_Bazaar_Crown        the shade leader's crown (21 December 2026, replaces the floating star on the ball): a
+                           ten-sided gold band 0.3 m across, five points up to 0.17 m, hollow. Origin at the centre of
+                           its foot: sit it on the ball's HatPivot.
+  * SM_Bazaar_Dizzy        three small pale four-point stars on a 0.32 m circle, flat in XY, for a ball a devil threw
+                           (no points while dizzy). Spin it about Z. Origin at the centre.
   * SM_Bazaar_Arcade       arched wall section along Y: 4 m long, 6 m high, 0.8 m thick (plinth and beam ends reach
                            x +0.8), pale plaster with a dark blind arch facing +X, a stepped parapet whose half
                            merlons at each end pair up with the next section. Tiles every 4 m along Y. Origin at the
@@ -474,6 +479,50 @@ def build_star():
     return [m.finish()]
 
 
+CROWN_R, CROWN_WALL, CROWN_LOW, CROWN_HIGH, CROWN_N = 0.15, 0.018, 0.08, 0.17, 10
+
+
+def build_crown():
+    m = Mesh("SM_Bazaar_Crown", ["Gold"], seed=611)
+    ro, ri = CROWN_R, CROWN_R - CROWN_WALL
+    h = [CROWN_HIGH if k % 2 == 0 else CROWN_LOW for k in range(CROWN_N)]
+    ang = [2 * math.pi * k / CROWN_N for k in range(CROWN_N)]
+    B = [m.bm.verts.new((ro * math.cos(a), ro * math.sin(a), 0.0)) for a in ang]
+    T = [m.bm.verts.new((ro * math.cos(a), ro * math.sin(a), z)) for a, z in zip(ang, h)]
+    b = [m.bm.verts.new((ri * math.cos(a), ri * math.sin(a), 0.0)) for a in ang]
+    t = [m.bm.verts.new((ri * math.cos(a), ri * math.sin(a), z)) for a, z in zip(ang, h)]
+    for k in range(CROWN_N):
+        n = (k + 1) % CROWN_N
+        m.face((B[k], B[n], T[n], T[k]), "Gold")      # outside
+        m.face((b[n], b[k], t[k], t[n]), "Gold")      # inside
+        m.face((T[k], T[n], t[n], t[k]), "Gold")      # rim along the points
+        m.face((B[n], B[k], b[k], b[n]), "Gold")      # foot
+    return [m.finish()]
+
+
+DIZZY_R, DIZZY_STAR, DIZZY_T = 0.32, 0.075, 0.03
+
+
+def build_dizzy():
+    m = Mesh("SM_Bazaar_Dizzy", ["Star"], seed=612)
+    for j in range(3):
+        a0 = 2 * math.pi * j / 3
+        cx, cy = DIZZY_R * math.cos(a0), DIZZY_R * math.sin(a0)
+        top, bot = [], []
+        for i in range(8):
+            a = a0 + math.pi * i / 4
+            r = DIZZY_STAR if i % 2 == 0 else DIZZY_STAR * 0.4
+            top.append(m.bm.verts.new((cx + r * math.cos(a), cy + r * math.sin(a), DIZZY_T / 2)))
+            bot.append(m.bm.verts.new((cx + r * math.cos(a), cy + r * math.sin(a), -DIZZY_T / 2)))
+        ct, cb = m.bm.verts.new((cx, cy, DIZZY_T)), m.bm.verts.new((cx, cy, -DIZZY_T))
+        for i in range(8):
+            k = (i + 1) % 8
+            m.face((top[i], top[k], ct), "Star")
+            m.face((bot[k], bot[i], cb), "Star")
+            m.face((bot[i], bot[k], top[k], top[i]), "Star")
+    return [m.finish()]
+
+
 # ---- arcade --------------------------------------------------------------------------------------------------------
 def arch_points(hw, spring, grow=0.0, seg=5):
     """Pointed arch from the left jamb's foot over the apex to the right jamb's foot, as (y, z), left to right.
@@ -541,10 +590,12 @@ ASSETS = [
     Asset("SM_Bazaar_Cable", build_cable, {"Rope": mi("Rope")}),
     Asset("SM_Bazaar_Devil", build_devil, {"Dust": mi("BazaarDust")}),
     Asset("SM_Bazaar_Star", build_star, {"Gold": mi("Gold")}),
+    Asset("SM_Bazaar_Crown", build_crown, {"Gold": mi("Gold")}),
+    Asset("SM_Bazaar_Dizzy", build_dizzy, {"Star": mi("Cream")}),
     Asset("SM_Bazaar_Arcade", build_arcade, {"Plaster": STONE, "Shadow": mi("ClayDark")}),
 ]
 
 # Collision, read as text by the importer. COMPLEX: a ball touches it, collide with the visual mesh (complex as simple).
 COMPLEX = ["SM_Bazaar_Floor", "SM_Bazaar_Planter"]
 NO_COLLISION = ["SM_Bazaar_Shade", "SM_Bazaar_Parasol", "SM_Bazaar_Mast", "SM_Bazaar_PlanterPalm", "SM_Bazaar_Cable",
-                "SM_Bazaar_Devil", "SM_Bazaar_Star", "SM_Bazaar_Arcade"]
+                "SM_Bazaar_Devil", "SM_Bazaar_Star", "SM_Bazaar_Crown", "SM_Bazaar_Dizzy", "SM_Bazaar_Arcade"]

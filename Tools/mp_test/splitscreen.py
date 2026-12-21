@@ -481,7 +481,21 @@ async def run(case, tool):
             await arrival([BOARD], "board")
             gm = G.get_game_mode(here()[0])
             gs = G.get_game_state(here()[0])
-            await wait(lambda: prop(gs, "Stage") in (1, 13), "board opening", 35)
+            # since 21 Dec 2026 a new board plays its fly-through, then waits at stage 12 for everyone to be ready
+            await wait(lambda: prop(gs, "Stage") in (1, 12, 13) and prop(gs, "IntroEnd") > 0, "board opening", 35)
+            if prop(gs, "Stage") == 12:
+                await asyncio.sleep(2.0)
+                seats = []
+                for w in here():
+                    for pc in pcs(w):
+                        if "Board_PC" in pc.get_class().get_name():
+                            seats.append((name(w), prop(pc, "bInIntro"), round(prop(pc, "ViewClock"), 2),
+                                          round(G.get_game_state(w).get_server_world_time_seconds(), 2)))
+                check(len(seats) == sum(len(pcs(w)) for w in here()) and all(x[1] for x in seats), f"intro seats {seats}")
+                record("intro seats", seats=seats)
+                await capture("board-intro")
+                call(gm, "DevReadyAll")
+                await wait(lambda: prop(gs, "Stage") in (1, 13), "board ready", 20)
             await pause("board")
             if prop(gs, "Stage") == 13:
                 for j, player in enumerate(prop(gs, "Order")):

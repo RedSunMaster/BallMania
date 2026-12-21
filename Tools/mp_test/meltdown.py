@@ -312,19 +312,22 @@ def clock_row(w,actor):
     t=prop(actor,'ShownTime')
     stage=min(3,int(t/15))
     sign=-1 if t>=30 else 1
-    wide=t>=50
+    # Tuning is read from the game state (21 Dec 2026 pass: lip 0.60, rim 0.16, step 0.05, no widening).
+    grow=prop(gs,'GrowTime')
+    wide=t>=grow
+    step=prop(gs,'StepAmount')
     assert prop(gs,'HeatStage')==stage and prop(gs,'SwirlSign')==sign
-    assert abs(prop(gs,'PullLipNow')-(.40+.06*stage))<.001
-    assert abs(prop(gs,'PullRimNow')-(.12+.06*stage))<.001
+    assert abs(prop(gs,'PullLipNow')-(prop(gs,'BaseLip')+step*stage))<.001
+    assert abs(prop(gs,'PullRimNow')-(prop(gs,'BaseRim')+step*stage))<.001
     assert prop(gs,'Wide')==wide==prop(actor,'LipWide').is_visible()
-    assert prop(gs,'LipRadiusNow')==(900 if wide else 550)
+    assert prop(gs,'LipRadiusNow')==(prop(gs,'WideRadius') if wide else prop(gs,'NarrowRadius'))
     arm=prop(actor,'Flow')
     assert abs(arm.get_world_scale().y-sign)<.01
     angle=24*t+5*sum(max(0,t-i) for i in (15,30,45))
     expected=angle if sign>0 else 1590-angle
     assert abs((arm.get_world_rotation().yaw-expected+180)%360-180)<.1
     assert prop(actor,'Clanked')==prop(gs,'Warning')==(28<=t<30)
-    assert prop(gs,'Expanding')==(48<=t<50)
+    assert prop(gs,'Expanding')==(grow-2<=t<grow)
     # The rendered phase can be monotone while the clock estimate backs up.
     return [prop(gs,'Epoch')+t,t,stage,sign,wide,prop(actor,'DrawClock')]
 
@@ -341,11 +344,13 @@ def payment_evidence(server,machines,ids,n,stamp):
         row=evidence[-1]
         if row['eligible']:
             assert row['life']<=stamp<row['until'],row
-            assert row['amount']==(1,2,4)[row['band']],row
+            g=state(server)
+            assert row['amount']==(prop(g,'RimRate'),prop(g,'MidRate'),prop(g,'LipRate'))[row['band']],row
             x,y,z=row['point']
             assert not (z<=1500 or (z<=1900 and math.hypot(x,y)<300)),row
-            if 555<math.hypot(x,y)<880:
-                assert row['amount']==(2 if n<=50 else 4),row
+            g=state(server)
+            if prop(g,'NarrowRadius')+5<math.hypot(x,y)<prop(g,'WideRadius')-20 and prop(g,'GrowTime')<100:
+                assert row['amount']==(prop(g,'MidRate') if n<=prop(g,'GrowTime') else prop(g,'LipRate')),row
     return [n,stamp,evidence]
 
 
@@ -358,7 +363,7 @@ async def whole_round(server,client):
     current=ids[1]
     old=[replica(w,current) for w in machines]
     changed=[{} for w in machines]
-    cues={15:'HOTTER!',30:'REVERSE!',45:'HOTTER!',50:'THE LIP GROWS!'}
+    cues={15:'HOTTER!',30:'REVERSE!',45:'HOTTER!'}    # no lip-grows call since the 21 Dec 2026 pass
     stages=[{} for w in machines]
     arc_errors=[[] for w in machines]
     samples=[]

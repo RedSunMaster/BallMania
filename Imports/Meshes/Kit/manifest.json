@@ -8450,5 +8450,43 @@
       "Crumb": "/Game/BallMania/Art/Stylised/MI_CookieChoc_Dough"
     },
     "module": "cookie_crumbs"
+  },
+  "SM_Board_ForkArrow": {
+    "fbx": "SM_Board_ForkArrow.fbx",
+    "slots": {
+      "Body": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardArrow",
+      "Rim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
+      "Spark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardArrowSpark"
+    },
+    "module": "board_wayfinding"
+  },
+  "SM_Board_RouteGlint": {
+    "fbx": "SM_Board_RouteGlint.fbx",
+    "slots": {
+      "Glint": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardArrowSpark"
+    },
+    "module": "board_wayfinding"
+  },
+  "SM_Foundry_Fleck": {
+    "fbx": "SM_Foundry_Fleck.fbx",
+    "slots": {
+      "Crust": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "Edge": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust"
+    },
+    "module": "foundry"
+  },
+  "SM_Bazaar_Crown": {
+    "fbx": "SM_Bazaar_Crown.fbx",
+    "slots": {
+      "Gold": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "bazaar"
+  },
+  "SM_Bazaar_Dizzy": {
+    "fbx": "SM_Bazaar_Dizzy.fbx",
+    "slots": {
+      "Star": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Cream"
+    },
+    "module": "bazaar"
   }
 }

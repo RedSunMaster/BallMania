@@ -43,12 +43,19 @@ try:
         await wait(lambda:list(gp(gs(c),'Distances'))==want)
         assert all(gp(p,'ToJar')==want[idx(p)] for p in players.values())
         return j
+    async def take_fork(w,way):
+        # the fork arrows: the highlight starts on the way to the jar; Q swaps it, {jump} goes (real input)
+        await wait(lambda:gp(gs(w),'ForkPick')>=0)
+        if gp(gs(w),'ForkPick')!=way:
+            await key(w,['Q'])
+            await wait(lambda:gsv('ForkPick')==way)
+        await key(w,['SpaceBar'])
     def move(p,i,n):
         call('ClearTurnTimers')
         call('DevPlace',p,spaces[i])
         call('Forward','',n,'')
         call('BeginMove')
-    assert len(spaces)==90 and gsv('Mode')==1 and all(gp(p,'MatchPoints')==15 for p in players.values())
+    assert len(spaces)==90 and gsv('Mode')==1 and all(gp(p,'MatchPoints')==5 for p in players.values())
     initial=await distances()
     assert 7<=layout.DIST[0][initial]<=12
     result.append(('initial',initial))
@@ -117,7 +124,9 @@ try:
         await asyncio.sleep(.45)
         assert str(gp(gsv('ForkSpace'),'NextLabel'))=='ASH SHORE'
         await shot(w,'crater_fork_'+tag,1280)
-        await key(w,['Right' if w==c else 'Left'])
+        # the way to the jar is highlighted first, for everyone
+        assert gsv('ForkPick') in (0,1)
+        await take_fork(w,1 if w==c else 0)
         await wait(lambda:gsv('Stage')!=4)
         await wait(lambda:idx(p)!=1)
         assert idx(p)==(56 if w==c else 2)
@@ -131,10 +140,14 @@ try:
     await wait(lambda:gsv('Stage')==4)
     await asyncio.sleep(.7)
     await shot(h,'crater_fork_longest',1280)
+    # the HUD keeps only {jump} GO; the highlight starts on the shorter way (LAVA BRIDGE 16 against CINDER COVE 19)
     line=gp(gp(u.GameplayStatics.get_player_controller(h,0),'BoardHUD'),'Line')
-    assert 'LAVA BRIDGE 16' in line and 'CINDER COVE 19' in line,line
-    result.append(('longest',line))
-    await key(h,['Left'])
+    fork=gsv('ForkSpace')
+    best=0 if str(gp(fork,'NextLabel'))=='LAVA BRIDGE' else 1
+    assert line=='{jump} GO' and gsv('ForkPick')==best,(line,gsv('ForkPick'),str(gp(fork,'NextLabel')))
+    await wait(lambda:gp(gs(c),'ForkPick')==best)
+    result.append(('longest',line,best))
+    await take_fork(h,0)
     await wait(lambda:idx(p)==47)
     for i in (16,66,48,36,32,68,74):
         move(p,i,1)

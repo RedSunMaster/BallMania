@@ -1,0 +1,1403 @@
+{
+ "pack": "Kenney Input Prompts 1.5 (CC0)",
+ "canvas_height": 256,
+ "margin": 10,
+ "rim": 10,
+ "icons": [
+  {
+   "device": "Keyboard",
+   "name": "T_Key_A",
+   "source": "Keyboard & Mouse/Vector/keyboard_a",
+   "shape": "key",
+   "actions": [
+    "prev"
+   ],
+   "note": "",
+   "size": [
+    244,
+    256
+   ],
+   "aspect": 0.953,
+   "drawing_box": [
+    10,
+    16,
+    233,
+    239
+   ],
+   "margins_lrtb": [
+    10,
+    11,
+    16,
+    17
+   ]
+  },
+  {
+   "device": "Keyboard",
+   "name": "T_Key_D",
+   "source": "Keyboard & Mouse/Vector/keyboard_d",
+   "shape": "key",
+   "actions": [
+    "next"
+   ],
+   "note": "",
+   "size": [
+    244,
+    256
+   ],
+   "aspect": 0.953,
+   "drawing_box": [
+    10,
+    16,
+    233,
+    239
+   ],
+   "margins_lrtb": [
+    10,
+    11,
+    16,
+    17
+   ]
+  },
+  {
+   "device": "Keyboard",
+   "name": "T_Key_E",
+   "source": "Keyboard & Mouse/Vector/keyboard_e",
+   "shape": "key",
+   "actions": [
+    "interact",
+    "secondary"
+   ],
+   "note": "",
+   "size": [
+    244,
+    256
+   ],
+   "aspect": 0.953,
+   "drawing_box": [
+    10,
+    16,
+    233,
+    239
+   ],
+   "margins_lrtb": [
+    10,
+    11,
+    16,
+    17
+   ]
+  },
+  {
+   "device": "Keyboard",
+   "name": "T_Key_I",
+   "source": "Keyboard & Mouse/Vector/keyboard_i",
+   "shape": "key",
+   "actions": [
+    "invite"
+   ],
+   "note": "",
+   "size": [
+    244,
+    256
+   ],
+   "aspect": 0.953,
+   "drawing_box": [
+    10,
+    16,
+    233,
+    239
+   ],
+   "margins_lrtb": [
+    10,
+    11,
+    16,
+    17
+   ]
+  },
+  {
+   "device": "Keyboard",
+   "name": "T_Key_Q",
+   "source": "Keyboard & Mouse/Vector/keyboard_q",
+   "shape": "key",
+   "actions": [
+    "primary"
+   ],
+   "note": "",
+   "size": [
+    244,
+    256
+   ],
+   "aspect": 0.953,
+   "drawing_box": [
+    10,
+    16,
+    233,
+    239
+   ],
+   "margins_lrtb": [
+    10,
+    11,
+    16,
+    17
+   ]
+  },
+  {
+   "device": "Keyboard",
+   "name": "T_Key_R",
+   "source": "Keyboard & Mouse/Vector/keyboard_r",
+   "shape": "key",
+   "actions": [
+    "ready"
+   ],
+   "note": "",
+   "size": [
+    244,
+    256
+   ],
+   "aspect": 0.953,
+   "drawing_box": [
+    10,
+    16,
+    233,
+    239
+   ],
+   "margins_lrtb": [
+    10,
+    11,
+    16,
+    17
+   ]
+  },
+  {
+   "device": "Keyboard",
+   "name": "T_Key_W",
+   "source": "Keyboard & Mouse/Vector/keyboard_w",
+   "shape": "key",
+   "actions": [
+    "(move, until KeyIcon uses T_Key_WASD)"
+   ],
+   "note": "",
+   "size": [
+    244,
+    256
+   ],
+   "aspect": 0.953,
+   "drawing_box": [
+    10,
+    16,
+    233,
+    239
+   ],
+   "margins_lrtb": [
+    10,
+    11,
+    16,
+    17
+   ]
+  },
+  {
+   "device": "Keyboard",
+   "name": "T_Key_Esc",
+   "source": "Keyboard & Mouse/Vector/keyboard_escape",
+   "shape": "key",
+   "actions": [
+    "pause",
+    "back"
+   ],
+   "note": "",
+   "size": [
+    244,
+    256
+   ],
+   "aspect": 0.953,
+   "drawing_box": [
+    10,
+    16,
+    233,
+    239
+   ],
+   "margins_lrtb": [
+    10,
+    11,
+    16,
+    17
+   ]
+  },
+  {
+   "device": "Keyboard",
+   "name": "T_Key_Shift",
+   "source": "Keyboard & Mouse/Vector/keyboard_shift",
+   "shape": "key",
+   "actions": [
+    "boost"
+   ],
+   "note": "",
+   "size": [
+    348,
+    256
+   ],
+   "aspect": 1.359,
+   "drawing_box": [
+    10,
+    16,
+    337,
+    239
+   ],
+   "margins_lrtb": [
+    10,
+    11,
+    16,
+    17
+   ]
+  },
+  {
+   "device": "Keyboard",
+   "name": "T_Key_Space",
+   "source": "Keyboard & Mouse/Vector/keyboard_space",
+   "shape": "key",
+   "actions": [
+    "jump",
+    "overview"
+   ],
+   "note": "",
+   "size": [
+    392,
+    256
+   ],
+   "aspect": 1.531,
+   "drawing_box": [
+    10,
+    16,
+    381,
+    239
+   ],
+   "margins_lrtb": [
+    10,
+    11,
+    16,
+    17
+   ]
+  },
+  {
+   "device": "Keyboard",
+   "name": "T_Key_Tab",
+   "source": "Keyboard & Mouse/Vector/keyboard_tab",
+   "shape": "key",
+   "actions": [
+    "setup",
+    "tabnext"
+   ],
+   "note": "",
+   "size": [
+    312,
+    256
+   ],
+   "aspect": 1.219,
+   "drawing_box": [
+    10,
+    16,
+    302,
+    239
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    16,
+    17
+   ]
+  },
+  {
+   "device": "Keyboard",
+   "name": "T_Key_Enter_Wide",
+   "source": "enter: keyboard_shift + keyboard_numpad_enter",
+   "shape": "key",
+   "actions": [
+    "start",
+    "select"
+   ],
+   "note": "made: keyboard_shift's wide key with keyboard_numpad_enter's ENTER lettering",
+   "size": [
+    348,
+    256
+   ],
+   "aspect": 1.359,
+   "drawing_box": [
+    10,
+    16,
+    337,
+    239
+   ],
+   "margins_lrtb": [
+    10,
+    11,
+    16,
+    17
+   ]
+  },
+  {
+   "device": "Keyboard",
+   "name": "T_Key_Enter",
+   "source": "enter: keyboard_shift + keyboard_numpad_enter",
+   "shape": "key",
+   "actions": [
+    "main menu SELECT hint"
+   ],
+   "note": "same wide Enter; the main menu's 42x42 AcceptKey image must be widened",
+   "size": [
+    348,
+    256
+   ],
+   "aspect": 1.359,
+   "drawing_box": [
+    10,
+    16,
+    337,
+    239
+   ],
+   "margins_lrtb": [
+    10,
+    11,
+    16,
+    17
+   ]
+  },
+  {
+   "device": "Keyboard",
+   "name": "T_Key_Up",
+   "source": "Keyboard & Mouse/Vector/keyboard_arrow_up",
+   "shape": "key",
+   "actions": [
+    "main menu MOVE hint"
+   ],
+   "note": "",
+   "size": [
+    244,
+    256
+   ],
+   "aspect": 0.953,
+   "drawing_box": [
+    10,
+    16,
+    233,
+    239
+   ],
+   "margins_lrtb": [
+    10,
+    11,
+    16,
+    17
+   ]
+  },
+  {
+   "device": "Keyboard",
+   "name": "T_Key_Down",
+   "source": "Keyboard & Mouse/Vector/keyboard_arrow_down",
+   "shape": "key",
+   "actions": [
+    "main menu MOVE hint"
+   ],
+   "note": "",
+   "size": [
+    244,
+    256
+   ],
+   "aspect": 0.953,
+   "drawing_box": [
+    10,
+    16,
+    233,
+    239
+   ],
+   "margins_lrtb": [
+    10,
+    11,
+    16,
+    17
+   ]
+  },
+  {
+   "device": "Keyboard",
+   "name": "T_Key_Mouse_Left",
+   "source": "Keyboard & Mouse/Vector/mouse_left",
+   "shape": "round",
+   "actions": [
+    "spin"
+   ],
+   "note": "",
+   "size": [
+    204,
+    256
+   ],
+   "aspect": 0.797,
+   "drawing_box": [
+    10,
+    12,
+    193,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    11,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "Keyboard",
+   "name": "T_Key_Mouse_Look",
+   "source": "Keyboard & Mouse/Vector/mouse_horizontal",
+   "shape": "round",
+   "actions": [
+    "look"
+   ],
+   "note": "pack icon replaces the hand-made one; mouse_move's four hairline arrows vanished at hint size",
+   "size": [
+    384,
+    256
+   ],
+   "aspect": 1.5,
+   "drawing_box": [
+    10,
+    12,
+    373,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    11,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "Keyboard",
+   "name": "T_Key_WASD",
+   "source": "cluster: keyboard_w, keyboard_a, keyboard_s, keyboard_d",
+   "shape": "key",
+   "actions": [
+    "move (new)"
+   ],
+   "note": "made: W, A, S, D keys in an inverted T",
+   "size": [
+    352,
+    256
+   ],
+   "aspect": 1.375,
+   "drawing_box": [
+    10,
+    16,
+    341,
+    239
+   ],
+   "margins_lrtb": [
+    10,
+    11,
+    16,
+    17
+   ]
+  },
+  {
+   "device": "Keyboard",
+   "name": "T_Key_Arrows",
+   "source": "cluster: keyboard_arrow_up, keyboard_arrow_left, keyboard_arrow_down, keyboard_arrow_right",
+   "shape": "key",
+   "actions": [
+    "move alternative (new)"
+   ],
+   "note": "made: arrow keys in an inverted T",
+   "size": [
+    352,
+    256
+   ],
+   "aspect": 1.375,
+   "drawing_box": [
+    10,
+    16,
+    341,
+    239
+   ],
+   "margins_lrtb": [
+    10,
+    11,
+    16,
+    17
+   ]
+  },
+  {
+   "device": "PlayStation",
+   "name": "T_PS_Cross",
+   "source": "PlayStation Series/Vector/playstation_button_color_cross",
+   "shape": "round",
+   "actions": [
+    "jump",
+    "select"
+   ],
+   "note": "",
+   "size": [
+    252,
+    256
+   ],
+   "aspect": 0.984,
+   "drawing_box": [
+    10,
+    12,
+    242,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "PlayStation",
+   "name": "T_PS_Circle",
+   "source": "PlayStation Series/Vector/playstation_button_color_circle",
+   "shape": "round",
+   "actions": [
+    "boost",
+    "back"
+   ],
+   "note": "",
+   "size": [
+    252,
+    256
+   ],
+   "aspect": 0.984,
+   "drawing_box": [
+    10,
+    12,
+    242,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "PlayStation",
+   "name": "T_PS_Square",
+   "source": "PlayStation Series/Vector/playstation_button_color_square",
+   "shape": "round",
+   "actions": [
+    "start"
+   ],
+   "note": "",
+   "size": [
+    252,
+    256
+   ],
+   "aspect": 0.984,
+   "drawing_box": [
+    10,
+    12,
+    242,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "PlayStation",
+   "name": "T_PS_Triangle",
+   "source": "PlayStation Series/Vector/playstation_button_color_triangle",
+   "shape": "round",
+   "actions": [
+    "ready",
+    "overview"
+   ],
+   "note": "",
+   "size": [
+    252,
+    256
+   ],
+   "aspect": 0.984,
+   "drawing_box": [
+    10,
+    12,
+    242,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "PlayStation",
+   "name": "T_PS_L1",
+   "source": "PlayStation Series/Vector/playstation_trigger_l1",
+   "shape": "round",
+   "actions": [
+    "prev",
+    "tabprev"
+   ],
+   "note": "",
+   "size": [
+    232,
+    256
+   ],
+   "aspect": 0.906,
+   "drawing_box": [
+    10,
+    12,
+    222,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "PlayStation",
+   "name": "T_PS_R1",
+   "source": "PlayStation Series/Vector/playstation_trigger_r1",
+   "shape": "round",
+   "actions": [
+    "next",
+    "interact",
+    "tabnext"
+   ],
+   "note": "",
+   "size": [
+    232,
+    256
+   ],
+   "aspect": 0.906,
+   "drawing_box": [
+    10,
+    12,
+    222,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "PlayStation",
+   "name": "T_PS_L2",
+   "source": "PlayStation Series/Vector/playstation_trigger_l2",
+   "shape": "round",
+   "actions": [
+    "primary"
+   ],
+   "note": "",
+   "size": [
+    252,
+    256
+   ],
+   "aspect": 0.984,
+   "drawing_box": [
+    10,
+    12,
+    241,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    11,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "PlayStation",
+   "name": "T_PS_R2",
+   "source": "PlayStation Series/Vector/playstation_trigger_r2",
+   "shape": "round",
+   "actions": [
+    "secondary"
+   ],
+   "note": "",
+   "size": [
+    252,
+    256
+   ],
+   "aspect": 0.984,
+   "drawing_box": [
+    10,
+    12,
+    241,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    11,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "PlayStation",
+   "name": "T_PS_Options",
+   "source": "disc_glyph: playstation5_button_options",
+   "shape": "round",
+   "actions": [
+    "pause"
+   ],
+   "note": "made: the Options button's three lines, white on an ink disc (the pack's tall thin pill was a sliver at hint size)",
+   "size": [
+    252,
+    256
+   ],
+   "aspect": 0.984,
+   "drawing_box": [
+    10,
+    12,
+    242,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "PlayStation",
+   "name": "T_PS_Share",
+   "source": "disc_glyph: playstation5_button_create",
+   "shape": "round",
+   "actions": [
+    "setup"
+   ],
+   "note": "made: the Create button's rays, white on an ink disc (the pack's pill was a sliver at hint size)",
+   "size": [
+    252,
+    256
+   ],
+   "aspect": 0.984,
+   "drawing_box": [
+    10,
+    12,
+    242,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "PlayStation",
+   "name": "T_PS_Dpad_UP",
+   "source": "PlayStation Series/Vector/playstation_dpad_up",
+   "shape": "round",
+   "actions": [
+    "invite"
+   ],
+   "note": "",
+   "size": [
+    252,
+    256
+   ],
+   "aspect": 0.984,
+   "drawing_box": [
+    10,
+    12,
+    242,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "PlayStation",
+   "name": "T_PS_Dpad",
+   "source": "PlayStation Series/Vector/playstation_dpad_vertical",
+   "shape": "round",
+   "actions": [
+    "menu up/down hint (new)"
+   ],
+   "note": "",
+   "size": [
+    252,
+    256
+   ],
+   "aspect": 0.984,
+   "drawing_box": [
+    10,
+    12,
+    242,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "PlayStation",
+   "name": "T_PS_L",
+   "source": "PlayStation Series/Vector/playstation_stick_l",
+   "shape": "round",
+   "actions": [
+    "(move, until KeyIcon uses T_PS_L_Move)"
+   ],
+   "note": "",
+   "size": [
+    252,
+    256
+   ],
+   "aspect": 0.984,
+   "drawing_box": [
+    10,
+    12,
+    242,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "PlayStation",
+   "name": "T_PS_R",
+   "source": "PlayStation Series/Vector/playstation_stick_r",
+   "shape": "round",
+   "actions": [
+    "spin"
+   ],
+   "note": "",
+   "size": [
+    252,
+    256
+   ],
+   "aspect": 0.984,
+   "drawing_box": [
+    10,
+    12,
+    242,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "PlayStation",
+   "name": "T_PS_L_Move",
+   "source": "arrows4: playstation_stick_top_l",
+   "shape": "round",
+   "actions": [
+    "move (new)"
+   ],
+   "note": "made: the stick from above (stick_top) with an arrow each side",
+   "size": [
+    244,
+    256
+   ],
+   "aspect": 0.953,
+   "drawing_box": [
+    10,
+    16,
+    234,
+    240
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    16,
+    16
+   ]
+  },
+  {
+   "device": "PlayStation",
+   "name": "T_PS_R_Move",
+   "source": "arrows4: playstation_stick_top_r",
+   "shape": "round",
+   "actions": [
+    "look (new)"
+   ],
+   "note": "made: as T_PS_L_Move for the right stick",
+   "size": [
+    244,
+    256
+   ],
+   "aspect": 0.953,
+   "drawing_box": [
+    10,
+    16,
+    234,
+    240
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    16,
+    16
+   ]
+  },
+  {
+   "device": "Xbox",
+   "name": "T_Xbox_A_Color",
+   "source": "Xbox Series/Vector/xbox_button_color_a",
+   "shape": "round",
+   "actions": [
+    "jump",
+    "select",
+    "main menu SELECT hint"
+   ],
+   "note": "",
+   "size": [
+    252,
+    256
+   ],
+   "aspect": 0.984,
+   "drawing_box": [
+    10,
+    12,
+    242,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "Xbox",
+   "name": "T_Xbox_B_Color",
+   "source": "Xbox Series/Vector/xbox_button_color_b",
+   "shape": "round",
+   "actions": [
+    "boost",
+    "back"
+   ],
+   "note": "",
+   "size": [
+    252,
+    256
+   ],
+   "aspect": 0.984,
+   "drawing_box": [
+    10,
+    12,
+    242,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "Xbox",
+   "name": "T_Xbox_X_Color",
+   "source": "Xbox Series/Vector/xbox_button_color_x",
+   "shape": "round",
+   "actions": [
+    "start"
+   ],
+   "note": "",
+   "size": [
+    252,
+    256
+   ],
+   "aspect": 0.984,
+   "drawing_box": [
+    10,
+    12,
+    242,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "Xbox",
+   "name": "T_Xbox_Y_Color",
+   "source": "Xbox Series/Vector/xbox_button_color_y",
+   "shape": "round",
+   "actions": [
+    "ready",
+    "overview"
+   ],
+   "note": "",
+   "size": [
+    252,
+    256
+   ],
+   "aspect": 0.984,
+   "drawing_box": [
+    10,
+    12,
+    242,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "Xbox",
+   "name": "T_Xbox_LB",
+   "source": "Xbox Series/Vector/xbox_lb",
+   "shape": "round",
+   "actions": [
+    "prev",
+    "tabprev"
+   ],
+   "note": "",
+   "size": [
+    360,
+    256
+   ],
+   "aspect": 1.406,
+   "drawing_box": [
+    10,
+    12,
+    350,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "Xbox",
+   "name": "T_Xbox_RB",
+   "source": "Xbox Series/Vector/xbox_rb",
+   "shape": "round",
+   "actions": [
+    "next",
+    "interact",
+    "tabnext"
+   ],
+   "note": "",
+   "size": [
+    360,
+    256
+   ],
+   "aspect": 1.406,
+   "drawing_box": [
+    10,
+    12,
+    350,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "Xbox",
+   "name": "T_Xbox_LT",
+   "source": "Xbox Series/Vector/xbox_lt",
+   "shape": "round",
+   "actions": [
+    "primary"
+   ],
+   "note": "",
+   "size": [
+    272,
+    256
+   ],
+   "aspect": 1.062,
+   "drawing_box": [
+    10,
+    12,
+    262,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "Xbox",
+   "name": "T_Xbox_RT",
+   "source": "Xbox Series/Vector/xbox_rt",
+   "shape": "round",
+   "actions": [
+    "secondary"
+   ],
+   "note": "",
+   "size": [
+    272,
+    256
+   ],
+   "aspect": 1.062,
+   "drawing_box": [
+    10,
+    12,
+    262,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "Xbox",
+   "name": "T_Xbox_View",
+   "source": "Xbox Series/Vector/xbox_button_view",
+   "shape": "round",
+   "actions": [
+    "setup"
+   ],
+   "note": "",
+   "size": [
+    252,
+    256
+   ],
+   "aspect": 0.984,
+   "drawing_box": [
+    10,
+    12,
+    242,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "Xbox",
+   "name": "T_Xbox_Menu",
+   "source": "Xbox Series/Vector/xbox_button_menu",
+   "shape": "round",
+   "actions": [
+    "pause (new: Xbox had no pause icon)"
+   ],
+   "note": "",
+   "size": [
+    252,
+    256
+   ],
+   "aspect": 0.984,
+   "drawing_box": [
+    10,
+    12,
+    242,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "Xbox",
+   "name": "T_Xbox_Dpad_Up",
+   "source": "Xbox Series/Vector/xbox_dpad_up",
+   "shape": "round",
+   "actions": [
+    "invite"
+   ],
+   "note": "",
+   "size": [
+    252,
+    256
+   ],
+   "aspect": 0.984,
+   "drawing_box": [
+    10,
+    12,
+    242,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "Xbox",
+   "name": "T_Xbox_Dpad",
+   "source": "Xbox Series/Vector/xbox_dpad_vertical",
+   "shape": "round",
+   "actions": [
+    "main menu MOVE hint"
+   ],
+   "note": "",
+   "size": [
+    252,
+    256
+   ],
+   "aspect": 0.984,
+   "drawing_box": [
+    10,
+    12,
+    242,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "Xbox",
+   "name": "T_Xbox_L",
+   "source": "Xbox Series/Vector/xbox_stick_l",
+   "shape": "round",
+   "actions": [
+    "(move, until KeyIcon uses T_Xbox_L_Move)"
+   ],
+   "note": "",
+   "size": [
+    252,
+    256
+   ],
+   "aspect": 0.984,
+   "drawing_box": [
+    10,
+    12,
+    242,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "Xbox",
+   "name": "T_Xbox_R",
+   "source": "Xbox Series/Vector/xbox_stick_r",
+   "shape": "round",
+   "actions": [
+    "spin"
+   ],
+   "note": "",
+   "size": [
+    252,
+    256
+   ],
+   "aspect": 0.984,
+   "drawing_box": [
+    10,
+    12,
+    242,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "Xbox",
+   "name": "T_Xbox_L_Move",
+   "source": "arrows4: xbox_stick_top_l",
+   "shape": "round",
+   "actions": [
+    "move (new)"
+   ],
+   "note": "made: the stick from above (stick_top) with an arrow each side",
+   "size": [
+    244,
+    256
+   ],
+   "aspect": 0.953,
+   "drawing_box": [
+    10,
+    16,
+    234,
+    240
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    16,
+    16
+   ]
+  },
+  {
+   "device": "Xbox",
+   "name": "T_Xbox_R_Move",
+   "source": "arrows4: xbox_stick_top_r",
+   "shape": "round",
+   "actions": [
+    "look (new)"
+   ],
+   "note": "made: as T_Xbox_L_Move for the right stick",
+   "size": [
+    244,
+    256
+   ],
+   "aspect": 0.953,
+   "drawing_box": [
+    10,
+    16,
+    234,
+    240
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    16,
+    16
+   ]
+  }
+ ]
+}

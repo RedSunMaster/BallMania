@@ -11,16 +11,17 @@ playing surface. Floor, collar and shaft are closed solids that join into one fu
 Sizes are X x Y x Z in metres.
   * SM_Foundry_Floor    41 x 41 x 1. Disc of radius 20.5 m, 1 m thick, hole of radius 3 m. The top is perfectly flat at
                         z 0: the slabs and cracks are flush faces in one plane, not relief. Painted in rings: Lip
-                        3 to 5.5 m, Mid 5.5 to 12 m, Rim 12 to 20.5 m, with a glowing line just outside 12 m and a
-                        dark one just outside 5.5 m. Origin at the centre of the top. COMPLEX.
+                        3 to 4.2 m, Mid 4.2 to 9 m, Rim 9 to 20.5 m, with a glowing line just outside 9 m and a
+                        dark one just outside 4.2 m. Origin at the centre of the top. COMPLEX. (Rings were 5.5 and
+                        12 m before 21 December 2026.)
   * SM_Foundry_Collar   6 x 6 x 0.44. Cone ring from radius 3 m (z 0) to radius 1.8 m (z -0.4368), a solid wedge with a
                         flat underside. Its top ring is the floor's hole ring vertex for vertex, and its radial cracks
                         carry on from the floor's. Origin at the centre, floor height. COMPLEX.
   * SM_Foundry_Shaft    5.2 x 5.2 x 6.6. Stone cup: inner wall of radius 1.8 m facing inward, 6 m deep, lava disc at
                         the bottom (z -6), outer radius 2.6 m. Origin at the top centre. COMPLEX (the lava collides too;
                         the fall zone is above it).
-  * SM_Foundry_LipWide  18 x 18 x 0.02. Flat ring, radius 5.5 to 9 m, top at z 0.02: the wider lip paint, shown from
-                        50 s. It repeats the floor's slab pattern underneath it. Origin at the centre, floor height.
+  * SM_Foundry_LipWide  12 x 12 x 0.02. Flat ring, radius 4.2 to 6 m, top at z 0.02: the wider lip paint. Unused since
+                        21 December 2026 (the lip no longer widens); kept for the crack row and WideEdges. It repeats the floor's slab pattern underneath it. Origin at the centre, floor height.
   * SM_Foundry_Swirl    38 x 38 x 0. Six tapering spiral streaks from radius 19 m in to 3 m, flat at z 0.03 (above the
                         2 cm lip overlay, which would hide it at the spec's 1 cm). Each streak turns CLOCKWISE seen from
                         above as it runs inward, fat at the rim and sharp at the drain, so it reads as slag being
@@ -75,9 +76,9 @@ except ImportError:
 FLOOR_R = 20.5         # floor disc radius (the wall stands on its outer half metre)
 FLOOR_T = 1.0          # floor thickness
 HOLE_R = 3.0           # hole in the floor = top of the collar
-LIP_R = 5.5            # lip ring 3 to 5.5 pays most
-LIP_WIDE_R = 9.0       # the lip overlay reaches this
-MID_R = 12.0           # middle ring to here, rim beyond
+LIP_R = 4.2            # brink ring 3 to 4.2 pays most (21 Dec 2026: was 5.5)
+LIP_WIDE_R = 6.0       # the unused wide-lip overlay reaches this (was 9.0; kept for the crack row and WideEdges)
+MID_R = 9.0            # middle ring to here, rim beyond (was 12.0)
 SHAFT_R = 1.8          # inner radius of the shaft = bottom of the collar
 COLLAR_DEG = 20.0      # collar slope
 SHAFT_DEPTH = 6.0
@@ -85,7 +86,7 @@ SHAFT_WALL = 0.8       # stone thickness round the shaft
 COLLAR_DROP = (HOLE_R - SHAFT_R) * math.tan(math.radians(COLLAR_DEG))      # 0.4368 m: the shaft is placed this low
 # TUNE: the slab pattern on the floor
 COLS = 36              # slabs round the floor (10 degrees each); the shaft is a 36-gon
-FREE_LINES = (7.25, 14.6, 17.5)     # ring cracks between the exact ring edges (these wobble)
+FREE_LINES = (7.4, 11.8, 14.6, 17.5)     # ring cracks between the exact ring edges (these wobble; 11.8 added 21 Dec 2026 when MID_R moved in)
 CRACK_W0, CRACK_W1 = 0.06, 0.006    # crack width = W0 + W1 x radius (0.08 m at the hole, 0.18 m at the rim)
 ANG_JITTER = 2.3       # degrees a radial crack wanders at each ring line
 RAD_JITTER = 0.22      # metres a free ring crack wanders
@@ -177,7 +178,7 @@ def floor_grid():
       rows[k]  = the band between rings k and k + 1: {"kind": "slab" or "crack", "zone", "radial": [bool] x COLS (a
                  radial crack runs through this band at column i), "ring": [bool] x COLS (crack rows only: the ring
                  crack is drawn between columns i and i + 1), "r": (inner, outer) nominal radii}.
-    The hole ring (ring 0) and the outer ring have no jitter; the edges at 5.5, 9 and 12 m are exact circles."""
+    The hole ring (ring 0) and the outer ring have no jitter; the edges at LIP_R, LIP_WIDE_R and MID_R are exact circles."""
     rnd = random.Random(GRID_SEED)
     lines = [(HOLE_R, "end")]
     for r in sorted(list(FREE_LINES) + [LIP_R, LIP_WIDE_R, MID_R]):
@@ -410,6 +411,30 @@ def build_chimney():
     return [m.finish()]
 
 
+FLECK_SIZE = 0.24       # across, metres
+
+
+def build_fleck():
+    """A drifting slag fleck for Meltdown's flow (21 Dec 2026, replaces the spinning swirl): a flat, irregular
+    seven-sided chip, 0.24 m across and 0.04 m thick, basalt on top with a thin warm crust round the edge.
+    Origin at the centre of its underside, so it sits on the floor."""
+    m = Mesh("SM_Foundry_Fleck", ["Crust", "Edge"], seed=11)
+    rnd = m.rnd
+    pts = []
+    for i in range(7):
+        a = (i + rnd.uniform(-0.3, 0.3)) / 7 * 2 * math.pi
+        r = FLECK_SIZE / 2 * rnd.uniform(0.7, 1.0)
+        top = 0.04 * rnd.uniform(0.75, 1.0)
+        pts.append((r * math.cos(a), r * math.sin(a), 0.0))
+        pts.append((r * 0.82 * math.cos(a), r * 0.82 * math.sin(a), top))
+    faces = hull(m, pts, "Crust")
+    m.bm.normal_update()
+    for fc in faces:
+        if fc.is_valid and abs(fc.normal.z) < 0.6:
+            fc.material_index = m.slots.index("Edge")
+    return [m.finish()]
+
+
 def build_ember():
     m = Mesh("SM_Foundry_Ember", ["Glow", "Crust"], seed=8)
     rnd = m.rnd
@@ -453,6 +478,8 @@ ASSETS = [
     Asset("SM_Foundry_Chimney", build_chimney, {"Brick": mi("FoundryBrick"), "Iron": mi("MagmaIron"),
                                                 "Glow": mi("MagmaLava")}),
     Asset("SM_Foundry_Ember", build_ember, {"Glow": mi("MagmaLavaHot"), "Crust": mi("MagmaCrust")}),
+    Asset("SM_Foundry_Fleck", build_fleck, {"Crust": mi("MagmaBasalt"), "Edge": mi("MagmaCrust")}),
 ]
 COMPLEX = ["SM_Foundry_Floor", "SM_Foundry_Collar", "SM_Foundry_Shaft"]
-NO_COLLISION = ["SM_Foundry_LipWide", "SM_Foundry_Swirl", "SM_Foundry_Wall", "SM_Foundry_Chimney", "SM_Foundry_Ember"]
+NO_COLLISION = ["SM_Foundry_LipWide", "SM_Foundry_Swirl", "SM_Foundry_Wall", "SM_Foundry_Chimney", "SM_Foundry_Ember",
+                "SM_Foundry_Fleck"]

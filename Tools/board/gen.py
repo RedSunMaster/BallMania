@@ -13,7 +13,10 @@ T = {"@ROW": "/Game/BallMania/Board/UI/WBP_JarRow", "@DIE": "/Game/BallMania/Boa
      "@DIEC": "/Game/BallMania/Board/Core/BP_BoardDie.BP_BoardDie_C", "@SPACEC": "/Game/BallMania/Board/Core/BP_BoardSpace.BP_BoardSpace_C",
      "@PL": "/Game/BallMania/UI/WBP_PromptLine", "@GI": "/Game/BallMania/Minigames/Core/BP_BallMania_GI",
      "@DEF": "/Game/BallMania/Minigames/Core/BP_MinigameDefinition",
-     "@JARC": "/Game/BallMania/Board/Core/BP_BoardJar.BP_BoardJar_C", "@CARTC": "/Game/BallMania/Board/Core/BP_BoardCart.BP_BoardCart_C"}
+     "@JARC": "/Game/BallMania/Board/Core/BP_BoardJar.BP_BoardJar_C", "@CARTC": "/Game/BallMania/Board/Core/BP_BoardCart.BP_BoardCart_C",
+     "@TAG": "/Game/BallMania/Board/UI/WBP_ForkTag", "@ARROWS": "/Game/BallMania/Board/Core/BP_BoardForkArrows", "@ARROWSC": "/Game/BallMania/Board/Core/BP_BoardForkArrows.BP_BoardForkArrows_C",
+     "@ROUTE": "/Game/BallMania/Board/Core/BP_BoardRoute", "@ROUTEC": "/Game/BallMania/Board/Core/BP_BoardRoute.BP_BoardRoute_C",
+     "@BPC": "/Game/BallMania/Board/Core/BP_Board_PC"}
 GSB = "(bind _gs (cast `@GS` (`GameplayStatics.GetGameState`)))"
 GIB = "(bind _gi (cast `/Game/BallMania/Minigames/Core/BP_BallMania_GI` (`GameplayStatics.GetGameInstance`)))"
 

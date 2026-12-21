@@ -20,15 +20,15 @@
 
 1. Balls start spread round the rim (12 `BP_MinigameSpawn` markers on a circle of radius 1700).
 2. **The pull.** Every ball is dragged toward the tap hole and round it. The drag is added as movement input on the machine that moves the ball (see [Networking](#networking)), so it never pushes a ball faster than it could roll.
-   - Strength at distance `d` from the hole's centre: `PullRim` (0.12) at the wall (`d` 2000), rising to `PullLip` (0.40) at the hole's edge (`d` 200), along `(1 - t)^2` where `t` = (`d` - 200) / 1800. It rises sharply near the hole.
-   - Direction: inward, plus a sideways swirl of `SwirlRatio` (0.5) times the inward part, clockwise seen from above.
-   - The total is capped at `PullMax` (0.7), so a ball pressing straight out always escapes.
-3. **The pull rises.** Every `StageSeconds` (15 s) both `PullRim` and `PullLip` rise by `PullStep` (0.06): lip 0.40, 0.46, 0.52, 0.58.
+   - Strength at distance `d` from the hole's centre: `PullRim` (0.16) at the wall (`d` 2000), rising to `PullLip` (0.60) at the hole's edge (`d` 200), along `(1 - t)^PullExp` where `t` = (`d` - 200) / 1800 and `PullExp` is 1.5 (was 2, replicated on `BP_MD_GS`). It is felt further out than before and still rises near the hole.
+   - Direction: inward, plus a sideways swirl of `SwirlRatio` (0.35) times the inward part, clockwise seen from above.
+   - The total is capped at `PullMax` (0.75), so a ball pressing straight out always escapes.
+3. **The pull rises.** Every `StageSeconds` (15 s) both `PullRim` and `PullLip` rise by `PullStep` (0.05): lip 0.60, 0.65, 0.70, 0.75 (the cap).
 4. **The swirl reverses** at `ReverseAt` (30 s).
 5. **Rings pay.** Every 1 s the host pays each ball by the horizontal distance of its centre from the hole's centre:
-   - lip ring, `d` under `LipRadius` (550): `PayLip` (4);
-   - middle ring, `d` under `MidRadius` (1200): `PayMid` (2);
-   - rim ring, the rest: `PayRim` (1).
+   - brink ring, `d` under `LipRadius` (420): `PayLip` (5);
+   - middle ring, `d` under `MidRadius` (900): `PayMid` (2);
+   - rim, the rest: `PayRim` (0). The HUD chip says NO POINTS there.
 
    A ball that is sinking or sunk is paid nothing.
 6. **Sinking.** A ball whose centre drops `SinkDepth` (100) below the floor within `SinkRange` (300) of the hole's centre is sunk:
@@ -36,7 +36,7 @@
    - if another ball bumped it within the last `CreditSeconds` (3), that ball scores `SinkBonus` (3);
    - it is fired out of the chimney as a glowing ember and lands on the rim; its new ball appears on the free rim marker furthest from other balls, `SinkSeconds` (3) after it sank.
 7. **Bumps.** The shared bounce, `BumpScale` 1.0. An inward bump is the attack: the pull finishes the job.
-8. **The last 10 s:** at `WideAt` (50 s) the lip ring widens to `LipRadiusWide` (900). More of the floor pays 4, and the pull there is already strong.
+8. **No late widening.** `WideAt` is 1000, past the round's end, so the brink stays 420 all round (`LipRadiusWide` 600 is kept for a later rework). Changed 21 December 2026 after hand play: the widening and its shout were dropped.
 9. **Nobody leaves the crucible** except down the hole. The rim wall is solid and 200 high.
 
 **Changed from the ideas doc:**
@@ -53,7 +53,6 @@
 | 15 s | Pull up. Shout "HOTTER!" |
 | 30 s | Pull up and the swirl reverses. Shout "REVERSE!"; balls fighting the old swirl are thrown the other way |
 | 45 s | Pull up to its last stage; the music switches to its intense version |
-| 50 s | The lip ring widens. Shout "THE LIP GROWS!" |
 | 60 s | Results by score |
 
 No finale camera: the score is spread over the whole minute, so no single moment decides it.
@@ -64,13 +63,13 @@ All on `BP_MG_Meltdown_GM`, category `Tune`. Change the defaults, not the graph.
 
 | Variable | Default | Raise it to | Lower it to |
 |---|---|---|---|
-| `PullRim`, `PullLip` | 0.12, 0.40 | Make the lip a gamble (if everyone farms it) | Make it a safe living (if it feels like luck) |
-| `PullStep` | 0.06 | Make the end harder | Keep the end like the start |
-| `PullMax` | 0.7 | | Guarantee escape at the end |
-| `SwirlRatio` | 0.5 | More sideways chaos | A plain inward drag |
+| `PullRim`, `PullLip`, `PullExp` | 0.16, 0.60, 1.5 | Make the lip a gamble (if everyone farms it) | Make it a safe living (if it feels like luck) |
+| `PullStep` | 0.05 | Make the end harder | Keep the end like the start |
+| `PullMax` | 0.75 | | Guarantee escape at the end |
+| `SwirlRatio` | 0.35 | More sideways chaos | A plain inward drag |
 | `StageSeconds`, `ReverseAt`, `WideAt` | 15, 30, 50 | | |
-| `PayLip`, `PayMid`, `PayRim` | 4, 2, 1 | `PayLip`: pull balls onto the lip | `PayRim`: push everyone in |
-| `LipRadius`, `MidRadius`, `LipRadiusWide` | 550, 1200, 900 | Widen a paying ring | Narrow it |
+| `PayLip`, `PayMid`, `PayRim` | 5, 2, 0 | `PayLip`: pull balls onto the lip | `PayRim`: push everyone in |
+| `LipRadius`, `MidRadius`, `LipRadiusWide` | 420, 900, 600 (unused while `WideAt` is 1000) | Widen a paying ring | Narrow it |
 | `SinkLoss` | 5 | Punish drifting and careless lip play | Protect brave players |
 | `SinkBonus`, `CreditSeconds` | 3, 3 | Reward attackers | Calm the shoving |
 | `SinkSeconds` | 3 | | Get sunk balls back sooner |
@@ -82,12 +81,12 @@ All on `BP_MG_Meltdown_GM`, category `Tune`. Change the defaults, not the graph.
 
 | Players | Lip ring | Notes |
 |---|---|---|
-| 2 | 550 | A duel on the lip: whoever bumps first. No AI |
-| 3 to 4 | 550 | Room for everyone on the lip; the fight is about bumps, not space |
-| 5 to 8 | 550 | The lip holds about 8 balls shoulder to shoulder, so it is always crowded |
-| 9 to 12 | 550 | Crowded from the start; a sunk ball lands among others. Set `ViewScale` 1.2. If 12 is a blur, try `LipRadius` 650 from `PlayersAtStart` 9 (the head-count scaling piece) |
+| 2 | 420 | A duel on the lip: whoever bumps first. No AI |
+| 3 to 4 | 420 | Room for everyone on the lip; the fight is about bumps, not space |
+| 5 to 8 | 420 | The lip holds about 8 balls shoulder to shoulder, so it is always crowded |
+| 9 to 12 | 420 | Crowded from the start; a sunk ball lands among others. Set `ViewScale` 1.2. If 12 is a blur, try `LipRadius` 650 from `PlayersAtStart` 9 (the head-count scaling piece) |
 
-The lip ring (550 to 200) is about 82 m² of floor; at about 2 m² per ball it seats 40, but balls pressing out against the pull spread thin round the outer half, so about 8 to 10 fit where it pays.
+Before 21 December 2026 the lip ring (550 to 200) was about 82 m² of floor. The brink (420 to 200) is now about 43 m², so it seats about half as many; at about 2 m² per ball it seats 40, but balls pressing out against the pull spread thin round the outer half, so about 8 to 10 fit where it pays.
 
 ## Finishing order
 
@@ -131,7 +130,7 @@ Units are cm, relative to the floor (`FloorZ`; floor at z 2000 like the template
 - **Hole and shaft:** radius 180 (a ball is 50 across, so it can't be bridged), 600 deep, lava glowing at the bottom. A fall zone at -500 calls `PlayerFell` as a backstop; the sink rule normally fires first.
 - **Rim wall:** a ring of crucible wall, 200 high, round radius 2000. Collision is 24 boxes blocking Pawn, 400 high so a boost can't hop it.
 - **Rings are painted** on the floor so a new player reads them: rim dark basalt, middle crust orange, lip glowing hot. The lip paint widens at 50 s (a second, wider ring mesh switches on).
-- **Swirl:** a spiral of bright slag streaks, a flat mesh 1 cm above the floor, rotated on every machine from the server clock at a rate that matches the swirl's direction and strength. Visual only, no collision.
+- **Swirl:** since 21 December 2026, 40 small dark slag flecks (`SM_Foundry_Fleck`, an instanced mesh on `BP_MD_Swirl`) drift inward and round with the pull on every machine and respawn at the wall when they reach the hole. They ease round over 1.5 s when the swirl reverses. The old spinning spiral mesh (`Flow`) is hidden, not deleted. Visual only, no collision.
 - **Chimney:** a 14 m stack outside the wall at 45 degrees. A sunk ball's ember shoots from its top.
 - **Spawn markers:** 12 on a circle of radius 1700, 92 above the floor, at least 200 apart.
 - **Rim jump check:** none needed; jump is off.
@@ -145,7 +144,7 @@ Units are cm, relative to the floor (`FloorZ`; floor at z 2000 like the template
 | `BP_MD_PC` | `BP_Minigame_PC` | Movement defaults, `bUsePull` on; creates `WBP_MD_HUD` when play starts (`AddToPlayerScreen`) |
 | `BP_MD_Ball` | `BP_Character` | Replicated `bSinking` (hides the ball and its name while the ember flies); heat glow from distance to the hole, worked out on each machine |
 | `BP_MD_Ember` | Actor, replicated, life 3 s | `BallIndex`, `StartPos` (chimney top), `EndPos` (landing marker), `StartTime` (expose on spawn). Every machine moves it on an arc from the server clock; visual only |
-| `BP_MD_Swirl` | Actor, placed | The swirl mesh; turns from the server clock and `SwirlSign` on every machine |
+| `BP_MD_Swirl` | Actor, placed | Drifting flecks (`Flecks` ISM, `SeedFlecks`, `DriftFlecks`) moved by the local pull and `SwirlSign`; the old `Flow` spiral is hidden |
 | `WBP_MD_HUD` | UserWidget | See UI |
 | `DA_MG_Meltdown` | `BP_MinigameDefinition` | See UI; `MinPlayers` 2, `MaxPlayers` 12 |
 
@@ -241,7 +240,7 @@ Lightning Rod builds `BP_MGModule_ZonePay` with mode Height. Shade Parade and Me
 - For the sunk player: "SUNK! -5" (red).
 - For the credited bumper: "+3 SENT DOWN" (gold).
 
-**Shouts** (one at a time, global moments only): "HOTTER!" at 15 and 45 s, "REVERSE!" at 30 s, "THE LIP GROWS!" at 50 s. Hold each one 0.2 s after a stage change in case a sink callout would land in the same frame; sinks use pops, never `Shout`.
+**Shouts** (one at a time, global moments only): "HOTTER!" at 15 and 45 s, "REVERSE!" at 30 s. ("THE LIP GROWS!" was dropped on 21 December 2026.) Hold each one 0.2 s after a stage change in case a sink callout would land in the same frame; sinks use pops, never `Shout`.
 
 **Camera:** the default follow camera. A sunk player's camera follows their ember out of the chimney and onto the rim (`SetViewTargetWithBlend` to the ember, 0.3 s blend, then back to the new ball), so they see where they land.
 
@@ -456,6 +455,35 @@ docs/implementation.md and docs/minigame-framework.md. Tick the checklist.
 - Don't schedule Meltdown next to Sumo in a playlist: it is Sumo turned inside out. Nothing enforces playlist order yet.
 
 ## Playtest notes
+
+### Hand-playtest fixes, 21 December 2026 (third pass)
+
+**Tested by script only.** Richard's hand play found the pull too weak to matter, the spinning spiral distracting, the paying ring too wide and the 50 s widening pointless. Changes:
+
+- Pull: `PullRim` 0.12 → 0.16, `PullLip` 0.40 → 0.60, `PullStep` 0.06 → 0.05, `PullMax` 0.70 → 0.75, `SwirlRatio` 0.5 → 0.35, new `PullExp` 1.5 (was a fixed square). `BP_MD_GS.GetPull` now raises the falloff to the replicated `PullExp`, which `OnPlayersKnown` copies from the game mode.
+- Rings: `LipRadius` 550 → 420, `MidRadius` 1200 → 900, `LipRadiusWide` 900 → 600, `PayLip` 4 → 5, `PayRim` 1 → 0, `WideAt` 50 → 1000 (never). `BP_MD_GS` defaults and its painted edge arrays were regenerated to match. In `Tools/blender/assets/foundry.py`: `LIP_R` 4.2, `LIP_WIDE_R` 6.0, `MID_R` 9.0, with re-imported floor and lip meshes.
+- "THE LIP GROWS!" shout removed from `StageTick`.
+- Swirl: flecks replace the spiral (see [Arena](#arena)).
+- HUD: the pay chip reads "+N / SEC", "NO POINTS" on the rim (slate) or "SUNK" (red). `DA_MG_Meltdown.HowToPlay` is now "Earn 5 a second on the brink. Fall in, lose 5."
+- `Tools/mp_test/meltdown.py` reads tuning from the game state instead of hard-coded values, and no longer expects the 50 s cue.
+
+Passive regression (`art`, 2 players, 0 ms): pass. Scores 18 / 20, the first remote sink came at 18.2 s with no input, the return came at 3.0 s, the largest stage spread was 0.023 s, 1 correction, no runtime or PIE errors. Captures are in `Saved/MinigamePass/Meltdown/`.
+
+Own-view mirror pairs, same driver as the table below (host / client; points are not comparable with the old rows because pay changed):
+
+| One-way ms | Case | Old scores | New scores | Old corrections | New corrections (whole launch) | Gap median / peak, client cm |
+|---|---|---|---|---|---|---|
+| 150 | 0 | 213 / 169 | 248 / 100 | 346 | 17 (33) | 78 / 148 |
+| 150 | 7 | 211 / 201 | 175 / 171 | 314 | 26 (47) | 54 / 182 |
+| 50 | 0 | 213 / 171 | 165 / 268 | 177 | 1 (10) | 22 / 70 |
+
+What it shows: movement corrections fell by about ten times at every lag, probably because the softer swirl and smoother falloff leave less sideways drag for the owner and server to disagree about. Scores swing much harder, both ways: one 150 ms game went 248–100 to the host and the 50 ms game went 268–165 to the client. With a 5-point brink 2.2 m wide and nothing on the rim, a few seconds lost on the brink decides the game. These are single games with the scripted driver, so they cannot show whether lag or luck caused the swings. Two real machines and hand play are still needed.
+
+Learned:
+
+- A narrow, high-paying ring turns small position errors into large score gaps. Check score spread, not just corrections, after narrowing a paying zone.
+- Moving visual cues (the spiral) pulled the eye more than the hole did. Small drifting flecks show the current without competing with the balls.
+- Keep test assertions reading tuning from the game state; hard-coded numbers broke the moment the design changed.
 
 ### Second pass, 21 December 2026
 

@@ -48,12 +48,26 @@ async def pieces():
     begin=begin.replace('(`KismetMathLibrary.MakeVector` 1500.0 0.0 2500.0)', '(`KismetMathLibrary.MakeVector` -4100.0 0.0 2920.0) (`KismetMathLibrary.MakeRotator` 0.0 -35.9 -7.0)')
     import re
     begin=re.sub(r'(SetFieldOfView` .*?\) )\d+\.\d+',r'\g<1>43.0',begin)
+    VARIABLES[base+pc]=[('Discs','Array of Actor Object Reference',False,False,None)]
+    await _variables(base+pc)
     await write(pc,begin+'''
+
+(event `FaceDiscs`
+  ; The +3 / -3 discs (tag MenuDisc) turn with the view so their numbers read upright. A numeral's up is the
+  ; mesh's +X, so +X follows the camera's yaw (same rule as the board's FacePucks). A fixed radial yaw read
+  ; upside down ("E+") on the near side of the orbit.
+  (if (== (`KismetArrayLibrary.Array_Length` (`self.Discs`)) 0)
+    (set `self.Discs` (`GameplayStatics.GetAllActorsWithTag` "MenuDisc")))
+  (if (`KismetSystemLibrary.IsValid` (`self.PlayerCameraManager`))
+    (for disc (`self.Discs`)
+      (if (`KismetSystemLibrary.IsValid` disc)
+        (`self.K2_SetActorRotation` disc (`KismetMathLibrary.MakeRotator` 0.0 0.0 (.yaw (`PlayerCameraManager.GetCameraRotation` (`self.PlayerCameraManager`)))) false)))))
 
 (event `self.ReceiveTick`
   (params (DeltaSeconds :type "Float (single-precision)"))
   ; Keep the horizon and island centred beside the menu while the view turns.
   (bind angle (* (`GameplayStatics.GetTimeSeconds`) 2.1))
+  (`self.FaceDiscs`)
   (if (`KismetSystemLibrary.IsValid` (`self.Cam`))
     (bind (w h) (`self.GetViewportSize` self))
     (bind narrow (`KismetMathLibrary.FClamp` (* (- 1.76 (/ (* w 1.0) (`KismetMathLibrary.Max` h 1))) 2.3) 0.0 1.0))
@@ -105,7 +119,10 @@ async def scene():
     put('Cylinder',0,0,15,1660,1660,10,mat='IslandGrass')
     for i in range(30):
         r=radians(12*i)
-        put('Board_Space_'+['Blue','Red','Green','Yellow','Blue','Green','Red','Yellow'][i%8],930*cos(r),930*sin(r),16,170,174,43,12*i)
+        disc=put('Board_Space_'+['Blue','Red','Green','Yellow','Blue','Green','Red','Yellow'][i%8],930*cos(r),930*sin(r),16,170,174,43,12*i)
+        # BP_Menu_PC.FaceDiscs turns these to the orbiting camera's yaw each tick so "+3" never reads upside down.
+        disc.root_component.set_mobility(u.ComponentMobility.MOVABLE)
+        disc.tags=[u.Name('MenuDisc')]
     await asyncio.sleep(0)
     for i,main,trim,design,hat in [(1,0,14,7,8),(6,6,15,4,1),(11,4,14,3,2),(15,5,13,2,7),(19,6,14,5,6),(24,0,6,8,4)]:
         r=radians(12*i)
@@ -237,6 +254,10 @@ async def rail():
     for key,x,texture in [('ArrowUp',44,'Keyboard/T_Key_Up'),('ArrowDown',83,'Keyboard/T_Key_Down'),('AcceptKey',242,'Keyboard/T_Key_Enter'),('PadMove',70,'Xbox/T_Xbox_Dpad'),('PadAccept',242,'Xbox/T_Xbox_A_Color')]:
         o=await art(key,x,997,42,42,'UI/Prompts/'+texture)
         if key.startswith('Pad'): prop(o,visibility=u.SlateVisibility.COLLAPSED)
+    # 21 Dec 2026: the fixed 42x42 spots squashed wide keys; the hint strip is now a row sized to each icon's aspect
+    B.compile_blueprint(b)
+    exec(open(u.Paths.project_dir()+'Tools/main_menu_hints.py').read(),globals())
+    await hint_bar()
     panel=await box('Profile',u.CanvasPanel,-46,-40,354,105,ws['Root'],(1,1),(1,1))
     prop(panel,visibility=u.SlateVisibility.HIT_TEST_INVISIBLE)
     await art('ProfilePaper',0,0,354,105,colour=PAPER)
@@ -291,10 +312,10 @@ async def behaviour(b):
   (if (`self.IsVisible` (`self.Rail`))
 
 '''
-    pick='(`self.FocusIdx`)'
-    for i,k in enumerate(rows+['QuitButton']):
-        pick=f'(`KismetMathLibrary.SelectInt` {i} {pick} (`self.IsHovered` (`self.{k}`)))'
-    tick+=f'''    (bind active (`KismetMathLibrary.SelectInt` (`self.FocusIdx`) {pick} (`self.bKeyNav`)))
+    # the blue row is the selected one: WBP_MenuBase.NavTick sets FocusIdx from hover, keys and pad alike.
+    # (Until 21 December 2026 this picked the hovered row and fell back to FocusIdx, which hover never
+    # set, so the fill snapped back to HOST GAME whenever the mouse left the buttons.)
+    tick+=f'''    (bind active (`KismetMathLibrary.Clamp` (`self.FocusIdx`) 0 4))
     (if (!= active (`self.LitRow`))
       (set `self.LitRow` active)
 '''
@@ -306,6 +327,7 @@ async def behaviour(b):
         B.add_function_override(b,'NavPad')
     pad='''(fn `NavPad`
   (params (bPad :type Boolean))
+  (`parent.NavPad` bPad)
   (if bPad
 '''
     for mode in [True,False]:

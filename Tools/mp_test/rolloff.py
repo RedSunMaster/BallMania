@@ -441,8 +441,8 @@ async def test_modes():
             if mode == 0:
                 assert shards == [0, 0, 0], f"Board race paid shards: {shards}"
             else:
-                # 15 starting + (10, 7, 5) minigame payout = (25, 22, 20)
-                assert shards == [25, 22, 20], f"Board jars shards wrong: {shards}"
+                # 5 starting + the board payout for three players (8, 3, 0; BP_MatchRules.BoardShards) = (13, 8, 5)
+                assert shards == [13, 8, 5], f"Board jars shards wrong: {shards}"
             client = next(w for w in worlds() if w != srv())
             await _shot_out(client, "board_jars_bonus" if mode else "board_race_bonus")
             res.append(dict(case=f"board_mode_{mode}_lag{lag}", mg=mg_map, final_order=final_order,

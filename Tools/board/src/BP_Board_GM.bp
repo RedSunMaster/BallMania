@@ -11,7 +11,107 @@
   (set `@MGS.bReadyCheck` _gs false)
   (`KismetSystemLibrary.K2_SetTimer` self "BoardRoster" 0.2 true)
   (set `@MGS.bHideCount` _gs true)
-  (set `@GS.MaxRounds` _gs (`self.MaxRounds`)))
+  (set `@GS.MaxRounds` _gs (`self.MaxRounds`))
+  (`self.PreIntro`))
+
+(event `PreIntro`
+  ; Where the opening camera waits before the match starts: over the island, from the south-west on a new board, or
+  ; already facing the cookie jar (the temple when racing) after a minigame. StartIntro starts from this same pose
+  $GIB
+  $GSB
+  (`@GS.MeasureMap` _gs)
+  (set `@GS.IntroStartYaw` _gs 147.0)
+  (if (and (`@GI.BoardActive` _gi) (> (`@GI.BoardRound` _gi) 0))
+    (set `self.IntroTarget` (`self.GoalSpot`))
+    (bind _j (- (`@GI.BoardJarSpace` _gi) 1))
+    (if (and (>= _j 0) (< _j (`KismetArrayLibrary.Array_Length` (`self.SpaceList`))))
+      (if (`KismetSystemLibrary.IsValid` (`|GetArrayItem` (`self.SpaceList`) _j))
+        (set `self.IntroTarget` (`Actor.K2_GetActorLocation` (`|GetArrayItem` (`self.SpaceList`) _j)))))
+    (set `@GS.IntroStartYaw` _gs (.yaw (`KismetMathLibrary.FindLookAtRotation` (`@GS.MapCentre` _gs) (`self.IntroTarget`))))))
+
+(fn `JarPrice`
+  (params (Player :type "@PS Object Reference"))
+  (returns (Price :type Integer))
+  ; what a jar costs this player: JarCost for the first, JarStep more for each jar they already have (JarStep 0: a flat 15, Tools/board_economy_sim.py)
+  (return (+ (`self.JarCost`) (* (`self.JarStep`) (`KismetMathLibrary.Max` (`@PS.Jars` Player) 0)))))
+
+(fn `GoalSpot`
+  (returns (Spot :type "Vector Structure"))
+  (locals (Found :type "Vector Structure"))
+  ; the temple (the race's goal space), or the island's middle
+  (set `local.Found` (`@GS.MapCentre` (cast `@GS` (`GameplayStatics.GetGameState`))))
+  (for _s (`self.SpaceList`)
+    (if (`KismetSystemLibrary.IsValid` _s)
+      (if (== (`@SPACE.Kind` _s) 6)
+        (set `local.Found` (`Actor.K2_GetActorLocation` _s)))))
+  (return (`local.Found`)))
+
+(event `StartIntro`
+  ; The opening fly-through, timed by the server and played by every machine's own camera from these replicated
+  ; values (BP_Board_PC.IntroPose): circle the island, glide in to the jar (or temple), hold, glide down to the players.
+  ; A new board circles 180 to 360 degrees; back from a minigame it only turns from where it waits (PreIntro)
+  $GSB
+  (`@GS.MeasureMap` _gs)
+  (set `self.IntroTarget` (`self.GoalSpot`))
+  (if (`KismetSystemLibrary.IsValid` (`@GS.JarSpace` _gs))
+    (set `self.IntroTarget` (`Actor.K2_GetActorLocation` (`@GS.JarSpace` _gs))))
+  (set `@GS.IntroFocus` _gs (`self.IntroTarget`))
+  (set `self.IntroTurn` (`KismetMathLibrary.NormalizeAxis` (- (.yaw (`KismetMathLibrary.FindLookAtRotation` (`@GS.MapCentre` _gs) (`self.IntroTarget`))) (`@GS.IntroStartYaw` _gs))))
+  (set `@GS.IntroSweep` _gs (`KismetMathLibrary.SelectFloat` (`self.IntroTurn`) (`KismetMathLibrary.SelectFloat` (- (`self.IntroTurn`) 360.0) (+ (`self.IntroTurn`) 360.0) (>= (`self.IntroTurn`) 0.0)) (`self.bResume`)))
+  ; about 22 degrees a second on average (34 at the fastest): 8.5 s for half a turn, 16 s for a whole one
+  (set `@GS.IntroOrbit` _gs (+ 0.8 (/ (`KismetMathLibrary.Abs` (`@GS.IntroSweep` _gs)) 22.0)))
+  (set `@GS.IntroGlide` _gs (`KismetMathLibrary.SelectFloat` 3.0 3.5 (`self.bResume`)))
+  (set `@GS.IntroHold` _gs (`KismetMathLibrary.SelectFloat` 1.5 2.5 (`self.bResume`)))
+  (set `@GS.IntroAt` _gs (`GameStateBase.GetServerWorldTimeSeconds` _gs))
+  (set `@GS.IntroEnd` _gs (+ (`@GS.IntroAt` _gs) (+ (`@GS.IntroOrbit` _gs) (+ (`@GS.IntroHold` _gs) (* 2.0 (`@GS.IntroGlide` _gs))))))
+  (if (not (`self.bResume`))
+    (`KismetSystemLibrary.K2_SetTimer` self "IntroHello" 1.2 false)
+    (`KismetSystemLibrary.K2_SetTimer` self "IntroJar" (+ (`@GS.IntroOrbit` _gs) (* 0.7 (`@GS.IntroGlide` _gs))) false)))
+
+(event `IntroHello`
+  $GSB
+  (if (== (`@GS.Stage` _gs) 12)
+    (`self.Shout` (`KismetMathLibrary.SelectString` "WELCOME TO THE CRATER!" "WELCOME TO MAGMA FOUNDRY!" (== (`@GS.Mode` _gs) 1)))))
+
+(event `IntroJar`
+  $GSB
+  (if (== (`@GS.Stage` _gs) 12)
+    (`self.Shout` (`KismetMathLibrary.SelectString` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` (`KismetMathLibrary.SelectString` "THE COOKIE JAR!  FROM " "THE COOKIE JAR!  " (> (`self.JarStep`) 0)) (`KismetStringLibrary.Conv_IntToString` (`self.JarCost`))) " SHARDS") "THE TEMPLE!  FIRST THERE WINS" (== (`@GS.Mode` _gs) 1)))))
+
+(event `CheckReady`
+  ; a new board waits, with no time limit, until the fly-through is over, no tour is running and every player has
+  ; pressed {jump} (RequestRoll at stage 12). Then the roll for turn order
+  $GSB
+  (if (== (`@GS.Stage` _gs) 12)
+    (if (and (not (`KismetSystemLibrary.IsValid` (`@GS.TourSpot` _gs))) (>= (`GameStateBase.GetServerWorldTimeSeconds` _gs) (`@GS.IntroEnd` _gs)))
+      (set `self.Waiting` false)
+      (for _entry (`@GS.Order` _gs)
+        (bind (_p _ok) (cast `@PS` _entry :!pure true))
+        (if _ok
+          (if (not (`@PS.OpeningReady` _p))
+            (set `self.Waiting` true))))
+      (if (not (`self.Waiting`))
+        (`KismetSystemLibrary.K2_ClearTimer` self "CheckReady")
+        (`self.OpeningBanner`)))
+    (else
+      (`KismetSystemLibrary.K2_ClearTimer` self "CheckReady"))))
+
+(event `MarkReady`
+  (params (Player :type "PlayerState Object Reference"))
+  $GSB
+  (bind (_p _ok) (cast `@PS` Player :!pure true))
+  (if _ok
+    (if (and (not (`KismetSystemLibrary.IsValid` (`@GS.TourSpot` _gs))) (>= (`GameStateBase.GetServerWorldTimeSeconds` _gs) (`@GS.IntroEnd` _gs)))
+      (set `@PS.OpeningReady` _p true))))
+
+(event `DevReadyAll`
+  ; tests: end the fly-through now and mark everyone ready
+  $GSB
+  (set `@GS.IntroEnd` _gs (`GameStateBase.GetServerWorldTimeSeconds` _gs))
+  (for _entry (`GameStateBase.PlayerArray` _gs)
+    (bind (_p _ok) (cast `@PS` _entry :!pure true))
+    (if _ok
+      (set `@PS.OpeningReady` _p true))))
 
 (event `self.CheckAutoStart`
   (`self.BoardRoster`))
@@ -204,6 +304,10 @@
   (`KismetSystemLibrary.K2_ClearTimer` self "CheckContest")
   (`KismetSystemLibrary.K2_ClearTimer` self "TourNext")
   (`KismetSystemLibrary.K2_ClearTimer` self "OpeningBanner")
+  (`KismetSystemLibrary.K2_ClearTimer` self "CheckReady")
+  (`KismetSystemLibrary.K2_ClearTimer` self "FirstBanner")
+  (`KismetSystemLibrary.K2_ClearTimer` self "IntroHello")
+  (`KismetSystemLibrary.K2_ClearTimer` self "IntroJar")
   (`KismetSystemLibrary.K2_ClearTimer` self "HopNext")
   (`KismetSystemLibrary.K2_ClearTimer` self "HopTick")
   (`KismetSystemLibrary.K2_ClearTimer` self "AutoFork")
@@ -243,6 +347,8 @@
   (set `@GS.JarSpace` _gs null)
   (set `@GS.FocusPS` _gs null)
   (set `@GS.bRiding` _gs false)
+  (set `@GS.IntroAt` _gs 0.0)
+  (set `@GS.IntroEnd` _gs 0.0)
   (`KismetArrayLibrary.Array_Clear` (`self.TmpOrder`))
   (`KismetArrayLibrary.Array_Clear` (`self.Spent`))
   (set `@GS.Order` _gs (`self.TmpOrder`))
@@ -298,6 +404,8 @@
   ; the mode and its settings come from the lobby (GI BoardMode, BoardJarTarget, and Target for the rounds: 0, no limit, only with cookie jars)
   (set `@GS.Mode` _gs (`KismetMathLibrary.Clamp` (`@GI.BoardMode` _gi) 0 1))
   (set `@GS.Price` _gs (`self.JarCost`))
+  (set `@GS.JarBase` _gs (`self.JarCost`))
+  (set `@GS.JarStep` _gs (`self.JarStep`))
   (set `@GS.JarTarget` _gs (`@GI.BoardJarTarget` _gi))
   (if (or (> (`@GI.Target` _gi) 0) (== (`@GS.Mode` _gs) 1))
     (set `self.MaxRounds` (`@GI.Target` _gi)))
@@ -312,18 +420,27 @@
   (set `@GS.TurnPlayer` _gs (`|GetArrayItem` (`@GS.Order` _gs) 0))
   (`self.UpdateRanks`)
   (if (not (`self.bResume`))
-    (set `@GS.Stage` _gs 12))
-  (`KismetSystemLibrary.K2_SetTimer` self "OpeningBanner" (`KismetMathLibrary.SelectFloat` 0.35 4.0 (`self.bResume`)) false))
+    (set `@GS.Stage` _gs 12)
+    (for _entry (`GameStateBase.PlayerArray` _gs)
+      (bind (_p _ok) (cast `@PS` _entry :!pure true))
+      (if _ok
+        (set `@PS.OpeningReady` _p false))))
+  (`self.StartIntro`)
+  ; back from a minigame the round is announced as the camera settles on the first player; a new board waits for
+  ; everyone (CheckReady), with no time limit
+  (if (`self.bResume`)
+    (`KismetSystemLibrary.K2_SetTimer` self "OpeningBanner" (`KismetMathLibrary.FMax` 0.35 (- (- (`@GS.IntroEnd` _gs) (`GameStateBase.GetServerWorldTimeSeconds` _gs)) 1.6)) false)
+    (else
+      (`KismetSystemLibrary.K2_SetTimer` self "CheckReady" 0.2 true))))
 
 (event `RequestTour`
   (params (Player :type "PlayerState Object Reference"))
   $GSB
-  (if (and (== (`@GS.Stage` _gs) 12) (== (`@MGS.Phase` _gs) 1))
+  (if (and (and (== (`@GS.Stage` _gs) 12) (== (`@MGS.Phase` _gs) 1)) (>= (`GameStateBase.GetServerWorldTimeSeconds` _gs) (`@GS.IntroEnd` _gs)))
     (if (`KismetSystemLibrary.IsValid` (`@GS.TourSpot` _gs))
       (if (or (== Player (`self.TourOwner`)) (not (`KismetSystemLibrary.IsValid` (`self.TourOwner`))))
-        (`self.OpeningBanner`))
+        (`self.EndTour`))
       (else
-        (`KismetSystemLibrary.K2_ClearTimer` self "OpeningBanner")
         (set `self.TourOwner` Player)
         (set `self.TourIndex` 0)
         (`self.TourNext`)))))
@@ -334,7 +451,7 @@
   (bind _jars (== (`@GS.Mode` _gs) 1))
   (if (and _jars (== (`self.TourIndex`) 10)) (set `self.TourIndex` 11))
   (if (> (`self.TourIndex`) (`KismetMathLibrary.SelectInt` 11 10 _jars))
-    (`self.OpeningBanner`)
+    (`self.EndTour`)
     (else
       (bind _kind (`|GetArrayItem` (`|MakeArray` 0 1 3 2 9 10 4 7 8 5 6 11) (`self.TourIndex`)))
       (set `@GS.TourSpot` _gs null)
@@ -346,13 +463,21 @@
         (set `@GS.TourSpot` _gs (`@GS.JarSpace` _gs)))
       (bind _gain (`KismetMathLibrary.SelectString` "Collect 3 cookie shards" "Blank stone - rest here safely" _jars))
       (bind _loss (`KismetMathLibrary.SelectString` "Lose up to 3 cookie shards" "Roll back 3 spaces" _jars))
-      (bind _chance (`KismetMathLibrary.SelectString` "Chance - win or lose 2 to 6 shards" "Chance - roll forward or back 2 to 5" _jars))
+      (bind _chance (`KismetMathLibrary.SelectString` "Chance - win or lose 2 to 5 shards" "Chance - roll forward or back 2 to 5" _jars))
       (bind _hit (`KismetMathLibrary.SelectString` "Eruption - a rival loses 5 shards" "Eruption - a rival rolls back 3 to 5" _jars))
       (bind _goal (`KismetMathLibrary.SelectString` "Ride the mine cart back to the start" "Reach the temple or finish closest to win" _jars))
       (set `@GS.EventText` _gs (`|GetArrayItem` (`|MakeArray` "" _gain _loss "Boost forward 3 spaces" _chance "Choose your route as you pass" _goal "Swap places with a random rival" _hit "Geyser - jump ahead 8 spaces" "Lava chute - go back 8 spaces" "Spend 15 shards to open the jar") _kind))
       (`KismetSystemLibrary.K2_SetTimer` self "TourNext" 3.65 false))))
 
 
+
+(event `EndTour`
+  ; back to the opening's waiting screen: the roll for turn order starts once everyone is ready (CheckReady)
+  $GSB
+  (`KismetSystemLibrary.K2_ClearTimer` self "TourNext")
+  (set `@GS.TourSpot` _gs null)
+  (set `@GS.EventText` _gs "")
+  (set `self.TourOwner` null))
 
 (event `OpeningBanner`
   $GSB
@@ -372,7 +497,7 @@
   (bind (_first _ok) (cast `@MPS` (`@GS.TurnPlayer` _gs) :!pure true))
   (if _ok
     (`self.AnnounceRound` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` "  -  " (`@MGS.BallName` _gs (`@MPS.BallIndex` _first))) " GOES FIRST!")))
-  (`KismetSystemLibrary.K2_SetTimer` self "StartTurn" 1.85 false))
+  (`KismetSystemLibrary.K2_SetTimer` self "StartTurn" 2.6 false))
 
 (event `FreshOrder`
   ; provisional order until the opening throws
@@ -461,16 +586,19 @@
     (set `@GS.Dice` _gs 0)
     (set `@GS.MovesLeft` _gs 0)
     (set `@GS.ForkSpace` _gs null)
+    (set `@GS.ForkPick` _gs -1)
     (set `@GS.FocusPS` _gs null)
     (set `@GS.PickResult` _gs -1)
     (set `@GS.EventText` _gs "")
     (set `@GS.bRiding` _gs false)
     (set `@GS.Stage` _gs 1)
-    (set `@GS.StageDeadline` _gs (+ (`GameStateBase.GetServerWorldTimeSeconds` _gs) (`self.RollWait`)))
+    (set `@GS.StageDeadline` _gs 0.0)
     (set `self.ForkChoice` -1)
     (set `self.bEffectMove` false)
     (set `self.HopMode` 0)
-    (`KismetSystemLibrary.K2_SetTimer` self "AutoRoll" (`self.RollWait`) false)
+    ; no time limit on a roll. RollWait above 0 is only for test scripts: the game then rolls for an idle player
+    (if (> (`self.RollWait`) 0.0)
+      (`KismetSystemLibrary.K2_SetTimer` self "AutoRoll" (`self.RollWait`) false))
     (else
       ; a player who has left: skip them
       (set `self.TurnIndex` (+ (`self.TurnIndex`) 1))
@@ -486,6 +614,8 @@
 (event `RequestRoll`
   (params (Player :type "PlayerState Object Reference"))
   $GSB
+  (if (== (`@GS.Stage` _gs) 12)
+    (`self.MarkReady` Player))
   (if (== (`@GS.Stage` _gs) 13)
     (`self.DevOpening` Player 0))
   (if (and (and (== (`@MGS.Phase` _gs) 1) (== (`@GS.Stage` _gs) 1)) (== (`@GS.TurnPlayer` _gs) Player))
@@ -517,8 +647,8 @@
   (set `@PS.Bonus` _p 0)
   (`KismetArrayLibrary.Array_AddUnique` (`self.Spent`) (`@MPS.BallIndex` _p))
   (set `@GS.Stage` _gs 2)
-  (set `@GS.StageDeadline` _gs (+ (`GameStateBase.GetServerWorldTimeSeconds` _gs) 0.9))
-  (`KismetSystemLibrary.K2_SetTimer` self "BeginMove" 0.9 false))
+  (set `@GS.StageDeadline` _gs (+ (`GameStateBase.GetServerWorldTimeSeconds` _gs) 1.2))
+  (`KismetSystemLibrary.K2_SetTimer` self "BeginMove" 1.2 false))
 
 (event `BeginMove`
   (set `self.FirstStep` true)
@@ -551,9 +681,13 @@
   (params (Fork :type "@SPACE Object Reference"))
   $GSB
   (set `@GS.ForkSpace` _gs Fork)
+  ; the arrows start on the way to the jar (the temple when racing): a player who just presses {jump} goes the good way
+  (set `@GS.ForkPick` _gs (`@SPACE.BestExit` Fork (`@GS.Distances` _gs)))
   (set `@GS.Stage` _gs 4)
-  (set `@GS.StageDeadline` _gs (+ (`GameStateBase.GetServerWorldTimeSeconds` _gs) (`self.ForkWait`)))
-  (`KismetSystemLibrary.K2_SetTimer` self "AutoFork" (`self.ForkWait`) false))
+  (set `@GS.StageDeadline` _gs 0.0)
+  ; no time limit at a fork (ForkWait above 0: test scripts only)
+  (if (> (`self.ForkWait`) 0.0)
+    (`KismetSystemLibrary.K2_SetTimer` self "AutoFork" (`self.ForkWait`) false)))
 
 (event `RequestFork`
   (params (Player :type "PlayerState Object Reference") (Choice :type Integer))
@@ -561,16 +695,28 @@
   (if (and (== (`@GS.Stage` _gs) 4) (== (`@GS.TurnPlayer` _gs) Player))
     (`self.TakeFork` Choice)))
 
+(event `RequestForkHover`
+  (params (Player :type "PlayerState Object Reference") (Choice :type Integer))
+  ; the turn player moved the highlight between the fork's arrows; everyone sees it (GS ForkPick). Only the server
+  ; decides the move (RequestFork)
+  $GSB
+  (if (and (== (`@GS.Stage` _gs) 4) (== (`@GS.TurnPlayer` _gs) Player))
+    (if (`KismetSystemLibrary.IsValid` (`@GS.ForkSpace` _gs))
+      (if (or (== Choice 0) (and (== Choice 1) (`KismetSystemLibrary.IsValid` (`@SPACE.AltNext` (`@GS.ForkSpace` _gs)))))
+        (set `@GS.ForkPick` _gs Choice)))))
+
 (event `AutoFork`
+  ; test scripts only (ForkWait above 0): take the highlighted way
   $GSB
   (if (== (`@GS.Stage` _gs) 4)
-    (`self.TakeFork` 0)))
+    (`self.TakeFork` (`KismetMathLibrary.Max` (`@GS.ForkPick` _gs) 0))))
 
 (event `TakeFork`
   (params (Choice :type Integer))
   $GSB
   (`KismetSystemLibrary.K2_ClearTimer` self "AutoFork")
   (set `self.ForkChoice` (`KismetMathLibrary.Clamp` Choice 0 1))
+  (set `@GS.ForkPick` _gs (`self.ForkChoice`))
   (set `@GS.ForkSpace` _gs null)
   (set `self.FirstStep` true)
   (set `@GS.Stage` _gs 3)
@@ -960,7 +1106,7 @@
   (set `self.PickPS` Player)
   (set `@GS.FocusPS` _gs null)
   (set `self.bFwd` (< (`KismetMathLibrary.RandomFloat` :!pure false) (`self.FwdChance` Player)))
-  (set `self.Amount` (`KismetMathLibrary.RandomIntegerInRange` 2 (`KismetMathLibrary.SelectInt` 6 5 (== (`@GS.Mode` _gs) 1)) :!pure false))
+  (set `self.Amount` (`KismetMathLibrary.RandomIntegerInRange` 2 5 :!pure false))
   (set `@GS.EventText` _gs (`KismetMathLibrary.SelectString` (`KismetMathLibrary.SelectString` "CHANCE!  WIN" "CHANCE!  LOSE" (`self.bFwd`)) (`KismetMathLibrary.SelectString` "CHANCE!  FORWARD" "CHANCE!  BACK" (`self.bFwd`)) (== (`@GS.Mode` _gs) 1)))
   (`self.NumberDie` 4))
 
@@ -1143,16 +1289,24 @@
 (event `AskJar`
   (params (Player :type "@PS Object Reference"))
   $GSB
-  (bind _wait (`KismetMathLibrary.SelectFloat` (`self.JarWait`) 2.5 (>= (`@MPS.MatchPoints` Player) (`self.JarCost`))))
+  ; No time limit on the choice. A player who can't afford the jar has no choice: the card shows what they need for
+  ; 3 s and the move goes on (or SKIP now). JarWait above 0 is only for test scripts: the game then chooses for them
+  ; the price rises with the jars the buyer has (JarPrice); published before the stage, so no card shows the base price
+  (set `@GS.Price` _gs (`self.JarPrice` Player))
+  (bind _able (>= (`@MPS.MatchPoints` Player) (`@GS.Price` _gs)))
   (set `@GS.Stage` _gs 9)
-  (set `@GS.StageDeadline` _gs (+ (`GameStateBase.GetServerWorldTimeSeconds` _gs) _wait))
-  (`KismetSystemLibrary.K2_SetTimer` self "AutoJar" _wait false))
+  (set `@GS.StageDeadline` _gs 0.0)
+  (if (not _able)
+    (`KismetSystemLibrary.K2_SetTimer` self "AutoJar" 3.0 false)
+    (elif (> (`self.JarWait`) 0.0)
+      (set `@GS.StageDeadline` _gs (+ (`GameStateBase.GetServerWorldTimeSeconds` _gs) (`self.JarWait`)))
+      (`KismetSystemLibrary.K2_SetTimer` self "AutoJar" (`self.JarWait`) false))))
 
 (event `RequestJar`
   (params (Player :type "PlayerState Object Reference") (Choice :type Integer))
   $GSB
   (if (and (== (`@GS.Stage` _gs) 9) (== (`@GS.TurnPlayer` _gs) Player))
-    (if (or (== Choice 0) (>= (`@MPS.MatchPoints` (cast `@MPS` Player)) (`self.JarCost`)))
+    (if (or (== Choice 0) (>= (`@MPS.MatchPoints` (cast `@MPS` Player)) (`self.JarPrice` (cast `@PS` Player))))
       (`self.TakeJar` Choice))))
 
 (event `AutoJar`
@@ -1167,7 +1321,7 @@
   (`KismetSystemLibrary.K2_ClearTimer` self "AutoJar")
   (set `self.FirstStep` true)
   (set `@GS.Stage` _gs 3)
-  (if (and (== Choice 1) (>= (`@MPS.MatchPoints` (cast `@MPS` (`@GS.TurnPlayer` _gs))) (`self.JarCost`)))
+  (if (and (== Choice 1) (>= (`@MPS.MatchPoints` (cast `@MPS` (`@GS.TurnPlayer` _gs))) (`self.JarPrice` (cast `@PS` (`@GS.TurnPlayer` _gs)))))
     (`self.OpenJar`)
     (else
       (`self.JarOn`))))
@@ -1182,7 +1336,8 @@
   (set `@GS.CookieUntil` _gs 0.0)
   (bind (_ps _ok) (cast `@PS` (`@GS.TurnPlayer` _gs) :!pure true))
   (if _ok
-    (set `@MPS.MatchPoints` _ps (- (`@MPS.MatchPoints` _ps) (`self.JarCost`)))
+    ; pay the price for the jars held before this one, then count it
+    (set `@MPS.MatchPoints` _ps (- (`@MPS.MatchPoints` _ps) (`self.JarPrice` _ps)))
     (set `@PS.Jars` _ps (+ (`@PS.Jars` _ps) 1))
     (`self.UpdateRanks`)
     (`self.JarOpened` _ps)
@@ -1201,12 +1356,15 @@
     (`KismetSystemLibrary.K2_SetTimer` self "FinishMinigame" 2.5 false)
     (else
       (`self.Shout` (`KismetStringLibrary.Concat_StrStr` _name "  OPENED A COOKIE JAR!"))
-      (`KismetSystemLibrary.K2_SetTimer` self "RevealPurchase" 0.28 false))))
+      (`KismetSystemLibrary.K2_SetTimer` self "RevealPurchase" 1.0 false))))
 
 (event `RevealPurchase`
-  ; Hold the old site long enough for the ball to rebound before cutting away.
+  ; After the ball's rebound every camera eases over to the new jar, holds and eases back (BP_Board_PC.JarShot,
+  ; 8.6 s from JarShowUntil); the move goes on once it is back
+  $GSB
   (`self.MoveJar`)
-  (`KismetSystemLibrary.K2_SetTimer` self "JarOn" 2.8 false))
+  (set `@GS.JarShowUntil` _gs (+ (`GameStateBase.GetServerWorldTimeSeconds` _gs) 8.6))
+  (`KismetSystemLibrary.K2_SetTimer` self "JarOn" 9.0 false))
 
 (event `JarOn`
   ; the move goes on after the jar
@@ -1250,12 +1408,13 @@
   (set `@GS.Stage` _gs 0)
   (set `@GS.MovesLeft` _gs 0)
   (set `@GS.ForkSpace` _gs null)
+  (set `@GS.ForkPick` _gs -1)
   (set `@GS.FocusPS` _gs null)
   (set `@GS.bRiding` _gs false)
   (set `self.HopPS` null)
   (`self.SettlePieces`)
   (set `self.TurnIndex` (+ (`self.TurnIndex`) 1))
-  (`KismetSystemLibrary.K2_SetTimer` self "StartTurn" 0.9 false))
+  (`KismetSystemLibrary.K2_SetTimer` self "StartTurn" 1.6 false))
 
 (event `EndBoardRound`
   ; everyone has had a turn: the end after the last round (MaxRounds 0: no limit), else a minigame to set the next round's order
@@ -1275,7 +1434,7 @@
   $GSB
   (set `@GS.BoardRound` _gs (+ (`@GS.BoardRound` _gs) 1))
   (`self.AnnounceRound` "")
-  (`KismetSystemLibrary.K2_SetTimer` self "StartTurn" 2.2 false))
+  (`KismetSystemLibrary.K2_SetTimer` self "StartTurn" 3.0 false))
 
 (event `SaveBoard`
   ; the game instance keeps every piece's space, shards and jars, the jar's space, and the rounds played, while the minigame is on
@@ -1427,7 +1586,7 @@
   (set `@GS.bRiding` _gs false)
   (set `self.HopPS` null)
   (`self.SettlePieces`)
-  (`KismetSystemLibrary.K2_SetTimer` self "StartTurn" 0.9 false))
+  (`KismetSystemLibrary.K2_SetTimer` self "StartTurn" 1.6 false))
 
 (event `DevMode`
   (params (Mode :type Integer) (Jars :type Integer))
@@ -1492,7 +1651,8 @@
   $GSB
   (bind _first (== (`@GS.TieRound` _gs) 0))
   (set `@GS.EventText` _gs (`KismetMathLibrary.SelectString` "ROLL FOR TURN ORDER!" "TIE! ROLL AGAIN" _first))
-  (set `@GS.StageDeadline` _gs (+ (`GameStateBase.GetServerWorldTimeSeconds` _gs) (`KismetMathLibrary.SelectFloat` 6.0 3.0 _first)))
+  ; no time limit: it waits for every player's roll ({jump}; test players roll by themselves, BP_Board_PC.DevBoard)
+  (set `@GS.StageDeadline` _gs 0.0)
   (`KismetSystemLibrary.K2_SetTimer` self "CheckContest" 0.1 true))
 
 (event `DevOpening`
@@ -1510,9 +1670,6 @@
   (set `self.Waiting` false)
   (for _entry (`@GS.Order` _gs)
     (bind _p (cast `@PS` _entry))
-    (if (== (`@PS.OpeningFace` _p) 0)
-      (if (>= (`GameStateBase.GetServerWorldTimeSeconds` _gs) (`@GS.StageDeadline` _gs))
-        (`self.DevOpening` _entry 0)))
     (if (or (== (`@PS.OpeningFace` _p) 0) (< (`@PS.OpeningClock` _p) 2.65))
       (set `self.Waiting` true)))
   (if (not (`self.Waiting`))
@@ -1538,7 +1695,8 @@
           (`self.InsertOpening` (cast `@PS` _item) _rank)))
       (set `@GS.Order` _gs (`self.TmpOrder`))
       (`self.UpdateRanks`)
-      (`self.FirstBanner`))))
+      ; a moment to read the last die before the first turn is announced
+      (`KismetSystemLibrary.K2_SetTimer` self "FirstBanner" 1.2 false))))
 
 (event `FindTie`
   (params (Player :type "@PS Object Reference"))
@@ -1610,8 +1768,7 @@
   (if (`KismetSystemLibrary.IsValid` (`@GS.JarSpace` _gs))
     (`self.Search` true)
     (set `@GS.Distances` _gs (`self.Depths`))
-    (`self.RefreshDistances`)
-    (set `@GS.JarShowUntil` _gs (+ (`GameStateBase.GetServerWorldTimeSeconds` _gs) 2.6))))
+    (`self.RefreshDistances`)))
 
 (event `RefreshDistances`
   $GSB

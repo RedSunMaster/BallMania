@@ -83,7 +83,7 @@ Total seats = max(number of active balloons, round(`SeatFraction` x players)). T
 
 | Players | Baskets and seats (lift time) | Places carried | Left on the hill | Notes |
 |---|---|---|---|---|
-| 2 | Requires a third player to start | — | — | The map also guards against direct travel |
+| 2 | Never drawn (Richard, 21 December 2026: 3+ only, no two-player version) | — | — | The playlist and the lobby's chosen game filter it out; the map still guards against direct travel |
 | 3 | B1 1 (16 s), summit | 2nd, 1st | 1 | Thin, as the ideas doc warns |
 | 4 to 5 | B1 1 (12 s), B2 1 (24 s), summit | 3rd, 2nd, 1st | 1 to 2 | Every seat is one ball's |
 | 6 | B1 2, B2 1, summit | 3rd, 2nd, 1st | 2 | |
@@ -437,6 +437,16 @@ docs/implementation.md and docs/minigame-framework.md. Tick the checklist.
 - Is the summit landing at 26 s too late or too early? It is the main knob on how long the final fight lasts.
 
 ## Playtest notes
+
+### 21 December 2026 · 3+ only, player-count filter (tested by script only)
+
+Richard confirmed the minimum is 3 and asked for no two-player version. What changed:
+
+- `BP_BallMania_GI.PickGame`: a lobby's chosen single game (`MatchType` 3) that doesn't fit the live player count (`Expected`, set by the lobby, the board and the dev menu before every pick) is swapped for a playlist draw. The lobby's default `Chosen` is `All[0]`, whose order varies between sessions, so a two-player lobby could otherwise start Up and Away without anyone picking it.
+- `BP_BallMania_GI.PickFromPlaylist`: the fallback that ignores the host's excluded games now still applies the player count; only the last fallback (nothing at all fits) ignores it. Before, a two-player showdown that had used every other included game could draw it.
+- `BP_MG_UpAndAway_GM.HoldForThree` shouts "NEEDS 3 PLAYERS" when the hold starts.
+
+Tested (`Tools/mp_test/ua_filter.py`, `ua_hold.py`): with 2 players, 40 playlist draws gave the other 10 enabled games 4 times each and never Up and Away or Pins vs Balls; Up and Away chosen in the host menu became Cookie Crumble. With 3 players it was drawn 4 times in 40 and the chosen pick was kept. Direct travel with 2 players: the briefing stays up after the host starts, the shout is sent but hidden under the briefing (the "NEEDS 3 PLAYERS" card is too), and both machines were back in the lobby 16.4 s after the host started. Learned: the host menu still lists the game for two players (menus were out of scope), so a host who picks it gets another game without being told why.
 
 ### 21 December 2026 · revised build, tested by script only
 

@@ -65,7 +65,8 @@ while gsv('TurnPlayer') == tp:
     await asyncio.sleep(0.05)
 out.append(('boost', d, label(src), trace))
 
-# 2. the client's turn on the fork: roll and choose the drawbridge (Right) from the client window
+# 2. the client's turn on the fork: roll and take the drawbridge (way 1) from the client window with the fork arrows:
+#    Q swaps the highlighted arrow if it isn't already on the drawbridge, then {jump} goes
 g.set_editor_property('RollWait', 30.0); g.set_editor_property('ForkWait', 30.0)
 await wait_for(lambda: gsv('Stage') == 1 and gsv('TurnPlayer') == cps)
 g.call_method('DevPlace', (cps, fork))
@@ -74,7 +75,10 @@ await key(cl, ['SpaceBar'])
 asked = await wait_for(lambda: gsv('Stage') == 4, 10)
 await asyncio.sleep(0.6)
 await shot(cl, 'board_fork_client', 1280)
-await key(cl, ['Right'])
+if gp(gs(cl), 'ForkPick') != 1:
+    await key(cl, ['Q'])
+    assert await wait_for(lambda: gsv('ForkPick') == 1, 5)
+await key(cl, ['SpaceBar'])
 await wait_for(lambda: gsv('Stage') in (5,7,8,10,0), 15)
 out.append(('fork', asked, label(gp(cps, 'Space'))))  # a Short_ space: the drawbridge
 

@@ -87,7 +87,36 @@
     (else
       (`self.SetVisibility` (`self.JarRows`) "Collapsed")
       (`self.DrawOrder` State)))
-  (`self.Accents` State (`@GS.Stage` State) _mine (`@GS.MovesLeft` State)))
+  (`self.Accents` State (`@GS.Stage` State) _mine (`@GS.MovesLeft` State))
+  (`self.ForkTags` State))
+
+(event `ForkTags`
+  (params (State :type "@GS Object Reference"))
+  ; the name-and-distance pill by each fork arrow, drawn in this player's own view (so every split-screen seat has
+  ; them) at the arrow heads; the words come from BP_BoardForkArrows
+  (`self.SetVisibility` (`self.ForkTag0`) "Collapsed")
+  (`self.SetVisibility` (`self.ForkTag1`) "Collapsed")
+  (bind _fork (`@GS.ForkSpace` State))
+  (bind _arrows (`@GS.ForkArrows` State))
+  (if (and (== (`@GS.Stage` State) 4) (`KismetSystemLibrary.IsValid` _fork))
+    (if (`KismetSystemLibrary.IsValid` _arrows)
+      (if (> (`@ARROWS.Grow` _arrows) 0.6)
+        (`self.ShowTag` _arrows _fork 0 (`self.ForkTag0`))
+        (`self.ShowTag` _arrows _fork 1 (`self.ForkTag1`))))))
+
+(event `ShowTag`
+  (params (Arrows :type "@ARROWS Object Reference") (Fork :type "@SPACE Object Reference") (K :type Integer) (Tag :type "@TAG Object Reference"))
+  ; the pill sits just past the arrow head, pushed outward along the arrow's on-screen direction by half its own size
+  ; so it never covers either arrow, whichever way the camera looks
+  (bind _at (+ (+ (`Actor.K2_GetActorLocation` Fork) (* (`@SPACE.ArrowDir` Fork K) 280.0)) (0.0 0.0 40.0)))
+  (bind (_screen _ok) (`WidgetLayoutLibrary.ProjectWorldLocationToWidgetPosition` (`self.GetOwningPlayer` self) _at true))
+  (bind (_centre _ok2) (`WidgetLayoutLibrary.ProjectWorldLocationToWidgetPosition` (`self.GetOwningPlayer` self) (+ (`Actor.K2_GetActorLocation` Fork) (0.0 0.0 40.0)) true))
+  (bind (_dx _dy) (`KismetMathLibrary.BreakVector2D` (`KismetMathLibrary.Normal2D` (`KismetMathLibrary.Subtract_Vector2DVector2D` _screen _centre))))
+  (bind (_w _h) (`KismetMathLibrary.BreakVector2D` (`Widget.GetDesiredSize` Tag)))
+  (if _ok
+    (`Widget.SetRenderTranslation` Tag (`KismetMathLibrary.Add_Vector2DVector2D` _screen (`KismetMathLibrary.MakeVector2D` (* _dx (+ (* _w 0.5) 6.0)) (+ (* _dy (+ (* _h 0.5) 6.0)) (* _h 0.5)))))
+    (`self.SetVisibility` Tag "HitTestInvisible")
+    (`@TAG.SetTag` Tag (`KismetMathLibrary.SelectString` (`@ARROWS.TagLabel1` Arrows) (`@ARROWS.TagLabel0` Arrows) (== K 1)) (`KismetMathLibrary.SelectString` (`@ARROWS.TagNumber1` Arrows) (`@ARROWS.TagNumber0` Arrows) (== K 1)) (== K (`@ARROWS.ShownPick` Arrows)) (`@ARROWS.TagJar` Arrows))))
 
 (fn `RoundLine`
   (params (State :type "@GS Object Reference"))
@@ -129,7 +158,7 @@
   (if (== Stage 12)
     (`self.SetVisibility` (`self.Card`) "Collapsed")
     (`self.SetVisibility` (`self.TopPill`) "Collapsed")
-    (set `self.Line` (`KismetMathLibrary.SelectString` (`KismetStringLibrary.Concat_StrStr` (`@GS.EventText` State) "     {primary} End tour") "{primary} Take a tour of the spaces" (`KismetSystemLibrary.IsValid` (`@GS.TourSpot` State)))))
+    (`self.ReadyLine` State))
   (if (== Stage 13)
     (`TextBlock.SetText` (`self.RoundText`) (`KismetTextLibrary.Conv_StringToText` (`@GS.EventText` State)))
     (`self.SetVisibility` (`self.TurnText`) "Collapsed")
@@ -142,6 +171,27 @@
       (`self.SetVisibility` (`self.PromptPill`) "HitTestInvisible")))
   (`@PL.SetLine` (`self.Prompt`) (`self.Line`)))
 
+(event `ReadyLine`
+  (params (State :type "@GS Object Reference"))
+  ; the opening, once the fly-through is over: the tour, and {jump} when ready (no time limit; the roll for turn order
+  ; starts when everyone is ready). Nothing during the fly-through itself
+  (set `self.Missing` 0)
+  (for _entry (`@GS.Order` State)
+    (bind (_p _ok) (cast `@PS` _entry :!pure true))
+    (if _ok
+      (if (`KismetSystemLibrary.IsValid` _p)
+        (if (not (`@PS.OpeningReady` _p))
+          (set `self.Missing` (+ (`self.Missing`) 1))))))
+  (set `self.bMeReady` false)
+  (bind (_me _valid) (cast `@PS` (`Controller.PlayerState` (`self.GetOwningPlayer` self)) :!pure true))
+  (if _valid
+    (if (`KismetSystemLibrary.IsValid` _me)
+      (set `self.bMeReady` (`@PS.OpeningReady` _me))))
+  (bind _wait (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` "{primary} Take a tour of the spaces        Waiting for " (`KismetStringLibrary.Conv_IntToString` (`self.Missing`))) " more..."))
+  (bind _ready (`KismetMathLibrary.SelectString` _wait "{primary} Take a tour of the spaces        {jump} Ready" (`self.bMeReady`)))
+  (bind _intro (< (`GameStateBase.GetServerWorldTimeSeconds` State) (`@GS.IntroEnd` State)))
+  (set `self.Line` (`KismetMathLibrary.SelectString` (`KismetStringLibrary.Concat_StrStr` (`@GS.EventText` State) "     {primary} End tour") (`KismetMathLibrary.SelectString` "" _ready _intro) (`KismetSystemLibrary.IsValid` (`@GS.TourSpot` State)))))
+
 (event `MoveLine`
   (params (State :type "@GS Object Reference"))
   (if (`@GS.bRiding` State)
@@ -151,7 +201,7 @@
 
 (event `JarPrompt`
   (params (State :type "@GS Object Reference") (Mine :type Boolean))
-  (set `self.Line` (`KismetMathLibrary.SelectString` "" (`KismetStringLibrary.Concat_StrStr` (`self.Who`) " IS AT THE COOKIE JAR") Mine))
+  (set `self.Line` (`KismetMathLibrary.SelectString` "" (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` (`self.Who`) " IS AT THE COOKIE JAR  ") (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`@GS.Price` State)) " SHARDS")) Mine))
   (if Mine
     (bind _pc (cast `/Game/BallMania/Board/Core/BP_Board_PC` (`self.GetOwningPlayer` self)))
     (bind _ps (cast `@MPS` (`@GS.TurnPlayer` State)))
@@ -160,40 +210,33 @@
     (bind _skip (or (not _able) (`/Game/BallMania/Board/Core/BP_Board_PC.SkipJar` _pc)))
     (`self.SetVisibility` (`self.JarCard`) "HitTestInvisible")
     (`Widget.SetRenderOpacity` (`self.OpenChoice`) (`KismetMathLibrary.SelectFloat` 1.0 0.35 _able))
-    (bind _cost (`KismetStringLibrary.Concat_StrStr` " " (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`@GS.Price` State)) " SHARDS")))
-    (bind _short (`KismetStringLibrary.Concat_StrStr` " NEED " (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` _need) " MORE")))
-    (`TextBlock.SetText` (`self.PriceText`) (`KismetTextLibrary.Conv_StringToText` (`KismetMathLibrary.SelectString` _cost _short _able)))
+    ; the price against what the player holds: "14 SHARDS   HAVE 20", or "14 SHARDS   NEED 3 MORE"
+    (bind _cost (`KismetStringLibrary.Concat_StrStr` " " (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`@GS.Price` State)) " SHARDS   ")))
+    (bind _have (`KismetStringLibrary.Concat_StrStr` "HAVE " (`KismetStringLibrary.Conv_IntToString` (`@MPS.MatchPoints` _ps))))
+    (bind _short (`KismetStringLibrary.Concat_StrStr` "NEED " (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` _need) " MORE")))
+    (`TextBlock.SetText` (`self.PriceText`) (`KismetTextLibrary.Conv_StringToText` (`KismetStringLibrary.Concat_StrStr` _cost (`KismetMathLibrary.SelectString` _have _short _able))))
     (`@PL.SetLine` (`self.OpenKey`) (`KismetMathLibrary.SelectString` "{jump} OPEN" "> {jump} OPEN" _skip))
     (`@PL.SetLine` (`self.SkipKey`) (`KismetMathLibrary.SelectString` "> {prev} SKIP" "{prev} SKIP" _skip))
+    ; no countdown: the choice has no time limit (StageDeadline is only set when a test script gives one)
     (bind _left (`KismetMathLibrary.FMax` 0.0 (- (`@GS.StageDeadline` State) (`GameStateBase.GetServerWorldTimeSeconds` State))))
-    (`TextBlock.SetText` (`self.JarSeconds`) (`KismetTextLibrary.Conv_StringToText` (`KismetStringLibrary.Conv_IntToString` (`KismetMathLibrary.FCeil` _left))))
+    (bind _timed (> _left 0.0))
+    (`TextBlock.SetText` (`self.JarSeconds`) (`KismetTextLibrary.Conv_StringToText` (`KismetMathLibrary.SelectString` (`KismetStringLibrary.Conv_IntToString` (`KismetMathLibrary.FCeil` _left)) "" _timed)))
     (bind _ticks (* _left (`KismetMathLibrary.SelectFloat` 1.0 3.2 _able)))
-    (`Widget.SetRenderOpacity` (`self.Tick0`) (`KismetMathLibrary.SelectFloat` 1.0 0.12 (> _ticks 0.0)))
-    (`Widget.SetRenderOpacity` (`self.Tick1`) (`KismetMathLibrary.SelectFloat` 1.0 0.12 (> _ticks 1.0)))
-    (`Widget.SetRenderOpacity` (`self.Tick2`) (`KismetMathLibrary.SelectFloat` 1.0 0.12 (> _ticks 2.0)))
-    (`Widget.SetRenderOpacity` (`self.Tick3`) (`KismetMathLibrary.SelectFloat` 1.0 0.12 (> _ticks 3.0)))
-    (`Widget.SetRenderOpacity` (`self.Tick4`) (`KismetMathLibrary.SelectFloat` 1.0 0.12 (> _ticks 4.0)))
-    (`Widget.SetRenderOpacity` (`self.Tick5`) (`KismetMathLibrary.SelectFloat` 1.0 0.12 (> _ticks 5.0)))
-    (`Widget.SetRenderOpacity` (`self.Tick6`) (`KismetMathLibrary.SelectFloat` 1.0 0.12 (> _ticks 6.0)))
-    (`Widget.SetRenderOpacity` (`self.Tick7`) (`KismetMathLibrary.SelectFloat` 1.0 0.12 (> _ticks 7.0)))
+    (`Widget.SetRenderOpacity` (`self.Tick0`) (`KismetMathLibrary.SelectFloat` (`KismetMathLibrary.SelectFloat` 1.0 0.12 (> _ticks 0.0)) 0.0 _timed))
+    (`Widget.SetRenderOpacity` (`self.Tick1`) (`KismetMathLibrary.SelectFloat` (`KismetMathLibrary.SelectFloat` 1.0 0.12 (> _ticks 1.0)) 0.0 _timed))
+    (`Widget.SetRenderOpacity` (`self.Tick2`) (`KismetMathLibrary.SelectFloat` (`KismetMathLibrary.SelectFloat` 1.0 0.12 (> _ticks 2.0)) 0.0 _timed))
+    (`Widget.SetRenderOpacity` (`self.Tick3`) (`KismetMathLibrary.SelectFloat` (`KismetMathLibrary.SelectFloat` 1.0 0.12 (> _ticks 3.0)) 0.0 _timed))
+    (`Widget.SetRenderOpacity` (`self.Tick4`) (`KismetMathLibrary.SelectFloat` (`KismetMathLibrary.SelectFloat` 1.0 0.12 (> _ticks 4.0)) 0.0 _timed))
+    (`Widget.SetRenderOpacity` (`self.Tick5`) (`KismetMathLibrary.SelectFloat` (`KismetMathLibrary.SelectFloat` 1.0 0.12 (> _ticks 5.0)) 0.0 _timed))
+    (`Widget.SetRenderOpacity` (`self.Tick6`) (`KismetMathLibrary.SelectFloat` (`KismetMathLibrary.SelectFloat` 1.0 0.12 (> _ticks 6.0)) 0.0 _timed))
+    (`Widget.SetRenderOpacity` (`self.Tick7`) (`KismetMathLibrary.SelectFloat` (`KismetMathLibrary.SelectFloat` 1.0 0.12 (> _ticks 7.0)) 0.0 _timed))
     ))
 
 (event `ForkLine`
   (params (State :type "@GS Object Reference") (Mine :type Boolean))
-  (bind _fork (`@GS.ForkSpace` State))
-  (if (`KismetSystemLibrary.IsValid` _fork)
-    (set `self.Line` (`KismetStringLibrary.Concat_StrStr` "{prev} " (`@SPACE.NextLabel` _fork)))
-    (`self.AppendDistance` State (`@SPACE.Next` _fork))
-    (set `self.Line` (`KismetStringLibrary.Concat_StrStr` (`self.Line`) (`KismetStringLibrary.Concat_StrStr` "        " (`@SPACE.AltLabel` _fork))))
-    (`self.AppendDistance` State (`@SPACE.AltNext` _fork))
-    (set `self.Line` (`KismetMathLibrary.SelectString` (`KismetStringLibrary.Concat_StrStr` (`self.Line`) " {next}") (`KismetStringLibrary.Concat_StrStr` (`self.Who`) " is choosing a way...") Mine))))
-
-(event `AppendDistance`
-  (params (State :type "@GS Object Reference") (Spot :type "@SPACE Object Reference"))
-  (if (and (== (`@GS.Mode` State) 1) (`KismetSystemLibrary.IsValid` Spot))
-    (if (< (`@SPACE.Index` Spot) (`KismetArrayLibrary.Array_Length` (`@GS.Distances` State)))
-      (bind _n (+ 1 (`|GetArrayItem` (`@GS.Distances` State) (`@SPACE.Index` Spot))))
-      (set `self.Line` (`KismetStringLibrary.Concat_StrStr` (`self.Line`) (`KismetStringLibrary.Concat_StrStr` " " (`KismetStringLibrary.Conv_IntToString` _n)))))))
+  ; the two arrows on the board are the choice (BP_BoardForkArrows); the HUD keeps one small {jump} GO for the turn
+  ; player and nothing for anyone else
+  (set `self.Line` (`KismetMathLibrary.SelectString` "{jump} GO" "" (and Mine (`KismetSystemLibrary.IsValid` (`@GS.ForkSpace` State))))))
 
 (event `DrawJarRow`
   (params (State :type "@GS Object Reference") (Row :type "@ROW Object Reference") (Index :type Integer))
@@ -221,6 +264,7 @@
   (`Widget.SetRenderOpacity` (`@ROW.Highlight` Row) (`KismetMathLibrary.SelectFloat` 1.0 0.0 (== Player (`@GS.TurnPlayer` State))))
   (`Image.SetColorAndOpacity` (`@ROW.Dot` Row) (`|GetArrayItem` _palette (`KismetMathLibrary.Clamp` _id 0 (- (`KismetArrayLibrary.Array_Length` _palette) 1))))
   (`TextBlock.SetText` (`@ROW.Label` Row) (`KismetTextLibrary.Conv_StringToText` (`KismetStringLibrary.Left` (`@MGS.BallName` State _id) 12)))
+  ; shards held (the price is on the jar card: "15 SHARDS   NEED 3 MORE"; "held/price" here did not fit the column)
   (`TextBlock.SetText` (`@ROW.Balance` Row) (`KismetTextLibrary.Conv_StringToText` (`KismetStringLibrary.Conv_IntToString` (`@MPS.MatchPoints` Player))))
   (`TextBlock.SetText` (`@ROW.Total` Row) (`KismetTextLibrary.Conv_StringToText` (`KismetStringLibrary.Conv_IntToString` (`@PS.Jars` Player)))))
 
@@ -281,7 +325,8 @@
   (`Widget.SetRenderScale` (`self.Counter`) (`KismetMathLibrary.MakeVector2D` _p _p))
   (if (and (and (> Left 0) (not (`@GS.bRiding` State))) (or (or (== Stage 3) (== Stage 4)) (== Stage 10)))
     (`self.SetVisibility` (`self.Counter`) "HitTestInvisible")
-    (`Widget.SetRenderTranslation` (`self.Counter`) (`KismetMathLibrary.MakeVector2D` 0.0 (`KismetMathLibrary.SelectFloat` -175.0 0.0 (== Stage 4))))
+    ; at a fork it moves aside: the arrows and their pills are around the piece and {jump} GO is below
+    (`Widget.SetRenderTranslation` (`self.Counter`) (`KismetMathLibrary.MakeVector2D` (`KismetMathLibrary.SelectFloat` 380.0 0.0 (== Stage 4)) 0.0))
     (`TextBlock.SetText` (`self.CountLabel`) (`KismetTextLibrary.Conv_StringToText` (`KismetMathLibrary.SelectString` "BACK" "SPACES LEFT" (== Stage 10))))
     (`TextBlock.SetText` (`self.CountText`) (`KismetTextLibrary.Conv_StringToText` (`KismetStringLibrary.Conv_IntToString` Left)))
     (else

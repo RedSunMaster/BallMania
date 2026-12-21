@@ -22,11 +22,13 @@
 
 1. Balls start spread round the lawn (12 `BP_MinigameSpawn` markers).
 2. **The ball crawls.** Rolling tops out at 260. Boost is the **putt**, a lunge at 1400 the way you press (or the way the camera looks, from a stop) that coasts about 28 m if you let go. Hold back during the coast to brake. The script measured 4.2–4.5 m to reversal with immediate braking. Putt cooldown 2 s.
-3. **Moles.** `MoleCount` moles are surfaced at a time: ceil(players / `PlayersPerMole`), with `PlayersPerMole` 4, at most 3. Each sits on a molehill, its cup.
+3. **Moles.** `MoleCount` moles are surfaced at a time: ceil(players / `PlayersPerMole`), with `PlayersPerMole` 4, **at least 2** (since 21 December 2026) and at most 3. Each sits on a molehill, its cup.
 4. **Sinking.** A ball sinks into a cup when, on a host check every 0.05 s, its centre is within `CupRadius` (60) of the cup's centre and its flat speed is under `SinkSpeed` (420).
    - Leaving the rim too fast without sinking earns “TOO FAST!”. Slowing below the limit before leaving can still score. A ball 48 cm or more above the cup cannot sink.
    - A ball can sink into each opening of a cup only once.
-5. **Order pays.** The first ball to sink into a cup opening scores `CupPay[0]` (5). The cup then stays open `CupOpenSeconds` (4) and pays the next sinkers `CupPay[1..4]` (4, 3, 2, 1).
+5. **Ripe cups, order pays.** A cup opens worth `CupBase` (3) to the first sinker and gains 1 every `RipenEvery` (3 s) while nobody has sunk in it, up to `CupCap` (8). The mole's sign shows the value and pops (with a soft pop sound) each time it rises. The places below first get `RipeShare` (1, 0.8, 0.6, 0.4, 0.2) of it, rounded, at least 1: a 7 cup pays 7, 6, 4, 3, 1. After the first sink the cup stays open `CupOpenSeconds` (4) for the rest. `CupPay` is no longer used.
+   - **Long shot:** a sink whose last putt started `LongShotDist` (1200) or more from the cup, within 4 s, pays `LongShotBonus` (+2) and the pop says "LONG SHOT!".
+   - **The hard hat:** the unique score leader's ball wears the mole's hard hat (none on a tie). A ball that bumps the hat-wearer during its own putt (the shared `BoostHitUntil` window) steals `HatSteal` (3) points, is thrown clear (`StealOut` 600 out, `StealUp` 300 up) and both balls are safe from steals for `StealGuard` (2 s). Everyone sees "<COLOUR> TAKES THE HAT!" when the hat changes heads. Since the sink-payoff pass on 21 December 2026, every machine also sees a red "-3" over the victim, whose hard hat flies off, and a "+3 STEAL!" in the thief's colour that travels from the victim to the thief (`BP_MO_Ball.StealFX`).
    - The server compares all balls and the cup at a common time. It interpolates rim entry and the speed and height thresholds. The earliest eligible crossing starts a 16.67 ms tie window. The server waits for the full window, then shuffles just that group before paying it. Entrants after the window compete for the next place. The fun log records `draw` with opening ID and group size.
 6. **Spat out.** A sunk ball waits in the hole, frozen, for `SpitDelay` (1.5 s). Then the mole spits it out: launched `SpitOut` (700) in a random direction away from the cup and `SpitUp` (500) up.
 7. **The mole moves on** when the cup's window ends, when five balls have sunk, or when nobody has sunk for `CupMaxWait` (15 s):
@@ -66,7 +68,12 @@ All on `BP_MG_MoleInOne_GM`, category `Tune`, except movement (on `BP_MO_PC`). C
 |---|---|---|---|
 | `CupRadius` | 60 | Forgive near misses | Demand precision |
 | `SinkSpeed` | 420 | Make sinking easier (if putts never go in) | Force more braking |
-| `CupPay`, `GoldPay` | 5,4,3,2,1 and 10,8,6,4,2 | | Flatten the reward for being first |
+| `CupBase`, `RipenEvery`, `CupCap` | 3, 3 s, 8 | Reward waiting for a ripe cup | Make the near cup the obvious choice |
+| `RipeShare` | 1, 0.8, 0.6, 0.4, 0.2 | | Flatten the reward for being first |
+| `GoldPay` | 10,8,6,4,2 | | |
+| `HatSteal`, `StealGuard` | 3, 2 s | Make the leader a bigger target | Protect the leader |
+| `StealOut`, `StealUp` | 600, 300 | | |
+| `LongShotDist`, `LongShotBonus` | 1200, 2 | | Reward risky putts more |
 | `CupOpenSeconds` | 4 | Let more balls in after the first | Make it a pure race |
 | `CupMaxWait` | 15 | | Move stale cups sooner |
 | `SpitDelay`, `SpitOut`, `SpitUp` | 1.5 s, 700, 500 | | |
@@ -83,8 +90,8 @@ All on `BP_MG_MoleInOne_GM`, category `Tune`, except movement (on `BP_MO_PC`). C
 
 | Players | Moles | Golden moles | Notes |
 |---|---|---|---|
-| 2 | 1 | 1 | A race to each cup; second gets 4, so it is never wasted. No AI |
-| 3 to 4 | 1 | 1 | Everyone heads for the same ridge; rim fights |
+| 2 | 2 | 1 | Two cups from 21 December 2026: take the near cup now or the far one once it ripens. No AI |
+| 3 to 4 | 2 | 1 | Two ridges split the field; rim fights and hat steals |
 | 5 to 8 | 2 | 1 | Two cups split the field; choosing which to chase matters |
 | 9 to 12 | 3 | 2 | Three cups; each pays down to fifth, so most balls score each cycle |
 
@@ -189,7 +196,7 @@ The shared pieces this game needs (see the [playbook](README.md#shared-pieces)):
 
 - `DisplayName` MOLE IN ONE.
 - `Tagline` "Sink the molehill".
-- `HowToPlay` "Putt in gently, beat the mole!" (30 characters). Try "Roll in slowly to score!" (24) as well; pick the one a first-time player understands.
+- `HowToPlay` "Slow putts drop in. Ripe holes pay more. Bump the hard hat to steal!" (since 21 December 2026; was "Roll in slowly to score!").
 - `ControlHints`: move, boost (shown as PUTT).
 - `AccentColour` lawn green (0.3, 0.75, 0.2).
 - `Icon`: a mole in a hard hat popping out of a molehill.
@@ -207,13 +214,15 @@ The shared pieces this game needs (see the [playbook](README.md#shared-pieces)):
 - **Pay sign.** A projected pill follows the mole on the owning screen. It shows the remaining award, OPENING, MOVING or DONE. A paid opening loses its off-screen pointer for that player.
 - **Ridge:** the travelling turf hump and flying clods show where the mole will surface.
 - **Aim arrow** (local only). It follows the shared boost’s stick, then velocity above 200 cm/s, then the camera. It honours `bBoostSteer`. The stick threshold of 0.5 and velocity threshold of 200 mirror shared constants. Keep them in sync.
-- **Numbers.** One award pop on the owner’s screen. The floating number and shared scoreboard pop are suppressed here.
+- **Numbers.** Since 21 December 2026, a world pop over the cup on every screen (`WBP_MO_SinkPop`, see the playtest notes). The floating number and shared scoreboard pop are suppressed here.
+- **Ripe ring** (`BP_MO_Mole.RipeRing`): a flat ring round an open cup. It grows from 1.0× to 1.5×, pulses faster and turns from green to orange as the cup ripens from 3 to 8 (the glow makes a ripe ring read yellow in captures), and is gold on a golden mole. The HUD pay sign turns orange and grows by up to 25% as it ripens.
 - **Your ball:** the follow camera keeps it in the middle.
 
-**Per-player pops:**
+**Pops:**
 
-- "+5 FIRST IN!" (gold), "+3" (white) for later places.
-- "TOO FAST!" (orange) when you cross a cup over `SinkSpeed`.
+- Sink, on every screen: "+N" (the points paid, without the long-shot bonus) in the sinker's colour over the cup, bigger and longer for bigger values; a second gold "+2 LONG SHOT!" above it.
+- Steal, on every screen: "-3" (red) over the victim, "+3 STEAL!" in the thief's colour travelling to the thief.
+- "TOO FAST!" (orange) on your own screen when you cross a cup over `SinkSpeed`.
 
 **Shouts** (one at a time, global moments only): "GOLDEN MOLE!" at 50 s. Sinks use pops, never `Shout`.
 
@@ -473,6 +482,95 @@ For the first hand test, use camera or stick aim, fixed power, braking, no extra
 - Should cups ever sit on a mound, for a putt that must read the slope? Only after flat cups are fun.
 
 ## Playtest notes
+
+### 21 December 2026 · sink payoff
+
+**Tested by script only.** No one has seen it move at full speed or heard the sounds. Follows the "burst reads faintly" and "kick reuses BP_BombShake" notes below. The host decides everything; all of this is cosmetic, sent by reliable multicast, and changes no score.
+
+What changed:
+
+- **Sink moment** (`BP_MO_Ball.SinkFX(Pay, Bonus, Place, At)`, reliable multicast, called by the GM's `Sink` just before `AddScore` with the award it pays). On every machine it plays:
+  - a burst at the cup (`NS_MO_SinkBurst`): chunky `SM_Garden_Clod` dirt and `SM_Bazaar_Star` stars in dirt, the sinker's colour and gold. It is pooled, has no collision and is capped by its own effect type (`FXT_MO_Sink`: 16 at once, culled beyond 90 m). Pieces: 20 at 3 points, 40 at 8 points, 48 at most. Speed 430 to 730, size 1.2 to 1.9;
+  - a "+N" pop and, for a long shot, a gold "+2 LONG SHOT!" above it (`WBP_MO_SinkPop`, described below). The pop is 1.0× for 3 points and 1.6× for 8; it lasts 1.2 s for 3 points and 1.6 s for 8;
+  - `S_Garden_Sink` (pitch rises with place) and `S_Beach_Star` (louder and higher for bigger values);
+  - on the sinker's own camera only, `CS_MO_SinkPunch`, a 0.22 s Perlin kick (the old kick was Hot Bomb's 0.6 s shake at 0.25). Its scale is 0.55 at 3 points and 1.1 at 8.
+  - The old `GulpFX` (the cookie crumb system, a chime and `BP_BombShake`) and the owner-only "+N FIRST IN!" pop are gone.
+- **Steal moment** (`BP_MO_Ball.StealFX(Victim, Amount)`, reliable multicast from the GM's `Steal`): the victim's hard hat flies off in a 0.7 s arc. A red "-3" appears over the victim, and a "+3 STEAL!" in the thief's colour arcs from the victim to the thief over 0.5 s. It plays `S_Garden_Pop` at the victim and `S_Beach_Star` at the thief, and gives both cameras a small kick. The owner-only "+3 HAT STEAL!" and "-3 HAT BUMPED!" pops are gone.
+- **Ripening shows on the cup**: the new ripe ring and the orange pay sign (see UI).
+- **`WBP_MO_SinkPop`** is a child of `UI/WBP_Pop`, so it keeps that pill, rise and fade. It is pinned to a world point or follows a ball, it is made for every local player on each machine, and it stays inside a safe box (8–92% across; from 20% of the height, lower for low pops, to 86%). The box keeps it clear of the timer and score strip.
+
+Sounds used (existing only, none imported, none heard): `S_Garden_Sink`, `S_Beach_Star` (High and Dry's starfish sparkle), `S_Garden_Pop`.
+
+Checks with `Tools/mp_test/mio_sink.py`, host and client, run at 0 ms and at 150 ms one way. Every case passed at both lags, with no runtime errors:
+
+| Case | Paid = points gained | Pop on host and client |
+|---|---|---|
+| Fresh cup, host | 3 | "+3" in the sinker's colour |
+| Value set to 5, client | 5 | "+5" |
+| Value set to 8, host; then client | 8 | "+8" |
+| Long shot (putt origin set 1500 cm out), host | 5 | "+3" and "+2 LONG SHOT!" |
+| Client putts into the hat-wearer | thief +3, holder −3 | "+3 STEAL!" and "-3"; hat in the air on both |
+
+- One burst per machine per sink.
+- Camera: the sinker's view turned by 0.08–0.24° at 3 points and 0.28–0.81° at 8 points; the other machine's view did not turn at all (0.00°). Location spread is not usable because the script teleports balls and the camera lags behind them.
+- Twelve 8-point `SinkFX` calls in about a second, with 2 Play In Editor windows in one editor: the mean frame went from 19–20 ms to 22–27 ms. The first such burst of each full run had one frame of 65–69 ms (3 of 3 runs). It did not happen on a repeat burst (max 25–40 ms) or in a separate probe (max 34.5 ms). Priming 12 pooled systems did not remove it, and the cause is unknown.
+- `Tools/mp_test/mio_sink_round.py`: whole rounds with every window a real network client (no split screen), the clients set to WANDER through the dev menu, and the script dropping a random ball into a cup every 1.5 to 3 s.
+  - 4 players: 16 sinks, each pop shown on all 4 machines with the paid value.
+  - 8 players: 15 sinks, each pop shown on all 8 machines with the paid value.
+  - Both runs: 2 cups on every machine, ripening values the same on every machine, identical results and ranks that match the points, and no runtime errors. 8 windows ran the editor at about 130 ms a frame, so that run says nothing about performance.
+- Captures (host left, client right): `Saved/Followup/mole_sink/side_by_side_lag0.png` and `side_by_side_lag150.png`, with the single shots beside them.
+
+Found, not changed:
+
+- **An ordinary cup never really pays 8.** It reaches 8 at 15 s (3 + 1 every 3 s), the same moment `CupMaxWait` (15 s) moves it. Untouched cups in tests reached 7 at 12 s. Something to decide: for example `CupMaxWait` 18, or `RipenEvery` 2.5. Tests set 8 with `SetCupValue`.
+- **Shared `WBP_Pop.ShowPop` never paints its colour.** It sets `WBP_Pill.Colour` without `Refresh`, so every `WBP_Pop` is the pill's default pink. `WBP_MO_SinkPop` calls `SetColour` itself. The shared fix is one call (`SetColour` instead of setting the variable), not made here.
+- `mio_fixes.py` sinks 14.3–15.0 s after the cup opened, right at `CupMaxWait`. One run in two missed the sink and paid nothing. It is a test timing flake, not a game fault.
+
+Learned:
+
+- A pop pinned to the world must be kept inside a safe box. Seen from beside a cup, "+8" projected off the top of the screen or onto the timer.
+- Check a reused widget's colour on screen, not only its variable. The variable said teal and the screen showed pink.
+- A burst that reads at the sinker's camera looks like a few chips from 10 m away. The world pop and the sound are what tell the other players.
+
+Not done: hand play, listening to the sounds, Richard's look at the burst size (8 points sends big chunks past the sinker's camera), a check on real machines, split screen (out of scope), and the 3, 6 and 12 player counts.
+
+### 21 December 2026 · hand-playtest fixes
+
+**Tested by script only.** Richard's hand play: it "only feels like first to get in the hole". One cup for 2 to 4 players, a putt that reaches anything, second place nearly as good as first, no way to catch the leader and thin feedback. Changes:
+
+- At least two cups: `Plan` uses `Clamp(Max(2, count), 2, 3)`.
+- Ripening cups (`RipenCup`, `SetCupValue` on `BP_MG_MoleInOne_GM`): 3, +1 every 3 s untouched, cap 8; order pay is the ripe value × 1, 0.8, 0.6, 0.4, 0.2. Golden moles keep `GoldPay`.
+- The hard hat (`HatTo`, `Steal`, `KeepCredit`): new replicated `bHat`, `StealSerial`, `StealDelta` and a `HardHat` mesh (`SM_Garden_MoleHat`, under `HatPivot`) on `BP_MO_Ball`; the ball's own hat hides while it wears the hard hat. `BP_MO_GS` replicates `HatSerial` and `HatColour` for the "TAKES THE HAT!" pop in `BP_MO_PC.GardenHUD`. Steals run from `OnBump`, after the shared referee.
+- Long shot: `BP_MO_Ball.PuttFrom`/`PuttAt` are stored on the host when a putt starts and cleared on a spit.
+- Sink juice (`BP_MO_Ball.GulpFX`, every machine): a pooled no-collision crumb burst (the cookie crumb system recoloured in dirt and the ball colour), the putt chime pitched by place (1.3 for first down to 0.9), a light camera kick for the sinker (`BP_BombShake` at 0.25). The mole now hops 40 cm after it gulps a ball and shakes its head on a "TOO FAST!" (replicated `ShakeAt`). The TOO FAST pop plays a low pop. The cup's sign scales up for 0.35 s when its value rises.
+- `DA_MG_MoleInOne`: `HowToPlay` "Slow putts drop in. Ripe holes pay more. Bump the hard hat to steal!", `ControlHints` "{move} Crawl, {boost} Putt".
+
+`Tools/mp_test/mio_fixes.py` (host and client, 150 ms one way) passed every check, with no runtime errors:
+
+| Check | Result |
+|---|---|
+| Cups with 2 players | 2 on both machines |
+| Ripening, untouched | 3 → 4 → 5 → 6 → 7 at 3.07, 6.05, 9.05, 12.06 s on the host; the client showed each step 0.1–0.2 s later |
+| Sink at 7 | first paid 7, second paid 6 (rewards 7, 6, 4, 3, 1) |
+| Hat | on the leader on both machines; `HatSerial` 1 and the client's pop shown |
+| Real client putt into the hat | holder 7 → 4, thief 6 → 9, hat moved to the thief on both machines, thief thrown up (282 cm/s at 0.55 s, the lag included) |
+| Putt back within 2 s | no steal |
+| Crawl bump, no putt | no steal (contact was not confirmed by the script) |
+| Long shot (putt origin set by the script, 1500 cm out) | cup worth 4 paid 6, `bLongShot` on both machines |
+
+The old `Tools/mp_test/mole_in_one.py` round at 150 ms also passed after its fixed-pay assertions were relaxed to the new rules (it now expects two cups and checks the score equals `LastPay`). Its real client putt from 26 m paid 7: a 5 ripe cup plus the long shot. Captures: `Saved/MinigamePass/MoleInOne/` (`mio_cap_hat.png` shows the hard hat on the leader, `mio_cap_pop.png` the hat pop and both cup values).
+
+Not done or open:
+
+- The dirt burst reads faintly: a few small chips, partly behind the pop. A dedicated dirt burst would read better.
+- The camera kick reuses Hot Bomb's 0.6 s Perlin shake at a quarter strength, not a 0.15 s kick.
+- No lazy test or three-round `fun.md` comparison. Whether a hat-chaser can outscore a cup-sinker is unmeasured.
+- 3 to 12 players and the travel modes (lobby, showdown, board) were not rerun with the new rules.
+
+Learned:
+
+- Changing who scores what breaks old tests that assert exact pay. Test against the value the game says it paid (`LastPay`), not a constant.
+- A pond fall replaces the pawn. A test that keeps pawn references must park balls on the lawn.
 
 ### 20 December 2026 · scripted build
 

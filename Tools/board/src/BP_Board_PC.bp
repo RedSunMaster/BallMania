@@ -1,9 +1,17 @@
 (event `self.ReceiveBeginPlay`
   ; Board input is polled in TurnKeys. Do not install pawn boost bindings on an unpossessed controller.
   (set `self.bMappingAdded` true)
-  (`parent.ReceiveBeginPlay`))
+  (`parent.ReceiveBeginPlay`)
+  (`self.NoBriefing`))
+
+(event `NoBriefing`
+  ; The board has no pre-minigame briefing (WBP_Briefing). It would show for the moment Phase 0 lasts after arriving
+  ; on the board, a flash before the opening. Set every tick too: a late local controller makes it after BeginPlay
+  (if (`KismetSystemLibrary.IsValid` (`self.OwnedBriefing`))
+    (set `/Game/BallMania/UI/WBP_Briefing.bOff` (`self.OwnedBriefing`) true)))
 
 (event `self.UpdateKeys`
+  (`self.NoBriefing`)
   (if (not (`KismetSystemLibrary.IsValid` (`self.BoardHUD`)))
     (`Widget.SetVisibility` (`self.ReadyWidget`) "Collapsed")
     (bind layer (`|CreateWidget` "@HUDC" self))
@@ -15,18 +23,58 @@
   $GSB
   (if (and (and (not (`self.PauseOpen`)) (== (`@GS.Stage` _gs) 12)) (or (`self.WasInputKeyJustPressed` self (struct :`KeyName` Q)) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Gamepad_LeftTrigger))))
     (`self.Server_Tour`))
-  (if (and (not (`self.PauseOpen`)) (or (== (`@GS.Stage` _gs) 13) (== (`@GS.TurnPlayer` _gs) (`Controller.PlayerState` self))))
-    (`self.TurnKeys` (`@GS.Stage` _gs))))
+  (if (and (not (`self.PauseOpen`)) (or (or (== (`@GS.Stage` _gs) 12) (== (`@GS.Stage` _gs) 13)) (== (`@GS.TurnPlayer` _gs) (`Controller.PlayerState` self))))
+    (`self.TurnKeys` (`@GS.Stage` _gs)))
+  (`self.ForkDone` _gs)
+  (`self.DevBoard` _gs))
+
+(event `ForkDone`
+  (params (State :type "@GS Object Reference"))
+  ; after a fork (or someone else's): the mouse cursor the arrows showed goes away again
+  (if (and (`self.bForkMouse`) (!= (`@GS.Stage` State) 4))
+    (set `self.bForkMouse` false)
+    (set `PlayerController.bShowMouseCursor` self false)
+    (set `self.ForkSeen` null)))
+
+(event `DevBoard`
+  (params (State :type "@GS Object Reference"))
+  ; A test player (dev menu TEST PLAYERS, a client window) acts for itself on the board, 1.2 s after each new stage
+  ; and every second after: ready, the opening roll, its rolls, the best way at a fork, the jar if affordable.
+  ; The server has no time limits, so without this a test player would hold the game up
+  (if (and (> (`@MGS.DevAuto` State) 0) (not (`self.HasAuthority`)))
+    (bind _now (`GameplayStatics.GetTimeSeconds`))
+    (if (!= (`@GS.Stage` State) (`self.AutoStage`))
+      (set `self.AutoStage` (`@GS.Stage` State))
+      (set `self.AutoAt` (+ _now 1.2)))
+    (if (> _now (`self.AutoAt`))
+      (set `self.AutoAt` (+ _now 1.0))
+      (bind _stage (`@GS.Stage` State))
+      (bind _mine (== (`@GS.TurnPlayer` State) (`Controller.PlayerState` self)))
+      (if (or (or (== _stage 12) (== _stage 13)) (and _mine (== _stage 1)))
+        (`self.Server_Roll`))
+      (if (and _mine (== _stage 4))
+        (`self.DevFork` State))
+      (if (and _mine (== _stage 9))
+        (`self.Server_Jar` (`KismetMathLibrary.SelectInt` 1 0 (>= (`@MPS.MatchPoints` (cast `@MPS` (`Controller.PlayerState` self))) (`@GS.Price` State))))))))
+
+(event `DevFork`
+  (params (State :type "@GS Object Reference"))
+  ; a test player takes the way to the jar (the temple when racing): highlight it first if it isn't, so watchers see
+  ; the arrow move, then take it a second later
+  (if (`KismetSystemLibrary.IsValid` (`@GS.ForkSpace` State))
+    (bind _best (`@SPACE.BestExit` (`@GS.ForkSpace` State) (`@GS.Distances` State)))
+    (if (== (`@GS.ForkPick` State) _best)
+      (`self.Server_Fork` _best)
+      (else
+        (`self.Server_ForkHover` _best)))))
 
 (event `TurnKeys`
   (params (Stage :type Integer))
-  ; the turn player's keys: {jump} rolls; at a fork {prev} takes the first way and {next} the second
-  (if (and (or (== Stage 1) (== Stage 13)) (or (or (`self.WasInputKeyJustPressed` self (struct :`KeyName` SpaceBar)) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Gamepad_FaceButton_Bottom))) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Enter))))
+  ; the turn player's keys: {jump} rolls; at a fork the arrows on the board are chosen (ForkInput)
+  (if (and (or (or (== Stage 1) (== Stage 12)) (== Stage 13)) (or (or (`self.WasInputKeyJustPressed` self (struct :`KeyName` SpaceBar)) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Gamepad_FaceButton_Bottom))) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Enter))))
     (`self.Server_Roll`))
-  (if (and (== Stage 4) (or (or (`self.WasInputKeyJustPressed` self (struct :`KeyName` Left)) (`self.WasInputKeyJustPressed` self (struct :`KeyName` A))) (or (`self.WasInputKeyJustPressed` self (struct :`KeyName` Gamepad_DPad_Left)) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Gamepad_LeftShoulder)))))
-    (`self.Server_Fork` 0))
-  (if (and (== Stage 4) (or (or (`self.WasInputKeyJustPressed` self (struct :`KeyName` Right)) (`self.WasInputKeyJustPressed` self (struct :`KeyName` D))) (or (`self.WasInputKeyJustPressed` self (struct :`KeyName` Gamepad_DPad_Right)) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Gamepad_RightShoulder)))))
-    (`self.Server_Fork` 1))
+  (if (== Stage 4)
+    (`self.ForkInput`))
   (if (== Stage 9)
     $GSB
     (bind _short (< (`@MPS.MatchPoints` (cast `@MPS` (`Controller.PlayerState` self))) (`@GS.Price` _gs)))
@@ -54,6 +102,113 @@
   (params (Choice :type Integer))
   (bind _gm (cast `@GM` (`GameplayStatics.GetGameMode`)))
   (`@GM.RequestFork` _gm (`Controller.PlayerState` self) Choice))
+
+(event `Server_ForkHover`
+  (params (Choice :type Integer))
+  (bind _gm (cast `@GM` (`GameplayStatics.GetGameMode`)))
+  (`@GM.RequestForkHover` _gm (`Controller.PlayerState` self) Choice))
+
+(event `ForkInput`
+  ; At a fork two arrows stand on the board (BP_BoardForkArrows). Point at one with the stick, d-pad, WASD or the
+  ; arrow keys (the arrow whose on-screen direction is nearest the push), or hover it with the mouse; LB/RB or Q/E
+  ; swap; {jump}, Enter or a click goes. The highlight starts on the way to the jar. No time limit. Only the turn
+  ; player's controller gets here (UpdateKeys), and keyboard and mouse only reach seat 0
+  $GSB
+  (bind _fork (`@GS.ForkSpace` _gs))
+  (if (`KismetSystemLibrary.IsValid` _fork)
+    (if (!= _fork (`self.ForkSeen`))
+      (set `self.ForkSeen` _fork)
+      (set `self.ForkHover` (`KismetMathLibrary.Max` (`@GS.ForkPick` _gs) 0))
+      (set `self.ForkSent` (`self.ForkHover`))
+      (set `self.MouseOver` -1)
+      (set `self.StickHeld` true)
+      (`self.MouseStart`)
+      (`self.ForkKeys` _fork)
+      (else
+        (`self.ForkKeys` _fork)))))
+
+(event `MouseStart`
+  (bind (_mx _my _okm) (`PlayerController.GetMousePosition` self))
+  (set `self.LastMouse` (`KismetMathLibrary.MakeVector2D` _mx _my)))
+
+(event `ForkKeys`
+  (params (Fork :type "@SPACE Object Reference"))
+  (bind _right (or (or (`self.WasInputKeyJustPressed` self (struct :`KeyName` Right)) (`self.WasInputKeyJustPressed` self (struct :`KeyName` D))) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Gamepad_DPad_Right))))
+  (bind _left (or (or (`self.WasInputKeyJustPressed` self (struct :`KeyName` Left)) (`self.WasInputKeyJustPressed` self (struct :`KeyName` A))) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Gamepad_DPad_Left))))
+  (bind _up (or (or (`self.WasInputKeyJustPressed` self (struct :`KeyName` Up)) (`self.WasInputKeyJustPressed` self (struct :`KeyName` W))) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Gamepad_DPad_Up))))
+  (bind _down (or (or (`self.WasInputKeyJustPressed` self (struct :`KeyName` Down)) (`self.WasInputKeyJustPressed` self (struct :`KeyName` S))) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Gamepad_DPad_Down))))
+  (bind _kx (- (`KismetMathLibrary.SelectFloat` 1.0 0.0 _right) (`KismetMathLibrary.SelectFloat` 1.0 0.0 _left)))
+  (bind _ky (- (`KismetMathLibrary.SelectFloat` 1.0 0.0 _down) (`KismetMathLibrary.SelectFloat` 1.0 0.0 _up)))
+  (if (or (!= _kx 0.0) (!= _ky 0.0))
+    (`self.PickByScreen` Fork _kx _ky))
+  ; the left stick: one pick each time it is pushed past 0.55 from under 0.35
+  (bind _sx (`self.GetInputAnalogKeyState` self (struct :`KeyName` Gamepad_LeftX)))
+  (bind _sy (- 0.0 (`self.GetInputAnalogKeyState` self (struct :`KeyName` Gamepad_LeftY))))
+  (bind _mag (`KismetMathLibrary.VSize2D` (`KismetMathLibrary.MakeVector2D` _sx _sy)))
+  (if (and (not (`self.StickHeld`)) (> _mag 0.55))
+    (set `self.StickHeld` true)
+    (`self.PickByScreen` Fork _sx _sy))
+  (if (< _mag 0.35)
+    (set `self.StickHeld` false))
+  (if (or (or (`self.WasInputKeyJustPressed` self (struct :`KeyName` Gamepad_LeftShoulder)) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Gamepad_RightShoulder))) (or (`self.WasInputKeyJustPressed` self (struct :`KeyName` Q)) (`self.WasInputKeyJustPressed` self (struct :`KeyName` E))))
+    (set `self.ForkHover` (- 1 (`self.ForkHover`))))
+  (`self.ForkMouse` Fork)
+  (`self.ForkShow` Fork)
+  (if (or (or (`self.WasInputKeyJustPressed` self (struct :`KeyName` SpaceBar)) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Enter))) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Gamepad_FaceButton_Bottom)))
+    (`self.Server_Fork` (`self.ForkHover`)))
+  (if (and (`self.WasInputKeyJustPressed` self (struct :`KeyName` LeftMouseButton)) (>= (`self.MouseOver`) 0))
+    (`self.Server_Fork` (`self.MouseOver`))))
+
+(event `ForkShow`
+  (params (Fork :type "@SPACE Object Reference"))
+  ; this machine's arrows show the highlight at once; the server hears of a change once (everyone else sees it)
+  $GSB
+  (if (`KismetSystemLibrary.IsValid` (`@GS.ForkArrows` _gs))
+    (set `@ARROWS.LocalFork` (`@GS.ForkArrows` _gs) Fork)
+    (set `@ARROWS.LocalPick` (`@GS.ForkArrows` _gs) (`self.ForkHover`)))
+  (if (!= (`self.ForkHover`) (`self.ForkSent`))
+    (set `self.ForkSent` (`self.ForkHover`))
+    (`self.Server_ForkHover` (`self.ForkHover`))))
+
+(event `PickByScreen`
+  (params (Fork :type "@SPACE Object Reference") (X :type "Float (double-precision)") (Y :type "Float (double-precision)"))
+  ; the arrow whose direction on this player's screen is nearest the push (screen y points down); with no good match
+  ; any push swaps
+  (bind _in (`KismetMathLibrary.Normal2D` (`KismetMathLibrary.MakeVector2D` X Y)))
+  (bind (_c _okc) (`GameplayStatics.ProjectWorldToScreen` self (`Actor.K2_GetActorLocation` Fork) false))
+  (bind (_a _oka) (`GameplayStatics.ProjectWorldToScreen` self (+ (`Actor.K2_GetActorLocation` Fork) (* (`@SPACE.ArrowDir` Fork 0) 205.0)) false))
+  (bind (_b _okb) (`GameplayStatics.ProjectWorldToScreen` self (+ (`Actor.K2_GetActorLocation` Fork) (* (`@SPACE.ArrowDir` Fork 1) 205.0)) false))
+  (bind _da (`KismetMathLibrary.DotProduct2D` (`KismetMathLibrary.Normal2D` (`KismetMathLibrary.Subtract_Vector2DVector2D` _a _c)) _in))
+  (bind _db (`KismetMathLibrary.DotProduct2D` (`KismetMathLibrary.Normal2D` (`KismetMathLibrary.Subtract_Vector2DVector2D` _b _c)) _in))
+  (set `self.ForkHover` (`KismetMathLibrary.SelectInt` (`KismetMathLibrary.SelectInt` 1 0 (> _db _da)) (- 1 (`self.ForkHover`)) (> (`KismetMathLibrary.FMax` _da _db) 0.2))))
+
+(event `ForkMouse`
+  (params (Fork :type "@SPACE Object Reference"))
+  ; seat 0 only: a mouse that moves shows the cursor; an arrow within about 110 px (at 1080 lines) of it is hovered
+  (if (== (`GameplayStatics.GetPlayerController` 0) self)
+    (bind (_mx _my _okm) (`PlayerController.GetMousePosition` self))
+    (bind _mouse (`KismetMathLibrary.MakeVector2D` _mx _my))
+    (if (> (`KismetMathLibrary.Distance2D` _mouse (`self.LastMouse`)) 2.0)
+      (set `self.LastMouse` _mouse)
+      (set `self.bForkMouse` true)
+      (set `PlayerController.bShowMouseCursor` self true)
+      (`self.MouseHover` Fork _mouse true)
+      (else
+        (`self.MouseHover` Fork _mouse false)))))
+
+(event `MouseHover`
+  (params (Fork :type "@SPACE Object Reference") (Mouse :type "Vector2D Structure") (Moved :type Boolean))
+  ; a still mouse over an arrow keeps it clickable but doesn't take the highlight back from the stick or keys
+  (set `self.MouseOver` -1)
+  (if (`self.bForkMouse`)
+    (bind (_sx _sy) (`PlayerController.GetViewportSize` self))
+    (bind _reach (* 110.0 (/ (`KismetMathLibrary.Conv_IntToDouble` _sy) 1080.0)))
+    (bind (_a _oka) (`GameplayStatics.ProjectWorldToScreen` self (+ (+ (`Actor.K2_GetActorLocation` Fork) (* (`@SPACE.ArrowDir` Fork 0) 205.0)) (0.0 0.0 40.0)) false))
+    (bind (_b _okb) (`GameplayStatics.ProjectWorldToScreen` self (+ (+ (`Actor.K2_GetActorLocation` Fork) (* (`@SPACE.ArrowDir` Fork 1) 205.0)) (0.0 0.0 40.0)) false))
+    (bind _ta (`KismetMathLibrary.Distance2D` Mouse _a))
+    (bind _tb (`KismetMathLibrary.Distance2D` Mouse _b))
+    (set `self.MouseOver` (`KismetMathLibrary.SelectInt` (`KismetMathLibrary.SelectInt` 0 1 (<= _ta _tb)) -1 (< (`KismetMathLibrary.FMin` _ta _tb) _reach)))
+    (set `self.ForkHover` (`KismetMathLibrary.SelectInt` (`self.MouseOver`) (`self.ForkHover`) (and Moved (>= (`self.MouseOver`) 0))))))
 
 (event `Server_Jar`
   (params (Choice :type Integer))
@@ -92,19 +247,27 @@
 
 (event `FrameBoard`
   (params (State :type "@GS Object Reference"))
+  ; AimTurn has put the turn view in CamGoal/CamLook. Every change of view eases: a new subject or a jump in the
+  ; wanted view (a new stage) blends over 1.5 s; the new cookie jar is visited (JarShot); the opening is a fly-through
+  ; timed by the server (IntroShot), so every machine and split-screen view plays the same shot
   (bind _now (`GameplayStatics.GetTimeSeconds`))
+  (`@GS.MeasureMap` State)
+  (`self.TickClock` State)
+  (`self.JarShot` State)
   (bind _subject (`KismetMathLibrary.SelectObject` (`@GS.FocusPS` State) (`@GS.TurnPlayer` State) (`KismetSystemLibrary.IsValid` (`@GS.FocusPS` State))))
-  (if (!= _subject (`self.LastSubject`))
+  (if (or (!= _subject (`self.LastSubject`)) (> (`KismetMathLibrary.Vector_Distance` (`self.CamGoal`) (`self.LastGoal`)) 600.0))
     (set `self.FromEye` (`self.Eye`))
     (set `self.FromLook` (`self.LookAt`))
-    (set `self.BlendAt` (`KismetMathLibrary.SelectFloat` _now -5.0 (`KismetSystemLibrary.IsValid` (`self.LastSubject`))))
+    (set `self.BlendAt` _now)
     (set `self.LastSubject` (cast `PlayerState` _subject :!pure true)))
+  (set `self.LastGoal` (`self.CamGoal`))
   (bind _dt (`GameplayStatics.GetWorldDeltaSeconds`))
-  (bind _rate (`KismetMathLibrary.SelectFloat` 22.0 7.0 (or (`@GS.bRiding` State) (>= (`@GS.EdgeType` State) 4))))
-  (if (or (< (`KismetMathLibrary.VSize` (`self.Eye`)) 1.0) (and (== (`@GS.Stage` State) 0) (< (- _now (`self.ModeStart`)) 1.0)))
+  (bind _rate (`KismetMathLibrary.SelectFloat` 22.0 5.5 (or (`@GS.bRiding` State) (>= (`@GS.EdgeType` State) 4))))
+  (if (< (`KismetMathLibrary.VSize` (`self.Eye`)) 1.0)
     (set `self.Eye` (`self.CamGoal`))
-    (set `self.LookAt` (`self.CamLook`)))
-  (bind _t (`KismetMathLibrary.FClamp` (/ (- _now (`self.BlendAt`)) 0.9) 0.0 1.0))
+    (set `self.LookAt` (`self.CamLook`))
+    (set `self.BlendAt` -5.0))
+  (bind _t (`KismetMathLibrary.FClamp` (/ (- _now (`self.BlendAt`)) 1.5) 0.0 1.0))
   (bind _ease (* (* _t _t) (- 3.0 (* 2.0 _t))))
   (if (< _t 1.0)
     (set `self.Eye` (`KismetMathLibrary.VLerp` (`self.FromEye`) (`self.CamGoal`) _ease))
@@ -112,17 +275,22 @@
     (else
       (set `self.Eye` (`KismetMathLibrary.VInterpTo` (`self.Eye`) (`self.CamGoal`) _dt _rate))
       (set `self.LookAt` (`KismetMathLibrary.VInterpTo` (`self.LookAt`) (`self.CamLook`) _dt _rate))))
-  (bind _a (`KismetMathLibrary.FClamp` (/ (- _now (`self.ModeStart`)) 3.0) 0.0 1.0))
-  (bind _intro (`KismetMathLibrary.SelectFloat` (* (* _a _a) (- 3.0 (* 2.0 _a))) 1.0 (and (not (`KismetSystemLibrary.IsValid` (`@GS.TourSpot` State))) (== (`@GS.BoardRound` State) 1))))
-  (set `self.CamLook` (`KismetMathLibrary.VLerp` (+ (`@MGS.ArenaCentre` State) (0.0 0.0 900.0)) (`self.LookAt`) _intro))
-  (set `self.CamGoal` (`KismetMathLibrary.VLerp` (+ (`@MGS.ArenaCentre` State) (-9000.0 5800.0 10000.0)) (`self.Eye`) _intro))
-  ; After travel the board can replicate before its first piece. Keep an
-  ; establishing view until a real subject has supplied a focus point.
-  (if (or (== (`@GS.BoardRound` State) 0) (< (`KismetMathLibrary.VSize` (`self.BoardFocus`)) 1.0))
-    (set `self.CamLook` (+ (`@MGS.ArenaCentre` State) (0.0 0.0 900.0)))
-    (set `self.CamGoal` (+ (`@MGS.ArenaCentre` State) (-9000.0 5800.0 10000.0)))
-    (set `self.Eye` (0.0 0.0 0.0))
-    (set `self.BlendAt` -5.0))
+  (`self.IntroShot` State)
+  (if (`self.bInIntro`)
+    (set `self.Eye` (`self.IntroEye`))
+    (set `self.LookAt` (`self.IntroLook`))
+    (set `self.FromEye` (`self.IntroEye`))
+    (set `self.FromLook` (`self.IntroLook`))
+    (set `self.BlendAt` -5.0)
+    (else
+      ; no measured board yet (a client whose spaces haven't arrived): the old establishing view
+      (if (< (`@GS.MapRadius` State) 1.0)
+        (if (or (== (`@GS.BoardRound` State) 0) (< (`KismetMathLibrary.VSize` (`self.BoardFocus`)) 1.0))
+          (set `self.LookAt` (+ (`@MGS.ArenaCentre` State) (0.0 0.0 900.0)))
+          (set `self.Eye` (+ (`@MGS.ArenaCentre` State) (-9000.0 5800.0 10000.0)))
+          (set `self.BlendAt` -5.0)))))
+  (set `self.CamLook` (`self.LookAt`))
+  (set `self.CamGoal` (`self.Eye`))
   (if (> (`@GS.CookieUntil` State) 0.0)
     (bind _age (- 3.3 (- (`@GS.CookieUntil` State) (`GameStateBase.GetServerWorldTimeSeconds` State))))
     (bind _r (`KismetMathLibrary.FClamp` (/ _age 1.2) 0.0 1.0))
@@ -132,6 +300,80 @@
     (set `self.CamLook` (+ (`self.CamLook`) (`KismetMathLibrary.MakeVector` (* _amp (`KismetMathLibrary.DegSin` (* _age 3100.0))) (* _amp (`KismetMathLibrary.DegSin` (* _age 3800.0))) (+ _kick (* _amp (`KismetMathLibrary.DegSin` (* _age 2700.0))))))))
   (set `self.CamSpeed` 0.0))
 
+(event `TickClock`
+  (params (State :type "@GS Object Reference"))
+  ; ViewClock: the server's clock as this machine's camera plays it. It runs on local frame time and takes up any
+  ; difference from the replicated server time gently, so a client's clock correction never makes a timed shot jump
+  ; (a second or more out: a join or a hitch, it snaps)
+  (bind _server (`GameStateBase.GetServerWorldTimeSeconds` State))
+  (bind _dt (`GameplayStatics.GetWorldDeltaSeconds`))
+  (set `self.ViewClock` (+ (`self.ViewClock`) _dt))
+  (bind _err (- _server (`self.ViewClock`)))
+  (if (> (`KismetMathLibrary.Abs` _err) 1.0)
+    (set `self.ViewClock` _server)
+    (else
+      (set `self.ViewClock` (+ (`self.ViewClock`) (* _err (`KismetMathLibrary.FMin` 1.0 (* _dt 1.5))))))))
+
+(event `IntroShot`
+  (params (State :type "@GS Object Reference"))
+  ; before the server starts the fly-through (IntroEnd 0) the camera waits at its first pose; then it plays until IntroEnd
+  (set `self.bInIntro` false)
+  (if (> (`@GS.MapRadius` State) 1.0)
+    (bind _server (`self.ViewClock`))
+    (bind _before (< (`@GS.IntroEnd` State) 0.01))
+    (if (or _before (< _server (`@GS.IntroEnd` State)))
+      (set `self.bInIntro` true)
+      (`self.IntroPose` State (`KismetMathLibrary.SelectFloat` 0.0 (`KismetMathLibrary.FMax` 0.0 (- _server (`@GS.IntroAt` State))) _before)))))
+
+(event `IntroPose`
+  (params (State :type "@GS Object Reference") (Elapsed :type "Float (double-precision)"))
+  ; Circle the island with eased speed (still at both ends), glide in to the focus (the jar or the temple), push in a
+  ; little while holding, then glide down to the turn view AimTurn wants (CamGoal/CamLook). Every stage starts and
+  ; ends at rest, so nothing jumps
+  (bind _c (`@GS.MapCentre` State))
+  (bind _r (`@GS.MapRadius` State))
+  (bind _orbit (`KismetMathLibrary.FMax` (`@GS.IntroOrbit` State) 0.01))
+  (bind _glide (`KismetMathLibrary.FMax` (`@GS.IntroGlide` State) 0.01))
+  (bind _hold (`KismetMathLibrary.FMax` (`@GS.IntroHold` State) 0.01))
+  (bind _u (`KismetMathLibrary.FClamp` (/ Elapsed _orbit) 0.0 1.0))
+  (bind _yaw (+ (`@GS.IntroStartYaw` State) (* (`@GS.IntroSweep` State) (* (* _u _u) (- 3.0 (* 2.0 _u))))))
+  (set `self.IntroEye` (+ _c (`KismetMathLibrary.MakeVector` (* (`KismetMathLibrary.DegCos` _yaw) (* _r 1.15)) (* (`KismetMathLibrary.DegSin` _yaw) (* _r 1.15)) (* _r 0.8))))
+  (set `self.IntroLook` (+ _c (0.0 0.0 -600.0)))
+  (bind _f (+ (`@GS.IntroFocus` State) (0.0 0.0 220.0)))
+  (bind _dir (`KismetMathLibrary.Normal` (`KismetMathLibrary.MakeVector` (- (.x _f) (.x _c)) (- (.y _f) (.y _c)) 0.0) 0.0001))
+  (bind (_hit _blocked) (`KismetSystemLibrary.LineTraceSingle` _f (+ _f (+ (* _dir 1800.0) (0.0 0.0 1200.0))) "TraceTypeQuery2" false))
+  (bind _near (+ _f (`KismetMathLibrary.SelectVector` (+ (* _dir 600.0) (0.0 0.0 2100.0)) (+ (* _dir 1800.0) (0.0 0.0 1200.0)) _blocked)))
+  (bind _close (+ _f (`KismetMathLibrary.SelectVector` (+ (* _dir 450.0) (0.0 0.0 1650.0)) (+ (* _dir 1350.0) (0.0 0.0 900.0)) _blocked)))
+  (bind _g1 (`KismetMathLibrary.FClamp` (/ (- Elapsed _orbit) _glide) 0.0 1.0))
+  (bind _h (`KismetMathLibrary.FClamp` (/ (- Elapsed (+ _orbit _glide)) _hold) 0.0 1.0))
+  (bind _g2 (`KismetMathLibrary.FClamp` (/ (- Elapsed (+ _orbit (+ _glide _hold))) _glide) 0.0 1.0))
+  (bind _in (* (* _g1 _g1) (- 3.0 (* 2.0 _g1))))
+  (bind _push (* (* _h _h) (- 3.0 (* 2.0 _h))))
+  (bind _down (* (* _g2 _g2) (- 3.0 (* 2.0 _g2))))
+  (bind _at (`KismetMathLibrary.VLerp` (`KismetMathLibrary.VLerp` _near _close _push) (`self.CamGoal`) _down))
+  (bind _see (`KismetMathLibrary.VLerp` _f (`self.CamLook`) _down))
+  (set `self.IntroEye` (`KismetMathLibrary.VLerp` (`self.IntroEye`) _at _in))
+  (set `self.IntroLook` (`KismetMathLibrary.VLerp` (`self.IntroLook`) _see _in)))
+
+(event `JarShot`
+  (params (State :type "@GS Object Reference"))
+  ; A new cookie jar (JarShowUntil, set by the server 8.6 s ahead): ease from the turn view over to the jar for 3 s,
+  ; pull out slowly for 2.6 s so its gold column shows, ease back for 3 s. Weights are 0 with no slope at both ends
+  (bind _left (- (`@GS.JarShowUntil` State) (`self.ViewClock`)))
+  (if (and (`KismetSystemLibrary.IsValid` (`@GS.JarSpace` State)) (and (> _left 0.0) (< _left 8.6)))
+    (bind _t (- 8.6 _left))
+    (bind _x (`KismetMathLibrary.FClamp` (`KismetMathLibrary.FMin` (/ _t 3.0) (/ _left 3.0)) 0.0 1.0))
+    (bind _w (* (* _x _x) (- 3.0 (* 2.0 _x))))
+    (bind _p (`KismetMathLibrary.FClamp` (/ (- _t 3.0) 2.6) 0.0 1.0))
+    (bind _dist (+ 1500.0 (* 800.0 (* (* _p _p) (- 3.0 (* 2.0 _p))))))
+    (bind _look (+ (`Actor.K2_GetActorLocation` (`@GS.JarSpace` State)) (0.0 0.0 200.0)))
+    (bind _c (`@GS.MapCentre` State))
+    (bind _dir (`KismetMathLibrary.Normal` (`KismetMathLibrary.MakeVector` (- (.x _look) (.x _c)) (- (.y _look) (.y _c)) 0.0) 0.0001))
+    (bind (_hit _blocked) (`KismetSystemLibrary.LineTraceSingle` _look (+ _look (+ (* _dir 2300.0) (0.0 0.0 1610.0))) "TraceTypeQuery2" false))
+    (bind _eye (+ _look (`KismetMathLibrary.SelectVector` (+ (* _dir (* _dist 0.3)) (`KismetMathLibrary.MakeVector` 0.0 0.0 (* _dist 1.2))) (+ (* _dir _dist) (`KismetMathLibrary.MakeVector` 0.0 0.0 (* _dist 0.7))) _blocked)))
+    (set `self.CamGoal` (`KismetMathLibrary.VLerp` (`self.CamGoal`) _eye _w))
+    (set `self.CamLook` (`KismetMathLibrary.VLerp` (`self.CamLook`) _look _w))))
+
 (event `FocusOn`
   (params (Player :type "@PS Object Reference"))
   (if (`KismetSystemLibrary.IsValid` (`@PS.Piece` Player))
@@ -139,8 +381,8 @@
 
 (event `AimTurn`
   (params (State :type "@GS Object Reference"))
-  ; outside the island looking in, so the slope rises behind the piece instead of hiding it. The cameras look at a new
-  ; cookie jar for a moment, and at an event's target (FocusPS) while it is hit
+  ; outside the island looking in, so the slope rises behind the piece instead of hiding it. The cameras look at an
+  ; event's target (FocusPS) while it is hit; a new cookie jar is FrameBoard's JarShot
   (bind (_ps _ok) (cast `@PS` (`@GS.TurnPlayer` State) :!pure true))
   (if _ok
     (`self.FocusOn` _ps))
@@ -148,31 +390,29 @@
   (if _fok
     (`self.FocusOn` _f))
   (if (and (== (`@GS.Stage` State) 4) (`KismetSystemLibrary.IsValid` (`@GS.ForkSpace` State)))
-    (set `self.BoardFocus` (`Actor.K2_GetActorLocation` (`@GS.ForkSpace` State))))
+    ; between the fork and its two arrows, so both arrows and the first glints are in frame
+    (set `self.BoardFocus` (+ (`Actor.K2_GetActorLocation` (`@GS.ForkSpace` State)) (* (+ (`@SPACE.ArrowDir` (`@GS.ForkSpace` State) 0) (`@SPACE.ArrowDir` (`@GS.ForkSpace` State) 1)) 61.0))))
   (bind _buying (or (== (`@GS.Stage` State) 9) (> (`@GS.CookieUntil` State) 0.0)))
-  (bind _jar (and (not _buying) (and (`KismetSystemLibrary.IsValid` (`@GS.JarSpace` State)) (< (`GameStateBase.GetServerWorldTimeSeconds` State) (`@GS.JarShowUntil` State)))))
-  (if _jar
-    (set `self.BoardFocus` (+ (`Actor.K2_GetActorLocation` (`@GS.JarSpace` State)) (0.0 0.0 200.0))))
   (bind _tour (`KismetSystemLibrary.IsValid` (`@GS.TourSpot` State)))
   (if _tour
     (bind _stop (`@GS.TourSpot` State))
     (set `self.BoardFocus` (+ (`Actor.K2_GetActorLocation` _stop) (`KismetMathLibrary.SelectVector` (0.0 0.0 225.0) (0.0 0.0 0.0) (or (== (`@SPACE.Kind` _stop) 6) (== _stop (`@GS.JarSpace` State)))))))
   (bind _target (`@GS.Destination` State))
-  (if (and (not _jar) (`KismetSystemLibrary.IsValid` _target))
+  (if (`KismetSystemLibrary.IsValid` _target)
     (bind _pos (`Actor.K2_GetActorLocation` _target))
     (if (< (`KismetMathLibrary.Vector_Distance` _pos (`self.BoardFocus`)) 2150.0)
       (set `self.BoardFocus` (`KismetMathLibrary.VLerp` (`self.BoardFocus`) _pos 0.46))))
   (if (and _buying (`KismetSystemLibrary.IsValid` (`@GS.JarSpace` State)))
     (set `self.BoardFocus` (+ (`Actor.K2_GetActorLocation` (`@GS.JarSpace` State)) (0.0 0.0 285.0))))
   (bind _dir (`KismetMathLibrary.Normal` (`KismetMathLibrary.MakeVector` (- (.x (`self.BoardFocus`)) (.x (`@MGS.ArenaCentre` State))) (- (.y (`self.BoardFocus`)) (.y (`@MGS.ArenaCentre` State))) 0.0) 0.0001))
-  (bind _reveal (`KismetMathLibrary.FClamp` (- 2.6 (- (`@GS.JarShowUntil` State) (`GameStateBase.GetServerWorldTimeSeconds` State))) 0.0 1.7))
-  (bind _normal (`KismetMathLibrary.SelectFloat` 1260.0 (`KismetMathLibrary.SelectFloat` (+ 1150.0 (* 1230.0 _reveal)) (`KismetMathLibrary.SelectFloat` 1800.0 1070.0 (or (`KismetSystemLibrary.IsValid` _target) (== (`@GS.Stage` State) 4))) _jar) _buying))
+  (bind _normal (`KismetMathLibrary.SelectFloat` 1260.0 (`KismetMathLibrary.SelectFloat` 1500.0 (`KismetMathLibrary.SelectFloat` 1800.0 1070.0 (`KismetSystemLibrary.IsValid` _target)) (== (`@GS.Stage` State) 4)) _buying))
   (bind _dist (`KismetMathLibrary.SelectFloat` (`KismetMathLibrary.SelectFloat` 1600.0 540.0 (or (== (`@GS.TourSpot` State) (`@GS.JarSpace` State)) (or (== (`@GS.EventText` State) "Ride the mine cart back to the start") (== (`@GS.EventText` State) "Reach the temple or finish closest to win")))) _normal _tour))
   ; Give the throw headroom and keep the piece in the lower half of the frame.
   (bind _a (`@GS.ThrowAlpha` State))
   (bind _tilt (`KismetMathLibrary.FClamp` (* 5.0 (`KismetMathLibrary.FMin` _a (- 1.0 _a))) 0.0 1.0))
   (set `self.CamLook` (+ (`self.BoardFocus`) (`KismetMathLibrary.MakeVector` 0.0 0.0 (+ 80.0 (* _tilt 178.0)))))
-  (set `self.CamGoal` (+ (`self.CamLook`) (+ (* _dir _dist) (`KismetMathLibrary.MakeVector` 0.0 0.0 (* _dist 0.7)))))
+  ; at a fork the camera looks down more steeply, so the two arrows separate on screen
+  (set `self.CamGoal` (+ (`self.CamLook`) (+ (* _dir _dist) (`KismetMathLibrary.MakeVector` 0.0 0.0 (* _dist (`KismetMathLibrary.SelectFloat` 0.95 0.7 (== (`@GS.Stage` State) 4)))))))
   ; a cliff between the camera and the piece (the board's terrain blocks the camera channel; props don't): look down
   ; from higher up and closer in instead
   (bind (_hit _blocked) (`KismetSystemLibrary.LineTraceSingle` (`self.CamLook`) (`self.CamGoal`) "TraceTypeQuery2" false))

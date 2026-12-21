@@ -1,4 +1,7 @@
-"""Seeded offline greedy play. Run python Tools/magma_loop_sim.py [games per cell] [cost start]."""
+"""Seeded offline greedy play. Run python Tools/magma_loop_sim.py [games per cell] [cost start].
+
+Route and branch statistics. The shard economy (start 5, jar 14 + 3 per jar owned, board payouts by place) is
+modelled in Tools/board_economy_sim.py, the tuning record; this file keeps a flat price and its own payouts."""
 import random
 import sys
 from collections import Counter
@@ -6,7 +9,7 @@ from statistics import mean
 from magma_loop_layout import SPACES, DIST, exits, place_jar
 
 
-COST, START = 15, 15
+COST, START = 15, 5
 
 
 def game(n, target, rng, picks, gaps):
@@ -70,7 +73,7 @@ def game(n, target, rng, picks, gaps):
             return rnd,sum(jars),max(jars)
         rng.shuffle(order)
         for k,i in enumerate(order):
-            bank[i] += (10,7,5,4,3,2,1,1)[k]
+            bank[i] += ([7, 1] if n == 2 else [round(8 * ((n - 1 - j) / (n - 1)) ** 1.25) for j in range(n)])[k]
     raise RuntimeError("200-round cap")
 
 

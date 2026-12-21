@@ -87,6 +87,8 @@ Lessons from writing it (18 December 2026):
 - A callout that arrives in the same frame as another one is never seen: `Rec` counts how many were sent between two reads.
 - Movement corrections are only logged while `p.NetShowCorrections 1` is set, so count them with it on at 0 ms as well, for a baseline.
 
+On 21 December 2026 the board scripts `board_minigame.py` and the split-screen `board` route were changed for the board's new opening: a new board waits at stage 12 for every player to be ready (they call the game mode's `DevReadyAll`), and a tie on a minigame's results screen waits for each tied player's jump. `board_flow.py` and `board_jar_flow.py` record the board camera every frame on host and client; `flow_report.py` summarises them.
+
 ## What it can't do
 
 - **Feel and fun.** Speeds, knockback and round length can be judged alone, but whether a game is fun with a full lobby needs real players.

@@ -220,7 +220,12 @@ async def start_board_pie(players, mode=0, jars=3, rounds=None):
 
 async def roll_for_order():
     """Drive the real opening flow with distinct values for short board scenarios."""
+    readied = False
     for _ in range(800):
+        # the ready screen has no time limit since the flow pass: end the fly-through and ready everyone once
+        if gsv('Stage') == 12 and not readied and gsv('IntroEnd') > 0:
+            gm().call_method('DevReadyAll')
+            readied = True
         if gsv('Stage') == 13:
             for i, player in enumerate(gsv('Order')):
                 if not gp(player,'OpeningFace'):

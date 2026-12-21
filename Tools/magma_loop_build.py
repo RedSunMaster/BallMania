@@ -88,7 +88,7 @@ def spaces():
         i, kind = s["id"], s["kind"]
         loc = xyz(s["x"], s["y"], B.terrain_z(s["x"], s["y"]))
         mesh = puck(kind) if i else None
-        yaw = math.degrees(math.atan2(2-loc[1]/100,2-loc[0]/100))
+        yaw = B.L.puck_yaw(loc[0], loc[1])     # the same rule as the race board (magma_layout.puck_yaw)
         a = made[i] = B._board_space(kind, mesh, f"Space_{i:02d}_{kind}", loc, yaw)
         a.set_editor_property("Index", i)
         if not i:

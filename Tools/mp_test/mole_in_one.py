@@ -293,7 +293,7 @@ def owner_hud(w, controller=None):
 
 
 def verify_count(total):
-    expected=math.ceil(total/4)
+    expected=min(3,max(2,math.ceil(total/4)))  # at least two cups since 21 December 2026
     return all(len(roster(w))==total and [prop(m,"SlotId") for m in moles(w)]==list(range(expected))
                and len({tuple(prop(m,"ToPos").to_tuple()) for m in moles(w)})==expected
                for w in worlds())
@@ -694,7 +694,7 @@ async def play():
             await shot(client,"brief")
         gm.call_method("StartRound")
     await wait(lambda:all(prop(G.get_game_state(w),"Phase")==1 and len(roster(w))==total
-               and len(moles(w))==math.ceil(total/4) and all(prop(m,"Stage")==2 for m in moles(w))
+               and len(moles(w))==min(3,max(2,math.ceil(total/4))) and all(prop(m,"Stage")==2 for m in moles(w))
                for w in worlds()),10,"start and mole count")
     copies={w:moles(w) for w in worlds()}
     mol=copies[server][0]
@@ -734,7 +734,7 @@ async def play():
         assert prop(gm,"GoldCount")==1
         await asyncio.sleep(2.4)  # Let the shared GO animation leave before the stacked-pop capture.
         place(client,cup+V(0,0,27),yaw)
-        await wait(lambda:scores(server)[client_id]==5 and prop(mol,"Stage")==6,3,"single reward")
+        await wait(lambda:scores(server)[client_id]==prop(replica(server,client_id),"LastPay")>=3 and prop(mol,"Stage")==6,3,"single reward")
         trace.append(("empty schedules",list(prop(gm,"CupPay")),list(prop(gm,"GoldPay")),prop(mol,"Stage")))
         await wait(lambda:prop(local(client),"SunkIn"),1,"local award")
         await asyncio.sleep(.1)
@@ -771,7 +771,7 @@ async def play():
         return
     if mode in ("showdown","board"):
         place(client,cup+V(0,0,27),yaw)
-        await wait(lambda:scores(server)[client_id]==5,3,"client wins")
+        await wait(lambda:scores(server)[client_id]==prop(replica(server,client_id),"LastPay")>=3,3,"client wins")
         gm.call_method("FinishMinigame")
         await asyncio.sleep(.8)
         trace.append((mode,roster(server),[prop(p,"MatchPoints") for p in prop(gs,"player_array")]))
@@ -799,7 +799,7 @@ async def play():
             ball.add_movement_input(V(sign,0,0),1.)
             peak=max(peak,speed(ball))
             await asyncio.sleep(0)
-        await wait(lambda:all(scores(w)[client_id]==5 and prop(replica(w,client_id),"SunkIn")
+        await wait(lambda:all(scores(w)[client_id]==prop(replica(server,client_id),"LastPay")>=3 and prop(replica(w,client_id),"SunkIn")
                               for w in worlds()),1.2,"crawl sink")
         assert 200<=peak<=261,peak
         await wait(lambda:speed(ball)>480 and ball.get_velocity().z>0,3,"crawl spit")
@@ -859,8 +859,8 @@ async def play():
     if abs(near["owner"][1]-near["server"][1])>30:
         issues.append("near-cup speeds differ by over 30 cm/s")
     assert peak>1100 and prop(server_ball.get_controller(),"LastBoostTime")>before,trace
-    assert scores(server)[client_id]==5 and prop(server_ball,"SkipCount")==0,trace
-    await wait(lambda:all(scores(w)[client_id]==5 and prop(replica(w,client_id),"SunkIn") for w in worlds()),
+    assert scores(server)[client_id]==prop(replica(server,client_id),"LastPay")>=3 and prop(server_ball,"SkipCount")==0,trace
+    await wait(lambda:all(scores(w)[client_id]==prop(replica(server,client_id),"LastPay")>=3 and prop(replica(w,client_id),"SunkIn") for w in worlds()),
                1.3,"replicated sink")
     await asyncio.sleep(.18)
     hud=owner_hud(client)
@@ -870,7 +870,7 @@ async def play():
     trace.append(("spit",xy(cb),speed(cb)))
     await end_probe()
     place(server,cup+V(0,0,27),yaw)
-    await wait(lambda:all(scores(w)[host_id]==4 and scores(w)[client_id]==5 and
+    await wait(lambda:all(scores(w)[host_id]==4 and scores(w)[client_id]==prop(replica(server,client_id),"LastPay")>=3 and
                prop(copies[w][0],"NextPay")==3 for w in worlds()),1.5,"second place on every machine")
     trace.append(("paid",scores(server)))
     await wait(lambda:all(prop(copies[w][0],"Stage")==5 for w in worlds()),6,"ridge")

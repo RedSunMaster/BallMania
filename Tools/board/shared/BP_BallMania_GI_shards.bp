@@ -1,0 +1,12 @@
+(event `ReportResults`
+  (bind _returnvalue (`GameplayStatics.GetGameState`))
+  (set `self.Expected` (`KismetArrayLibrary.Array_Length` (`GameStateBase.PlayerArray` _returnvalue)))
+  ; free play and showdowns: PointTable. A minigame between cookie-jar board rounds: the board's own payout
+  ; (BP_MatchRules.ApplyBoardResults). Races and the board's own final result pay nothing
+  (if (!= (`self.MatchType`) 4)
+    (`/Game/BallMania/Minigames/Core/BP_MatchRules.ApplyResults` (`self.Rules`) _returnvalue)
+    (elif (and (== (`self.BoardMode`) 1) (`self.BoardActive`))
+      (`/Game/BallMania/Minigames/Core/BP_MatchRules.ApplyBoardResults` (`self.Rules`) _returnvalue)))
+  (`/Game/BallMania/Minigames/Core/BP_MatchRules.CheckOver` (`self.Rules`) _returnvalue (`self.GameNumber`))
+  (if (== (`self.MatchType`) 4)
+    (`self.BoardResults` _returnvalue)))

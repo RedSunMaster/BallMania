@@ -6,3 +6,67 @@
     (`StaticMeshComponent.SetStaticMesh` (`self.Mesh`) (cast `StaticMesh` (`KismetMathLibrary.SelectObject` (`self.Blue`) (`self.Blank`) (== Mode 1)) :!pure true))
     (elif (== (`self.Kind`) 2)
       (`StaticMeshComponent.SetStaticMesh` (`self.Mesh`) (cast `StaticMesh` (`KismetMathLibrary.SelectObject` (`self.Loss`) (`self.Red`) (== Mode 1)) :!pure true)))))
+
+(fn `ExitCost`
+  (params (Spot :type "/Game/BallMania/Board/Core/BP_BoardSpace Object Reference") (Table :type "Array of Integer"))
+  (returns (Cost :type Integer))
+  (locals (Found :type Integer))
+  ; moves from Spot to the goal: the cookie jar's distance table (GS.Distances), or ToGoal when racing (an empty
+  ; table). 9999 for no space or an unreachable one
+  (set `local.Found` 9999)
+  (if (`KismetSystemLibrary.IsValid` Spot)
+    (if (== (`KismetArrayLibrary.Array_Length` Table) 0)
+      (set `local.Found` (`/Game/BallMania/Board/Core/BP_BoardSpace.ToGoal` Spot))
+      (elif (< (`/Game/BallMania/Board/Core/BP_BoardSpace.Index` Spot) (`KismetArrayLibrary.Array_Length` Table))
+        (if (>= (`|GetArrayItem` Table (`/Game/BallMania/Board/Core/BP_BoardSpace.Index` Spot)) 0)
+          (set `local.Found` (`|GetArrayItem` Table (`/Game/BallMania/Board/Core/BP_BoardSpace.Index` Spot)))))))
+  (return (`local.Found`)))
+
+(fn `BestExit`
+  (params (Table :type "Array of Integer"))
+  (returns (Choice :type Integer))
+  ; the way to the goal from this space: 1 when AltNext is strictly shorter, else 0 (Next). The fork arrows' starting
+  ; highlight, the test players' choice and the route glints all use this one rule
+  (return (`KismetMathLibrary.SelectInt` 1 0 (< (`self.ExitCost` (`self.AltNext`) Table) (`self.ExitCost` (`self.Next`) Table)))))
+
+(fn `ExitDir`
+  (params (K :type Integer))
+  (returns (Dir :type "Vector Structure"))
+  (locals (Aim :type "Vector Structure") (Found :type Boolean))
+  ; the flat direction a way leaves this space (K 0 Next, 1 AltNext): toward the first knot of its path at least
+  ; 1.5 m out (stairs, slides and bridges have knots), or straight at the next space
+  (set `local.Found` false)
+  (set `local.Aim` (+ (`Actor.K2_GetActorLocation` self) (`Actor.GetActorForwardVector` self)))
+  (if (== K 1)
+    (for _p (`self.AltPath`)
+      (if (not (`local.Found`))
+        (if (> (`KismetMathLibrary.Vector_Distance2D` _p (`Actor.K2_GetActorLocation` self)) 150.0)
+          (set `local.Aim` _p)
+          (set `local.Found` true))))
+    (if (and (not (`local.Found`)) (`KismetSystemLibrary.IsValid` (`self.AltNext`)))
+      (set `local.Aim` (`Actor.K2_GetActorLocation` (`self.AltNext`))))
+    (else
+      (for _q (`self.NextPath`)
+        (if (not (`local.Found`))
+          (if (> (`KismetMathLibrary.Vector_Distance2D` _q (`Actor.K2_GetActorLocation` self)) 150.0)
+            (set `local.Aim` _q)
+            (set `local.Found` true))))
+      (if (and (not (`local.Found`)) (`KismetSystemLibrary.IsValid` (`self.Next`)))
+        (set `local.Aim` (`Actor.K2_GetActorLocation` (`self.Next`))))))
+  (bind _d (- (`local.Aim`) (`Actor.K2_GetActorLocation` self)))
+  (return (`KismetMathLibrary.Normal` (`KismetMathLibrary.MakeVector` (.x _d) (.y _d) 0.0) 0.0001)))
+
+(fn `ArrowDir`
+  (params (K :type Integer))
+  (returns (Dir :type "Vector Structure"))
+  ; where a fork's arrow K points: its way's direction, spread to at least 50 degrees from the other arrow so two ways
+  ; that leave side by side still get two separate arrows
+  (bind _a (`self.ExitDir` 0))
+  (bind _b (`self.ExitDir` 1))
+  (bind _mid (`KismetMathLibrary.Normal` (+ _a _b) 0.0001))
+  (bind _sa (.z (`KismetMathLibrary.Cross_VectorVector` _mid _a)))
+  (bind _sb (.z (`KismetMathLibrary.Cross_VectorVector` _mid _b)))
+  (bind _side (* (`KismetMathLibrary.SelectFloat` 1.0 -1.0 (>= _sa _sb)) (`KismetMathLibrary.SelectFloat` 1.0 -1.0 (== K 0))))
+  (bind _spread (`KismetMathLibrary.RotateAngleAxis` _mid (* 25.0 _side) (0.0 0.0 1.0)))
+  (bind _own (`KismetMathLibrary.SelectVector` _b _a (== K 1)))
+  (return (`KismetMathLibrary.SelectVector` _spread _own (> (`KismetMathLibrary.Dot_VectorVector` _a _b) 0.643))))

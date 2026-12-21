@@ -12,6 +12,15 @@
   (set `self.Jar` _jar)
   (bind _cart (`|SpawnActorFromClass` "/Game/BallMania/Board/Core/BP_BoardCart.BP_BoardCart_C" (`KismetMathLibrary.MakeTransform` (`KismetMathLibrary.MakeVector` 0.0 0.0 -50000.0)) "AlwaysSpawn" "MultiplyWithRoot" null null))
   (set `self.Cart` _cart)
+  ; the fork arrows and the gold route glints: local too, drawn from replicated state (ForkSpace, ForkPick, Distances)
+  (bind _arrows (`|SpawnActorFromClass` "/Game/BallMania/Board/Core/BP_BoardForkArrows.BP_BoardForkArrows_C" (`KismetMathLibrary.MakeTransform` (`KismetMathLibrary.MakeVector` 0.0 0.0 0.0)) "AlwaysSpawn" "MultiplyWithRoot" null null))
+  (set `self.ForkArrows` _arrows)
+  (`Actor.AddTickPrerequisiteActor` _arrows self)
+  (bind _route (`|SpawnActorFromClass` "/Game/BallMania/Board/Core/BP_BoardRoute.BP_BoardRoute_C" (`KismetMathLibrary.MakeTransform` (`KismetMathLibrary.MakeVector` 0.0 0.0 0.0)) "AlwaysSpawn" "MultiplyWithRoot" null null))
+  (set `self.Route` _route)
+  (`Actor.AddTickPrerequisiteActor` _route self)
+  ; the pucks keep facing the camera under the pause menu
+  (`Actor.SetTickableWhenPaused` self true)
   (`|SpawnActorFromClass` "/Game/BallMania/Lobby/BP_BallStudio.BP_BallStudio_C" (`KismetMathLibrary.MakeTransform` (`KismetMathLibrary.MakeVector` 0.0 0.0 -50000.0)) "AlwaysSpawn" "MultiplyWithRoot" null null))
 
 (event `self.ReceiveTick`
@@ -24,24 +33,13 @@
       (`/Game/BallMania/Board/Core/BP_BoardSpace.ApplyMode` _sp (`self.Mode`))
       (if (and (> (`/Game/BallMania/Board/Core/BP_BoardSpace.Kind` _sp) 0) (and (< (`/Game/BallMania/Board/Core/BP_BoardSpace.Kind` _sp) 11) (!= (`/Game/BallMania/Board/Core/BP_BoardSpace.Kind` _sp) 6)))
         (`KismetArrayLibrary.Array_AddUnique` (`self.Pucks`) _sp))))
-  (bind _cam (`GameplayStatics.GetPlayerCameraManager` 0))
-  (if (`KismetSystemLibrary.IsValid` _cam)
-    (bind _view (`PlayerCameraManager.GetCameraRotation` _cam))
-    (bind _yaw (.yaw _view))
-    (bind _across (`KismetMathLibrary.GetRightVector` _view))
-    (bind _ahead (`KismetMathLibrary.GetForwardVector` _view))
-    (for _puck (`self.Pucks`)
-      (if (`KismetSystemLibrary.IsValid` _puck)
-        (if (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Board/Core/BP_BoardSpace.Mesh` _puck))
-          ; Perspective divides by depth. Cancel the horizontal drift of a vertical
-          ; stroke at this puck's raised face, retaining a positive right axis.
-          (bind _offset (- (+ (`Actor.K2_GetActorLocation` _puck) (0.0 0.0 29.5)) (`PlayerCameraManager.GetCameraLocation` _cam)))
-          (bind _depth (`KismetMathLibrary.Dot_VectorVector` _offset _ahead))
-          (bind _side (* (`KismetMathLibrary.Dot_VectorVector` _offset _across) (`KismetMathLibrary.DegCos` (.pitch _view))))
-          (bind _correction (.yaw (`KismetMathLibrary.FindLookAtRotation` (0.0 0.0 0.0) (`KismetMathLibrary.MakeVector` (`KismetMathLibrary.FMax` _depth 1.0) _side 0.0))))
-          (bind _number (or (<= (`/Game/BallMania/Board/Core/BP_BoardSpace.Kind` _puck) 3) (>= (`/Game/BallMania/Board/Core/BP_BoardSpace.Kind` _puck) 9)))
-          (bind _angle (+ _yaw (`KismetMathLibrary.SelectFloat` (`KismetMathLibrary.FClamp` _correction -44.0 44.0) 0.0 _number)))
-          (`SceneComponent.K2_SetWorldRotation` (`/Game/BallMania/Board/Core/BP_BoardSpace.Mesh` _puck) (`KismetMathLibrary.MakeRotator` 0.0 0.0 _angle) false false)))))
+  (`self.FacePucks`)
+  ; paused (the pause menu): only the pucks keep turning; nothing else moves
+  (if (not (`GameplayStatics.IsGamePaused`))
+    (`self.TickPlay` DeltaSeconds)))
+
+(event `TickPlay`
+  (params (DeltaSeconds :type "Float (single-precision)"))
   ; Local clock avoids a jump in the wind-up when the client corrects its server clock.
   (bind _throw (or (or (== (`self.Stage`) 11) (== (`self.Stage`) 2)) (or (and (== (`self.Stage`) 7) (< (`self.PickResult`) 0)) (== (`self.Stage`) 8))))
   (set `self.ThrowAlpha` (`KismetMathLibrary.SelectFloat` (`KismetMathLibrary.FMin` 1.0 (+ (`self.ThrowAlpha`) (/ DeltaSeconds 2.1))) 0.0 _throw))
@@ -50,6 +48,31 @@
     (bind (_ps _ok) (cast `/Game/BallMania/Board/Core/BP_Board_PS` _array_element :!pure true))
     (if _ok
       (`self.SyncLook` _ps))))
+
+(event `FacePucks`
+  ; Every puck's numeral reads upright from this machine's view. One mesh can face one camera, so it is the turn
+  ; player's own seat when they play on this machine (split screen: every seat frames the same turn), else seat 0.
+  ; The numeral's up points away from the camera's up-footprint on the ground: worked out from the camera's up
+  ; vector, not its yaw, so a roll, a pitch past 90 or a flipped rotator can't turn it round, and no clamp is needed
+  (set `self.ViewPC` (`GameplayStatics.GetPlayerController` 0))
+  (for _seat (range 0 8)
+    (if (`KismetSystemLibrary.IsValid` (`GameplayStatics.GetPlayerController` _seat))
+      (if (`Controller.IsLocalController` (`GameplayStatics.GetPlayerController` _seat))
+        (if (== (`Controller.PlayerState` (`GameplayStatics.GetPlayerController` _seat)) (`self.TurnPlayer`))
+          (set `self.ViewPC` (`GameplayStatics.GetPlayerController` _seat))))))
+  (if (`KismetSystemLibrary.IsValid` (`self.ViewPC`))
+    (bind _cam (`PlayerController.PlayerCameraManager` (`self.ViewPC`)))
+    (if (`KismetSystemLibrary.IsValid` _cam)
+      (bind _eye (`PlayerCameraManager.GetCameraLocation` _cam))
+      (bind _up (`KismetMathLibrary.GetUpVector` (`PlayerCameraManager.GetCameraRotation` _cam)))
+      (bind _ahead (`KismetMathLibrary.GetForwardVector` (`PlayerCameraManager.GetCameraRotation` _cam)))
+      (for _puck (`self.Pucks`)
+        (if (`KismetSystemLibrary.IsValid` _puck)
+          (if (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Board/Core/BP_BoardSpace.Mesh` _puck))
+            (bind _face (+ (`Actor.K2_GetActorLocation` _puck) (0.0 0.0 29.5)))
+            (bind _v (+ (* (- _face _eye) (.z _up)) (* _up (- (.z _eye) (.z _face)))))
+            (bind _flat (`KismetMathLibrary.SelectVector` _ahead _v (< (`KismetMathLibrary.VSize2D` _v) 1.0)))
+            (`SceneComponent.K2_SetWorldRotation` (`/Game/BallMania/Board/Core/BP_BoardSpace.Mesh` _puck) (`KismetMathLibrary.MakeRotator` 0.0 0.0 (`KismetMathLibrary.DegAtan2` (.y _flat) (.x _flat))) false false)))))))
 
 (event `SyncLook`
   (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference"))
@@ -118,3 +141,18 @@
     (bind _name (`self.BallName` (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` Player)))
     (`TextBlock.SetText` (`/Game/BallMania/UI/WBP_NameTag.NameText` _w) (`KismetTextLibrary.Conv_StringToText` (`KismetStringLibrary.Concat_StrStr` (`KismetMathLibrary.SelectString` ">> " "" _active) _name)))
     (`SceneComponent.K2_SetWorldLocation` _tag (+ (`/Game/BallMania/Board/Core/BP_Board_PS.DrawPos` Player) (`KismetMathLibrary.MakeVector` 0.0 0.0 (`KismetMathLibrary.SelectFloat` (+ 155.0 (* 10.0 (`KismetMathLibrary.DegSin` (* (`GameplayStatics.GetTimeSeconds`) 340.0)))) 125.0 _active))) false false)))
+
+(event `MeasureMap`
+  ; The board's middle and size, from its spaces' positions: the same on every machine, so each camera's opening
+  ; fly-through circles the same island. Once per map
+  (if (<= (`self.MapRadius`) 0.0)
+    (bind _spaces (`GameplayStatics.GetAllActorsOfClass` "/Game/BallMania/Board/Core/BP_BoardSpace.BP_BoardSpace_C"))
+    (set `self.MapMin` (1000000.0 1000000.0 1000000.0))
+    (set `self.MapMax` (-1000000.0 -1000000.0 -1000000.0))
+    (for _s _spaces
+      (bind _p (`Actor.K2_GetActorLocation` _s))
+      (set `self.MapMin` (`KismetMathLibrary.MakeVector` (`KismetMathLibrary.FMin` (.x (`self.MapMin`)) (.x _p)) (`KismetMathLibrary.FMin` (.y (`self.MapMin`)) (.y _p)) (`KismetMathLibrary.FMin` (.z (`self.MapMin`)) (.z _p))))
+      (set `self.MapMax` (`KismetMathLibrary.MakeVector` (`KismetMathLibrary.FMax` (.x (`self.MapMax`)) (.x _p)) (`KismetMathLibrary.FMax` (.y (`self.MapMax`)) (.y _p)) (`KismetMathLibrary.FMax` (.z (`self.MapMax`)) (.z _p)))))
+    (if (> (`KismetArrayLibrary.Array_Length` _spaces) 0)
+      (set `self.MapCentre` (* (+ (`self.MapMin`) (`self.MapMax`)) 0.5))
+      (set `self.MapRadius` (`KismetMathLibrary.FMax` 1000.0 (* 0.5 (`KismetMathLibrary.Vector_Distance2D` (`self.MapMin`) (`self.MapMax`))))))))
