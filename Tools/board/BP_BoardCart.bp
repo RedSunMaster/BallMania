@@ -34,7 +34,7 @@
 (event `Ride`
   (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference"))
   (if (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Board/Core/BP_Board_PS.Piece` Player))
-    (`self.RideTo` (- (`Actor.K2_GetActorLocation` (`/Game/BallMania/Board/Core/BP_Board_PS.Piece` Player)) (`KismetMathLibrary.MakeVector` 0.0 0.0 95.0)))))
+    (`self.RideTo` (- (`Actor.K2_GetActorLocation` (`/Game/BallMania/Board/Core/BP_Board_PS.Piece` Player)) (`KismetMathLibrary.MakeVector` 0.0 0.0 117.0)))))
 
 (event `RideTo`
   (params (To :type "Vector Structure"))

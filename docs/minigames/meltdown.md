@@ -1,6 +1,6 @@
 # Meltdown
 
-**Status:** spec only, 20 December 2026. Not built, grey-boxed or played. Every number is a starting point to tune by playing. From [minigame-ideas.md](../minigame-ideas.md#7-meltdown); build with the [playbook](README.md).
+**Status on 21 December 2026** — Playable and enabled. Tested by script only. The network and human fun gates are open. The design below retains the original targets and build prompts. See [the implementation and tests](#playtest-notes) for what shipped in this build.
 
 ## At a glance
 
@@ -227,7 +227,7 @@ Lightning Rod builds `BP_MGModule_ZonePay` with mode Height. Shade Parade and Me
 
 - **Your ring chip**, beside your score: a `WBP_Pill` with "+4 a second" on hot orange, "+2 a second" on crust amber, "+1 a second" on Slate; a 6% pop when it changes. While sinking it reads "SUNK" on dark red.
 - **Pull meter**, top centre under the clock: a `WBP_Pill` bar with four notches, filled to the current stage, with a `WBP_Badge` beside it showing a swirl glyph that faces the swirl's direction (mirrored at 30 s).
-  - The glyph is `T_UI_SwirlGlyph`, a white glyph drawn by `Tools/action_icons.py` in the style of `T_UI_TickGlyph`.
+  - The glyph is `T_UI_SwirlGlyph`, a white glyph drawn by `Tools/meltdown_icons.py` in the style of `T_UI_TickGlyph`.
 - **Scoreboard:** the shared `WBP_ScoreHUD` with the Score module.
 
 **In the world:**
@@ -437,24 +437,140 @@ docs/implementation.md and docs/minigame-framework.md. Tick the checklist.
 ## Checklist
 
 - [ ] Ticket on the board
-- [ ] Created with `new_minigame`; definition registered and enabled
-- [ ] Grey-box playable; pull as owner input built; zone pay Distance mode built
+- [x] Created with `new_minigame` and enabled in the catalogue
+- [x] Playable on final meshes with local owner pull and distance payments
 - [ ] Fun gate passed (numbers recorded below)
-- [ ] Returns a finishing order; works in free play, showdown and board game
+- [x] Returns placement in free play, showdown and board game through scripted travel
 - [ ] Network test with clients at 150 ms, no corrections from the pull, sinks or respawns
-- [ ] HUD mock-up picked; HUD, heat glow, ember camera and pops built
-- [ ] Art reviewed in the gallery; map rebuilt on real pieces
+- [x] HUD, heat glow, ember camera and pops built
+- [x] Gallery and map captures reviewed by the builder on real pieces
 - [ ] Sounds made and heard by Richard
 - [ ] Played by hand with real players
-- [ ] Lessons added to the docs
+- [x] Lessons added to the docs
 
 ## Open questions
 
-- Is `SinkLoss` needed, or does the time lost to a sink (about 3 s plus the roll back in) punish enough?
-- Should the swirl reverse be telegraphed (a gear clank 2 s ahead), or is the surprise the fun?
-- Does the downhill push `BP_Character` adds on slopes pull balls into the hole off the collar harder than intended?
+- Keep the five-point loss provisionally. Ask players whether three seconds away from the lip is already enough punishment.
+- Give a quiet clank and warning two seconds before reversal. The wider lip gets its own two-second warning.
+- The collar is a real 20° surface. Slope speed is off, so the pull is the only scripted inward acceleration.
 - Don't schedule Meltdown next to Sumo in a playlist: it is Sumo turned inside out. Nothing enforces playlist order yet.
 
 ## Playtest notes
 
-None yet.
+### Second pass, 21 December 2026
+
+**Scripted only. Movement and online fairness failed.** Nine Meltdown Blueprints compiled and all 86 authored entries were present on readback. All forced rim-band and polygon-edge probes passed. So did the final-crossing tests before, exactly at and after the cutoff. A hit at exactly three seconds qualified. One just outside did not. An attacker leaving before adjudication lost the claim. The script also exercised the shared contact batch, duplicate attackers, late hits and equal-time draws. At 150 ms all three boost-during-return checks, both neutral aim checks and all four winner cases passed. Two forced simultaneous returns with blockers passed after the test copied the original vectors. Roster churn, two rounds and 12 simulated seats passed the scenario checks. These are individual assertions. Motion still failed in many of the same launches.
+
+At each one-way delay, the script played a full passive round with no captures, with two captures near 51 s, and with a requested 360 ms engine hitch. Each logged all 60 simulation payments. The observer missed the last draw in two 0 ms trials. At 150 ms, even the capture-free run exceeded the host's 80 ms peak tolerance. The worst warning, stage or reversal spread across the nine runs was 36.5 ms. Full correction counts include developer reseating and the result transition. The reported triplets are before start / during play / after end. All nine passive launches logged zero ignored checks.
+
+| One-way ms | No capture | Capture pair | Injected hitch | No-capture peak draw offset, host / client ms |
+|---|---|---|---|---|
+| 0 | 1 / 0 / 0 | 0 / 1 / 0 | 1 / 2 / 0 | 59.5 / 39.9 |
+| 50 | 5 / 0 / 0 | 5 / 9 / 0 | 5 / 5 / 5 | 50.8 / 35.9 |
+| 150 | 16 / 0 / 0 | 12 / 13 / 8 | 12 / 12 / 11 | 95.9 / 75.4 |
+
+The 150 ms capture repeat after keeping the winner on the grounded movement path recorded 12 / 13 / 0. This supports a stall effect and leaves the cause of errors in other trajectories open. The hitch uses Unreal's CauseHitches and restores both console values. The pair of captures took longer than the injected stall. A single trial of each condition cannot establish equal costs or general causation.
+
+The reduced mirrored series used about 20 minutes of editor time. Both games in each fixed pair tied 233–233. For chasing, the paired gate fails on a machine sweep or a total points ratio above 1.15. These are host / client scores. Case 7 swaps starting angle, player index and role together. This is a screening comparison. It cannot isolate every factor. The 150 ms current-self case 0 included three remote return deaths without a launch on those lives. No sampled trajectory was rejected in these 16 games.
+
+| Driver | One-way ms | Case 0 | Case 7 | Bumped host / client, both games | Pair |
+|---|---|---|---|---|---|
+| Delayed self | 50 | 175 / 194 | 123 / 231 | 5 / 20 | Fail |
+| Delayed self | 150 | 180 / 143 | 129 / 204 | 1 / 18 | Pass |
+| Current self | 50 | 162 / 231 | 235 / 198 | 16 / 28 | Pass |
+| Current self | 150 | 239 / 119 | 235 / 235 | 21 / 19 | Fail |
+| Local replicas | 150 | 216 / 140 | 139 / 239 | 13 / 23 | Pass |
+
+The same-side three-ball fixture failed all six runs. The two attackers sometimes hit each other first. A separate opposing-path fixture cancels the measured current on all three owners. Both attackers reached the shared hook at each lag in both directions, including two 150 ms repeats. The initial 150 ms attempts failed, one with only one retained stamp and one with a pending second acknowledgement. Launch totals agreed after waiting for acknowledgements. No local launch queue is used. The physical hook still sees only candidates admitted by the shared referee. Already filtered contacts cannot earn credit.
+
+The 50 ms board rerun forced a 17–17 tie and early finish. Both seats kept first place. The shared dice rolled 4–1 and both worlds named Blue, returned Blue then Teal and gave only Blue a bonus d6. The first board run hit four errors during travel. An outer validity check in the pawn now protects the game state read. The board rerun, 50 ms Showdown and 0 ms free-play catalogue runs used forced menu handlers and logged no runtime errors, corrections or ignored checks. Both new dev-menu attempts failed at host keyboard navigation. F6 opened the menu. The earlier successful launch remains historical evidence only.
+
+The revised briefing fits. After the roll-off the split results show the same twelve resolved ranks with a separate local line on each pane. Physical split-screen readability still needs a human check.
+
+Across 104 new PIE launches, 76 passed their scenario and 12 passed all applicable checks. This includes failed fixtures and retries. Detailed per-run evidence is in `Saved/md/revision-report.md`, `Saved/md/rev-evidence.md`, `Saved/md/views.md` and `Saved/md/revision-ledger.json`. Keep the game out of network sign-off pending movement review and two-machine play. The original observations below remain as the baseline.
+
+### Original built version
+
+- One arena serves 2–12 players without bots. The shared camera scale changes from 1.1 to 1.2 at nine seats. A live join starts at zero with no missed payments credited. A results join waits for the next round. The same roster and spawn path handles returns, departures and rematches. Equal points share placement. Each check applies all sink losses before any bonuses. Simultaneous reservations and equal-distance markers are shuffled on the server. Equal-time contacts use a uniform reservoir draw.
+- `Tools/meltdown_build.py` verifies dependencies and replaces only its tagged generation. Use the existing saved Meltdown map outside PIE. The private wall, floor, collar, shaft and faceted pool use complex collision. The only invisible blockers are Pawn guards extending the wall from 2 to 4 m above the floor. Flow, lip paint and exterior props have no collision. A 50 ms check sinks centres 1 m down inside radius 3 m, with a 5 m depth backstop. The hidden pawn finishes falling without interacting with other balls, then a new pawn replaces it after three seconds. An occupied landing marker is reselected.
+- The three paying rings stay in place. The wide paint covers the 5.5–9 m band from 50 s. Point tests use the actual irregular polygon edges extracted from the foundry grid. The collar and flat lip have distinct materials but pay the same. Stage changes come from a replicated epoch. The server samples validated positions at the latest common time, carries the remote delay through ember flights and poses the swirl on that clock before paying. Purely visual heat never decides points. The ember follows its own three-second trajectory. The owning camera tracks it through view mode 7.
+- The kit dimensions take priority over the concepts. Four pours cover opposing views. The shaft bottom is deeper than in the close-up, the swirl is broader, and the outside is an annular basalt ledge with a recessed channel. The nearest prop is 4.645 m beyond the wall. No board terrain or board lava mesh is used. The overlay, 70 cm ember and 50 cm balls keep their intended sizes.
+- The controller adds pull locally, remembers the stick separately and uses the camera after passive drift. A recent release can retain the roll direction for 0.32 s above 200 cm/s. The first build overrode the inherited launch trust window. The second pass calls the shared parent. No shared gameplay or UI assets changed. If another game needs pull, add a disabled-by-default branch after the parent tick in `BP_Minigame_PC.ReceiveTick`, default `GetPull` to zero in the game state and use the stored stick at the aim threshold in `BP_PlayerController_Base.IA_Boost`. Test `KeepTurnSpeed` separately before changing it.
+- The local controller puts each seat's widgets on its own screen. The shared board is replaced by two compact columns in split play. Three pop slots queue excess messages. Live joiners receive no backlog. Peak music follows replicated stage state at 45 s. Check the bed, the gear clank, the sink and the chimney by ear.
+
+### Scripted fairness, 21 December 2026
+
+**Failed.** Before running, a pair was flagged if one machine won twice or if its mean points exceeded the other's by more than 15%. The requested reduced run used 16 full minutes of play. Forced starts swapped index, side and attack role together between cases 0 and 7. This leaves their independent effects unresolved. Each score and victim pair lists the listen host first. Victims come from the server's `bumped` events across both games. Corrections and stuck warnings cover the measured movement windows through results. No ignored-check lines appeared. All 16 paid 60 times and agreed on placements.
+
+| Driver | One-way ms | Case 0 | Case 7 | Bumped | Corrections | Stuck | Gate |
+|---|---|---|---|---|---|---|---|
+| Fixed path | 0 | 235 / 235 | 235 / 235 | 0 / 0 | 1 | 0 | Within |
+| Fixed path | 50 | 233 / 233 | 233 / 233 | 0 / 0 | 10 | 0 | Within |
+| Fixed path | 150 | 235 / 233 | 233 / 233 | 0 / 0 | 19 | 0 | Within |
+| Same delayed view | 50 | 190 / 145 | 115 / 214 | 9 / 8 | 153 | 5 | Flag |
+| Same delayed view | 150 | 212 / 97 | 217 / 93 | 6 / 7 | 237 | 4 | Flag |
+| Own view | 0 | 238 / 209 | 197 / 182 | 21 / 32 | 4 | 0 | Flag |
+| Own view | 50 | 213 / 171 | 216 / 170 | 16 / 20 | 309 | 11 | Flag |
+| Own view | 150 | 213 / 169 | 211 / 201 | 18 / 13 | 619 | 15 | Flag |
+
+Opposite fixed inputs produced five ties and one two-point host win without contact. Giving both drivers one frame delayed by the configured lag plus 65 ms still produced two host wins at 150 ms. The host sank twice and the client twelve times in those two games. The victim count alone cannot explain that gap. Run human swaps and investigate the timing of contact, correction and loss of floor before signing off. Do not infer an unbiased result from the fixed path or adjust the driver to clear the gate. See `Saved/md/pair-results.md` for individual windows and `Saved/md/run-ledger.md` for complete launch counts.
+
+
+### Timing, placement and return
+
+Two PIE windows, listen host then remote, with the listed **one-way** packet lag. The normal timer, payments, passive pull and sink were allowed to run from the developer release. The clock test compares each machine's displayed swirl and ring stamp to the payment's server timestamp. It also inverts the first remote ember's horizontal position during the middle 90% of flight and checks its height against the arc. The ember has a flight clock of its own and never awards points. Values are maximum absolute differences in ms. The last column counts movement correction lines from active play through results, then the whole launch.
+
+| Lag | Scores | Swirl and ring | Ember | Largest stage spread | First return in seconds | Corrections |
+|---|---|---|---|---|---|---|
+| 0 | 64 / 64 | 0 / 55.39 | <0.001 / 8.81 | 20.31 | 3.049 / 3.049 | 6 of 7 |
+| 50 | 63 / 62 | 0 / 29.71 | <0.001 / 2.22 | 19.66 | 3.009 / 3.013 | 5 of 12 |
+| 150 | 57 / 59 | 0 / 32.47 | <0.001 / 2.70 | 20.60 | 3.006 / 3.023 | 36 of 54 |
+| 150, three windows | 57 / 57 / 56 | 0 / 33.43 / 33.43 | <0.001 / 0.74 / 0.72 | 0 | 3.012 / 3.030 / 3.030 | 24 of 52 |
+
+The original four full rounds met the 120 ms sampled clock limit and the 80 ms host limit. They observed all six transitions, loss, flight, replacement, music state and placement agreement. The runner sampled 59 of 60 payment frames. The old counter reached 60, but that alone did not prove final-payment timing. Peak time-aligned drift before the first sink was 15.47, 12.55, 13.96 and 13.58 cm respectively, below 30 cm. **All four failed the zero-correction requirement.** No checks were ignored. The 150 ms two-player round measured 329 ms RTT. In separate forced rim starts, ten seconds each of drift and attempted circle steering followed by a real neutral boost gave 0/1/0 corrections at zero lag and 0/0/0 at 50 and 150 ms, excluding placement. Each circle attempt contained a replacement. The 150 ms circle also logged one stuck warning. The outward camera aim sent (1470, 0, 0) in all three.
+
+- Forced band probes at 150 ms checked the polygon boundaries and rollback after excessive travel. Forced paired shaft placements and contacts at all three lags produced two distinct embers, two stacked coloured pops each, then a seeded 8–8 first-place tie. A separate aligned-start ram used movement to bump the remote into the hole and confirmed host credit at each lag.
+- The first three-seat fixture expected a bonus for contact after the judged sink. Separate forced checks confirmed rejection of a contact 170 ms in the future and mutual credit at the same instant. The latter ended in a seeded 8–8–8 tie across all worlds.
+- The short six- and seven-seat rounds used two windows and the twelve-seat round used three. They skipped the timer to ten seconds. The initial six-seat fixture read an unattached player state, then passed after waiting for possession and state together. At 150 ms three windows also handled a fourth local seat joining and leaving in countdown, then joining at zero and leaving during a forced flight. A shortened free-play rematch reset the game, music, actors and points, produced a single first payment, and ended 8 / 12 / 12 then 13 / 13 / 13.
+
+- Forced travel through menu and match handlers from the Lobby used two windows at zero added lag. The dev menu launched Meltdown. The free-play shelf showed the new card and returned to the Lobby. Showdown awarded 7 and 10 match points. The board opening and turn end were skipped, then both machines came back to board round 2 in order [0, 5], winner first. Every flow used a forced finish of 9 / 17 and logged three corrections, zero ignored checks and zero Blueprint runtime errors.
+- The nine graphs compiled and read back without issues. The reopened level passed 12 start locations, 16 mesh collision checks, 24 upper guard checks and the disabled overlay checks. The gallery refresh added eight actors only to Foundry. Its stock metal is yellower than the four local colour overrides used in play.
+
+### Hand-play checklist
+
+Five rounds with three or four players are still needed. Swap the host and the starts. Try holding the lip through reversal, braking at the collar, boosting after releasing the stick, and bumping inwards at 150 ms. Check whether a player can tell why they fell, who received credit, and where they will return. Compare a player fighting for the lip against idle, wall-hugging and held-boost players. Repeat on physical split screen and at larger counts. Listen for a single rumble per machine, the warning and reversal clanks, the gloop, the chimney cough and the main music ducking only during peak pull.
+
+In the six own-view scripted chases, 596 of 657 active payments were on the lip (90.7%), only 8 of 21 sinks had a credited bumper, and there were 0.83 lead changes per game. The four equal-view games had 317 of 399 lip payments (79.4%) and 9 credits for 26 sinks. These drivers deliberately target the lip. Keep the five-point penalty provisional. The human fun gate, dedicated idle, wall and held-boost comparisons, full independent assignment matrix, hardware split screen, 8–12 humans, internet, packaged build and listening checks remain open.
+
+Detailed local evidence is in `Saved/md/report.md`, `Saved/md/run-ledger.md`, `Saved/md/pair-results.md` and `Saved/md/fun.md`. The regression entry point is `Tools/mp_test/meltdown.py` through the guarded `Saved/md/live.py` launcher.
+
+### Review and implementation changes
+
+**Online approval remains on hold.** The preceding captures and outcomes belong to the first build. The 21 December revision keeps the original scoring, pull, band widths and penalty.
+
+Counting entire launch logs at the FUN start and end markers changes the interpretation of the earlier movement windows. Two-window passive runs gave the following counts.
+
+| One-way ms | Before start | Playing | After end | Ignored checks |
+|---|---|---|---|---|
+| 0 | 1 | 6 | 0 | 0 |
+| 50 | 1 | 11 | 0 | 0 |
+| 150 | 1 | 34 | 19 | 0 |
+
+The discrepancy at 150 ms includes a remote winner moving from the shaft to the results position. Large errors around the old 51 s captures coincided with unequal owner and server movement steps. The capture-free chases also had errors. In the two delayed-self games at 150 ms, 183 of the 239 points separating host and remote came from ring payments. Six remote deaths followed returns with no recorded launch on those lives. The old driver reused its previous pawn's position and delayed its own steering feedback. The revised comparison clears history on possession, then compares delayed self against current self with equally aged opponents. Human fairness remains unresolved.
+
+- The simulation starts on a shared release epoch. Number payments 1 through 60 at 0.95 through 59.95 s, the last 50 ms poll in each second. At 700 cm, payments 49 and 50 are worth two, payment 51 is worth four. The wide paint switches at 50 s, so exactly ten payments use it. Process due instants in order, then judge crossings through 60 s before results. Allow up to 0.4 s for the last common samples. Never extrapolate a missing bracket. Half ping still estimates remote sample age. The chip predicts the rate from the local centre. The replicated points confirm actual payment. A centre at least 100 cm below the floor and strictly inside 300 cm is down. Depth of 500 cm is the safety backstop.
+- A new life starts at possession on the verified rim floor. No earlier point is eligible. A blocked return is rechecked from 350 ms before touchdown. Process a snapshot by due time, randomizing exact ties and reserving distinct free sites. Keep a free reservation stable and update the ember if it changes. Three seconds is measured from detection. Network delay and poll alignment can change the number of missed payments.
+- Use the latest eligible contact at or before the interpolated crossing, including exactly three seconds earlier. Uniformly draw among distinct attackers with the same latest timestamp. Discard departed or invalid attackers and look back for the next eligible one. A replaced pawn keeps its player state. A rejoin with a new state cannot inherit credit. A valid directional ram need not point inward to earn credit. The inward test only labels the fun log. The host opts into the shared referee's ChooseBumpContact hook. Before the referee commits the physical pair, each victim records directional rams from that decision with imbalance above 0.2, valid life and speed, using the referee's contact time. Its default eligible pair still governs the physical response. OnBump logs that pair once. A later fall can credit a different eligible attacker from the batch. Contacts already excluded by shared cooldown or geometry cannot qualify.
+- Rebuild the Foundry floor and wide overlay together after changing LIP_R, LIP_WIDE_R, MID_R, grid seed or slab layout in the Blender source. Reimport and regenerate the matching GS planes and defaults before play. A GM-only radius edit is invalid. The camera follows live count while the initial count stays fixed.
+- If a map build fails, leave it unsaved. Verify the open map, PIE state and top undo entry. Undo only the single “Meltdown replace generated arena” transaction and recheck the saved generation with Saved/md/verify_map.py. If that entry is absent, confirm there is no other work to lose before reloading the last clean Meltdown level. Never discard a shared session's work or run the one-time template cleanup. A save failure needs a disk check before retry.
+
+- Keep shared score places such as 1, 1, 3. The shared results screen owns the dice roll-off. While rolling, split seats use the shared card. The compact list then uses ResolvedRank and the local controller reads the shared winner. The parent owns FinalOrder. PickWinnerPS selects the champion after the dice. The presentation camera leaves the winning pawn in place.
+- CanUseBoost calls the shared eligibility function and checks the active pawn and release gate. The inherited code owns server boost acceptance and cooldown. OnLaunched calls the parent and observes speed for the history check. Meltdown adds no second impulse, launch queue or correction hold. Count shared in-flight holds in every report. A zero count of corrections alongside ignored checks does not prove error-free replay.
+
+### Human strategy trial for the owner
+
+Play five rounds with three or four humans after movement is stable. Rotate starting marker independently of colour and host. Compare holding the outer edge of the lip, orbiting close to the collar, playing the middle and targeting inward rams. Include idle, outward wall and held-boost comparisons. For each life record time back to a scoring position, the victim's explanation, whether the hit was credited, and whether the 45-second leader held on. Ask players to predict the reversal and identify the paying ring at 27–32 and 47–51 seconds. Check with and without the HUD. Listen for a false reversal joining at 35 seconds and for overlapping falls on a four-seat rematch.
+
+The outer holding strategy is a hypothesis. Keep the current pull, rates, band sizes and five-point penalty for the baseline. If holding dominates, try a narrower flat four-point band first. Restore the original geometry before a separate trial of a brief reward for well-timed close play. If repeated deaths dominate, compare a smaller debit with the same three-second absence. Change only one variable in each trial, then ask the owner which trade-off felt better.
+
+See `Saved/md/revision-plan.md`, `Saved/md/shared-proposals.md` and `Saved/md/revision-ledger.md` for the detailed disposition, proposed framework changes and separate verdicts.

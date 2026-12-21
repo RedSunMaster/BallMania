@@ -41,7 +41,9 @@ Pull hazards into the intro camera sweep so players see them before they run int
 
 ## Rules by minigame type
 
-### Courses (Cookie Dash)
+### Courses (Cookie Dash — maps deleted and disabled 21 December 2026)
+
+*(Cookie Dash's maps were deleted on 21 December 2026 because Richard found them not fun; the Blueprints stay disabled on disk and these course notes are kept for a future rework.)*
 
 - **Teach, test, twist.** Introduce each obstacle alone in a forgiving form, use it properly, then combine it with something else later. Don't open with the hardest element.
 - **Easiest and hardest first.** Fix the rules, then decide what the easiest and the hardest section will be, then fill between (Nagoshi, Super Monkey Ball). Don't overdo it. Super Monkey Ball is praised for restraint.
@@ -64,12 +66,6 @@ Pull hazards into the intro camera sweep so players see them before they run int
 - **Chokepoints stall.** If one ball can lock a gap, the round stalls. Keep gaps at least three balls wide.
 - **Size follows player count.** A 12-player arena is not a 4-player arena scaled up. Use the definition's `MinPlayers` and `MaxPlayers`, and set `ViewScale` for big arenas.
 
-### Collect and score (Cookie Run)
-
-- **Value follows risk.** Gold cookies spawn less often, so put them where they cost something: the edge, the hazard, the high ground.
-- **Always a nearby choice.** At any point a player should see two or three options (near and small, far and big). No dead stretches.
-- **Landmark in the middle** so players can tell where they are and where others are heading.
-
 ## Replayability
 
 Order of effect, strongest first.
@@ -77,7 +73,7 @@ Order of effect, strongest first.
 1. **Other players.** 12 balls on one map is already different every round. Design so their behaviour matters: bumping, crowding, racing for the same thing.
 2. **Real choices.** A fork, a shortcut, a risky pickup. Both options should be viable, so aim for each fork lane to be picked at least 40% of the time *(mine)*. If everyone takes one, the other is wrong, and players do find the best route fast ([PC Gamer](https://www.pcgamer.com/fall-guys-guide-best-route-strategy)).
 3. **A skill ceiling.** Boost-timing, tight lines and shortcuts that reward mastery without being required.
-4. **Variation from a kit.** Build many levels from a small set of well-tuned pieces and combine them (Fall Guys works this way). Cookie Dash's generator and the random picks in `DA_MG_Race.AltMaps` do this. Variation changes the layout, not the pitch.
+4. **Variation from a kit.** Build many levels from a small set of well-tuned pieces and combine them (Fall Guys works this way). Cookie Dash's generator and `AltMaps` on a definition were built to do this (its courses were deleted on 21 December 2026, though the mechanism stays in `BP_MinigameDefinition`). Variation changes the layout, not the pitch.
 5. **Surprise.** Rare events that change a round: a moving platform, an extra hazard wave, a weather change. Keep them rare and readable.
 
 Don't rely on random-only variation. A generated course is only as good as its hand-made pieces, and a random course with no shape has no pacing. Hand-design the pieces and the order rules, then randomise within them.
@@ -94,6 +90,8 @@ Mario Kart's blue shell shows how a handout makes good play meaningless. Give tr
 Never slow the leader or speed up the pack. Players notice and resent it.
 
 ## Races: what Cookie Dash taught us
+
+> **21 December 2026:** Every Cookie Dash map was deleted and `DA_MG_Race` disabled because Richard found the courses not fun ("they were not fun and will not be used"). The race Blueprints stay on disk for a later rework, and these lessons are kept so the next race mode avoids the same traps.
 
 From Richard's playtests, 16 December 2026: the races were boring, "like no competitiveness". Being alone on the track and having no way to win back places fed each other, and a long track made both worse.
 

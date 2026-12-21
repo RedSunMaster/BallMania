@@ -52,7 +52,9 @@ The hat doesn't roll with the ball. It sits on top, faces the way the player is 
 | `Customise/WBP_Customise`, `WBP_LookTile` | The menu, and one grid tile (a ball drawn by `UI/Customise/M_UI_PatternBall`, or a hat icon) |
 | `Lobby/BP_BallStudio` | Photographs each colour's ball for the ready cards, now with its player's whole look, again whenever the look changes |
 
-**Only you see it.** The stage is spawned locally, the other balls are hidden with `SetActorHiddenInGame` on your machine only (again every frame, so a player who joins meanwhile is hidden too), and your real ball stays where it was. The host sets `bCustomising` on your ball, which makes its capsule ignore other balls, so nobody can knock it about while you're away.
+**Only you see it.** The stage is spawned locally, `BP_Lobby_PC.HideBalls` sets component `HiddenInGame` on Ball, Hat, NameTag and RollingDirt every frame while open (including new arrivals) and clears it on exit, and your real ball stays where it was. The host sets `bCustomising` on your ball, which makes its capsule ignore other balls, so nobody can knock it about while you're away.
+
+**Late joins, 20 December 2026.** The old `SetActorHiddenInGame` replicated from a listen host to the client even with both looks applied. In two-player PIE with 130 ms lag the client travelled to MainMenu and rejoined by IP while the host was customising. With component hiding both balls stayed visible on the client and returned on the host after closing. Steam invites still need a live test.
 
 **When the look reaches the host.** Picks are saved locally at once but sent with `Server_SetLook` only on close (and at every map start). If the main colour was taken in the meantime, the host keeps your old one.
 

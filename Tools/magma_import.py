@@ -5,6 +5,7 @@ build_kit.py -- magma:
 
 Safe to run again: materials are updated and meshes reimported. See docs/board-game.md.
 """
+import asyncio
 import json
 import unreal
 
@@ -72,13 +73,14 @@ COLOURS = {
     "MagmaCrystalBlue": ((0.05, 0.22, 0.6), 0.1, 1.6, 0.4, (0.12, 0.5, 1.0)),
 }
 BEAM = "/Game/BallMania/Board/Materials/M_Board_Beam"
-NO_COLLISION = ["SM_Board_PlayerDie", "SM_Board_CookieJar", "SM_Board_JarBeam", "SM_Magma_MineCart",
+BISCUIT = ["SM_Board_BiscuitFill", "SM_Board_BiscuitCrock", "SM_Board_BiscuitLid", "SM_Board_CookieHalo"]
+NO_COLLISION = BISCUIT + ["SM_Magma_StartArch", "SM_Board_DieGold", "SM_Board_DieSilver", "SM_Board_PlayerDie", "SM_Board_CookieJar", "SM_Board_JarBeam", "SM_Magma_MineCart",
                 "SM_Magma_Track", "SM_Magma_TunnelArch", "SM_Magma_Crucible", "SM_Magma_Ingots",
                 "SM_Magma_CrystalBig", "SM_Magma_CrystalBlue", "SM_Magma_RockArch", "SM_Magma_Lava", "SM_Magma_Sea", "SM_Magma_Foam", "SM_Magma_Fern", "SM_Magma_Grass",
                 "SM_Magma_Shrub", "SM_Magma_Pebbles", "SM_Magma_Trophy", "SM_Magma_Crystal", "SM_Magma_SeaStack",
                 "SM_Magma_Gear_Large", "SM_Magma_Gear_Small"] + ["SM_Board_Space_" + c for c in
                                                                 ("Blue", "Red", "Yellow", "Purple", "Green",
-                                                                 "Orange", "Charcoal", "Cyan", "Brown")]
+                                                                 "Orange", "Charcoal", "Cyan", "Brown", "Loss", "Blank")]
 COMPLEX = ["SM_Magma_Terrain"]   # collide with the faces themselves
 
 
@@ -158,8 +160,31 @@ def make_beam():
     return mat
 
 
+def bakery_glass():
+    path = "/Game/BallMania/Board/Materials/M_BakeryGlass"
+    if unreal.EditorAssetLibrary.does_asset_exist(path):
+        return
+    mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
+        "M_BakeryGlass", "/Game/BallMania/Board/Materials", unreal.Material, unreal.MaterialFactoryNew())
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    lib = unreal.MaterialEditingLibrary
+    colour = lib.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -300, 0)
+    colour.set_editor_property("constant", unreal.LinearColor(.48, .84, 1.0, 1))
+    edge = lib.create_material_expression(mat, unreal.MaterialExpressionFresnel, -300, 180)
+    edge.set_editor_property("exponent", 2.2)
+    edge.set_editor_property("base_reflect_fraction", .14)
+    lib.connect_material_property(colour, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    lib.connect_material_property(edge, "", unreal.MaterialProperty.MP_OPACITY)
+    lib.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_loaded_asset(mat, False)
+
+
 async def import_magma(names=None):
-    make_materials()
+    if names and set(names).intersection(BISCUIT):
+        bakery_glass()
+    if not names or not set(names).issubset(BISCUIT):
+        make_materials()
     if not unreal.EditorAssetLibrary.does_asset_exist(BEAM):
         make_beam()
     manifest = json.load(open(ROOT + "manifest.json"))
@@ -186,3 +211,55 @@ async def import_magma(names=None):
         done.append(name)
         await asyncio.sleep(0)
     return done
+
+
+def jar_light(name, beam=False):
+    """Soft locator meshes. Keep depth testing and a single front surface."""
+    E, lib = unreal, unreal.MaterialEditingLibrary
+    folder = "/Game/BallMania/Board/Materials"
+    path = folder + "/" + name
+    if E.EditorAssetLibrary.does_asset_exist(path):
+        mat = E.load_asset(path)
+        lib.delete_all_material_expressions(mat)
+    else:
+        mat = E.AssetToolsHelpers.get_asset_tools().create_asset(name, folder, E.Material, E.MaterialFactoryNew())
+    mat.set_editor_property("shading_model", E.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("blend_mode", E.BlendMode.BLEND_TRANSLUCENT)
+    create = lambda cls,x,y: lib.create_material_expression(mat, cls, x, y)
+    colour = create(E.MaterialExpressionConstant3Vector,-230,-200)
+    colour.set_editor_property("constant", E.LinearColor(1.7, .68, .045, 1))
+    lib.connect_material_property(colour, "", E.MaterialProperty.MP_EMISSIVE_COLOR)
+    args = {"Clock":create(E.MaterialExpressionTime,-780,350)}
+    if beam:
+        args.update(Position=create(E.MaterialExpressionWorldPosition,-780,-100),
+                    Centre=create(E.MaterialExpressionObjectPositionWS,-780,0),
+                    Facing=create(E.MaterialExpressionCameraVectorWS,-780,100))
+        code = """
+            float h=saturate(0.5+(Position.z-Centre.z)/1820.0);
+            float n=saturate(dot(normalize(Position.xy-Centre.xy), Facing.xy));
+            float fade=smoothstep(0.0,0.16,h)*(1-smoothstep(.14,.92,h));
+            return (.57+.065*sin(Clock*2.4))*n*n*n*fade;
+        """
+    else:
+        args.update(Coord=create(E.MaterialExpressionTextureCoordinate,-780,0))
+        code = """
+            float d=length(Coord-.5)*2;
+            float wave=sin(Clock*2.4);
+            float r=d-.615-.012*wave;
+            float halo=.49*exp(-r*r*35)+.41*exp(-r*r*1250);
+            return halo*smoothstep(.50,.595,d)*(1-smoothstep(.88,1,d))*(.92+.08*wave);
+        """
+    opacity=create(E.MaterialExpressionCustom,-340,100)
+    pins=[]
+    for arg in args:
+        pin=E.CustomInput()
+        pin.set_editor_property("input_name", arg)
+        pins.append(pin)
+    opacity.set_editor_property("inputs",pins)
+    opacity.set_editor_property("code",code)
+    for arg, node in args.items():
+        assert lib.connect_material_expressions(node,"",opacity,arg)
+    assert lib.connect_material_property(opacity,"",E.MaterialProperty.MP_OPACITY)
+    lib.recompile_material(mat)
+    E.EditorAssetLibrary.save_loaded_asset(mat,False)
+    return mat

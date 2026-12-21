@@ -1,0 +1,33 @@
+(event `SetBoardMode`
+  (params (Mode :type Integer) (JarTarget :type Integer))
+  ; the board's mode (0 race, 1 cookie jars) and jars to win, for the next board match; tests call it (the game
+  ; instance's variables can't be set from Python)
+  (set `self.BoardMode` Mode)
+  (if (== Mode 1)
+    (set `self.BoardDef` (`self.CraterDef`))
+    (else (set `self.BoardDef` (`self.RaceDef`))))
+  (set `self.BoardMap` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.MapPath` (`self.BoardDef`)))
+  (set `self.BoardJarTarget` JarTarget))
+
+(event `StartBoard`
+  (params (Map :type String))
+  (set `self.BoardActive` true)
+  (set `self.BoardRound` 0)
+  (`self.SetBoardMode` (`self.BoardMode`) (`self.BoardJarTarget`))
+  (`KismetArrayLibrary.Array_Clear` (`self.BoardTrail`))
+  (set `self.BoardJarSpace` 0)
+  (`KismetArrayLibrary.Array_Clear` (`self.BoardSpaces`))
+  (`KismetArrayLibrary.Array_Clear` (`self.BoardTokens`))
+  (`KismetArrayLibrary.Array_Clear` (`self.BoardJars`))
+  (`KismetArrayLibrary.Array_Clear` (`self.BoardOrder`)))
+
+(event `PickGame`
+  (if (and (== (`self.MatchType`) 3) (`KismetSystemLibrary.IsValid` (`self.Chosen`)))
+    (set `self.Current` (`self.Chosen`))
+    (set `self.GameNumber` (+ (`self.GameNumber`) 1))
+    (elif (== (`self.MatchType`) 4)
+      (`self.SetBoardMode` (`self.BoardMode`) (`self.BoardJarTarget`))
+      (set `self.Current` (`self.BoardDef`))
+      (set `self.GameNumber` (+ (`self.GameNumber`) 1))
+      (else
+        (`self.PickFromPlaylist`)))))

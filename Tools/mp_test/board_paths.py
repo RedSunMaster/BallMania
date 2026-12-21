@@ -3,11 +3,11 @@
 #   python Tools/mp_test/run.py Tools/mp_test/board_paths.py
 # Pieces are put where each check needs them with the game mode's DevPlace(Player, Space).
 # Screenshots: Saved/MpTest/board_fork_client.png, board_goal_host.png, board_results_client.png.
-MAP = '/Game/BallMania/Board/Maps/Board_MagmaFoundry'
 out = []
-if not worlds():
-    L.load_level(MAP)
-await start_pie(2)
+MODE = 0  # race only. The loop is tested in crater_network.py
+await start_board_pie(2, MODE)
+
+
 
 
 async def wait_for(fn, maxs=60):
@@ -23,9 +23,7 @@ def label(sp):
 
 
 await asyncio.sleep(4)
-if gsv('Phase') == 0:
-    gm().call_method('StartMatch'); gm().call_method('StartRound')
-await wait_for(lambda: gsv('Phase') == 1, 30)
+await roll_for_order()
 w0 = srv()
 cl = [w for w in worlds() if w != w0][0]
 g = gm()
@@ -51,13 +49,17 @@ def ahead(s, n):
 
 # 1. a yellow boost: whoever rolls first is moved so that the roll lands on a yellow space
 g.set_editor_property('RollWait', 1.0)
+g.call_method('RequestRoll',(gsv('TurnPlayer'),))
 await wait_for(lambda: gsv('Stage') == 2 and gsv('TurnPlayer') is not None, 60)
-d, tp = gsv('Dice'), gsv('TurnPlayer')
-src = next(s for s in spaces if ahead(s, d) and gp(ahead(s, d), 'Kind') == 3)
+d, tp = gsv('MovesLeft'), gsv('TurnPlayer')
+src = next(s for s in spaces if ahead(s, d) and gp(ahead(s, d), 'Kind') == 3 and gp(ahead(s,d),'Index') != 16)
 g.call_method('DevPlace', (tp, src))
 trace, last = [], None
 while gsv('TurnPlayer') == tp:
     cur = (gsv('Stage'), gsv('MovesLeft'), label(gp(tp, 'Space')))
+    if cur[0] in (5,3) and gp(gp(tp,'Space'),'Kind')==3 and cur[1]==3 and not any(t[0]==5 for t in trace):
+        await asyncio.sleep(.35)
+        await shot(cl,'boost_preview%d'%MODE,1280)
     if cur != last:
         trace.append(cur); last = cur
     await asyncio.sleep(0.05)
@@ -73,15 +75,16 @@ asked = await wait_for(lambda: gsv('Stage') == 4, 10)
 await asyncio.sleep(0.6)
 await shot(cl, 'board_fork_client', 1280)
 await key(cl, ['Right'])
-await wait_for(lambda: gsv('Stage') == 5, 15)
-out.append(('fork', asked, gsv('Dice'), label(gp(cps, 'Space'))))  # a Short_ space: the drawbridge
+await wait_for(lambda: gsv('Stage') in (5,7,8,10,0), 15)
+out.append(('fork', asked, label(gp(cps, 'Space'))))  # a Short_ space: the drawbridge
 
-# 3. the host's turn one space from the temple: any roll ends the game
+# 3. A race ends on reaching the temple. In jars the next step after it boards the cart.
 await wait_for(lambda: gsv('Stage') == 1 and gsv('TurnPlayer') == hps)
 g.call_method('DevPlace', (hps, pre_goal))
 await asyncio.sleep(0.5)
 await key(w0, ['SpaceBar'])
-await wait_for(lambda: gsv('Phase') == 2, 15)
+assert gsv('Mode') == 0
+assert await wait_for(lambda: gsv('Phase') == 2, 15)
 await asyncio.sleep(1.5)
 await shot(w0, 'board_goal_host', 1280)
 await asyncio.sleep(1.5)

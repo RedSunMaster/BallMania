@@ -193,3 +193,39 @@ def trust_clients():
     before that setting was there: the server takes each client's position as it comes."""
     for p in u.GameplayStatics.get_all_actors_of_class(srv(), u.Character):
         p.character_movement.set_editor_property('server_accept_client_authoritative_position', True)
+
+async def start_board_pie(players, mode=0, jars=3, rounds=None):
+    """Configure GI before staging. Travel in PIE to leave a dirty editor Lobby untouched."""
+    assert not worlds(), 'Another PIE session is running'
+    if u.EditorLevelLibrary.get_editor_world().get_name() != 'Lobby':
+        assert not u.EditorLoadingAndSavingUtils.get_dirty_map_packages(), 'Unsaved editor map'
+        assert not worlds()
+        L.load_level('/Game/BallMania/Lobby/Lobby')
+    assert u.EditorLevelLibrary.get_editor_world().get_name() == 'Lobby' and not worlds()
+    assert await start_pie(players)
+    await asyncio.sleep(.6)
+    gi = u.GameplayStatics.get_game_instance(srv())
+    if rounds is not None:
+        gi.call_method('BeginMatch', (4, rounds))
+    gi.call_method('SetBoardMode', (mode, jars))
+    board = 'Board_MagmaLoop' if mode else 'Board_MagmaFoundry'
+    u.SystemLibrary.execute_console_command(srv(), 'servertravel /Game/BallMania/Board/Maps/'+board)
+    for _ in range(500):
+        await asyncio.sleep(.03)
+        if len(worlds()) == players and all(board in w.get_name() for w in worlds()):
+            if rounds is not None:
+                gm().set_editor_property('MaxRounds', rounds)
+            return
+    raise AssertionError('Board travel timed out')
+
+async def roll_for_order():
+    """Drive the real opening flow with distinct values for short board scenarios."""
+    for _ in range(800):
+        if gsv('Stage') == 13:
+            for i, player in enumerate(gsv('Order')):
+                if not gp(player,'OpeningFace'):
+                    gm().call_method('DevOpening',(player,6-i%6))
+        if gsv('Stage') == 1:
+            return
+        await asyncio.sleep(.05)
+    raise AssertionError(('No first turn',gsv('Stage')))

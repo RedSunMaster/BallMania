@@ -1,30 +1,50 @@
 (event `self.ReceiveBeginPlay`
-  (`parent.ReceiveBeginPlay`)
-  (if (`self.IsLocalPlayerController` self)
-    (bind _w (`|CreateWidget` "@HUDC" self))
-    (set `self.BoardHUD` _w)
-    (`UserWidget.AddToViewport` _w 2)))
+  ; Board input is polled in TurnKeys. Do not install pawn boost bindings on an unpossessed controller.
+  (set `self.bMappingAdded` true)
+  (`parent.ReceiveBeginPlay`))
 
 (event `self.UpdateKeys`
+  (if (not (`KismetSystemLibrary.IsValid` (`self.BoardHUD`)))
+    (`Widget.SetVisibility` (`self.ReadyWidget`) "Collapsed")
+    (bind layer (`|CreateWidget` "@HUDC" self))
+    (if (`KismetSystemLibrary.IsValid` layer)
+      (bind attached (`UserWidget.AddToPlayerScreen` layer 2))
+      (if attached
+        (set `self.BoardHUD` layer))))
   (`parent.UpdateKeys`)
   $GSB
-  (if (and (not (`self.PauseOpen`)) (== (`@GS.TurnPlayer` _gs) (`Controller.PlayerState` self)))
+  (if (and (and (not (`self.PauseOpen`)) (== (`@GS.Stage` _gs) 12)) (or (`self.WasInputKeyJustPressed` self (struct :`KeyName` Q)) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Gamepad_LeftTrigger))))
+    (`self.Server_Tour`))
+  (if (and (not (`self.PauseOpen`)) (or (== (`@GS.Stage` _gs) 13) (== (`@GS.TurnPlayer` _gs) (`Controller.PlayerState` self))))
     (`self.TurnKeys` (`@GS.Stage` _gs))))
 
 (event `TurnKeys`
   (params (Stage :type Integer))
   ; the turn player's keys: {jump} rolls; at a fork {prev} takes the first way and {next} the second
-  (if (and (== Stage 1) (or (or (`self.WasInputKeyJustPressed` self (struct :`KeyName` SpaceBar)) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Gamepad_FaceButton_Bottom))) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Enter))))
+  (if (and (or (== Stage 1) (== Stage 13)) (or (or (`self.WasInputKeyJustPressed` self (struct :`KeyName` SpaceBar)) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Gamepad_FaceButton_Bottom))) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Enter))))
     (`self.Server_Roll`))
   (if (and (== Stage 4) (or (or (`self.WasInputKeyJustPressed` self (struct :`KeyName` Left)) (`self.WasInputKeyJustPressed` self (struct :`KeyName` A))) (or (`self.WasInputKeyJustPressed` self (struct :`KeyName` Gamepad_DPad_Left)) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Gamepad_LeftShoulder)))))
     (`self.Server_Fork` 0))
   (if (and (== Stage 4) (or (or (`self.WasInputKeyJustPressed` self (struct :`KeyName` Right)) (`self.WasInputKeyJustPressed` self (struct :`KeyName` D))) (or (`self.WasInputKeyJustPressed` self (struct :`KeyName` Gamepad_DPad_Right)) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Gamepad_RightShoulder)))))
     (`self.Server_Fork` 1))
-  ; at the cookie jar {jump} opens it and {prev} goes on
-  (if (and (== Stage 9) (or (or (`self.WasInputKeyJustPressed` self (struct :`KeyName` SpaceBar)) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Gamepad_FaceButton_Bottom))) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Enter))))
-    (`self.Server_Jar` 1))
-  (if (and (== Stage 9) (or (or (`self.WasInputKeyJustPressed` self (struct :`KeyName` Left)) (`self.WasInputKeyJustPressed` self (struct :`KeyName` A))) (or (`self.WasInputKeyJustPressed` self (struct :`KeyName` Gamepad_DPad_Left)) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Gamepad_LeftShoulder)))))
-    (`self.Server_Jar` 0)))
+  (if (== Stage 9)
+    $GSB
+    (bind _short (< (`@MPS.MatchPoints` (cast `@MPS` (`Controller.PlayerState` self))) (`@GS.Price` _gs)))
+    (if (or (`self.WasInputKeyJustPressed` self (struct :`KeyName` Gamepad_DPad_Left)) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Left)))
+      (set `self.SkipJar` false))
+    (if (or (`self.WasInputKeyJustPressed` self (struct :`KeyName` Gamepad_DPad_Right)) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Right)))
+      (set `self.SkipJar` true))
+    (if (or (`self.WasInputKeyJustPressed` self (struct :`KeyName` Gamepad_FaceButton_Bottom)) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Enter)))
+      (`self.Server_Jar` (`KismetMathLibrary.SelectInt` 0 1 (or _short (`self.SkipJar`)))))
+    (if (`self.WasInputKeyJustPressed` self (struct :`KeyName` SpaceBar))
+      (`self.Server_Jar` 1))
+    (if (or (`self.WasInputKeyJustPressed` self (struct :`KeyName` A)) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Gamepad_LeftShoulder)))
+      (`self.Server_Jar` 0))
+    (else (set `self.SkipJar` false))))
+
+(event `Server_Tour`
+  (bind _gm (cast `@GM` (`GameplayStatics.GetGameMode`)))
+  (`@GM.RequestTour` _gm (`Controller.PlayerState` self)))
 
 (event `Server_Roll`
   (bind _gm (cast `@GM` (`GameplayStatics.GetGameMode`)))
@@ -41,27 +61,75 @@
   (`@GM.RequestJar` _gm (`Controller.PlayerState` self) Choice))
 
 (event `self.ChooseView`
-  ; the board's cameras: a fly-in to your piece before the start, then the turn player's piece, then the winner
   $GSB
-  (if (== (`@MGS.Phase` _gs) 2)
-    (`self.SetViewMode` 4)
-    (elif (== (`@MGS.Phase` _gs) 0)
-      (`self.SetViewMode` 1)
-      (else
-        (`self.SetViewMode` 7)
-        (`self.AimTurn` _gs)))))
+  (`self.SetViewMode` 7)
+  (if (!= (`self.GetViewTarget` self) (`self.Cam`))
+    (`self.SetViewTargetWithBlend` self (`self.Cam`) 0.0 "VTBlend_Cubic" 0.0 false)
+    (set `self.WantView` (`self.Cam`)))
+  (if (and (== (`@MGS.Phase` _gs) 2) (`KismetSystemLibrary.IsValid` (`@MGS.WinnerBall` _gs)))
+    (`self.FrameWinner` _gs)
+    (else
+      (`self.AimTurn` _gs)
+      (`self.FrameBoard` _gs))))
+
+(event `FrameWinner`
+  (params (State :type "@GS Object Reference"))
+  ; Stay on the clear side of the island, leaving the right third for the final standings.
+  (bind _piece (`Actor.K2_GetActorLocation` (`@MGS.WinnerBall` State)))
+  (bind _radial (- _piece (`@MGS.ArenaCentre` State)))
+  (bind _dir (`KismetMathLibrary.Normal` (`KismetMathLibrary.MakeVector` (.x _radial) (.y _radial) 0.0) 0.0001))
+  (bind _right (`KismetMathLibrary.MakeVector` (.y _dir) (- 0.0 (.x _dir)) 0.0))
+  (set `self.CamLook` (+ (+ _piece (* _right 85.0)) (0.0 0.0 25.0)))
+  (set `self.CamGoal` (+ (+ _piece (* _dir 540.0)) (0.0 0.0 290.0)))
+  (bind (_hit _blocked) (`KismetSystemLibrary.LineTraceSingle` _piece (`self.CamGoal`) "TraceTypeQuery2" false))
+  (if _blocked
+    (set `self.CamGoal` (+ (+ _piece (* _dir 260.0)) (0.0 0.0 510.0))))
+  (set `self.CamSpeed` 3.0))
 
 (event `self.AimIntro`
-  ; the parent's sweep is sized for a small arena: fly in over the island to your own piece instead
   $GSB
-  (bind _t (`KismetMathLibrary.FClamp` (/ (- (`GameplayStatics.GetTimeSeconds`) (`self.ModeStart`)) 7.0) 0.0 1.0))
-  (bind _e (* (* _t _t) (- 3.0 (* 2.0 _t))))
-  (bind (_me _ok) (cast `@PS` (`Controller.PlayerState` self) :!pure true))
-  (set `self.BoardFocus` (+ (`@MGS.ArenaCentre` _gs) (0.0 0.0 900.0)))
-  (if _ok
-    (`self.FocusOn` _me))
-  (set `self.CamLook` (`KismetMathLibrary.VLerp` (+ (`@MGS.ArenaCentre` _gs) (0.0 0.0 900.0)) (`self.BoardFocus`) _e))
-  (set `self.CamGoal` (+ (`self.CamLook`) (`KismetMathLibrary.MakeVector` (* (`KismetMathLibrary.DegCos` (`KismetMathLibrary.Lerp` 60.0 150.0 _e)) (`KismetMathLibrary.Lerp` 14000.0 1800.0 _e)) (* (`KismetMathLibrary.DegSin` (`KismetMathLibrary.Lerp` 60.0 150.0 _e)) (`KismetMathLibrary.Lerp` 14000.0 1800.0 _e)) (* (`KismetMathLibrary.Lerp` 14000.0 1800.0 _e) 0.62))))
+  (`self.AimTurn` _gs))
+
+(event `FrameBoard`
+  (params (State :type "@GS Object Reference"))
+  (bind _now (`GameplayStatics.GetTimeSeconds`))
+  (bind _subject (`KismetMathLibrary.SelectObject` (`@GS.FocusPS` State) (`@GS.TurnPlayer` State) (`KismetSystemLibrary.IsValid` (`@GS.FocusPS` State))))
+  (if (!= _subject (`self.LastSubject`))
+    (set `self.FromEye` (`self.Eye`))
+    (set `self.FromLook` (`self.LookAt`))
+    (set `self.BlendAt` (`KismetMathLibrary.SelectFloat` _now -5.0 (`KismetSystemLibrary.IsValid` (`self.LastSubject`))))
+    (set `self.LastSubject` (cast `PlayerState` _subject :!pure true)))
+  (bind _dt (`GameplayStatics.GetWorldDeltaSeconds`))
+  (bind _rate (`KismetMathLibrary.SelectFloat` 22.0 7.0 (or (`@GS.bRiding` State) (>= (`@GS.EdgeType` State) 4))))
+  (if (or (< (`KismetMathLibrary.VSize` (`self.Eye`)) 1.0) (and (== (`@GS.Stage` State) 0) (< (- _now (`self.ModeStart`)) 1.0)))
+    (set `self.Eye` (`self.CamGoal`))
+    (set `self.LookAt` (`self.CamLook`)))
+  (bind _t (`KismetMathLibrary.FClamp` (/ (- _now (`self.BlendAt`)) 0.9) 0.0 1.0))
+  (bind _ease (* (* _t _t) (- 3.0 (* 2.0 _t))))
+  (if (< _t 1.0)
+    (set `self.Eye` (`KismetMathLibrary.VLerp` (`self.FromEye`) (`self.CamGoal`) _ease))
+    (set `self.LookAt` (`KismetMathLibrary.VLerp` (`self.FromLook`) (`self.CamLook`) _ease))
+    (else
+      (set `self.Eye` (`KismetMathLibrary.VInterpTo` (`self.Eye`) (`self.CamGoal`) _dt _rate))
+      (set `self.LookAt` (`KismetMathLibrary.VInterpTo` (`self.LookAt`) (`self.CamLook`) _dt _rate))))
+  (bind _a (`KismetMathLibrary.FClamp` (/ (- _now (`self.ModeStart`)) 3.0) 0.0 1.0))
+  (bind _intro (`KismetMathLibrary.SelectFloat` (* (* _a _a) (- 3.0 (* 2.0 _a))) 1.0 (and (not (`KismetSystemLibrary.IsValid` (`@GS.TourSpot` State))) (== (`@GS.BoardRound` State) 1))))
+  (set `self.CamLook` (`KismetMathLibrary.VLerp` (+ (`@MGS.ArenaCentre` State) (0.0 0.0 900.0)) (`self.LookAt`) _intro))
+  (set `self.CamGoal` (`KismetMathLibrary.VLerp` (+ (`@MGS.ArenaCentre` State) (-9000.0 5800.0 10000.0)) (`self.Eye`) _intro))
+  ; After travel the board can replicate before its first piece. Keep an
+  ; establishing view until a real subject has supplied a focus point.
+  (if (or (== (`@GS.BoardRound` State) 0) (< (`KismetMathLibrary.VSize` (`self.BoardFocus`)) 1.0))
+    (set `self.CamLook` (+ (`@MGS.ArenaCentre` State) (0.0 0.0 900.0)))
+    (set `self.CamGoal` (+ (`@MGS.ArenaCentre` State) (-9000.0 5800.0 10000.0)))
+    (set `self.Eye` (0.0 0.0 0.0))
+    (set `self.BlendAt` -5.0))
+  (if (> (`@GS.CookieUntil` State) 0.0)
+    (bind _age (- 3.3 (- (`@GS.CookieUntil` State) (`GameStateBase.GetServerWorldTimeSeconds` State))))
+    (bind _r (`KismetMathLibrary.FClamp` (/ _age 1.2) 0.0 1.0))
+    (bind _k (`KismetMathLibrary.FClamp` (- 1.0 (* 4.0 (- _age 1.2))) 0.0 1.0))
+    (bind _amp (* 8.0 (* _r (* _r _k))))
+    (bind _kick (`KismetMathLibrary.SelectFloat` (* 33.0 (* _k _k)) 0.0 (>= _age 1.2)))
+    (set `self.CamLook` (+ (`self.CamLook`) (`KismetMathLibrary.MakeVector` (* _amp (`KismetMathLibrary.DegSin` (* _age 3100.0))) (* _amp (`KismetMathLibrary.DegSin` (* _age 3800.0))) (+ _kick (* _amp (`KismetMathLibrary.DegSin` (* _age 2700.0))))))))
   (set `self.CamSpeed` 0.0))
 
 (event `FocusOn`
@@ -81,17 +149,54 @@
     (`self.FocusOn` _f))
   (if (and (== (`@GS.Stage` State) 4) (`KismetSystemLibrary.IsValid` (`@GS.ForkSpace` State)))
     (set `self.BoardFocus` (`Actor.K2_GetActorLocation` (`@GS.ForkSpace` State))))
-  (bind _jar (and (`KismetSystemLibrary.IsValid` (`@GS.JarSpace` State)) (< (`GameStateBase.GetServerWorldTimeSeconds` State) (`@GS.JarShowUntil` State))))
+  (bind _buying (or (== (`@GS.Stage` State) 9) (> (`@GS.CookieUntil` State) 0.0)))
+  (bind _jar (and (not _buying) (and (`KismetSystemLibrary.IsValid` (`@GS.JarSpace` State)) (< (`GameStateBase.GetServerWorldTimeSeconds` State) (`@GS.JarShowUntil` State)))))
   (if _jar
     (set `self.BoardFocus` (+ (`Actor.K2_GetActorLocation` (`@GS.JarSpace` State)) (0.0 0.0 200.0))))
+  (bind _tour (`KismetSystemLibrary.IsValid` (`@GS.TourSpot` State)))
+  (if _tour
+    (bind _stop (`@GS.TourSpot` State))
+    (set `self.BoardFocus` (+ (`Actor.K2_GetActorLocation` _stop) (`KismetMathLibrary.SelectVector` (0.0 0.0 225.0) (0.0 0.0 0.0) (or (== (`@SPACE.Kind` _stop) 6) (== _stop (`@GS.JarSpace` State)))))))
+  (bind _target (`@GS.Destination` State))
+  (if (and (not _jar) (`KismetSystemLibrary.IsValid` _target))
+    (bind _pos (`Actor.K2_GetActorLocation` _target))
+    (if (< (`KismetMathLibrary.Vector_Distance` _pos (`self.BoardFocus`)) 2150.0)
+      (set `self.BoardFocus` (`KismetMathLibrary.VLerp` (`self.BoardFocus`) _pos 0.46))))
+  (if (and _buying (`KismetSystemLibrary.IsValid` (`@GS.JarSpace` State)))
+    (set `self.BoardFocus` (+ (`Actor.K2_GetActorLocation` (`@GS.JarSpace` State)) (0.0 0.0 285.0))))
   (bind _dir (`KismetMathLibrary.Normal` (`KismetMathLibrary.MakeVector` (- (.x (`self.BoardFocus`)) (.x (`@MGS.ArenaCentre` State))) (- (.y (`self.BoardFocus`)) (.y (`@MGS.ArenaCentre` State))) 0.0) 0.0001))
-  (bind _dist (`KismetMathLibrary.SelectFloat` 2600.0 (`KismetMathLibrary.SelectFloat` 1500.0 2100.0 (== (`@GS.Stage` State) 4)) _jar))
-  (set `self.CamLook` (+ (`self.BoardFocus`) (0.0 0.0 80.0)))
+  (bind _reveal (`KismetMathLibrary.FClamp` (- 2.6 (- (`@GS.JarShowUntil` State) (`GameStateBase.GetServerWorldTimeSeconds` State))) 0.0 1.7))
+  (bind _normal (`KismetMathLibrary.SelectFloat` 1260.0 (`KismetMathLibrary.SelectFloat` (+ 1150.0 (* 1230.0 _reveal)) (`KismetMathLibrary.SelectFloat` 1800.0 1070.0 (or (`KismetSystemLibrary.IsValid` _target) (== (`@GS.Stage` State) 4))) _jar) _buying))
+  (bind _dist (`KismetMathLibrary.SelectFloat` (`KismetMathLibrary.SelectFloat` 1600.0 540.0 (or (== (`@GS.TourSpot` State) (`@GS.JarSpace` State)) (or (== (`@GS.EventText` State) "Ride the mine cart back to the start") (== (`@GS.EventText` State) "Reach the temple or finish closest to win")))) _normal _tour))
+  ; Give the throw headroom and keep the piece in the lower half of the frame.
+  (bind _a (`@GS.ThrowAlpha` State))
+  (bind _tilt (`KismetMathLibrary.FClamp` (* 5.0 (`KismetMathLibrary.FMin` _a (- 1.0 _a))) 0.0 1.0))
+  (set `self.CamLook` (+ (`self.BoardFocus`) (`KismetMathLibrary.MakeVector` 0.0 0.0 (+ 80.0 (* _tilt 178.0)))))
   (set `self.CamGoal` (+ (`self.CamLook`) (+ (* _dir _dist) (`KismetMathLibrary.MakeVector` 0.0 0.0 (* _dist 0.7)))))
   ; a cliff between the camera and the piece (the board's terrain blocks the camera channel; props don't): look down
   ; from higher up and closer in instead
   (bind (_hit _blocked) (`KismetSystemLibrary.LineTraceSingle` (`self.CamLook`) (`self.CamGoal`) "TraceTypeQuery2" false))
   (if _blocked
     (set `self.CamGoal` (+ (`self.CamLook`) (+ (* _dir (* _dist 0.3)) (`KismetMathLibrary.MakeVector` 0.0 0.0 (* _dist 1.2))))))
+  (if (and _ok (== (`@GS.Stage` State) 13))
+    (if (`KismetSystemLibrary.IsValid` (`@PS.Space` _ps))
+      (set `self.CamLook` (+ (`Actor.K2_GetActorLocation` (`@PS.Space` _ps)) (0.0 0.0 240.0)))
+      (set `self.CamGoal` (+ (`self.CamLook`) (+ (* _dir 870.0) (0.0 0.0 800.0))))))
+  (if (and (not _buying) (or (== (`@GS.EdgeType` State) 4) (== (`@GS.EdgeType` State) 5)))
+    (bind _start (`@GS.EdgeStart` State))
+    (bind _end (`@GS.EdgeEnd` State))
+    (bind _along (`KismetMathLibrary.Normal` (- _end _start) 0.0001))
+    (if (== (`@GS.EdgeType` State) 4)
+      (set `self.CamGoal` (+ (- _start (* _along 165.0)) (0.0 0.0 144.0)))
+      (set `self.CamLook` (+ (`self.BoardFocus`) (* _along 180.0)))
+      (else
+        (set `self.CamGoal` (+ (- (`self.BoardFocus`) (* _along 670.0)) (0.0 0.0 440.0)))
+        (set `self.CamLook` (+ (`self.BoardFocus`) (* _along 350.0))))))
   ; the mine cart is fast: the camera keeps up with it
   (set `self.CamSpeed` (`KismetMathLibrary.SelectFloat` 7.0 2.5 (`@GS.bRiding` State))))
+
+(event `self.ReceiveEndPlay`
+  (params (EndPlayReason :type "EEndPlayReason Enum" :default "Destroyed"))
+  (if (`KismetSystemLibrary.IsValid` (`self.BoardHUD`))
+    (`Widget.RemoveFromParent` (`self.BoardHUD`)))
+  (`parent.ReceiveEndPlay` EndPlayReason))

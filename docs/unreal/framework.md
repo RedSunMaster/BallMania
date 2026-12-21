@@ -18,7 +18,7 @@ Updated from the Trello resource cards. Class roles have been stable across UE5;
 - **Player index is local.** `Get Player Controller(0)` means the listen server's own player on the host, each client's own player on a client, and the first connected player on a dedicated server. Don't use it to find "the player who did this"; get the controller from the pawn or the event. With split screen, indices 1 to 3 are the extra local players.
 - **Character** already replicates movement through `CharacterMovementComponent`. The ball is a Character with a capsule, not a simulated physics body.
 
-## Example: Cookie Run
+## Example: Cookie Run *(minigame deleted 21 December 2026; kept as a conceptual example)*
 
 - **Game Mode:** has time run out, who has the most points
 - **Game State:** remaining time, round phase

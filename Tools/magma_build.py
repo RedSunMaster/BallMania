@@ -355,7 +355,7 @@ def _place_spaces():
     yaw = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
     pad = L.to_ue(L.START_PAD[0], L.START_PAD[1], a[2])
     spawn("SM_Board_StartPad", "StartPad", pad, (0, -yaw, 0), folder="Board/Landmarks")
-    start = _board_space("Start", None, "Space_Start", pad, -yaw)
+    start = _board_space("Start", "SM_Magma_StartArch", "Space_Start", pad, -yaw)
     # the goal: the top of the last stairs, in front of the temple (no puck)
     end = L.MAIN[-1]
     goal = _board_space("Goal", None, "Space_Goal", L.to_ue(end[0], end[1], end[2]), 0)

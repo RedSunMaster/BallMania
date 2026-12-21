@@ -1,5 +1,7 @@
 # Board game
 
+[The Crater](board-loop.md) is the dedicated cookie jar map. Magma Foundry hosts the race. Both use the same board classes and have been tested by script only.
+
 The board game mode (Wii Party's Board Game Island or Pummel Party style, see [game design](game-design.md)): players roll, move along spaces and play a minigame each round. Concepts for seven themed boards are in `BoardConcepts/` (Tide Turner, Sugar Switchback, Midnight Freight, Frostbite Peak, Spooky Hollow, Toybox Circuit, Magma Foundry).
 
 **State (20 December 2026):** Magma Foundry is modelled and dressed, and has turns, dice, movement, forks, space effects and an ending (see [Turns and dice](#turns-and-dice)). A minigame after every round sets the next round's turn order (see [Minigames between rounds](#minigames-between-rounds)). On 20 December 2026 it got two modes, a race and cookie jars, new spaces, a player die and a mine cart, and the island was rebuilt much bigger (see [Two modes](#two-modes)). The lobby can start either mode. Tested only by script, with up to four players; not yet played by hand.
@@ -7,8 +9,8 @@ The board game mode (Wii Party's Board Game Island or Pummel Party style, see [g
 ## Scale: 30 to 40 minutes
 
 - A round is about 3 to 3.5 minutes: a turn phase of 1 to 1.5 minutes plus a minigame of 1.5 to 2.5 minutes (ready check, round, podium).
-- So a game is 10 to 12 rounds. The first plan gave the top three in the minigame a placement bonus (+3/+2/+1) and a climb of 55 to 60 spaces. There is no placement bonus (the minigame only sets the turn order), and without one 60 spaces would take about 17 rounds, so on 20 December 2026 the climb was cut to 48 spaces.
-- Every board has one risky shortcut that saves about 8 to 11 spaces (Magma Foundry's drawbridge saves 5: 3 spaces in place of 8).
+- The main route takes 48 moves. Choosing the drawbridge at 17 rejoins at 29 after three intermediate spaces, saving eight moves. The shortest route takes 40.
+- Every board has one risky shortcut that saves about 8 to 11 spaces (Magma Foundry's drawbridge saves eight moves with three spaces in place of eleven).
 
 ## Space language (all boards)
 
@@ -16,18 +18,18 @@ The board game mode (Wii Party's Board Game Island or Pummel Party style, see [g
 
 | Kind | Mesh | Colour and icon | Race | Jars |
 |---|---|---|---|---|
-| 0 | `SM_Board_StartPad` | checkered square | where everyone starts | the same; the mine cart brings pieces back here |
-| 1 | `SM_Board_Space_Blue` | blue, plus | safe, nothing happens | +3 shards; the cookie jar sits on one |
-| 2 | `SM_Board_Space_Red` | red, minus | back 3 spaces | -3 shards, never below 0 |
-| 3 | `SM_Board_Space_Yellow` | yellow, lightning bolt | forward 3 | forward 3 |
+| 0 | `SM_Board_StartPad` + `SM_Magma_StartArch` | plain stone and basalt START gate | departure | departure and cart return |
+| 1 | `SM_Board_Space_Blank` / `SM_Board_Space_Blue` | neutral / blue cookie +3 | no effect | gain 3 shards, possible jar site |
+| 2 | `SM_Board_Space_Red` / `SM_Board_Space_Loss` | red down arrow / cookie −3 | back 3 | lose up to 3 shards |
+| 3 | `SM_Board_Space_Yellow` | yellow up arrow +3 | forward 3 | same |
 | 4 | `SM_Board_Space_Purple` | purple, question mark | **chance:** a number die, forward or back 2 to 5 | **chance:** win or lose 2 to 6 shards |
 | 5 | `SM_Board_Space_Green` | green, fork arrows | a fork: choose the way when passing it; it counts as a space and does nothing when landed on | the same |
-| 6 | the temple | golden temple | the goal: reaching it wins | passed through; the mine cart starts here |
-| 7 | `SM_Board_Space_Orange` | orange | **swap:** a player die picks another player, and the two pieces fly to each other's space | the same |
+| 6 | the temple | golden temple | reaching it wins | absent |
+| 7 | `SM_Board_Space_Orange` | cyan, opposing arrows | **swap:** a player die picks another player, and the two pieces fly to each other's space | the same |
 | 8 | `SM_Board_Space_Charcoal` | charcoal | **eruption:** a player die picks a target, then a number die of 3 to 5 sends it back that many | the target drops 5 shards |
-| 9 | `SM_Board_Space_Cyan` | cyan | forward 8 (two on the board) | the same |
-| 10 | `SM_Board_Space_Brown` | brown | back 8 (one on the board) | the same |
-| 11 | rail stop | invisible, on the mine-cart track (outliner folder `Board/Spaces/Rails`) | not used | the mine cart's 35 stops from the temple to the start |
+| 9 | `SM_Board_Space_Cyan` | yellow up arrow +8 | forward 8 | same |
+| 10 | `SM_Board_Space_Brown` | red down arrow −8 | back 8 | same |
+| 11 | rail stop | invisible track on the original island | unused | absent |
 
 - **Luck for the trailing players.** On a chance space the odds of good luck (forward, or winning shards) are `FwdChance` = 0.35 + 0.4 × (rank - 1) / (players - 1): 35% for the leader, 75% for the last.
 - **The player die favours the leader.** Swap and eruption weight each other player by (players - rank + 1)², so the leader comes up most.
@@ -35,7 +37,7 @@ The board game mode (Wii Party's Board Game Island or Pummel Party style, see [g
 - **Effects don't chain.** Landing at the end of an effect's own move does nothing (`bEffectMove`).
 - **Alone on the board**, swap and eruption do nothing ("NOBODY TO SWAP WITH").
 
-Pucks are 2.2 m across with the icon reading along +X (the direction of travel). Origin is at ground level; the puck reaches 35 cm below so it sits into uneven ground. No collision.
+Pucks are 2.2 m across, sink 35 cm below the ground and have no collision. Each local `BP_Board_GS` calls `BP_BoardSpace.ApplyMode` when replicated `Mode` changes. It turns only puck meshes to the camera yaw. Actor transforms and route links stay fixed. The fork acts on departure, the temple finishes or starts a ride and the invisible rail stops are never landing spaces.
 
 ## Magma Foundry
 
@@ -49,7 +51,7 @@ Rebuilt on 20 December 2026 to be "large and spanned out" (Richard's note on the
 - **Foundry works:** a crucible on a gantry at the head of the lava fall, on the temple plateau; on the ledge below, a yard off the route with a smelter, gears, ingots and two braziers; and an iron bridge over the lava fall.
 - **West ledge** and the **crystal grotto:** rock arches, big blue crystals and a blue light.
 - **Ridge** and the **summit temple**, trophy inside.
-- **Shortcut:** a green fork space; the rope drawbridge across the lava is 3 spaces (yellow, chance, red) that skip 8. The gimmick (the bridge goes up or down, vents erupt) isn't built.
+- **Shortcut:** a green fork space; the rope drawbridge across the lava is 3 spaces (yellow, chance, red) that skip 11. The gimmick (the bridge goes up or down, vents erupt) isn't built.
 - **Mine-cart track:** from the temple down the east cliffs on trestles, through a tunnel arch and along the south beach back to the start: 35 invisible rail stops, about 8 m apart (`RAIL_SPACING`), from the head of the line by the temple (two braziers mark it) to 3.5 m before its end by the start pad, where an empty cart is parked. The corners are rounded (`TRACK_PATH`), and the ride stays on the rails all the way. Only the cookie jar mode uses it.
 
 Numbers: spaces 6 m apart (`SPACING = 6.0`; 3.3 m on the first island). 48 spaces from the start to the temple on the main route (start and fork included), plus the drawbridge's 3. Across both: 24 blue, 6 chance, 5 yellow, 5 red, 3 swap, 3 eruption, 2 geysers and 1 lava chute, plus the start and the fork (`B24 E6 Y5 R5 W3 X3 G2 C1` in the layout's report). The jars to win are `BoardJarTarget` on the game instance, copied to the game state's `JarTarget`. `build()` reports "spaces 50, props 894".
@@ -101,15 +103,15 @@ Lighting: the template's sun is turned low and warm (pitch -17), the fill light 
 
 ## Turns and dice
 
-Built on 19 December 2026; tested only by script (see [Testing](#testing)).
+The saved colour array `GI.BoardOrder` sets both the next turn order and the awards. `RestorePS` uses the original index before `ResumeOrder` filters missing colours. Gold gives a d6 to first in fields of two or more. Silver gives a d3 to second in fields of three or more. Solo gets neither. `PS.Bonus` replicates the unspent award. `RevealRoll` consumes it and records the colour in `GM.Spent` to prevent a second claim after reconnecting. Unspent awards can return with their owner in the same round.
 
 ### How a game goes
 
-1. A board game starts from the lobby (host setup: Mode "Board race" or "Board cookie jars", see [lobby.md](lobby.md#host-menu)), from the dev menu ("BOARD RACE OF 3 ROUNDS" or "COOKIE JAR BOARD OF 3 ROUNDS") or by opening `Board_MagmaFoundry` on its own. Players arrive on the board map like any minigame: the ready check, the countdown and the dev menu (F6) all come from the minigame bases. The game opens with a 7 second fly-in from the island centre to your own piece.
-2. Every ball becomes a **piece** on the start pad. The first round's turn order is a random shuffle; after that the minigame sets it.
-3. **A turn:** the turn player presses jump (Space, A or Enter) to roll; after 10 seconds the game rolls for them. A die spins over their ball, shows 1 to 6, and the piece hops that many spaces, one at a time, with the die counting down.
+1. A board game starts from the lobby (host setup: Mode "Board race" or "Board cookie jars", see [lobby.md](lobby.md#host-menu)), from the dev menu ("BOARD RACE OF 9 ROUNDS" or "COOKIE JAR BOARD OF 3 ROUNDS") or by opening `Board_MagmaFoundry` or `Board_MagmaLoop` directly. The board waits for the roster, then flies in to the first roller over three seconds. On return it opens on that piece. Both entries show the round number and who rolls first. The board skips ready-up and the countdown. Minigames still run their usual entry sequence.
+2. Stage 12 offers a four-second optional space tour in round one. The prompt uses `{primary}` (Q or left trigger). Any player can start the shared tour. The initiating player can end it early. `Server_Tour` calls `RequestTour`, which suspends `OpeningBanner` while `TourNext` advances every 3.65 seconds. `TourSpot` and `EventText` replicate. `AimTurn` frames each real example. The last stop in jars is the active jar. Round one then runs a simultaneous roll-off (stage 13). Solo skips it.
+3. The roller sees **YOUR TURN!** and a jump icon with **ROLL**. Everyone else sees the roller’s name and colour. Jump or Enter starts the throw. With no input it starts after `RollWait`. The ball squashes, jumps and hits the floating dice. They tumble and bounce twice before settling. The server draws at the press and the HUD shows the result only after landing. A single bottom counter follows the remaining moves through forks. Pieces roll at constant world speed, so wide gaps take longer.
 4. **A fork:** the piece stops and its player picks a way: left (A, Left, d-pad left or LB) for the LONG WAY, right (D, Right, d-pad right or RB) for the DRAWBRIDGE. After 8 seconds the long way is taken.
-5. **Landing:** the space's effect plays (see the table above) with a callout, then the next player's turn. Swap and eruption spin the player die first; chance and eruption (in a race) throw the number die.
+5. **Landing** uses short action callouts. The tutorial carries the explanations. `Preview` walks the route to `Destination` for the pulsing ring and midpoint camera before a fixed or chance move. It stops predicting at unresolved forks or a ride. `BackStep` and `BeginMove` start after 1.8 s. A second effect is suppressed with `NoChain`. The standings use `RankOf`, with turn order breaking ties.
 6. **A round** ends when everyone has had a turn. MINIGAME TIME! is called out and everyone travels to a minigame picked from the lobby's playlist. Its finishing order is the next round's turn order: back on the board, pieces, shards and jars are where they were and ROUND n - X ROLLS FIRST is called out. The last round is called out as FINAL ROUND and has no minigame after it.
 7. **The end:** see [Two modes](#two-modes) for how each mode is won and ranked. The usual results card and winner camera follow, and the winner's piece is the one the camera circles. From the lobby everyone then goes back to the lobby; in free play the board starts again from the start pad.
 
@@ -122,17 +124,17 @@ All in `Board/Core`; made by `Tools/board_setup.py`. Their graphs are written in
 | Class | Parent | Holds |
 |---|---|---|
 | `BP_BoardSpace` | Actor | `Index` (its place in the map's list, set by `magma_build.py`), `Kind` (see the [table](#space-language-all-boards)), `Next`, `AltNext` (a fork's second way), `Prev` (for moving back), `ToGoal` (spaces to the temple, the shortest way), `NextLabel`/`AltLabel` (the fork's two names). Placed by `magma_build.py`. |
-| `BP_Board_PS` | `BP_Minigame_PS` | `Space`, `Jars` and `Piece` (the player's ball), all replicated. Shards are the match's cookies, `MatchPoints` on `BP_Minigame_PS`. `Tokens` is no longer used (still in the Blueprint). |
-| `BP_Board_GS` | `BP_Minigame_GS` | replicated `TurnPlayer`, `Stage`, `Dice`, `MovesLeft`, `BoardRound`, `MaxRounds` (0 for no limit), `Order`, `ForkSpace`, `StageDeadline`, and for the new spaces `PickBalls` (the player die's ball colours), `PickResult` (-1 while it spins), `EventText` (the prompt's event words), `FocusPS` (the piece being hit, which the cameras and die follow), `bRiding` (a piece in the mine cart) and `JarShowUntil` (when the cameras stop showing a moved jar); spawns this machine's die and gives each piece its player's look |
-| `BP_Board_GM` | `BP_Minigame_GM` | the whole turn flow, host only. Settings on the class defaults: `MaxRounds` 12, `StartTokens` 10 (shards), `RollWait` 10, `ForkWait` 8, `HopTime` 0.34 s, `HopHeight` 140, `RideTime` 0.13 s a rail stop, `JarCost` 20, `JarTarget` 3, `JarWait` 8 s, `JarAway` 4000 cm, `bMinigames` (true; tests turn it off to stay on the board). `SpaceList` holds the spaces by `Index`. `IsAhead` ranks two players. Test events: `DevPlace(Player, Space)`, `DevMode(Mode, Jars)`, `DevJar(Space)`, `DevPurse(Player, Shards, Jars)` and `PrepJars`. |
+| `BP_Board_PS` | `BP_Minigame_PS` | `OpeningFace` (replicated), `OpeningKey` (server), `OpeningDie` and `OpeningClock` (local), plus `Space`, `Jars` and `Piece` (the player's ball), all replicated. Shards are the match's cookies, `MatchPoints` on `BP_Minigame_PS`. `Tokens` is no longer used (still in the Blueprint). |
+| `BP_Board_GS` | `BP_Minigame_GS` | replicated `TurnPlayer`, `Stage`, `Dice`, `MovesLeft`, `BoardRound`, `MaxRounds` (0 for no limit), `Order`, `ForkSpace`, `StageDeadline`, and for the new spaces `TieRound`, `TargetFace`, `PickBalls` (six player colour indices), `PickResult` (-1 while it spins), `EventText` (the prompt's event words), `FocusPS` (the piece being hit, which the cameras and die follow), `bRiding` (a piece in the mine cart) and `JarShowUntil` (when the cameras stop showing a moved jar); spawns this machine's die and gives each piece its player's look |
+| `BP_Board_GM` | `BP_Minigame_GM` | the whole turn flow, host only. Settings on the class defaults: `MaxRounds` 9 for race, 12 for direct jars, `StartTokens` 10 (shards), `RollWait` 10, `ForkWait` 8, `RollSpeed` 1250 cm/s, `EventSpeed` 1600 cm/s, `RollDuration` and `PickTime` 2.1 s, `RideTime` 0.13 s a rail stop, `JarCost` 20, `JarTarget` 3, `JarWait` 8 s, `JarAway` 4000 cm, `bMinigames` (true; tests turn it off to stay on the board). `SpaceList` holds the spaces by `Index`. `IsAhead` ranks two players. Test events: `DevPlace(Player, Space)`, `DevMode(Mode, Jars)`, `DevJar(Space)`, `DevPurse(Player, Shards, Jars)` and `PrepJars`. |
 | `BP_Board_PC` | `BP_Minigame_PC` | roll, fork and jar keys (sent with reliable server events such as `Server_Roll`, `Server_Fork`), the board camera (faster while riding the cart, on the new jar for 2.6 s after one is opened), the board HUD. Jump and boost are off. The turn camera looks in from outside the island, away from `ArenaCentre` (Unreal 200, 200, 0, the island's middle); when the terrain blocks its view of the piece (a Camera-channel trace in `AimTurn`), it looks down from higher and closer instead. |
-| `BP_BoardDie` | Actor | the die. Shows the number die or the player die (`PlayerDie` component, `SM_Board_PlayerDie` drawn 1.4× bigger, its body tinted by a dynamic material's "Color" cycling through `PickBalls`). It follows `FocusPS` when set, else the turn player. Not replicated: every machine spawns its own and shows what the game state says. |
+| `BP_BoardDie` | Actor | Local only. `Mesh` shows the regular, gold or silver die. `PlayerDie` shows `SM_Board_PlayerDie` at the same scale, with six flat `Mini0` through `Mini5` portrait planes. `Subject` selects an opening roller. |
 | `BP_BoardJar` | Actor | the cookie jar: a floating `SM_Board_CookieJar` in a gold beam (`SM_Board_JarBeam`, `M_Board_Beam`), on the jar's space. |
 | `BP_BoardCart` | Actor | the mine cart (`SM_Magma_MineCart`). Local, not replicated: it parks on the first rail stop and follows the riding piece while `GS.bRiding` is set. |
 | `Board/UI/WBP_BoardHUD` | User Widget | top pill ("ROUND n / max", or "ROUND n" with no limit, plus "FIRST TO n JARS" in the jar mode, and whose turn, in the ball's colour), prompt pill at the bottom (`WBP_PromptLine` with key icons, including the prompts for stages 7 to 9), turn order card on the left ("n to go" in a race, "n jars  m shards" in the jar mode), callouts in the middle |
 | `BP_BallMania_GI` (shared) | Game Instance | the board match across travel: `BoardActive`, `BoardMap`, `BoardRound` (rounds finished), `BoardRounds` (lobby setting, 0 for no limit), `BoardMode` (0 race, 1 jars), `BoardDef`, and per ball colour `BoardSpaces` (space `Index` + 1, 0 for none), `BoardTokens` (now shards), `BoardJars`, plus `BoardJarSpace` (the jar's `Index` + 1) and `BoardOrder` (ball colours in the last minigame's finishing order). Events `SaveBoardJars(Ball, Jars)` and `SetBoardMode(Mode, JarTarget)` (for tests). |
 
-The board itself is a minigame for the framework: `Board/DA_Board_MagmaFoundry` is its definition ("MAGMA FOUNDRY"), so free play and the dev menu can start it.
+The board itself is a minigame for the framework: `Board/DA_Board_MagmaFoundry` and `Board/DA_Board_MagmaLoop` are its definitions ("MAGMA FOUNDRY" and "THE CRATER"), so free play and the dev menu can start it.
 
 `GS.Stage` says where a turn is. The HUD, the die and the camera all read it.
 
@@ -140,7 +142,7 @@ The board itself is a minigame for the framework: `Board/DA_Board_MagmaFoundry` 
 |---|---|
 | 0 | between turns |
 | 1 | waiting for the roll |
-| 2 | rolled |
+| 2 | `Dice` holds the main face, `BonusFace` the optional second face and `MovesLeft` their sum. `RevealRoll` consumes the award and publishes the move count. |
 | 3 | moving |
 | 4 | at a fork |
 | 5 | landed |
@@ -149,6 +151,23 @@ The board itself is a minigame for the framework: `Board/DA_Board_MagmaFoundry` 
 | 8 | an event's number die (`Dice` 0 while it tumbles) |
 | 9 | at the cookie jar |
 | 10 | an event moving pieces (moves back, swaps) |
+| 11 | `DoRoll` has accepted input. `Dice` and `BonusFace` are available for the animation. The counter remains zero. |
+| 12 | Optional opening tour. A null `TourSpot` means the invitation is open. |
+| 13 | Simultaneous opening throws. `TieRound` is 0, 1 or 2. |
+
+`BP_Board_GM.BoardRoster` polls every 0.2 s for staged pieces and the expected roster. `StartMatch` calls the parent for bookkeeping, then starts immediately. `BeginBoard` publishes the first `TurnPlayer` before `OpeningBanner`. On return the banner delay is 0.35 s and `StartTurn` follows 1.85 s later. `BP_Board_PC.FrameBoard` eases the eye and look point together over 0.9 s when the subject changes. The intro clock starts at `ModeStart`. `AimTurn` keeps the radial camera and its high terrain fallback.
+
+The shared `WBP_MinigameHUD.Construct` collapses sample results, spectator, title, toast and countdown widgets before the first draw. `WBP_ReadyCard.Tick` now checks the game state is still valid on travel. No shared game mode, game state or player controller changes are needed.
+
+**Opening order.** `OpeningBanner` calls `OpenContest` on a new multiplayer board. `OfferContest` allows six seconds and three on a tie. `Server_Roll` accepts each player's press through `RequestRoll`. `DevOpening(Player, Value)` takes 0 for random or 1–6 to test the tie path. `CheckContest` iterates the live order every 100 ms, rolling for idle players and waiting for 2.65 seconds on each local host clock. `FindTie` clears only tied faces. `OpeningKey` stores the throws in hundreds, tens and units so a second throw cannot overtake an earlier higher score. `ScoreContest` shuffles before sorting to randomise exact ties after two retries. `FirstBanner` displays the winner for 1.85 seconds. The order card grows back to normal size. On return from a minigame `ResumeOrder` still uses the finishing order.
+
+**Throw.** `BP_Board_GS.DrawPiece` keeps the jump out of `Track`, `DrawPos` and the shared slot. The wind-up lasts 120 ms, then a 130 cm arc peaks at 350 ms and ends at 580 ms. The die height uses the hat component bounds with a 45 cm minimum above the centre. `BP_BoardDie.Follow` starts `ThrowCue` on contact. The 1.65 s flight has arcs of 225, 78.75 and 21 cm. Stage 2 starts at 2.1 s. `LandCue` and `ThrowCue` are optional. At 150 ms packet lag the slow-motion PIE burst sampled first motion at 0.372/0.367 s and settlement at 2.013/2.007 s (host/client game time). Waiting for stage 2 to start aiming used to cause the visible correction.
+
+`Turn` maps local +X, −Y, +Z, −Z, +Y, −X to faces 1–6 via `FaceRots`, then aims +X at the local camera. Silver has the pip counts 1,2,3,3,2,1. At normalised flight time t the shortest rotation from `StartRot` to this target uses u = 1 − (1 − t)². Compose a spin of (360,720,1080) degrees times u, which ends at identity. A missing value keeps spinning and recaptures the starting orientation. The same local clock runs across stages 11 and 2. Movement still waits for `RevealRoll`.
+
+**Player faces.** `SpinPick` performs the weighted draw before `DealFaces` reserves the winner, fills distinct seats by weighted sampling and awards repeats by weight divided by the next seat number. The shuffled six colour IDs and the winning index replicate as `PickBalls` and `TargetFace`. `PaintMini` calls `BP_BallStudio.Make` and binds that player's render target to `Shot` on a dynamic `M_BoardPortrait`. This masked material outlines the ball and hat, omitting the ready-card circle. Both original mesh slots share one blue material so the mesh's raised disc blends into its body. `PickReveal` sets `PickResult` and `FocusPS`. During an eruption the stage 8 die and jump use `FocusPS` too. Otherwise the camera follows the victim while the die stays off screen over the original roller. The HUD shows `TargetImage` beside the coloured name while the camera eases to the player before `PickGo`.
+
+`StartHop` still drives every segment. For ground travel, duration is distance divided by speed plus 60 ms for each 120 ms acceleration or braking ramp. `HopTime` is obsolete. `GroundRoll` traces around the authored segment and bounds vertical correction so a missing surface under a bridge cannot drag a piece down. `PreviewSlots` reserves the arrival slot before motion, `ClearLane` shifts bystanders to the sides, and `ReleaseLane` recentres the previous space after 0.13 s. `SpotFor` orders occupants by ball index and splits groups larger than six across two rings. For 2 to 12 players, the closest stationary pair is at least 107 cm apart for 90 cm bodies. The outer ring extends beyond the puck. The logical space changes at arrival. The temporary space override during reservation is synchronous. Keep latent actions out of it.
 
 ### Rebuilding
 
@@ -159,8 +178,9 @@ python Tools/board/gen.py   # in a terminal first: expands Tools/board/src/*.bp 
 
 exec(open("G:/Documents/Projects/BallMania/Tools/board_setup.py").read())
 await setup()             # Blueprints, variables, components, class defaults, the definition
+exec(open("G:/Documents/Projects/BallMania/Tools/board_results.py").read()); await race_defaults()
 exec(open("G:/Documents/Projects/BallMania/Tools/board_hud.py").read()); await build_board_hud()
-await write_graphs()      # every graph, in the order DIE, JAR, CART, GS, GM, HUD, PC; write_graphs(["BP_Board_GM"]) for one
+await write_graphs()      # every graph, in the order SPACE, DIE, JAR, CART, GS, GM, HUD, PC; write_graphs(["BP_Board_GM"]) for one
 ```
 
 The shared Blueprints (Game Instance, lobby game mode, host menu, dev menu) aren't in `Tools/board/`: they are changed with partial DSL writes of only the changed events. A DSL write adds and replaces but never deletes, so an event taken out of a source stays in the Blueprint until it is deleted by hand (the old `LavaLuck` is still in `BP_Board_GM`).
@@ -171,11 +191,15 @@ With `Board_MagmaFoundry` open, `magma_build.spaces_only()` places the `BP_Board
 
 ### Testing
 
+`python Tools/mp_test/run.py Tools/mp_test/board_motion.py` starts in Lobby and travels in PIE. It captures the opening, roller and watcher, a throw, and a timed client burst with 150 ms dev lag. The motion samples include mesh rotations. Use `MEASURE_SPEED = True` for an eight-space telemetry run without screenshot stalls. `start_board_pie` starts from Lobby and travels in PIE so the mode is set before staging. It checks for unsaved maps before opening Lobby. `MODE` selects race or jars on turns, paths, leave and minigame. The jar effects test changes modes during the test and most-jars is specific to jars.
+
+With four PIE players and dev lag at 150 ms, median horizontal client speed per segment ranged from 1238 to 1248 cm/s across eight segments. The 5.05 m and 20.1 m stretches took 0.404 and 1.608 seconds of scheduled travel. Including tick quantisation they measured 0.43 and 1.61 s. Typical 5.7 m segments measured 0.47 to 0.49 s. One sample had no horizontal displacement at a handoff. The measured body was roughly 42 pixels on a 482-pixel-high viewport. Captures at all 52 non-rail stops showed the active piece. Close cameras show fewer stops around bends. The first roll was live at the 3 s sample after both a race and a jar minigame. Those return checks sampled every half second.
+
 - `python Tools/mp_test/run.py Tools/mp_test/board_turns.py`: two players, short waits, logs the turn state on the host and on the client every 2 seconds.
 - `python Tools/mp_test/run.py Tools/mp_test/board_paths.py`: a yellow boost, a fork chosen from the client window (the drawbridge), and the host reaching the temple, with screenshots in `Saved/MpTest/board_*.png`.
 - `python Tools/mp_test/run.py Tools/mp_test/board_minigame.py`: three players, two rounds. After round 1 it travels to the minigame, ends it after 25 seconds, and logs the saved state, the finishing order, the restored pieces and the new order; then the board's end and the fresh board. `MODE` (0 race, 1 cookie jars) and `JARS` at the top pick the mode, set with GI `SetBoardMode`.
-- `python Tools/mp_test/run.py Tools/mp_test/board_leave.py`: three players; a client leaves on its turn and joins again, and gets its space back. Since 20 December 2026 it reads `MatchPoints` and `Jars` instead of `Tokens`; not rerun since.
-- `python Tools/mp_test/run.py Tools/mp_test/board_jars.py`: host and client, the cookie jar mode and the new spaces: the jar placed away from the start, opened from the host with jump, skipped from the client with the go-on key, the mine-cart ride from the temple to the start (27 or more rail stops), swap, eruption, chance, red, a lava chute in a race, and the last jar winning. Screenshots in `Saved/MpTest`: `jar_ask_host`, `jar_moved_host`, `jar_skip_client`, `ride_host`, `pick_die_host`, `number_die_client`, `jar_win_client`.
+- `python Tools/mp_test/run.py Tools/mp_test/board_leave.py`: three players; a client leaves on its turn and joins again, and gets its space back. It logs `MatchPoints` and `Jars`. Rejoining restored Main_20 in both modes.
+- `board_jars.py` exercises race space effects. `crater_network.py` covers jar choices, distances, route types, trail and first-to-two. `crater_bots.py` runs six rounds for four players.
 
 `board_turns.py`, `board_paths.py` and `board_leave.py` set `bMinigames` off so they stay on the board.
 
@@ -187,10 +211,10 @@ Not checked: anything by hand, a gamepad, Steam, a solo game, a full 12-round or
 
 ### What was learned
 
-- **A piece is the player's own ball, unpossessed.** A ball its owner controls is moved by the owner's machine and pulled back when the host moves it. After staging, the game mode calls `UnPossess`, freezes the ball and moves it only on the host with `SetActorLocation` (teleport). Its movement replicates, so clients see the hops with no extra code.
+- **A piece is the player's own ball, unpossessed.** `StageBall` disables native movement replication. The host sets `BP_Board_PS.RollTo` and `Cruise` per segment and updates `Track` along the ground. `BP_Board_GS.DrawPiece` advances `DrawPos` locally at `LocalRate`, uses `Track` for height, large corrections, easing into slots and special moves, rotates only `Ball` by distance over the 45 cm radius, and reuses the existing name tag with the board player state after the character tick. Hats remain upright. Pieces scale to 1.8× on the board.
 - **An unpossessed ball loses everything that comes through its pawn.** The customise look (pattern, trim, hat) isn't replicated on the ball, and a saved colour arrives through `Server_SetLook` after the ball is unpossessed, so it changed the player's colour but not the ball's. The first game showed two blue balls and named the wrong winner. The board game state now copies the look and `ColorIndex` from each player state onto its piece every frame, on every machine.
-- **Keep the die local.** Each machine spawns its own die and drives it from the replicated `Stage`, `Dice` and `MovesLeft`. Nothing about it needs to replicate, and it can face each player's own camera.
-- **Base the board on the minigame classes.** The ready check, countdown, callouts, dev menu, results card and winner camera all came free. The board overrides `StageBall`, `StartRound`, `FinishMinigame`, `DeclareWinner` and `ResetArena`.
+- **Keep dice local.** `BP_Board_GS.ReceiveBeginPlay` spawns two `BP_BoardDie` actors. The second has `Extra` set and uses `SM_Board_DieGold` or `SM_Board_DieSilver`. `Subject` can override the default turn player. Both use `Follow` and `Turn` with `FaceRots`. The die meshes appear only during stages 1, 11, 2, 7, 8 and 13. The spare ring marks the destination independently.
+- **Base the board on the minigame classes.** The board inherits callouts, the dev menu, results and the winner camera. The board overrides `StageBall`, `StartRound`, `FinishMinigame`, `DeclareWinner` and `ResetArena`.
 - **Waits that act for the player** (rolling after 10 seconds, the long way after 8) keep the game moving with idle players and let test players play.
 - **Key saved state by ball colour, not by player.** Player states are new after every travel, but `BallIndex` (the ball's colour) survives seamless travel through `ReceiveCopyProperties` and comes back for a player who rejoins. So the Game Instance keeps arrays indexed by it.
 - **Number the spaces.** A space needs a stable `Index` (set when the map is built) to be saved and found again after travel; actor names and positions aren't a safe key.
@@ -205,33 +229,37 @@ Not checked: anything by hand, a gamepad, Steam, a solo game, a full 12-round or
 
 ## Minigames between rounds
 
-Built on 19 December 2026; tested only by script (see [Testing](#testing)). The minigame sets the next round's turn order; there is no placement bonus. In the cookie jar mode it also pays cookie shards (see [Two modes](#two-modes)).
+Built on 19 December 2026; tested only by script (see [Testing](#testing)). The minigame sets the next round’s turn order and awards the bonus dice. In the cookie jar mode it also pays cookie shards (see [Two modes](#two-modes)).
 
 The board game is a match of type 4 on the Game Instance, next to one game, showdown and first-to (see [minigame framework](minigame-framework.md#the-match-layer)).
 
 1. **End of a round** (`EndBoardRound`): if it was the last round, `FinishMinigame`. Otherwise `SaveBoard` writes every player's space, shards and jars to the Game Instance by ball colour (`SavePS`), the round count goes up, MINIGAME TIME! is called out and `GoMinigame` calls `GI.PickFromPlaylist` and travels to it.
-2. **The minigame** runs as usual. `GI.ReportResults` sends a type 4 match to `BoardResults`, which records the finishing order in `BoardOrder` (`RecordBoardOrder`: places 1 to 12, then anyone without one) and doesn't end the match. Players tied on a place keep their join order. The results card says "Back to the board in a moment".
+2. **The minigame** runs as usual. If any ranked players tie, the shared `BP_ResultsRollOff` component runs a dice roll-off on the results screen to settle one strict `GS.FinalOrder` before payouts and travel. In board minigames every tied place rolls; each tied player presses to throw, and players still tied throw again until every place is settled (see [Minigame framework](minigame-framework.md#tie-break-dice-roll-off)). By script with three players (21 December 2026, results in `Saved/rolloff/results_modes.json`), the order, Gold and Silver dice and shards came back intact after travel to both boards. `GI.ReportResults` sends a type 4 match to `BoardResults`, which records `GS.FinalOrder` (ranked players only, excluding unranked late joiners) into `BoardOrder` via `RecordBoardOrder` and doesn't end the match. `BP_Board_GM.ResetArena` clears `Spent` on a fresh board. The results card shows the minigame score, roll-off dice (when a tie occurred), rewards and next roll position. `WBP_MinigameHUD.BoardFinal` detects the board game state and replaces the footer with the reason for the win. Apply event-only migrations with `Tools/board_results.py` and `await board_results()`.
 3. **Back to the board:** `TravelNext` sees a running board match and travels to `BoardMap`. `StageBall` then `RestorePS` puts each piece back on its saved space with its shards and jars, and the jar goes back on its saved space. `BeginBoard` sees a game in progress (`BoardActive` and `BoardRound` above 0): `ResumeOrder` sets the order from `BoardOrder` and calls out who rolls first.
 4. **The end:** `FinishMinigame` calls `EndBoardMatch` (`BoardActive` off) before the usual results, so the next travel goes to the lobby, or in free play starts a fresh board.
 
 A board map opened on its own (Play In Editor, free play) makes its own match with `GI.BeginMatch(4, MaxRounds)`, so it travels to minigames too.
 
-**Shared Blueprints changed for this:** `BP_BallMania_GI` (`PickGame`, `TravelNext`, `BeginMatch`, `ReportResults`, `ClearMatch`, and the new `BoardResults`, `RecordBoardOrder`, `StartBoard`, `SaveBoardPlayer`), `BP_Lobby_GM` (summary and start for the board modes), `WBP_HostMenu` (mode and rounds buttons), `WBP_MinigameHUD` (the "Back to the board" line, no "TAKES THE SHOWDOWN" title), `WBP_DevMenu` (the board row). Their partial graphs are not in `Tools/board/`; edit them in the editor.
+**Shared Blueprints changed for this:** `BP_BallMania_GI` (`PickGame`, `TravelNext`, `BeginMatch`, `ReportResults`, `ClearMatch`, and the new `BoardResults`, `RecordBoardOrder`, `StartBoard`, `SaveBoardPlayer`), `BP_Lobby_GM` (summary and start for the board modes), `WBP_HostMenu` (mode and rounds buttons), `WBP_MinigameHUD` (the "Back to the board" line, no "TAKES THE SHOWDOWN" title), `WBP_DevMenu` (the board row). Crater-specific partial event sources are under `Tools/board/shared/`. Read the live event before reapplying a partial write.
 
 ## Two modes
 
-Decided and built on 20 December 2026; tested only by script (see [Testing](#testing)), never played by hand. Both modes are on Magma Foundry. The new spaces were inspired by Board Game Island's UFO, tornado and statues; the design is our own.
+Decided and built on 20 December 2026; tested only by script (see [Testing](#testing)), never played by hand. GI `SetBoardMode` selects `RaceDef` or `CraterDef` and updates `BoardDef` and `BoardMap` together. The new spaces were inspired by Board Game Island's UFO, tornado and statues; the design is our own.
 
 | | Board race | Board cookie jars |
 |---|---|---|
 | Lobby `LobbyMode` / GI `BoardMode` | 3 / 0 | 4 / 1 |
-| Goal | first to the golden temple | first to `JarTarget` jars (host menu "Jars to win", 2 to 5, default 3) |
-| Rounds | 6, 9 or 12 (never no limit) | 6, 9, 12 or no limit (GI `BoardRounds` 0, GS `MaxRounds` 0) |
-| The temple | ends the game | passed through, then the mine cart |
-| Cookie shards | none: minigames between rounds pay nothing | start with 10 (`StartTokens`); minigames pay 10, 7, 5, 4, 3, 2, then 1 by place (`PointTable`) |
+| Goal | first to the golden temple | first to 2–5 jars (default 3), or most jars after the last round with "Jars to win" set to No limit |
+| Rounds | 6, 9 (default) or 12 (never no limit) | 6, 9, 12 or no limit (GI `BoardRounds` 0, GS `MaxRounds` 0) |
+| Map | `Board_MagmaFoundry` · temple finish | `Board_MagmaLoop` · The Crater, ten forks and no finish |
+| Cookie shards | none: minigames between rounds pay nothing | start with 15 (`StartTokens`); minigames pay 10, 7, 5, 4, 3, 2, then 1 by place (`PointTable`) |
 | Ranking at the end | nearer the temple, then earlier in the turn order | most jars, then most shards, then earlier in the turn order |
 
 "Earlier in the turn order" means the last minigame's finishing order, so there is always one winner (`IsAhead` in `BP_Board_GM`).
+
+With unlimited jars, `BP_Lobby_GM.StartMatch` requires finite rounds (fallback 12). `BP_Board_GM.BeginBoard` copies GI `BoardJarTarget` 0 unchanged into GS `JarTarget`. `JarOpened` only awards an early win for a positive target. `WBP_BoardHUD.RoundLine` says MOST JARS WINS. Normal final ranking still uses `IsAhead`.
+
+Run `python Tools/mp_test/run.py Tools/mp_test/board_most_jars.py` with Lobby open. It tests both limit controls, travels with two players, opens a fourth jar and advances the round endings directly through round 12. Four jars and zero shards beat three jars and 99 shards. It skips intervening turns and minigames.
 
 ### Cookie shards
 
@@ -239,33 +267,50 @@ Shards are the match's cookies, `MatchPoints` on `BP_Minigame_PS`, so the miniga
 
 ### The cookie jar
 
-- **Where:** `BP_BoardJar`, a jar floating in a gold beam, on a random blue space at least `JarAway` (4000 cm) from every piece; if there is none, any other blue space.
-- **Opening:** passing or landing on it stops the turn player (stage 9). Jump ({jump}) opens it for `JarCost` 20 shards, the go-on key ({prev}) moves on. After `JarWait` 8 seconds it opens by itself if they can afford it. A player who can't afford it gets a callout and the move goes on.
-- **After opening:** -20 shards, +1 jar, and the jar moves to a new space. The cameras look at the new jar for 2.6 s (`JarShowUntil`).
+- `BP_BoardJar` marks an unoccupied eligible blue space in a different zone. The server prefers 7–12 moves along directed edges from the nearest piece. The [Crater rules](board-loop.md) describe the two searches.
+- Passing or landing stops play at stage 9. The active player selects OPEN or SKIP with arrows or D-pad and confirms with Enter or the bottom face button. Space opens directly. A or left shoulder skips. The server checks the player, stage and price. After eight seconds the default is OPEN if affordable. With insufficient shards the card shows the shortfall and skips after 2.5 seconds.
+- OPEN and affordable timeout start the same 3.3-second pickup. The jar slides to the left of the ball. A soft gold halo marks the puck while the beam fades out of the shot. `CollectCookie` spends 15 shards, awards one cookie and updates ranks together at impact. `JarOpened` checks for victory at impact. Otherwise `RevealPurchase` waits 0.28 seconds for the ball to rebound before moving the jar and starting its reveal. Cancelling a turn clears the pending purchase.
+- In jar mode `WBP_BoardHUD` draws one `WBP_JarRow` per player. The round dot uses the main ball colour from the look catalogue. The orange-red crystal shows shards and the cookie shows jars opened. The active pill has a yellow rim and warm fill, scales up 3.5% and shifts right. At 1080p the list uses 414 by 66 pills through four players and 384 by 56 for larger groups. Rows slide into server rank order, with a warm highlight on the active player. Distance stays on the fork choices. Race retains its original card.
 - **Saved across travel:** GI `BoardJars` (by ball colour, `SaveBoardJars(Ball, Jars)`) and `BoardJarSpace` (the jar's `Index` + 1).
 
-### The mine cart
+### The mine cart (legacy)
 
-In the jar mode the temple (kind 6) is passed through. After it the piece rides the mine-cart track (35 rail stops, kind 11, in `Board/Spaces/Rails`) down to the start without using any of its moves: `RideTime` 0.13 s a stop, flat (no hop), the ball 95 cm over the rail stop. The ride off the temple starts at that height too (`HopOn` lifts `HopFrom`), because the piece sits only 30 cm over the goal and the cart, 95 cm under it, started buried in the plateau. At the start it carries on with its remaining moves. `BP_BoardCart` is local, not replicated: it parks on the first rail stop and follows the riding piece while `GS.bRiding` is set. The camera moves faster during the ride, and the prompt reads "All aboard the mine cart!".
+The original cart code and track remain unused. Neither active mode reaches this ride. In the former jar mode the temple (kind 6) is passed through. After it the piece rides the mine-cart track (35 rail stops, kind 11, in `Board/Spaces/Rails`) down to the start without using any of its moves: `RideTime` 0.13 s a stop, flat (no hop), the ball 117 cm over the rail stop. The ride off the temple starts at that height too (`HopOn` lifts `HopFrom`), because the piece sits 54 cm over the goal and the cart, 117 cm under it, started buried in the plateau. At the start it carries on with its remaining moves. `BP_BoardCart` is local, not replicated: it parks on the first rail stop and follows the riding piece while `GS.bRiding` is set. The camera moves faster during the ride, and the prompt reads "All aboard the mine cart!".
 
 ### Space effects in play
 
 See the [space table](#space-language-all-boards) for what each space does in each mode.
 
-- **Player die** (swap, eruption): stage 7. `BP_BoardDie` shows `SM_Board_PlayerDie`, its body cycling through the other players' ball colours (`PickBalls`) until `PickResult` is set. Each other player's weight is (players - rank + 1)², so the leader comes up most.
+- **Player die** (swap, eruption) uses stage 7 and the six replicated portraits described above.
 - **Number die** (chance, and eruption in a race): stage 8, `Dice` 0 while it tumbles.
 - **Pieces moved by an event** (moving back, a swap): stage 10. `FocusPS` is the piece being hit; the cameras and the die follow it, and `EventText` gives the prompt its words.
 - **Swap:** both pieces fly to each other's space.
 - **Chance:** the odds of good luck rise from 35% for the leader to 75% for the last player.
 
+### Dice checks on 20 December
+
+After the second rebound, race pacing on four moves was 6.65 s on ordinary links, 10.45 s with back three and 12.56 s with forward three through a round boundary. The first movement began at 3.02–3.03 s. `board_eruption.py` separates the players and checks the number die follows the victim on both machines. The 150 ms lag run showed four pips 263.5 cm above the victim in each view.
+
+The forced first tie passed with 2, 3 and 4 players and the opening leaver check passed with 3. The portrait tests used 3, 4, 5 and 9 PIE windows (2, 3, 4 and 8 candidates). `PickBalls`, `TargetFace` and the victim agreed across host and client. Nine windows exceeded the GPU memory budget. Wait for the client announcement before comparing `FocusPS`. The camera-facing die can already be correct before that update arrives.
+
+Run `python Tools/mp_test/run.py Tools/mp_test/board_opening.py` from Lobby. The helper travels in PIE so the editor map stays in place. `board_opening_leave.py` disconnects a participant, `board_targets.py` compares the six seats and target with a client, `board_faces.py` checks the six standard faces and three silver faces, `board_burst.py` writes `Saved/MpTest/burst.json` and matching views, and `board_race_default.py` starts a nine-round race from the host controls.
+
+`board_fixed.py` checks both die meshes and the local `Shown` flag on host and client. Yellow went from index 5 to 8, cyan 10 to 18 and brown 45 to 37. Red went from 9 to 6 in race and stayed on 9 in jars, where red costs shards. Both machines agreed. None of these transitions used a die stage. An immediate check after injecting `Land` from the waiting stage can observe the pre-press die before its next visual tick. The reported extra gameplay roll did not reproduce. The destination ring shares an actor with a die, so actor existence alone cannot test this.
+
+### Verification after the Steam playtest
+
+`Tools/mp_test/board_spaces.py` drives the tour from a client and uses `DevPlace` for the landings. `board_pacing.py` repeats the real throw until it gets four for each run. The score and roll position have independent columns. `Tools/board/shared` contains only the changed events. Reapply them after a shared HUD rebuild.
+
+In 20,000 seeded simulations per player count, `python Tools/board/simulate.py 0.5` produced 18–28% finishes in six rounds, 90–93% in nine and over 99.9% in twelve. Everyone always using the bridge raises six rounds to 36–48%. The model shuffles independent minigame placements. It uses the layout links, rank-weighted events and a single effect per landing.
+
+Before the longer bounce, the two-player PIE pacing run timed a press through the next prompt on a roll of four. Ordinary blank links took 6.31 s. A long gap raised that to 7.64 s. Back three took 10.08 s and forward three across a round boundary took 12.24 s including the round banner. The board results row caps the displayed name at eight characters to leave room for the local suffix and a long score. `board_cards.py` exercises three live rows plus nine fixtures at 1280×720.
+
 ## Next
 
 - The drawbridge gimmick (the bridge goes up or down) and erupting vents.
-- Sounds for the roll, each hop, each space effect and the fork.
+- Sounds for the roll, each space crossed, each space effect and the fork.
 - Board pieces for the dev menu: jump to a space, set the dice (the game mode's `DevPlace`, `DevJar` and `DevPurse` events are there for scripts).
-- A board pick in the lobby once there is more than one board (`BoardDef` is always Magma Foundry now).
-- Play both modes by hand, including a full 12-round race and a no-limit jar game, to check the 30 to 40 minute length and whether 20 shards a jar is right.
-- The results card's COOKIES column shows 0 in a race (no shards) and the shards total in the jar mode; show jars there, or hide the column in a race.
+- If more than one map supports the same mode, add a separate board picker.
+- Play both modes by hand, including a full 12-round race and a no-limit jar game, to check the 30 to 40 minute length and whether 15 shards a jar is right.
 - Delete the old `LavaLuck` event in `BP_Board_GM` and the unused `Tokens` on `BP_Board_PS` by hand.
-- Rerun `board_leave.py` with the shards and jars.
 - Lava that moves (a panning material) and steam that drifts (Niagara); both are static meshes now.

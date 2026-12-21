@@ -10,20 +10,17 @@ def prop(obj,**values):
     for key,value in values.items(): obj.set_editor_property(key,value)
 actors=u.get_editor_subsystem(u.EditorActorSubsystem)
 editor=u.get_editor_subsystem(u.UnrealEditorSubsystem)
-names='LightningRod HighAndDry Sumo Race CookieCrumble CookieRun HotCookie PinsVsBalls ZombieTag'.split()
+names='LightningRod HighAndDry Sumo CookieCrumble HotCookie PinsVsBalls ZombieTag'.split()
 def definition(key): return u.load_asset(base+'Minigames/Definitions/DA_MG_'+key)
 def loadmap(key):
  path=definition(key).get_editor_property('MapPath')
- if key=='Race': path=base+'Minigames/Race/Courses/Race_Blueberry'
  assert L.load_level(path)
 def xyz(v):return tuple(round(getattr(v,k)) for k in 'xyz')
 shots={
 'LightningRod':((-3150,-1150,3450),(0,0,2370),71),
 'HighAndDry':((-2150,-1890,3240),(210,0,2300),67),
 'Sumo':((-1350,-815,2870),(0,0,2160),72),
-'Race':((-1930,-830,3240),(1200,250,2380),63),
 'CookieCrumble':((-2150,850,3510),(0,0,1920),70),
-'CookieRun':((-1560,660,3120),(0,0,2020),72),
 'HotCookie':((-2480,-1520,3370),(0,0,2060),74),
 'PinsVsBalls':((-1440,-340,2330),(1320,100,2020),66),
 'ZombieTag':((-2270,1260,3080),(0,0,2110),73)}
@@ -66,14 +63,8 @@ def stage(name,items):
         mesh('Bomb',(0,0,2210),9)
         ball(-610,48,2000,125,2)
         ball(230,-600,2000,120,1)
-    if name=='Race':
-        ball(-510,-205,2400,112)
-        ball(-300,175,2400,100,1)
     if name=='CookieCrumble':
         mesh('Pickup_Cookie',(0,0,645),16)
-    if name=='CookieRun':
-        for x,y in [(-700,-330),(-700,80),(-580,460)]:
-            mesh('Pickup_Cookie',(x,y,2090),4.8)
     if name=='ZombieTag':
         ball(-610,50,2000,112,1)
         ball(-230,235,2000,130,3)

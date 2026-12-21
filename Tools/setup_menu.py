@@ -92,9 +92,12 @@ async def setup_layout():
         prop(await box(key+'Line',u.Image,856,y,880,2),color_and_opacity=u.LinearColor(.75,.76,.86,1))
         await label(key+'Title',title,856,y+48,216,26,INK)
         if row<3:
-            for i in range(4):
+            for i in range(5 if key=="Jar" else 4):
                 # Values are the button's own label, so they centre themselves.
-                await button(key+str(i),'',COL_X[i],y+16,144,64,light,22,ink=INK)
+                if key=='Jar':
+                    await button(key+str(i),'',1088+i*132,y+16,120,64,light,18,ink=INK)
+                else:
+                    await button(key+str(i),'',COL_X[i],y+16,144,64,light,22,ink=INK)
                 if key+str(i)+'Value' in ws: prop(ws[key+str(i)+'Value'],visibility=u.SlateVisibility.COLLAPSED)
     y=ROW_TOP['Pool']
     pool=await box('PoolPill',u.load_class(None,PILL),COL_X[0],y+16,480,64)
@@ -126,7 +129,7 @@ async def setup_layout():
 def setup_graph():
     # The same fixed indices are used by mouse clicks and directional input.
     groups=['Length','Jar','Wait']
-    ids=['Mode'+str(i) for i in range(5)]+[g+str(i) for g in groups for i in range(4)]+['EditGames','SetupDone']
+    ids=['Mode'+str(i) for i in range(5)]+[g+str(i) for g in groups for i in range(5 if g=="Jar" else 4)]+['EditGames','SetupDone']
     gi=f'(bind gi (cast `{GI}` (`GameplayStatics.GetGameInstance`))) (bind mode $LobbyMode)'
     def ev(name,s): return f'(event `{name}`\n{s})\n'
     def click(key,s): return ev('self.'+key+'.OnClicked',s)
@@ -150,15 +153,20 @@ def setup_graph():
         (`{BTN}.SetTextColour` @{k} {ink.format(c=cond)})'''
     out=ev('ChooseMode',f'''(params (Choice :type Integer))
         {gi}
+        (if (== $LobbyMode 3) (set `{GI}.RaceRounds` gi $BoardRounds))
+        (if (== $LobbyMode 4) (set `{GI}.JarRounds` gi $BoardRounds))
+        (if (== Choice 3) (set `{GI}.BoardRounds` gi (`KismetMathLibrary.SelectInt` 9 $RaceRounds (<= $BoardRounds 0))))
+        (if (== Choice 4) (set `{GI}.BoardRounds` gi $JarRounds))
         (set `{GI}.LobbyMode` gi Choice)
-        (if (and (== Choice 3) (<= $BoardRounds 0)) (set `{GI}.BoardRounds` gi 12))
+        (if (and (== Choice 3) (<= $BoardRounds 0)) (set `{GI}.BoardRounds` gi 9))
         (`self.Changed`)
         (`self.NavFocus` Choice)''')
     refresh=[gi,label('RuleTitle',arr(modes)),label('LengthTitle',arr(['','GAMES','COOKIE GOAL','ROUNDS','ROUNDS']))]
-    summaries=['Play one minigame of your choice.','Most cookies after the last game wins.','Be the first to reach the cookie goal.','Race to the temple on Magma Foundry.','Collect 20 shards to open a cookie jar.']
+    summaries=['Play one minigame of your choice.','Most cookies after the last game wins.','Be the first to reach the cookie goal.','Reach the temple or finish closest when rounds run out.','Loop the crater. Spend 15 shards per jar.']
     showdown=cat('"Most cookies after "',num('$ShowdownGames'),'" games wins."')
     cookies=cat('"First to "',num('$PointTarget'),'" cookies wins."')
-    jars=cat('"Open "',num('$BoardJarTarget'),'" jars to win. Each costs 20 shards."')
+    jars=cat('"Open "',num('$BoardJarTarget'),'" jars on the loop. 15 shards each."')
+    jars=f'(`KismetMathLibrary.SelectString` "Loop the crater. Most jars wins. 15 shards each." {jars} (== $BoardJarTarget 0))'
     summary=f'(`KismetMathLibrary.SelectString` {showdown} (`KismetMathLibrary.SelectString` {cookies} (`KismetMathLibrary.SelectString` {jars} {arr(summaries)} (== mode 4)) (== mode 2)) (== mode 1))'
     refresh.append(label('RuleSummary',summary))
     for i in range(5):
@@ -175,7 +183,7 @@ def setup_graph():
             refresh.append(vis(k,cond,'SelfHitTestInvisible' if button else 'HitTestInvisible'))
             if g=='Wait': refresh.append(move(k))
         for suffix in ('Title','Line'): row(g+suffix,condition)
-        for i in range(4):
+        for i in range(5 if j==1 else 4):
             k=g+str(i)
             visible='(== mode 4)' if not j and i==3 else condition
             row(k,visible,True)
@@ -188,10 +196,12 @@ def setup_graph():
                 (else (set `{GI}.BoardRounds` gi {c[i]}))))'''
             else:
                 field='BoardJarTarget' if j==1 else 'ReadySeconds'
-                value=i+2 if j==1 else [0,10,15,30][i]
-                val='"'+(str(value) if j==1 else ['OFF','10 SEC','15 SEC','30 SEC'][i])+'"'
+                value=[2,3,4,5,0][i] if j==1 else [0,10,15,30][i]
+                val='"'+((str(value) if value else "NO LIMIT") if j==1 else ['OFF','10 SEC','15 SEC','30 SEC'][i])+'"'
                 match=f'(== ${field} {value})'
                 change=f'(set `{GI}.{field}` gi {value})'
+            if (j,i) in ((0,3),(1,4)):
+                change+=f' (if (and (== $BoardJarTarget 0) (== $BoardRounds 0)) (set `{GI}.BoardRounds` gi 12))'
             refresh.extend([f'(`{BTN}.SetLabel` @{k} (`KismetTextLibrary.Conv_StringToText` {val}))',option(k,match)])
             out+=click(k,gi+' '+change+' (`self.Changed`)')
     for key in ['PoolTitle','PoolLine','PoolPill','PoolValue','EditGames']:
@@ -223,8 +233,8 @@ def setup_graph():
     out+=ev('self.Destruct',show_lobby('true'))
     out+=ev('self.Construct',gi+show_lobby('false')+'''(set `self.GridLoop` false) (set `self.GridCount` 0) (set `self.GridCommand` 0)
        (set `self.CatalogueOpen` false)
-       (if (and (== mode 3) (<= $BoardRounds 0)) (set `'''+GI+'''.BoardRounds` gi 12))
-       (set `'''+GI+'''.BoardJarTarget` gi (`KismetMathLibrary.Clamp` $BoardJarTarget 2 5))
+       (if (and (or (== mode 3) (== $BoardJarTarget 0)) (<= $BoardRounds 0)) (set `'''+GI+'''.BoardRounds` gi (`KismetMathLibrary.SelectInt` 9 12 (== mode 3))))
+       (if (!= $BoardJarTarget 0) (set `'''+GI+'''.BoardJarTarget` gi (`KismetMathLibrary.Clamp` $BoardJarTarget 2 5)))
        (`self.SetVisibility` @Panel "Collapsed")
        (`self.SetVisibility` @Catalogue "Collapsed")
        (`self.SetVisibility` @Setup "SelfHitTestInvisible")
@@ -250,37 +260,37 @@ def setup_input():
             result=choose(f'(== ${field} {v})',offset+i,result)
         return result
     length=choose('(== mode 1)',index('ShowdownGames',[5,10,25],5),choose('(== mode 2)',index('PointTarget',[30,50,100],5),index('BoardRounds',[6,9,12,0],5)))
-    wait=index('ReadySeconds',[0,10,15,30],13)
+    wait=index('ReadySeconds',[0,10,15,30],14)
     keys=['Up','Down','Left','Right','LeftShoulder','RightShoulder']
     # Up and Down follow the rows as drawn (hidden rows skipped). In the mode
     # list they pick the mode as focus moves, like L1/R1, so the rules panel
     # always shows the focused mode; Down from the last mode reaches DONE.
     actions=['''(if (< f 5) (if (> f 0) (`self.ChooseMode` (- f 1)))
             (elif (< f 9) (`self.NavFocus` mode)
-            (elif (< f 13) (`self.NavFocus` length)
-            (elif (< f 17) (`self.NavFocus` (`KismetMathLibrary.SelectInt` jars (`KismetMathLibrary.SelectInt` mode length (== mode 0)) (== mode 4)))
-            (elif (== f 17) (`self.NavFocus` wait)
-            (else (`self.NavFocus` 17)))))))''',
-        '''(if (< f 5) (if (== f 4) (`self.NavFocus` 18) (else (`self.ChooseMode` (+ f 1))))
+            (elif (< f 14) (`self.NavFocus` length)
+            (elif (< f 18) (`self.NavFocus` (`KismetMathLibrary.SelectInt` jars (`KismetMathLibrary.SelectInt` mode length (== mode 0)) (== mode 4)))
+            (elif (== f 18) (`self.NavFocus` wait)
+            (else (`self.NavFocus` 18)))))))''',
+        '''(if (< f 5) (if (== f 4) (`self.NavFocus` 19) (else (`self.ChooseMode` (+ f 1))))
             (elif (< f 9) (`self.NavFocus` (`KismetMathLibrary.SelectInt` jars wait (== mode 4)))
-            (elif (< f 13) (`self.NavFocus` wait)
-            (elif (< f 17) (`self.NavFocus` 17)
-            (elif (== f 17) (`self.NavFocus` 18))))))''',
+            (elif (< f 14) (`self.NavFocus` wait)
+            (elif (< f 18) (`self.NavFocus` 18)
+            (elif (== f 18) (`self.NavFocus` 19))))))''',
         '''(if (>= f 5)
-            (if (or (>= f 17) (== (mod (- f 5) 4) 0))
+            (if (or (>= f 18) (or (== f 5) (== f 9) (== f 14)))
               (`self.NavFocus` mode)
               (else (`self.NavFocus` (- f 1)))))''',
         '''(if (< f 5)
              (`self.ChooseMode` f)
              (`self.EnterRules`)
-           (elif (< f 17)
-             (if (and (!= (mod (- f 5) 4) 3) (not (and (== f 7) (!= mode 4))))
+           (elif (< f 18)
+             (if (and (and (!= f 8) (!= f 13) (!= f 17)) (not (and (== f 7) (!= mode 4))))
                (`self.NavFocus` (+ f 1)))
-           (else (`self.NavFocus` 18))))''',
+           (else (`self.NavFocus` 19))))''',
         '(`self.ChooseMode` (mod (+ mode 4) 5))','(`self.ChooseMode` (mod (+ mode 1) 5))']
     bind=f'''{gi}
        (bind length {length})
-       (bind jars (+ $BoardJarTarget 7))
+       (bind jars {index('BoardJarTarget',[2,3,4,5,0],9)})
        (bind wait {wait})
        (bind first (`KismetMathLibrary.SelectInt` wait length (== mode 0)))'''
     s=f'''(event `EnterRules` {bind} (`self.NavFocus` first))
@@ -310,9 +320,9 @@ async def connect_setup():
     e=entries((await read(host))['dsl'])
     def swap(s):
         return s.replace('`self.Panel`','`self.Setup`')
-    close=swap(e['CloseShelf'])
+    close=swap(e['CloseShelf']).replace('NavFocus` 17)', 'NavFocus` 18)')
     if 'NavFocus' not in close:
-        close=close[:-1]+'\n (`self.NavFocus` 17))'
+        close=close[:-1]+'\n (`self.NavFocus` 18))'
     tick=e['self.Tick']
     await setup_prompts()
     tick=prompt_tick(tick)

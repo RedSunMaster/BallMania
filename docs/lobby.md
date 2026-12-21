@@ -7,7 +7,7 @@
 - Hosting loads a lobby map where players roll around and mess about.
 - The host invites with a key, or reads out a join code shown on screen.
 - Players ready up in the lobby; the host can force start.
-- Each minigame has a ready check that auto-readies after some seconds; the host can force start.
+- Each minigame opens on a briefing screen. With the ready check off (the default) the host holds start to begin; with it on, players ready up, a timer auto-readies them and the host can still force start.
 - Everyone sees who is and isn't ready: a 2D picture of each player's ball, with or without a tick. Balls are customised at the Customise station ([Customise](customise.md)).
 - Game mode and settings are chosen in the lobby, in an easy menu only the host has.
 - Use Steam.
@@ -23,6 +23,16 @@ Menu -> Lobby map -> (host starts) -> Minigame ready check -> countdown -> play 
 
 Play solo opens the same lobby offline, so there is one flow.
 
+### Local seats
+
+Checked in the live Blueprints on 21 December 2026. `BP_Lobby_GM.ReceiveBeginPlay` calls its parent, which calls `BP_Base_GM.ReceiveBeginPlay`. Only in standalone play does that base call `CreatePlayer` for IDs 1 through `localPlayers - 1`. Both the base and the lobby default to one seat. The project uses horizontal two-way split and no gamepad ID offset.
+
+No second-pad join or leave action was found in the online lobby, menu or BallSession. Hosting, joining by code and readying an existing player do not allocate a second local user. Networked split tests currently add a seat by script on the machine under test. A second PIE window represents another machine.
+
+The standalone two-seat startup reproduced the same early widget failure as a scripted host join. A local controller can run BeginPlay before its LocalPlayer attaches. `BP_Lobby_PC.UpdateKeys` now installs the lobby overlay after the parent has attached the shared layers. Setup, customise and pause belong to the opening player's pane. Menu focus follows that user. In split play customise leaves the other pane's balls visible and uses Game and UI input.
+
+Script checks passed for ready and unready, host guest removal and rejoin, and two simultaneous pause menus. The [native game-mode parent](unreal/networking.md#local-players-on-a-remote-client) keeps a remote guest connected across map changes. On a remote client, forcing `RemovePlayer` took away the pane but left the guest on the server roster. A server-approved leave path is still needed. See [split-screen testing](testing.md#split-screen-tests).
+
 ## Ready rules
 
 | | Lobby | Minigame ready check |
@@ -34,7 +44,7 @@ Play solo opens the same lobby offline, so there is one flow.
 
 - Changing a setting clears everyone's ready.
 - A minigame waits up to 10 s for players still loading, and at least 3 s when opened without the lobby (Play In Editor). Players see "Waiting for everyone to arrive".
-- Players disliked readying up twice (lobby, then the game), so from 16 December 2026 the minigame ready check is off unless the host turns it on (`ReadySeconds` 0 on `BP_BallMania_GI`; `bReadyCheck` on the game state tells the HUD). The how-to card still shows during the intro countdown.
+- Players disliked readying up twice (lobby, then the game), so from 16 December 2026 the minigame ready check is off unless the host turns it on (`ReadySeconds` 0 on `BP_BallMania_GI`; `bReadyCheck` on the game state tells the HUD). The how-to card still shows during the intro countdown. From 21 December 2026 a game with the ready check off no longer starts by itself: it waits on the [briefing screen](ui-concepts/pre-minigame/README.md#first-unreal-pass--21-december-2026) until the host holds start (Enter or the pad's left face button, 0.8 s). Tested by script only.
 - The host is the server. If the host quits, everyone is disconnected.
 
 ## Controls
@@ -66,9 +76,9 @@ Added 16 December 2026, after Among Us's lobby: things in the world you roll up 
 
 Only the host can open it. Everyone sees a one-line summary at the top, such as "SHOWDOWN - 5 GAMES".
 
-- **Mode:** select One game, Showdown (5, 10 or 25 games), First to cookies (30, 50 or 100), Board race and Board cookie jars (`LobbyMode` 0 to 4). Both board modes are on Magma Foundry; see [board-game.md](board-game.md).
-  - **Board race:** "Rounds: 6/9/12". The summary reads "MAGMA FOUNDRY - RACE - 12 ROUNDS".
-  - **Board cookie jars:** Rounds 6, 9, 12 or No limit, and the third button becomes "Jars to win: n" (2 to 5, default 3; it can be reached with the pad). The summary reads e.g. "MAGMA FOUNDRY - 3 COOKIE JARS - NO ROUND LIMIT". Switching to the race with No limit set gives 12 rounds: the race always has a limit.
+- **Mode:** select One game, Showdown (5, 10 or 25 games), First to cookies (30, 50 or 100), Board race and Board cookie jars (`LobbyMode` 0 to 4). Board race travels to Magma Foundry. Board cookie jars travels to The Crater, a loop with 15 starting shards and a 15-shard price per jar. The summary includes the board name, target and round limit. For details see [board-game.md](board-game.md).
+  - **Board race:** "Rounds: 6/9/12". The summary reads "MAGMA FOUNDRY - RACE - 9 ROUNDS".
+  - **Board cookie jars** offers 6, 9, 12 or No limit for rounds and 2 to 5 (default 3) or No limit for jars. With unlimited jars the summary reads "MAGMA FOUNDRY - MOST COOKIE JARS - 12 ROUNDS". Choosing both limits off in either order gives 12 rounds. Switching from unlimited rounds to race selects 9. `WBP_HostMenu.ChooseMode` remembers the last finite race setting in `RaceRounds` (default 9) and the cookie jar setting in `JarRounds` (default 12). `BoardRounds` holds the active choice. The fifth jar button is focus index 13, followed by ready check 14–17, Edit 18 and Done 19.
   - `BP_Lobby_GM.StartMatch` sets the Game Instance's `BoardMode` (0 race, 1 jars) from `LobbyMode` and passes the rounds (0 for no limit); `BoardSummary` makes the summary. Added 20 December 2026; tested by script only.
 - **Game:** which one, for a single game. For the other modes, each game can be switched in or out. A new minigame appears by itself.
 - **Ready check:** off (the default), 10, 15 or 30 s.
@@ -98,15 +108,26 @@ The lobby map is a small round island over the milk with a parkour loop around i
 
 **Ball look:** portraits are photographs of the ball, so a new pattern or hat needs no 2D art. Customisation isn't built: the only difference between balls is colour, and the studio photographs one per colour. When there is more to a look, give the studio the whole look to apply.
 
+## Lobby HUD and scenery
+
+`WBP_Lobby.Tick` shows invite once on the code card and the host setup shortcut at bottom left. Ready stays on the ready bar. The centred summary sizes to its text. The code wraps at 366 design units. Tested with a temporary 27-character code and the long no-round-limit summary at 1280×720, 1920×1080 and 2207×632 in PIE. The live graph reads the subsystem again.
+
+`Village_Well` uses `SM_Street_Well`. The separate rim stones left a gap between the outside and the water basin. `Tools/blender/assets/props_street.py` joins the two rings before normal recalculation and projects UVs on each face. Reimport just that mesh via `import_props(names=['SM_Street_Well'])`. A capture from (65, -776, 1644) towards (90, -880, 1540) shows water below the bucket.
+
 ## Steam and join codes
 
 `BallSessionSubsystem` is a small C++ plugin that talks to Steam directly (the Advanced Sessions plugin had no release for 5.9). Building it needs Visual Studio Build Tools and the .NET Framework 4.8 SDK. Close the editor first.
 
-- The join code is seven characters made from the Steam lobby's ID, with no 0, 1, I or O. Joining by code goes straight to that lobby, so it works across countries without searching.
+- Read out four words, for example `PUMP RAMP REED GOAL`. Type them in any case with spaces, hyphens, dots or no separators. The old seven-character code `4PUZE4S` still joins that same lobby.
+- Each four-letter word encodes one byte of the lobby's 32-bit account ID, most significant byte first. The other 32 bits come from the fixed Steam lobby flags, account type and universe. Joining goes straight to the lobby without a search or a code server.
 - Connections go through Steam's relay (`SteamSockets`), so no port forwarding is needed.
 - The Join box also takes an IP address. That works only when Steam isn't running on the host: a Steam-hosted game doesn't accept IP joins.
 - Without Steam (including Play In Editor) the code card is hidden, and join is by IP.
 - The app ID is 480, Valve's shared test ID. Friends see it as "Spacewar".
+
+Run `python Tools/join_words.py` to regenerate the compiled dictionary in `JoinWords.h`. **Never change the 256 entries or their order after release.** The index of each word is part of the protocol. The standalone test in `Tools/join_code_test.cpp` exercises the same codec without Unreal or Steam. From a Visual Studio developer shell, compile it with `cl /std:c++20 /EHsc /O2 Tools\join_code_test.cpp` and run `.\join_code_test.exe`.
+
+For a UI check, try `WORM WORM WORM WORM` (19 characters) in `WBP_Lobby.CodeText` and `WBP_MainMenu.IPInput`. The lobby card auto-sizes. If the Join field scrolls, increase `WBP_MainMenu.IPBox`'s Width Override or reduce the input's Widget Style → Text Style → Font → Size.
 
 ## Not tested
 

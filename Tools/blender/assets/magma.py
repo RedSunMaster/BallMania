@@ -197,7 +197,32 @@ def icon_down():
 
 ICONS = {"Blue": icon_plus, "Red": icon_minus, "Yellow": icon_bolt, "Purple": icon_question, "Green": icon_fork,
          "Orange": icon_swap, "Charcoal": icon_eruption, "Cyan": icon_up, "Brown": icon_down}
-SPACE_COLOURS = ("Blue", "Red", "Yellow", "Purple", "Green", "Orange", "Charcoal", "Cyan", "Brown")
+SPACE_COLOURS = ("Blue", "Red", "Yellow", "Purple", "Green", "Orange", "Charcoal", "Cyan", "Brown", "Blank", "Loss")
+
+
+def signed_mark(colour):
+    # Raised strokes, in the near half of the puck with an arrow or cookie opposite.
+    negative = colour in ("Red", "Brown", "Loss")
+    eight = colour in ("Cyan", "Brown")
+    def bar(u, v, w, h):
+        return ccw([(v + y*h/2, -u - x*w/2) for x, y in ((-1,-1),(1,-1),(1,1),(-1,1))])
+    out = [bar(-.24, -.47, .36, .10)]
+    if not negative:
+        out.append(bar(-.24, -.47, .10, .36))
+    for v in (-.24, -.47, -.70):
+        out.append(bar(.19, v, .32, .095))
+    for u in ([.075, .305] if eight else [.305]):
+        out.append(bar(u, -.47, .09, .45))
+    if colour in ("Blue", "Loss"):
+        # A scalloped biscuit, with three chocolate chips inset below.
+        for i in range(12):
+            a, b = i*math.pi/6, (i+1)*math.pi/6
+            out.append(ccw([(.46+r*math.cos(t), r*math.sin(t))
+                            for t,r in [(a,.01),(a,.30),(b,.30),(b,.01)]]))
+    else:
+        for poly in _arrow(-.25, .29, .094, .28, .23):
+            out.append(ccw([(.46 + (-x if negative else x), y) for x,y in poly]))
+    return out
 
 
 def build_space(colour):
@@ -209,23 +234,50 @@ def build_space(colour):
                     (R * 0.93, SPACE_H, "Rim")])
         # coloured face, slightly raised inside the rim
         loft(m, n, [(R * 0.8, SPACE_H - 0.03, "Face"), (R * 0.8, SPACE_H + 0.03, "Face")])
-        for poly in ICONS[colour]():
-            prism(m, [(x * R * 1.25, y * R * 1.25) for x, y in poly], SPACE_H + 0.02, SPACE_H + 0.075, "Icon")
+        if colour in ("Blue", "Loss", "Red", "Yellow", "Brown", "Cyan"):
+            polys = signed_mark(colour)
+        elif colour == "Blank":
+            polys = []
+        else:
+            polys = [[(x * R * 1.25, y * R * 1.25) for x, y in p] for p in ICONS[colour]()]
+        if colour in ("Blue", "Loss"):
+            for cx,cy in ((.55,-.1),(.53,.13),(.32,.01)):
+                chip = [(cx+.065*math.cos(t*math.pi/3),cy+.065*math.sin(t*math.pi/3)) for t in range(6)]
+                prism(m, chip, SPACE_H+.074, SPACE_H+.083, "Base")
+        for poly in polys:
+            prism(m, poly, SPACE_H + 0.02, SPACE_H + 0.075, "Icon")
         return [m.finish(triangulate=True)]
     return build
 
 
 def build_start_pad():
-    m = Mesh("SM_Board_StartPad", ["Rim", "Check", "CheckDark", "Base"], seed=4)
-    half, n = 3.5, 8
-    chamfer_box(m, (0, 0, -0.35), (2 * half + 0.6, 2 * half + 0.6, 0.7), 0.12, "Rim", jitter=0.02)
-    chamfer_box(m, (0, 0, -0.75), (2 * half + 0.9, 2 * half + 0.9, 0.4), 0.1, "Base", jitter=0.04)
-    c = 2 * half / n
-    for i in range(n):
-        for j in range(n):
-            x, y = -half + c * (i + 0.5), -half + c * (j + 0.5)
-            chamfer_box(m, (x, y, 0.03), (c, c, 0.08), 0.0, "Check" if (i + j) % 2 else "CheckDark")
-    return [m.finish(), collision_box("SM_Board_StartPad", (2 * half + 0.5, 2 * half + 0.5, 0.8), (0, 0, -0.4))]
+    m = Mesh("SM_Board_StartPad", ["Rim", "Base"], seed=4)
+    chamfer_box(m, (0, 0, -0.27), (7.6, 7.6, 0.7), 0.18, "Rim")
+    chamfer_box(m, (0, 0, -0.75), (7.9, 7.9, 0.4), 0.1, "Base")
+    return [m.finish(), collision_box("SM_Board_StartPad", (7.5, 7.5, .8), (0, 0, -.4))]
+
+
+def build_start_arch():
+    # Space_Start origin, +X points down the route. Wide opening clears shared slots.
+    m = Mesh("SM_Magma_StartArch", ["Stone", "Dark", "Lava", "Gold"], seed=41)
+    def block(x, y, z, a, b, c, mat, bevel=.05):
+        chamfer_box(m, (x,y,z), (a,b,c), bevel, mat)
+    for side in (-1, 1):
+        y = side * 3.05
+        block(3.2, y, .18, 1.35, 1.35, .65, "Dark")
+        for i in range(4):
+            block(3.2, y, .85 + .76*i, .88, .92, .73, "Stone", .1)
+            block(3.2, y, 1.23 + .76*i, .78, .82, .075, "Lava")
+        block(3.2, y, 3.57, 1.15, 1.15, .45, "Dark")
+        block(3.2, y, 4.1, .82, .82, .78, "Lava", .18)
+    block(3.2, 0, 3.62, .58, 5.38, .87, "Dark", .09)
+    block(3.2, 0, 4.08, .65, 5.42, .10, "Gold", .035)
+    glyphs = {"S":"111100111001111","T":"111010010010010","A":"111101111101101","R":"111101110101101"}
+    for j, letter in enumerate("START"):
+        for i, bit in enumerate(glyphs[letter]):
+            if bit == "1":
+                block(2.89, -.60*(j-2)-.135*(i%3-1), 3.62+.135*(2-i//3), .08, .137, .137, "Gold", .006)
+    return [m.finish()]
 
 
 # ---- the die -------------------------------------------------------------------------------------------------------
@@ -238,8 +290,8 @@ DIE_FACES = {1: ((1, 0, 0), (0, 1, 0), (0, 0, 1)), 6: ((-1, 0, 0), (0, 1, 0), (0
              3: ((0, 0, 1), (1, 0, 0), (0, 1, 0)), 4: ((0, 0, -1), (1, 0, 0), (0, 1, 0))}
 
 
-def build_die():
-    m = Mesh("SM_Board_Die", ["Body", "Pip"], seed=8)
+def build_die(name="SM_Board_Die"):
+    m = Mesh(name, ["Body", "Pip"], seed=8)
     h = DIE / 2
     chamfer_box(m, (0, 0, 0), (DIE, DIE, DIE), DIE * 0.14, "Body")
     step, r, seg = DIE * 0.26, DIE * 0.085, 10
@@ -247,7 +299,7 @@ def build_die():
         n, u, v = Vector(n), Vector(u), Vector(v)
         if u.cross(v).dot(n) < 0:          # wind every pip anticlockwise seen from outside
             u, v = v, u
-        for a, b in PIPS[value]:
+        for a, b in PIPS[min(value, 7-value) if name.endswith("Silver") else value]:
             c = n * h + u * (a * step) + v * (b * step)
             ring = []
             for k in range(seg):
@@ -1264,15 +1316,18 @@ def build_rock_arch():
     return [m.finish()]
 
 
-SPACE_SLOTS = lambda colour: {"Rim": BOARD["Rim"], "Face": mi("Board" + colour), "Icon": BOARD["Icon"], "Base": BOARD["Base"]}
+SPACE_SLOTS = lambda colour: {"Rim": BOARD["Rim"], "Face": mi("Board" + {"Blank":"Rim", "Loss":"Red", "Cyan":"Yellow", "Brown":"Red", "Orange":"Cyan"}.get(colour, colour)), "Icon": mi("BoardCheckDark") if colour in ("Yellow", "Cyan") else BOARD["Icon"], "Base": BOARD["Base"]}
 STONE = {"Stone": mi("MagmaStone"), "StoneDark": mi("MagmaStoneDark")}
 SAND = {"Sandstone": mi("MagmaSandstone"), "SandstoneDark": mi("MagmaSandstoneDark")}
 
 ASSETS = [Asset("SM_Board_Space_" + c, build_space(c), SPACE_SLOTS(c)) for c in SPACE_COLOURS]
 ASSETS += [
+    Asset("SM_Board_DieGold", lambda: build_die("SM_Board_DieGold"), {"Body": mi("BoardYellow"), "Pip": mi("BoardCheckDark")}),
+    Asset("SM_Board_DieSilver", lambda: build_die("SM_Board_DieSilver"), {"Body": mi("BoardRim"), "Pip": mi("BoardCheckDark")}),
     Asset("SM_Board_Die", build_die, {"Body": mi("BoardIcon"), "Pip": mi("BoardCheckDark")}),
-    Asset("SM_Board_StartPad", build_start_pad, {"Rim": BOARD["Rim"], "Check": mi("BoardIcon"),
-                                                 "CheckDark": mi("BoardCheckDark"), "Base": ROCK["BasaltDark"]}),
+    Asset("SM_Magma_StartArch", build_start_arch, {"Stone": mi("MagmaTotem"), "Dark": mi("MagmaTotemDark"),
+                                                   "Lava": mi("MagmaLavaHot"), "Gold": mi("BoardYellow")}),
+    Asset("SM_Board_StartPad", build_start_pad, {"Rim": BOARD["Rim"], "Base": ROCK["BasaltDark"]}),
     Asset("SM_Magma_Terrain", build_terrain, {"Ash": ROCK["Ash"], "Basalt": ROCK["Basalt"], "Path": mi("MagmaPath"),
                                               "Sand": mi("MagmaSand"), "Scorch": mi("MagmaScorch"),
                                               "Sinter": mi("MagmaSinter")}),

@@ -1,9 +1,45 @@
 (event `self.ReceiveBeginPlay`
-  (`parent.ReceiveBeginPlay`)
   (`self.FindStart`)
+  $GIB
+  (if (`KismetSystemLibrary.IsValid` (`self.StartSpace`))
+    (bind _loop (`KismetStringLibrary.EqualEqual_StrStr` (`@SPACE.Zone` (`self.StartSpace`)) "ASH SHORE"))
+    (`@GI.SetBoardMode` _gi (`KismetMathLibrary.SelectInt` 1 0 _loop) (`@GI.BoardJarTarget` _gi))
+    (set `self.Definition` (`@GI.BoardDef` _gi)))
+  (`parent.ReceiveBeginPlay`)
   $GSB
+  (set `@MGS.bHideGo` _gs true)
+  (set `@MGS.bReadyCheck` _gs false)
+  (`KismetSystemLibrary.K2_SetTimer` self "BoardRoster" 0.2 true)
   (set `@MGS.bHideCount` _gs true)
   (set `@GS.MaxRounds` _gs (`self.MaxRounds`)))
+
+(event `self.CheckAutoStart`
+  (`self.BoardRoster`))
+
+(event `BoardRoster`
+  $GSB
+  $GIB
+  (bind _n (`KismetArrayLibrary.Array_Length` (`GameStateBase.PlayerArray` _gs)))
+  (bind _expected (`KismetMathLibrary.Max` (`@GI.Expected` _gi) 1))
+  (set `self.bTurnOK` true)
+  (for _entry (`GameStateBase.PlayerArray` _gs)
+    (bind (_ps _ok) (cast `@PS` _entry :!pure true))
+    (if _ok
+      (if (not (`KismetSystemLibrary.IsValid` (`@PS.Piece` _ps)))
+        (set `self.bTurnOK` false))
+      (else
+        (set `self.bTurnOK` false))))
+  (if (and (and (`@MGS.LobbyOpen` _gs) (> _n 0)) (`self.bTurnOK`))
+    (set `self.LobbyWait` (+ (`self.LobbyWait`) 1))
+    (if (or (>= _n _expected) (> (`self.LobbyWait`) 45))
+      (`self.StartMatch`))))
+
+(event `self.StartMatch`
+  $GSB
+  (if (`@MGS.LobbyOpen` _gs)
+    (`parent.StartMatch`)
+    (`KismetSystemLibrary.K2_ClearTimer` self "BoardRoster")
+    (`self.StartRound`)))
 
 (event `FindStart`
   ; the start space, and every space by its Index (how a piece's space is saved while a minigame is played)
@@ -31,6 +67,8 @@
     (`Actor.K2_DestroyActor` (`@PS.Piece` _ps)))
   (set `@PS.Piece` _ps _ball)
   (`Controller.UnPossess` NewPlayer)
+  (`Actor.SetReplicateMovement` _ball false)
+  (`Actor.SetActorEnableCollision` _ball false)
   (`self.SettlePieces`))
 
 (event `SettlePieces`
@@ -44,35 +82,55 @@
 (event `Settle`
   (params (Player :type "@PS Object Reference"))
   (if (and (`KismetSystemLibrary.IsValid` (`@PS.Piece` Player)) (`KismetSystemLibrary.IsValid` (`@PS.Space` Player)))
-    (`Actor.K2_SetActorLocation` (`@PS.Piece` Player) (`self.SpotFor` Player) false true)))
+    (set `@PS.Cruise` Player 0.0)
+    (set `@PS.Track` Player (`self.SpotFor` Player))))
 
 (event `DevPlace`
   (params (Player :type "@PS Object Reference") (Space :type "@SPACE Object Reference"))
   ; tests and the dev menu: put a piece on any space
+  (`KismetArrayLibrary.Array_Clear` (`@PS.Trail` Player))
   (set `@PS.Space` Player Space)
-  (`self.Settle` Player))
+  (`self.Settle` Player)
+  (`self.RefreshDistances`))
 
 (fn `SpotFor`
   (params (Player :type "@PS Object Reference"))
   (returns (Spot :type "Vector Structure"))
-  (locals (Others :type Integer))
+  (locals (Others :type Integer) (Rank :type Integer))
+  (set `local.Rank` 0)
   (set `local.Others` 0)
   (for _array_element (`GameStateBase.PlayerArray` (`GameplayStatics.GetGameState`))
     (bind (_o _ok) (cast `@PS` _array_element :!pure true))
     ; nested, not one `and`: an `and` reads both sides, and a player state that isn't the board's (during travel) has no Space
     (if _ok
       (if (and (!= _o Player) (== (`@PS.Space` _o) (`@PS.Space` Player)))
+        (if (< (`@MPS.BallIndex` _o) (`@MPS.BallIndex` Player))
+          (set `local.Rank` (+ (`local.Rank`) 1)))
         (set `local.Others` (+ (`local.Others`) 1)))))
   (bind _space (`@PS.Space` Player))
-  (bind _angle (* (`KismetMathLibrary.Conv_IntToDouble` (`@MPS.BallIndex` Player)) 30.0))
-  (bind _radius (* (`KismetMathLibrary.SelectFloat` 160.0 70.0 (== (`@SPACE.Kind` _space) 0)) (`KismetMathLibrary.SelectFloat` 1.0 0.0 (or (> (`local.Others`) 0) (== (`@SPACE.Kind` _space) 0)))))
+  (bind _many (> (`local.Others`) 5))
+  (bind _outer (and _many (>= (`local.Rank`) 3)))
+  (bind _n (`KismetMathLibrary.SelectInt` (`KismetMathLibrary.SelectInt` (- (`local.Others`) 2) 3 _outer) (+ (`local.Others`) 1) _many))
+  (bind _angle (+ (`self.RouteAngle` _space) (/ (* (`KismetMathLibrary.Conv_IntToDouble` (`local.Rank`)) 360.0) (`KismetMathLibrary.Conv_IntToDouble` _n))))
+  (bind _radius (`KismetMathLibrary.SelectFloat` 178.0 (`KismetMathLibrary.SelectFloat` (`KismetMathLibrary.FMax` 64.0 (* 19.0 (`KismetMathLibrary.Conv_IntToDouble` _n))) 0.0 (> (`local.Others`) 0)) _outer))
   (return (+ (`Actor.K2_GetActorLocation` _space) (`KismetMathLibrary.MakeVector` (* (`KismetMathLibrary.DegCos` _angle) _radius) (* (`KismetMathLibrary.DegSin` _angle) _radius) (`self.SpaceZ` _space)))))
+
+(fn `RouteAngle`
+  (params (Space :type "@SPACE Object Reference"))
+  (returns (Angle :type "Float (double-precision)"))
+  (locals (Bearing :type "Float (double-precision)"))
+  (set `local.Bearing` 0.0)
+  (if (`KismetSystemLibrary.IsValid` (`@SPACE.Prev` Space))
+    (set `local.Bearing` (.yaw (`KismetMathLibrary.FindLookAtRotation` (`Actor.K2_GetActorLocation` (`@SPACE.Prev` Space)) (`Actor.K2_GetActorLocation` Space))))
+    (elif (`KismetSystemLibrary.IsValid` (`@SPACE.Next` Space))
+      (set `local.Bearing` (.yaw (`KismetMathLibrary.FindLookAtRotation` (`Actor.K2_GetActorLocation` Space) (`Actor.K2_GetActorLocation` (`@SPACE.Next` Space)))))))
+  (return (+ (`local.Bearing`) 90.0)))
 
 (fn `SpaceZ`
   (params (Space :type "@SPACE Object Reference"))
   (returns (Z :type "Float (double-precision)"))
   ; a ball's height over a space: lower on the flat start and goal pads, and sat in the mine cart on a rail stop
-  (return (`KismetMathLibrary.SelectFloat` 95.0 (`KismetMathLibrary.SelectFloat` 30.0 52.0 (or (== (`@SPACE.Kind` Space) 0) (== (`@SPACE.Kind` Space) 6))) (== (`@SPACE.Kind` Space) 11))))
+  (return (`KismetMathLibrary.SelectFloat` 117.0 (`KismetMathLibrary.SelectFloat` 54.0 76.0 (or (== (`@SPACE.Kind` Space) 0) (== (`@SPACE.Kind` Space) 6))) (== (`@SPACE.Kind` Space) 11))))
 
 (fn `ToGoalOf`
   (params (Player :type "@PS Object Reference"))
@@ -133,9 +191,19 @@
   (return (not (`local.Near`))))
 
 (event `ClearTurnTimers`
+  $GSB
+  (set `@GS.CookieUntil` _gs 0.0)
+  (`KismetSystemLibrary.K2_ClearTimer` self "CollectCookie")
+  (`KismetSystemLibrary.K2_ClearTimer` self "RevealPurchase")
+  (set `@GS.EdgeType` _gs 0)
   (`KismetSystemLibrary.K2_ClearTimer` self "StartTurn")
   (`KismetSystemLibrary.K2_ClearTimer` self "AutoRoll")
   (`KismetSystemLibrary.K2_ClearTimer` self "BeginMove")
+  (`KismetSystemLibrary.K2_ClearTimer` self "ReleaseLane")
+  (`KismetSystemLibrary.K2_ClearTimer` self "RevealRoll")
+  (`KismetSystemLibrary.K2_ClearTimer` self "CheckContest")
+  (`KismetSystemLibrary.K2_ClearTimer` self "TourNext")
+  (`KismetSystemLibrary.K2_ClearTimer` self "OpeningBanner")
   (`KismetSystemLibrary.K2_ClearTimer` self "HopNext")
   (`KismetSystemLibrary.K2_ClearTimer` self "HopTick")
   (`KismetSystemLibrary.K2_ClearTimer` self "AutoFork")
@@ -163,6 +231,7 @@
     (bind (_ps _ok) (cast `@PS` _array_element :!pure true))
     (if _ok
       (`self.DropPiece` _ps)
+      (`KismetArrayLibrary.Array_Clear` (`@PS.Trail` _ps))
       (set `@PS.Space` _ps null)
       (set `@PS.Jars` _ps 0)))
   (set `@GS.Stage` _gs 0)
@@ -175,20 +244,28 @@
   (set `@GS.FocusPS` _gs null)
   (set `@GS.bRiding` _gs false)
   (`KismetArrayLibrary.Array_Clear` (`self.TmpOrder`))
+  (`KismetArrayLibrary.Array_Clear` (`self.Spent`))
   (set `@GS.Order` _gs (`self.TmpOrder`))
+  (set `self.LobbyWait` 0)
+  (`KismetSystemLibrary.K2_SetTimer` self "BoardRoster" 0.2 true)
   (set `self.HopPS` null))
 
 (event `self.StartRound`
   $GSB
   (set `@MGS.Phase` _gs 1)
   (set `self.roundStarted` (`GameplayStatics.GetTimeSeconds`))
-  (`self.BeginBoard`))
+  (if (== (`@GS.BoardRound` _gs) 0)
+    (`self.BeginBoard`)))
 
 (event `RestorePS`
   (params (Player :type "@PS Object Reference"))
   ; back from a minigame, or rejoining during a round: the piece goes back to its saved space with its shards and jars
   $GIB
   (bind _i (`@MPS.BallIndex` Player))
+  (bind _place (`KismetArrayLibrary.Array_Find` (`@GI.BoardOrder` _gi) _i))
+  (bind _count (`KismetArrayLibrary.Array_Length` (`@GI.BoardOrder` _gi)))
+  (if (and (`@GI.BoardActive` _gi) (not (`KismetArrayLibrary.Array_Contains` (`self.Spent`) _i)))
+    (set `@PS.Bonus` Player (`KismetMathLibrary.SelectInt` 6 (`KismetMathLibrary.SelectInt` 3 0 (and (== _place 1) (> _count 2))) (and (== _place 0) (> _count 1)))))
   (if (and (and (== (`@GI.MatchType` _gi) 4) (`@GI.BoardActive` _gi)) (and (>= _i 0) (< _i (`KismetArrayLibrary.Array_Length` (`@GI.BoardSpaces` _gi)))))
     (`self.RestoreAt` Player (`|GetArrayItem` (`@GI.BoardSpaces` _gi) _i) (`|GetArrayItem` (`@GI.BoardTokens` _gi) _i)))
   (if (and (and (== (`@GI.MatchType` _gi) 4) (`@GI.BoardActive` _gi)) (and (>= _i 0) (< _i (`KismetArrayLibrary.Array_Length` (`@GI.BoardJars` _gi)))))
@@ -201,7 +278,13 @@
   (if (and (> Saved 0) (< (- Saved 1) (`KismetArrayLibrary.Array_Length` (`self.SpaceList`))))
     (bind _sp (`|GetArrayItem` (`self.SpaceList`) (- Saved 1)))
     (if (`KismetSystemLibrary.IsValid` _sp)
+      (`KismetArrayLibrary.Array_Clear` (`@PS.Trail` Player))
+      $GIB
+      (for _entry (`@GI.BoardTrail` _gi)
+        (if (== (mod _entry 16) (`@MPS.BallIndex` Player))
+          (`KismetArrayLibrary.Array_Add` (`@PS.Trail` Player) (/ _entry 16))))
       (set `@PS.Space` Player _sp)
+      (`self.RefreshDistances`)
       (set `@MPS.MatchPoints` Player (`KismetMathLibrary.Max` (`@MPS.MatchPoints` Player) Shards)))))
 
 (event `BeginBoard`
@@ -209,12 +292,13 @@
   $GIB
   $GSB
   (if (== (`@GI.MatchType` _gi) 0)
-    (`@GI.BeginMatch` _gi 4 (`self.MaxRounds`))
+    (`@GI.BeginMatch` _gi 4 (`KismetMathLibrary.SelectInt` 12 (`self.MaxRounds`) (== (`@GI.BoardMode` _gi) 1)))
     (set `@GI.bFromLobby` _gi false)
     (`self.ReadMatch`))
   ; the mode and its settings come from the lobby (GI BoardMode, BoardJarTarget, and Target for the rounds: 0, no limit, only with cookie jars)
   (set `@GS.Mode` _gs (`KismetMathLibrary.Clamp` (`@GI.BoardMode` _gi) 0 1))
-  (set `@GS.JarTarget` _gs (`KismetMathLibrary.Max` (`@GI.BoardJarTarget` _gi) 1))
+  (set `@GS.Price` _gs (`self.JarCost`))
+  (set `@GS.JarTarget` _gs (`@GI.BoardJarTarget` _gi))
   (if (or (> (`@GI.Target` _gi) 0) (== (`@GS.Mode` _gs) 1))
     (set `self.MaxRounds` (`@GI.Target` _gi)))
   (set `self.bResume` (and (`@GI.BoardActive` _gi) (> (`@GI.BoardRound` _gi) 0)))
@@ -225,22 +309,84 @@
   (set `@GS.MaxRounds` _gs (`self.MaxRounds`))
   (set `@GS.Stage` _gs 0)
   (set `self.TurnIndex` 0)
-  (`KismetSystemLibrary.K2_SetTimer` self "StartTurn" 2.4 false))
+  (set `@GS.TurnPlayer` _gs (`|GetArrayItem` (`@GS.Order` _gs) 0))
+  (`self.UpdateRanks`)
+  (if (not (`self.bResume`))
+    (set `@GS.Stage` _gs 12))
+  (`KismetSystemLibrary.K2_SetTimer` self "OpeningBanner" (`KismetMathLibrary.SelectFloat` 0.35 4.0 (`self.bResume`)) false))
+
+(event `RequestTour`
+  (params (Player :type "PlayerState Object Reference"))
+  $GSB
+  (if (and (== (`@GS.Stage` _gs) 12) (== (`@MGS.Phase` _gs) 1))
+    (if (`KismetSystemLibrary.IsValid` (`@GS.TourSpot` _gs))
+      (if (or (== Player (`self.TourOwner`)) (not (`KismetSystemLibrary.IsValid` (`self.TourOwner`))))
+        (`self.OpeningBanner`))
+      (else
+        (`KismetSystemLibrary.K2_ClearTimer` self "OpeningBanner")
+        (set `self.TourOwner` Player)
+        (set `self.TourIndex` 0)
+        (`self.TourNext`)))))
+
+(event `TourNext`
+  $GSB
+  (set `self.TourIndex` (+ (`self.TourIndex`) 1))
+  (bind _jars (== (`@GS.Mode` _gs) 1))
+  (if (and _jars (== (`self.TourIndex`) 10)) (set `self.TourIndex` 11))
+  (if (> (`self.TourIndex`) (`KismetMathLibrary.SelectInt` 11 10 _jars))
+    (`self.OpeningBanner`)
+    (else
+      (bind _kind (`|GetArrayItem` (`|MakeArray` 0 1 3 2 9 10 4 7 8 5 6 11) (`self.TourIndex`)))
+      (set `@GS.TourSpot` _gs null)
+      (for _s (`self.SpaceList`)
+        (if (`KismetSystemLibrary.IsValid` _s)
+          (if (and (== (`@SPACE.Kind` _s) _kind) (not (`KismetSystemLibrary.IsValid` (`@GS.TourSpot` _gs))))
+            (set `@GS.TourSpot` _gs _s))))
+      (if (== _kind 11)
+        (set `@GS.TourSpot` _gs (`@GS.JarSpace` _gs)))
+      (bind _gain (`KismetMathLibrary.SelectString` "Collect 3 cookie shards" "Blank stone - rest here safely" _jars))
+      (bind _loss (`KismetMathLibrary.SelectString` "Lose up to 3 cookie shards" "Roll back 3 spaces" _jars))
+      (bind _chance (`KismetMathLibrary.SelectString` "Chance - win or lose 2 to 6 shards" "Chance - roll forward or back 2 to 5" _jars))
+      (bind _hit (`KismetMathLibrary.SelectString` "Eruption - a rival loses 5 shards" "Eruption - a rival rolls back 3 to 5" _jars))
+      (bind _goal (`KismetMathLibrary.SelectString` "Ride the mine cart back to the start" "Reach the temple or finish closest to win" _jars))
+      (set `@GS.EventText` _gs (`|GetArrayItem` (`|MakeArray` "" _gain _loss "Boost forward 3 spaces" _chance "Choose your route as you pass" _goal "Swap places with a random rival" _hit "Geyser - jump ahead 8 spaces" "Lava chute - go back 8 spaces" "Spend 15 shards to open the jar") _kind))
+      (`KismetSystemLibrary.K2_SetTimer` self "TourNext" 3.65 false))))
+
+
+
+(event `OpeningBanner`
+  $GSB
+  (`KismetSystemLibrary.K2_ClearTimer` self "CheckContest")
+  (`KismetSystemLibrary.K2_ClearTimer` self "TourNext")
+  (set `@GS.TourSpot` _gs null)
+  (if (and (not (`self.bResume`)) (> (`KismetArrayLibrary.Array_Length` (`@GS.Order` _gs)) 1))
+    (`self.OpenContest`)
+    (else
+      (`self.FirstBanner`))))
+
+(event `FirstBanner`
+  $GSB
+  (set `@GS.Stage` _gs 0)
+  (if (> (`KismetArrayLibrary.Array_Length` (`@GS.Order` _gs)) 0)
+    (set `@GS.TurnPlayer` _gs (`|GetArrayItem` (`@GS.Order` _gs) 0)))
+  (bind (_first _ok) (cast `@MPS` (`@GS.TurnPlayer` _gs) :!pure true))
+  (if _ok
+    (`self.AnnounceRound` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` "  -  " (`@MGS.BallName` _gs (`@MPS.BallIndex` _first))) " GOES FIRST!")))
+  (`KismetSystemLibrary.K2_SetTimer` self "StartTurn" 1.85 false))
 
 (event `FreshOrder`
-  ; the first round's order is random
+  ; provisional order until the opening throws
   $GIB
   $GSB
   (`KismetArrayLibrary.Array_Clear` (`self.TmpOrder`))
   (for _array_element (`GameStateBase.PlayerArray` _gs)
     (`KismetArrayLibrary.Array_Add` (`self.TmpOrder`) _array_element))
-  (`KismetArrayLibrary.Array_Shuffle` (`self.TmpOrder`))
+
   (set `@GS.Order` _gs (`self.TmpOrder`))
   (set `@GS.BoardRound` _gs 1)
   (`@GI.StartBoard` _gi (`@DEF.MapPath` (`self.Definition`)))
   (if (== (`@GS.Mode` _gs) 1)
-    (`self.PrepJars`))
-  (`self.AnnounceRound` ""))
+    (`self.PrepJars`)))
 
 (event `PrepJars`
   ; cookie jars: everyone starts with StartTokens shards and no jars, and the first jar goes somewhere away from the start
@@ -267,9 +413,7 @@
     (`KismetArrayLibrary.Array_AddUnique` (`self.TmpOrder`) _array_element_2))
   (set `@GS.Order` _gs (`self.TmpOrder`))
   (set `@GS.BoardRound` _gs (+ (`@GI.BoardRound` _gi) 1))
-  (`self.ResumeJar`)
-  (bind _first (cast `@MPS` (`|GetArrayItem` (`self.TmpOrder`) 0)))
-  (`self.AnnounceRound` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` "  -  " (`@MGS.BallName` _gs (`@MPS.BallIndex` _first))) " ROLLS FIRST")))
+  (`self.ResumeJar`))
 
 (event `ResumeJar`
   ; the jar is back where it was before the minigame
@@ -280,7 +424,8 @@
   (if (and (>= _j 0) (< _j (`KismetArrayLibrary.Array_Length` (`self.SpaceList`))))
     (set `@GS.JarSpace` _gs (`|GetArrayItem` (`self.SpaceList`) _j)))
   (if (and (== (`@GS.Mode` _gs) 1) (not (`KismetSystemLibrary.IsValid` (`@GS.JarSpace` _gs))))
-    (`self.MoveJar`)))
+    (`self.MoveJar`)
+    (else (`self.MeasureJar`))))
 
 (event `AnnounceRound`
   (params (Extra :type String))
@@ -292,7 +437,8 @@
   $GSB
   (set `self.TmpOrder` (`@GS.Order` _gs))
   (`KismetArrayLibrary.Array_AddUnique` (`self.TmpOrder`) Player)
-  (set `@GS.Order` _gs (`self.TmpOrder`)))
+  (set `@GS.Order` _gs (`self.TmpOrder`))
+  (`self.UpdateRanks`))
 
 (event `StartTurn`
   $GSB
@@ -309,6 +455,9 @@
     (set `self.bTurnOK` (`KismetSystemLibrary.IsValid` (`@PS.Piece` _ps))))
   (if (`self.bTurnOK`)
     (set `@GS.TurnPlayer` _gs _ps)
+    (set `@GS.BonusSides` _gs (`@PS.Bonus` _ps))
+    (set `@GS.BonusFace` _gs 0)
+    (`self.UpdateRanks`)
     (set `@GS.Dice` _gs 0)
     (set `@GS.MovesLeft` _gs 0)
     (set `@GS.ForkSpace` _gs null)
@@ -327,9 +476,18 @@
       (set `self.TurnIndex` (+ (`self.TurnIndex`) 1))
       (`KismetSystemLibrary.K2_SetTimer` self "StartTurn" 0.05 false))))
 
+(event `UpdateRanks`
+  $GSB
+  (for _entry (`@GS.Order` _gs)
+    (bind (_p _valid) (cast `@PS` _entry :!pure true))
+    (if _valid
+      (set `@PS.Standing` _p (`self.RankOf` _p)))))
+
 (event `RequestRoll`
   (params (Player :type "PlayerState Object Reference"))
   $GSB
+  (if (== (`@GS.Stage` _gs) 13)
+    (`self.DevOpening` Player 0))
   (if (and (and (== (`@MGS.Phase` _gs) 1) (== (`@GS.Stage` _gs) 1)) (== (`@GS.TurnPlayer` _gs) Player))
     (`self.DoRoll`)))
 
@@ -342,13 +500,28 @@
 (event `DoRoll`
   $GSB
   (`KismetSystemLibrary.K2_ClearTimer` self "AutoRoll")
+  (set `@GS.Stage` _gs 11)
   (bind _roll (`KismetMathLibrary.RandomIntegerInRange` 1 6 :!pure false))
   (set `@GS.Dice` _gs _roll)
-  (set `@GS.MovesLeft` _gs _roll)
+  (bind _p (cast `@PS` (`@GS.TurnPlayer` _gs)))
+  (bind _extra (`KismetMathLibrary.RandomIntegerInRange` 1 (`KismetMathLibrary.Max` 1 (`@GS.BonusSides` _gs)) :!pure false))
+  (set `@GS.BonusFace` _gs (`KismetMathLibrary.SelectInt` _extra 0 (> (`@GS.BonusSides` _gs) 0)))
+  (set `@GS.ThrowLength` _gs (`self.RollDuration`))
+  (set `@GS.StageDeadline` _gs (+ (`GameStateBase.GetServerWorldTimeSeconds` _gs) (`self.RollDuration`)))
+  (`KismetSystemLibrary.K2_SetTimer` self "RevealRoll" (`self.RollDuration`) false))
+
+(event `RevealRoll`
+  $GSB
+  (bind _p (cast `@PS` (`@GS.TurnPlayer` _gs)))
+  (set `@GS.MovesLeft` _gs (+ (`@GS.Dice` _gs) (`@GS.BonusFace` _gs)))
+  (set `@PS.Bonus` _p 0)
+  (`KismetArrayLibrary.Array_AddUnique` (`self.Spent`) (`@MPS.BallIndex` _p))
   (set `@GS.Stage` _gs 2)
-  (`KismetSystemLibrary.K2_SetTimer` self "BeginMove" 1.4 false))
+  (set `@GS.StageDeadline` _gs (+ (`GameStateBase.GetServerWorldTimeSeconds` _gs) 0.9))
+  (`KismetSystemLibrary.K2_SetTimer` self "BeginMove" 0.9 false))
 
 (event `BeginMove`
+  (set `self.FirstStep` true)
   $GSB
   (set `@GS.Stage` _gs 3)
   (set `self.HopMode` 0)
@@ -399,6 +572,7 @@
   (`KismetSystemLibrary.K2_ClearTimer` self "AutoFork")
   (set `self.ForkChoice` (`KismetMathLibrary.Clamp` Choice 0 1))
   (set `@GS.ForkSpace` _gs null)
+  (set `self.FirstStep` true)
   (set `@GS.Stage` _gs 3)
   (`self.HopNext`))
 
@@ -411,32 +585,119 @@
   (if (and (`KismetSystemLibrary.IsValid` (`self.NextSpace`)) (`KismetSystemLibrary.IsValid` (`@PS.Piece` Player)))
     (set `@GS.bRiding` _gs (== (`@SPACE.Kind` (`self.NextSpace`)) 11))
     (set `self.HopMode` 0)
-    (`self.StartHop` Player (`self.NextSpace`) (`KismetMathLibrary.SelectFloat` (`self.RideTime`) (`self.HopTime`) (`@GS.bRiding` _gs)) (`KismetMathLibrary.SelectFloat` 0.0 (`self.HopHeight`) (`@GS.bRiding` _gs)))
-    ; a ride starts at rail-stop height (the cart hangs 95 cm under the piece), even from the goal's low pad,
+    (`self.StartHop` Player (`self.NextSpace`) (`KismetMathLibrary.SelectFloat` (`self.RideTime`) 0.0 (`@GS.bRiding` _gs)) (`KismetMathLibrary.SelectFloat` 0.0 (`self.HopHeight`) (`@GS.bRiding` _gs)))
+    ; a ride starts at rail-stop height (the cart hangs 117 cm under the piece), even from the goal's low pad,
     ; so the cart doesn't start buried in the plateau
     (if (`@GS.bRiding` _gs)
-      (bind _lift (- (+ (`KismetMathLibrary.Dot_VectorVector` (`Actor.K2_GetActorLocation` (`@PS.Space` Player)) (`KismetMathLibrary.MakeVector` 0.0 0.0 1.0)) 95.0) (`KismetMathLibrary.Dot_VectorVector` (`self.HopFrom`) (`KismetMathLibrary.MakeVector` 0.0 0.0 1.0))))
+      (bind _lift (- (+ (`KismetMathLibrary.Dot_VectorVector` (`Actor.K2_GetActorLocation` (`@PS.Space` Player)) (`KismetMathLibrary.MakeVector` 0.0 0.0 1.0)) 117.0) (`KismetMathLibrary.Dot_VectorVector` (`self.HopFrom`) (`KismetMathLibrary.MakeVector` 0.0 0.0 1.0))))
       (set `self.HopFrom` (+ (`self.HopFrom`) (`KismetMathLibrary.MakeVector` 0.0 0.0 (`KismetMathLibrary.FMax` _lift 0.0)))))
     (else
       (`self.Land`))))
 
 (event `StartHop`
   (params (Player :type "@PS Object Reference") (Space :type "@SPACE Object Reference") (Duration :type "Float (double-precision)") (Arc :type "Float (double-precision)"))
-  ; every move on the board is a hop from the piece to a space, Duration long and Arc high; HopMode says what it is
+  ; Shared segment driver for rolls, cart rides and swaps.
+  (set `@PS.Cruise` Player 0.0)
   (set `self.HopPS` Player)
   (set `self.HopSpace` Space)
-  (set `self.HopFrom` (`Actor.K2_GetActorLocation` (`@PS.Piece` Player)))
+  (set `self.HopFrom` (`@PS.Track` Player))
   (set `self.HopTo` (+ (`Actor.K2_GetActorLocation` Space) (`KismetMathLibrary.MakeVector` 0.0 0.0 (`self.SpaceZ` Space))))
+  ; reserve the new slot now so neighbours clear the path during the approach
+  (if (!= (`self.HopMode`) 2)
+    (`self.ReserveSlot` Player Space))
   (set `self.HopDur` (`KismetMathLibrary.FMax` Duration 0.01))
   (set `self.HopArc` Arc)
+  $GSB
+  ; Only swaps and rail segments have fixed durations.
+  (bind _fork (and (== (`self.HopMode`) 0) (== (`@SPACE.Kind` Space) 5)))
+  (bind _jar (and (== (`@GS.Mode` _gs) 1) (== Space (`@GS.JarSpace` _gs))))
+  (set `self.LastStep` (or (<= (`@GS.MovesLeft` _gs) 1) (or _fork _jar)))
+  (if (<= Duration 0.0)
+    (bind _speed (`KismetMathLibrary.SelectFloat` (`self.EventSpeed`) (`self.RollSpeed`) (or (`self.bEffectMove`) (== (`self.HopMode`) 1))))
+    (set `@PS.RollTo` Player (`self.HopTo`))
+    (set `@PS.Cruise` Player _speed)
+    (bind _run (/ (`KismetMathLibrary.Vector_Distance` (`self.HopFrom`) (`self.HopTo`)) (`KismetMathLibrary.FMax` _speed 1.0)))
+    (bind _ramps (+ (`KismetMathLibrary.SelectFloat` 0.06 0.0 (`self.FirstStep`)) (`KismetMathLibrary.SelectFloat` 0.06 0.0 (`self.LastStep`))))
+    (set `self.HopDur` (+ (`KismetMathLibrary.FMax` _run 0.13) _ramps)))
+  (set `@GS.EdgeType` _gs 0)
+  (if (and (== (`@GS.Mode` _gs) 1) (!= (`self.HopMode`) 2))
+    (if (== (`self.HopMode`) 1)
+      (`self.SelectEdge` Space (`@PS.Space` Player))
+      (else
+        (`self.SelectEdge` (`@PS.Space` Player) Space))))
   (set `self.HopStart` (`GameplayStatics.GetTimeSeconds`))
   (`KismetSystemLibrary.K2_SetTimer` self "HopTick" 0.01 true))
 
+(event `ReserveSlot`
+  (params (Player :type "@PS Object Reference") (Space :type "@SPACE Object Reference"))
+  (`self.PreviewSlots` Player Space (`@PS.Space` Player)))
+
+(event `PreviewSlots`
+  (params (Player :type "@PS Object Reference") (Space :type "@SPACE Object Reference") (Old :type "@SPACE Object Reference"))
+  $GSB
+  (set `@PS.Space` Player Space)
+  (bind _through (and (> (`@GS.MovesLeft` _gs) 1) (and (!= (`@SPACE.Kind` Space) 5) (and (!= (`@SPACE.Kind` Space) 6) (!= Space (`@GS.JarSpace` _gs))))))
+  (if (not _through)
+    (set `self.HopTo` (`self.SpotFor` Player)))
+  (for _other (`GameStateBase.PlayerArray` (`GameplayStatics.GetGameState`))
+    (bind (_ps _ok) (cast `@PS` _other :!pure true))
+    (if (and _ok (!= _other Player))
+      (if (and _through (== (`@PS.Space` _ps) Space))
+        (`self.ClearLane` _ps Player Space)
+        (elif (!= (`@PS.Space` _ps) Old)
+          (`self.Settle` _ps)))))
+  (set `@PS.Space` Player Old)
+  (`KismetSystemLibrary.K2_SetTimer` self "ReleaseLane" 0.13 false))
+
+(event `ReleaseLane`
+  (if (`KismetSystemLibrary.IsValid` (`self.HopPS`))
+    (for _other (`GameStateBase.PlayerArray` (`GameplayStatics.GetGameState`))
+      (bind (_ps _ok) (cast `@PS` _other :!pure true))
+      (if (and _ok (!= _other (`self.HopPS`)))
+        (if (== (`@PS.Space` _ps) (`@PS.Space` (`self.HopPS`)))
+          (`self.Recentre` _ps (`self.HopPS`) (`@PS.Space` (`self.HopPS`))))))))
+
+(event `Recentre`
+  (params (Player :type "@PS Object Reference") (Mover :type "@PS Object Reference") (Old :type "@SPACE Object Reference"))
+  (set `@PS.Space` Mover (`self.HopSpace`))
+  (`self.Settle` Player)
+  (set `@PS.Space` Mover Old))
+
+(event `ClearLane`
+  (params (Player :type "@PS Object Reference") (Mover :type "@PS Object Reference") (Space :type "@SPACE Object Reference"))
+  (set `@PS.Track` Player (`self.LaneSlot` Player Mover Space)))
+
+(fn `LaneSlot`
+  (params (Player :type "@PS Object Reference") (Mover :type "@PS Object Reference") (Space :type "@SPACE Object Reference"))
+  (returns (Spot :type "Vector Structure"))
+  (locals (Rank :type Integer))
+  (set `local.Rank` 0)
+  (for _other (`GameStateBase.PlayerArray` (`GameplayStatics.GetGameState`))
+    (bind (_ps _ok) (cast `@PS` _other :!pure true))
+    (if (and _ok (!= _other Mover))
+      (if (and (== (`@PS.Space` _ps) Space) (< (`@MPS.BallIndex` _ps) (`@MPS.BallIndex` Player)))
+        (set `local.Rank` (+ (`local.Rank`) 1)))))
+  (bind _rank (`local.Rank`))
+  (bind _x (* (`KismetMathLibrary.SelectFloat` 1.0 -1.0 (== (mod _rank 2) 0)) (`KismetMathLibrary.SelectFloat` 115.0 225.0 (< _rank 6))))
+  (bind _y (* 104.0 (`KismetMathLibrary.SelectFloat` 0.0 (`KismetMathLibrary.SelectFloat` 1.0 -1.0 (< (mod _rank 6) 4)) (< (mod _rank 6) 2))))
+  (bind _cos (`KismetMathLibrary.DegCos` (`self.RouteAngle` Space)))
+  (bind _sin (`KismetMathLibrary.DegSin` (`self.RouteAngle` Space)))
+  (return (+ (`Actor.K2_GetActorLocation` Space) (`KismetMathLibrary.MakeVector` (- (* _x _cos) (* _y _sin)) (+ (* _x _sin) (* _y _cos)) (`self.SpaceZ` Space)))))
+
 (event `HopTick`
-  ; the hop: an arc from space to space, moved on the host only (the ball's movement replicates)
+  ; publish the path on the player state. Each machine smooths it locally.
   (bind _a (`KismetMathLibrary.FClamp` (/ (- (`GameplayStatics.GetTimeSeconds`) (`self.HopStart`)) (`self.HopDur`)) 0.0 1.0))
   (if (`KismetSystemLibrary.IsValid` (`self.HopPS`))
-    (`self.HopPlace` (`self.HopPS`) _a))
+    ; Integrate a 120 ms velocity ramp only at the ends. Cruise speed is identical across every seam.
+    $GSB
+    (bind _run (and (!= (`self.HopMode`) 2) (not (`@GS.bRiding` _gs))))
+    (bind _in (`KismetMathLibrary.SelectFloat` 0.06 0.0 (and _run (`self.FirstStep`))))
+    (bind _out (`KismetMathLibrary.SelectFloat` 0.06 0.0 (and _run (`self.LastStep`))))
+    (bind _t (* _a (`self.HopDur`)))
+    (bind _lead (`KismetMathLibrary.FMax` 0.0 (- 1.0 (/ _t 0.12))))
+    (bind _tail (`KismetMathLibrary.FMax` 0.0 (- 1.0 (/ (- (`self.HopDur`) _t) 0.12))))
+    (bind _travel (- (- _t (* _in (- 1.0 (* _lead _lead)))) (* _out (* _tail _tail))))
+    (`self.HopPlace` (`self.HopPS`) (`KismetMathLibrary.FClamp` (/ _travel (- (`self.HopDur`) (+ _in _out))) 0.0 1.0)))
   (if (>= _a 1.0)
     (`KismetSystemLibrary.K2_ClearTimer` self "HopTick")
     (`self.HopDone`)))
@@ -444,24 +705,45 @@
 (event `HopPlace`
   (params (Player :type "@PS Object Reference") (Alpha :type "Float (double-precision)"))
   (if (`KismetSystemLibrary.IsValid` (`@PS.Piece` Player))
-    (`Actor.K2_SetActorLocation` (`@PS.Piece` Player) (+ (`KismetMathLibrary.VLerp` (`self.HopFrom`) (`self.HopTo`) Alpha) (`KismetMathLibrary.MakeVector` 0.0 0.0 (* (`self.HopArc`) (* 4.0 (* Alpha (- 1.0 Alpha)))))) false true))
+    (set `@PS.Track` Player (+ (`KismetMathLibrary.VLerp` (`self.HopFrom`) (`self.HopTo`) Alpha) (`KismetMathLibrary.MakeVector` 0.0 0.0 (* (`self.HopArc`) (* 4.0 (* Alpha (- 1.0 Alpha))))))))
+  $GSB
+  (if (and (and (!= (`self.HopMode`) 2) (not (`@GS.bRiding` _gs))) (and (> Alpha 0.02) (< Alpha 0.98)))
+    (if (> (`@GS.EdgeType` _gs) 0)
+      (`self.FollowPath` Player (`KismetMathLibrary.SelectFloat` (- 1.0 Alpha) Alpha (== (`self.HopMode`) 1)))
+      (else
+        (`self.GroundRoll` Player (`@PS.Track` Player) Alpha))))
   ; a swap flies both pieces at once
   (if (and (== (`self.HopMode`) 2) (`KismetSystemLibrary.IsValid` (`self.SwapPS`)))
     (`self.SwapPlace` Alpha)))
 
+(event `GroundRoll`
+  (params (Player :type "@PS Object Reference") (Point :type "Vector Structure") (Alpha :type "Float (double-precision)"))
+  ; allow the route to rise over stair treads. Keep the authored bridge line across gaps.
+  (bind (_hit _ok) (`KismetSystemLibrary.LineTraceSingle` (+ Point (0.0 0.0 70.0)) (- Point (0.0 0.0 100.0)) "TraceTypeQuery1" false))
+  (if _ok
+    (bind (_block _inside _time _distance _location _impact) (`GameplayStatics.BreakHitResult` _hit))
+    (bind _dz (`KismetMathLibrary.FClamp` (- (+ (.z _impact) 47.0) (.z Point)) -26.0 90.0))
+    (bind _blend (`KismetMathLibrary.FClamp` (* 8.0 (`KismetMathLibrary.FMin` Alpha (- 1.0 Alpha))) 0.0 1.0))
+    (bind _bounce (`KismetMathLibrary.SelectFloat` (* 8.0 (`KismetMathLibrary.DegSin` (* 900.0 (- Alpha 0.8)))) 0.0 (and (`self.LastStep`) (> Alpha 0.8))))
+    (set `@PS.Track` Player (+ Point (`KismetMathLibrary.MakeVector` 0.0 0.0 (+ (* _blend _dz) _bounce))))))
+
 (event `SwapPlace`
   (params (Alpha :type "Float (double-precision)"))
   (if (`KismetSystemLibrary.IsValid` (`@PS.Piece` (`self.SwapPS`)))
-    (`Actor.K2_SetActorLocation` (`@PS.Piece` (`self.SwapPS`)) (+ (`KismetMathLibrary.VLerp` (`self.FlyFrom`) (`self.FlyTo`) Alpha) (`KismetMathLibrary.MakeVector` 0.0 0.0 (* (`self.HopArc`) (* 4.0 (* Alpha (- 1.0 Alpha)))))) false true)))
+    (set `@PS.Track` (`self.SwapPS`) (+ (`KismetMathLibrary.VLerp` (`self.FlyFrom`) (`self.FlyTo`) Alpha) (`KismetMathLibrary.MakeVector` 0.0 0.0 (* (`self.HopArc`) (* 4.0 (* Alpha (- 1.0 Alpha)))))))))
 
 (event `HopDone`
+  (set `self.FirstStep` false)
   (if (`KismetSystemLibrary.IsValid` (`self.HopPS`))
+    (set `@PS.Cruise` (`self.HopPS`) 0.0)
     (`self.HopPlace` (`self.HopPS`) 1.0)
     (`self.Arrive`)
     (else
       (`self.EndTurn`))))
 
 (event `Arrive`
+  $GSB
+  (set `@GS.EdgeType` _gs 0)
   (if (== (`self.HopMode`) 0)
     (`self.ArriveMove`)
     (elif (== (`self.HopMode`) 1)
@@ -472,7 +754,10 @@
 (event `ArriveMove`
   ; a move: a space used (not a rail stop); the temple ends a race; the cookie jar is offered when passed or landed on
   $GSB
+  (if (== (`@GS.Mode` _gs) 1)
+    (`KismetArrayLibrary.Array_Add` (`@PS.Trail` (`self.HopPS`)) (`@SPACE.Index` (`@PS.Space` (`self.HopPS`)))))
   (set `@PS.Space` (`self.HopPS`) (`self.HopSpace`))
+  (`self.RefreshDistances`)
   (if (!= (`@SPACE.Kind` (`self.HopSpace`)) 11)
     (set `@GS.MovesLeft` _gs (- (`@GS.MovesLeft` _gs) 1)))
   (if (and (== (`@SPACE.Kind` (`self.HopSpace`)) 6) (== (`@GS.Mode` _gs) 0))
@@ -480,27 +765,34 @@
     (elif (and (== (`@GS.Mode` _gs) 1) (== (`self.HopSpace`) (`@GS.JarSpace` _gs)))
       (`self.AskJar` (`self.HopPS`))
       (else
-        (`KismetSystemLibrary.K2_SetTimer` self "HopNext" (`KismetMathLibrary.SelectFloat` 0.01 0.08 (`@GS.bRiding` _gs)) false)))))
+        (`self.HopNext`)))))
 
 (event `ArriveBack`
+  $GSB
+  (set `@GS.MovesLeft` _gs (- (`self.BackLeft`) 1))
   (set `@PS.Space` (`self.HopPS`) (`self.HopSpace`))
+  (`self.RefreshDistances`)
   (set `self.BackLeft` (- (`self.BackLeft`) 1))
   (`self.BackStep`))
 
 (event `ArriveSwap`
   (set `@PS.Space` (`self.HopPS`) (`self.HopSpace`))
   (if (`KismetSystemLibrary.IsValid` (`self.SwapPS`))
-    (set `@PS.Space` (`self.SwapPS`) (`self.SwapSpace`)))
-  (`self.EventDone` 1.4))
+    (set `@PS.Space` (`self.SwapPS`) (`self.SwapSpace`))
+    (`KismetArrayLibrary.Array_Clear` (`@PS.Trail` (`self.SwapPS`))))
+  (`KismetArrayLibrary.Array_Clear` (`@PS.Trail` (`self.HopPS`)))
+  (`self.RefreshDistances`)
+  (`self.EventDone` 1.65))
 
 (event `Land`
   ; the space's effect; a piece that got here by an effect's own move ends its turn (effects don't chain)
   $GSB
   (set `@GS.Stage` _gs 5)
+  (`self.UpdateRanks`)
   (set `self.EndWait` 1.8)
   (bind (_ps _ok) (cast `@PS` (`@GS.TurnPlayer` _gs) :!pure true))
   (if (`self.bEffectMove`)
-    (set `self.EndWait` 0.6)
+    (`self.NoChain` (`self.HopPS`))
     (elif _ok
       (`self.SpaceEffect` _ps)))
   (`self.AfterEffect`))
@@ -511,7 +803,10 @@
     _
     (elif (< (`self.EndWait`) 0.0)
       (set `self.bEffectMove` true)
-      (`KismetSystemLibrary.K2_SetTimer` self "BeginMove" 1.4 false)
+      $GSB
+      (bind _turn (cast `@PS` (`@GS.TurnPlayer` _gs)))
+      (`self.Preview` _turn false)
+      (`KismetSystemLibrary.K2_SetTimer` self "BeginMove" 1.8 false)
       (else
         (`KismetSystemLibrary.K2_SetTimer` self "EndTurn" (`self.EndWait`) false)))))
 
@@ -534,9 +829,9 @@
     (elif (== Kind 2)
       (`self.RedSpace` Player Name)
       (elif (== Kind 3)
-        (`self.Forward` Name 3 "  BOOST!  +3 SPACES")
+        (`self.Forward` Name 3 "  +3 SPACES")
         (elif (== Kind 9)
-          (`self.Forward` Name 8 "  GEYSER!  +8 SPACES")
+          (`self.Forward` Name 8 "  +8 SPACES")
           (elif (== Kind 4)
             (`self.Chance` Player)
             (elif (== Kind 7)
@@ -544,7 +839,7 @@
               (elif (== Kind 8)
                 (`self.StartPick` 8)
                 (elif (== Kind 10)
-                  (`self.Shout` (`KismetStringLibrary.Concat_StrStr` Name "  LAVA CHUTE!  BACK 8"))
+                  (`self.Shout` (`KismetStringLibrary.Concat_StrStr` Name "  BACK 8"))
                   (`self.BackMove` Player 8)
                   (else
                     (set `self.EndWait` 0.9)))))))))))
@@ -566,7 +861,7 @@
     (set `@MPS.MatchPoints` Player (`KismetMathLibrary.Max` (- (`@MPS.MatchPoints` Player) 3) 0))
     (`self.Shout` (`KismetStringLibrary.Concat_StrStr` Name "  -3 COOKIE SHARDS"))
     (else
-      (`self.Shout` (`KismetStringLibrary.Concat_StrStr` Name "  RED SPACE!  BACK 3"))
+      (`self.Shout` (`KismetStringLibrary.Concat_StrStr` Name "  BACK 3"))
       (`self.BackMove` Player 3))))
 
 (event `Forward`
@@ -578,25 +873,73 @@
 
 (event `BackMove`
   (params (Player :type "@PS Object Reference") (Spaces :type Integer))
-  ; a piece hops back along Prev, Spaces times, stopping at the start; then the turn ends
+  ; a piece rolls back along Prev, Spaces times, stopping at the start; then the turn ends
   $GSB
   (set `self.EndWait` -2.0)
   (set `self.BackPS` Player)
+  (set `self.FirstStep` true)
+  (set `@GS.MovesLeft` _gs Spaces)
   (set `self.BackLeft` Spaces)
   (set `@GS.Stage` _gs 10)
   (set `@GS.FocusPS` _gs Player)
-  (`KismetSystemLibrary.K2_SetTimer` self "BackStep" 1.0 false))
+  (if (== (`@GS.Mode` _gs) 0) (`self.Preview` Player true) (else (set `@GS.Destination` _gs null)))
+  (`KismetSystemLibrary.K2_SetTimer` self "BackStep" 1.8 false))
+
+(event `Preview`
+  (params (Player :type "@PS Object Reference") (Backward :type Boolean))
+  $GSB
+  (set `self.PreviewSpace` (`@PS.Space` Player))
+  (for _i (range 0 (`@GS.MovesLeft` _gs))
+    (if (`KismetSystemLibrary.IsValid` (`self.PreviewSpace`))
+      (`self.PreviewStep` (`self.PreviewSpace`) Backward)))
+  (set `@GS.Destination` _gs (`self.PreviewSpace`)))
+
+(event `PreviewStep`
+  (params (Space :type "@SPACE Object Reference") (Backward :type Boolean))
+  $GSB
+  (if Backward
+    (if (`KismetSystemLibrary.IsValid` (`@SPACE.Prev` Space))
+      (set `self.PreviewSpace` (`@SPACE.Prev` Space)))
+    (elif (== (`@SPACE.Kind` Space) 5)
+      (set `self.PreviewSpace` null)
+      (elif (== (`@SPACE.Kind` Space) 6)
+        (if (== (`@GS.Mode` _gs) 1)
+          (set `self.PreviewSpace` null))
+        (else
+          (set `self.PreviewSpace` (`@SPACE.Next` Space)))))))
+
+(event `NoChain`
+  (params (Player :type "@PS Object Reference"))
+  $GSB
+  (set `@GS.Destination` _gs null)
+  (set `self.EndWait` 0.6)
+  (if (`KismetSystemLibrary.IsValid` Player)
+    (bind _k (`@SPACE.Kind` (`@PS.Space` Player)))
+    (if (or (and (== _k 1) (== (`@GS.Mode` _gs) 1)) (or (and (>= _k 2) (<= _k 4)) (and (>= _k 7) (<= _k 10))))
+      (`self.Shout` "NO CHAIN")
+      (set `self.EndWait` 1.65))))
 
 (event `BackStep`
   (if (> (`self.BackLeft`) 0)
     (`self.BackTry`)
     (else
-      (`self.EventDone` 1.2))))
+      (`self.NoChain` (`self.BackPS`))
+      (`self.EventDone` (`self.EndWait`)))))
 
 (event `BackTry`
   (set `self.NextSpace` null)
   (if (`KismetSystemLibrary.IsValid` (`@PS.Space` (`self.BackPS`)))
     (set `self.NextSpace` (`@SPACE.Prev` (`@PS.Space` (`self.BackPS`)))))
+  (bind _history (`KismetArrayLibrary.Array_Length` (`@PS.Trail` (`self.BackPS`))))
+  (if (> _history 0)
+    (bind _index (`|GetArrayItem` (`@PS.Trail` (`self.BackPS`)) (- _history 1)))
+    (set `self.NextSpace` (`|GetArrayItem` (`self.SpaceList`) _index)))
+  (if (`KismetSystemLibrary.IsValid` (`self.NextSpace`))
+    (if (== (`KismetMathLibrary.SelectInt` (`@SPACE.AltType` (`self.NextSpace`)) (`@SPACE.NextType` (`self.NextSpace`)) (== (`@SPACE.AltNext` (`self.NextSpace`)) (`@PS.Space` (`self.BackPS`)))) 5)
+      (set `self.NextSpace` null)
+      (else
+        (if (> _history 0)
+          (`KismetArrayLibrary.Array_Remove` (`@PS.Trail` (`self.BackPS`)) (- _history 1))))))
   (if (`KismetSystemLibrary.IsValid` (`self.NextSpace`))
     (if (!= (`@SPACE.Kind` (`self.NextSpace`)) 11)
       (`self.BackHop`)
@@ -607,7 +950,7 @@
 
 (event `BackHop`
   (set `self.HopMode` 1)
-  (`self.StartHop` (`self.BackPS`) (`self.NextSpace`) 0.3 110.0))
+  (`self.StartHop` (`self.BackPS`) (`self.NextSpace`) 0.0 0.0))
 
 (event `Chance`
   (params (Player :type "@PS Object Reference"))
@@ -626,20 +969,27 @@
   ; the number die tumbles over the turn player's ball, then lands on Amount
   $GSB
   (set `self.PickKind` Kind)
+  (set `@GS.TargetFace` _gs (`self.Amount`))
   (set `@GS.Dice` _gs 0)
+  (set `@GS.ThrowLength` _gs (`self.RollDuration`))
+  (set `@GS.StageDeadline` _gs (+ (`GameStateBase.GetServerWorldTimeSeconds` _gs) (`self.RollDuration`)))
   (set `@GS.Stage` _gs 8)
-  (`KismetSystemLibrary.K2_SetTimer` self "NumberShow" 1.1 false))
+  (`KismetSystemLibrary.K2_SetTimer` self "NumberShow" (`self.RollDuration`) false))
 
 (event `NumberShow`
   $GSB
   (set `@GS.Dice` _gs (`self.Amount`))
-  (`KismetSystemLibrary.K2_SetTimer` self "NumberGo" 1.3 false))
+  (set `@GS.ThrowLength` _gs 0.0)
+  (set `@GS.StageDeadline` _gs (+ (`GameStateBase.GetServerWorldTimeSeconds` _gs) 0.9))
+  (`KismetSystemLibrary.K2_SetTimer` self "NumberGo" 0.9 false))
 
 (event `NumberGo`
-  (if (== (`self.PickKind`) 4)
+  (if (not (`KismetSystemLibrary.IsValid` (`self.PickPS`)))
+    (`self.EndTurn`)
+    (elif (== (`self.PickKind`) 4)
     (`self.ChanceGo`)
     (else
-      (`self.EruptGo`))))
+      (`self.EruptGo`)))))
 
 (event `ChanceGo`
   $GSB
@@ -651,13 +1001,17 @@
       (`self.Shout` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` _name "  +") (`KismetStringLibrary.Concat_StrStr` _n " SPACES")))
       (set `@GS.MovesLeft` _gs (`self.Amount`))
       (set `self.bEffectMove` true)
-      (`self.BeginMove`)
+      (set `@GS.Stage` _gs 5)
+      (`self.Preview` (`self.PickPS`) false)
+      (`KismetSystemLibrary.K2_SetTimer` self "BeginMove" 1.8 false)
       (else
-        (`self.Shout` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` _name "  BACK ") _n))
+        (`self.Shout` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` _name "  GOES BACK ") _n))
         (`self.BackMove` (`self.PickPS`) (`self.Amount`))))))
 
 (event `ChanceShards`
   (params (Name :type String) (N :type String))
+  $GSB
+  (set `@GS.Stage` _gs 5)
   (if (`self.bFwd`)
     (set `@MPS.MatchPoints` (`self.PickPS`) (+ (`@MPS.MatchPoints` (`self.PickPS`)) (`self.Amount`)))
     (`self.Shout` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` Name "  +") (`KismetStringLibrary.Concat_StrStr` N " COOKIE SHARDS")))
@@ -675,7 +1029,7 @@
   (`self.FillCands`)
   (if (< (`KismetArrayLibrary.Array_Length` (`self.Cands`)) 1)
     (`self.Shout` (`KismetMathLibrary.SelectString` "NOBODY TO SWAP WITH" "NOBODY TO ERUPT ON" (== Kind 7)))
-    (`self.EventDone` 1.4)
+    (`self.EventDone` 1.65)
     (else
       (`self.SpinPick`))))
 
@@ -707,6 +1061,8 @@
   (set `@GS.PickResult` _gs -1)
   (set `@GS.FocusPS` _gs null)
   (set `@GS.EventText` _gs (`KismetMathLibrary.SelectString` "SWAP!" "ERUPTION!" (== (`self.PickKind`) 7)))
+  (set `@GS.ThrowLength` _gs (`self.PickTime`))
+  (set `@GS.StageDeadline` _gs (+ (`GameStateBase.GetServerWorldTimeSeconds` _gs) (`self.PickTime`)))
   (set `@GS.Stage` _gs 7)
   (set `self.PickRoll` (* (`KismetMathLibrary.RandomFloat` :!pure false) (`self.WeightSum`)))
   (set `self.PickPS` (`|GetArrayItem` (`self.Cands`) 0))
@@ -714,6 +1070,7 @@
   (set `self.Better` 0)
   (for _c (`self.Cands`)
     (`self.PickStep` _c))
+  (`self.DealFaces`)
   (`KismetSystemLibrary.K2_SetTimer` self "PickReveal" (`self.PickTime`) false))
 
 (event `PickStep`
@@ -730,20 +1087,23 @@
     (set `@GS.PickResult` _gs (`@MPS.BallIndex` (`self.PickPS`)))
     (set `@GS.FocusPS` _gs (`self.PickPS`))
     (`self.Shout` (`KismetStringLibrary.Concat_StrStr` (`@MGS.BallName` _gs (`@MPS.BallIndex` (`self.PickPS`))) "!"))
-    (`KismetSystemLibrary.K2_SetTimer` self "PickGo" 1.5 false)
+    (`KismetSystemLibrary.K2_SetTimer` self "PickGo" 1.85 false)
     (else
       (`self.EventDone` 0.5))))
 
 (event `PickGo`
-  (if (== (`self.PickKind`) 7)
+  (if (not (`KismetSystemLibrary.IsValid` (`self.PickPS`)))
+    (`self.EndTurn`)
+    (elif (== (`self.PickKind`) 7)
     (`self.SwapGo`)
     (else
-      (`self.EruptHit`))))
+      (`self.EruptHit`)))))
 
 (event `EruptHit`
   ; racing, the number die says how far back (3 to 5); with cookie jars the target drops 5 shards
   $GSB
   (if (== (`@GS.Mode` _gs) 1)
+    (set `@GS.Stage` _gs 5)
     (set `@MPS.MatchPoints` (`self.PickPS`) (`KismetMathLibrary.Max` (- (`@MPS.MatchPoints` (`self.PickPS`)) 5) 0))
     (`self.Shout` (`KismetStringLibrary.Concat_StrStr` (`@MGS.BallName` _gs (`@MPS.BallIndex` (`self.PickPS`))) "  DROPPED 5 COOKIE SHARDS"))
     (`self.EventDone` 1.8)
@@ -754,7 +1114,7 @@
 
 (event `EruptGo`
   $GSB
-  (`self.Shout` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` (`@MGS.BallName` _gs (`@MPS.BallIndex` (`self.PickPS`))) "  BACK ") (`KismetStringLibrary.Conv_IntToString` (`self.Amount`))))
+  (`self.Shout` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` (`@MGS.BallName` _gs (`@MPS.BallIndex` (`self.PickPS`))) "  GOES BACK ") (`KismetStringLibrary.Conv_IntToString` (`self.Amount`))))
   (`self.BackMove` (`self.PickPS`) (`self.Amount`)))
 
 (event `SwapGo`
@@ -773,6 +1133,7 @@
   (set `self.SwapSpace` (`@PS.Space` Me))
   (set `self.HopMode` 2)
   (set `@GS.Stage` _gs 10)
+  (set `@GS.MovesLeft` _gs 0)
   (set `@GS.FocusPS` _gs null)
   (set `self.FlyFrom` (`Actor.K2_GetActorLocation` (`@PS.Piece` (`self.PickPS`))))
   (set `self.FlyTo` (`Actor.K2_GetActorLocation` (`@PS.Piece` Me)))
@@ -781,24 +1142,21 @@
 
 (event `AskJar`
   (params (Player :type "@PS Object Reference"))
-  ; the cookie jar, passed or landed on: open it for JarCost shards, or go on
   $GSB
-  (if (>= (`@MPS.MatchPoints` Player) (`self.JarCost`))
-    (set `@GS.Stage` _gs 9)
-    (set `@GS.StageDeadline` _gs (+ (`GameStateBase.GetServerWorldTimeSeconds` _gs) (`self.JarWait`)))
-    (`KismetSystemLibrary.K2_SetTimer` self "AutoJar" (`self.JarWait`) false)
-    (else
-      (`self.Shout` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` "A JAR COSTS " (`KismetStringLibrary.Conv_IntToString` (`self.JarCost`))) " COOKIE SHARDS"))
-      (`KismetSystemLibrary.K2_SetTimer` self "JarOn" 1.6 false))))
+  (bind _wait (`KismetMathLibrary.SelectFloat` (`self.JarWait`) 2.5 (>= (`@MPS.MatchPoints` Player) (`self.JarCost`))))
+  (set `@GS.Stage` _gs 9)
+  (set `@GS.StageDeadline` _gs (+ (`GameStateBase.GetServerWorldTimeSeconds` _gs) _wait))
+  (`KismetSystemLibrary.K2_SetTimer` self "AutoJar" _wait false))
 
 (event `RequestJar`
   (params (Player :type "PlayerState Object Reference") (Choice :type Integer))
   $GSB
   (if (and (== (`@GS.Stage` _gs) 9) (== (`@GS.TurnPlayer` _gs) Player))
-    (`self.TakeJar` Choice)))
+    (if (or (== Choice 0) (>= (`@MPS.MatchPoints` (cast `@MPS` Player)) (`self.JarCost`)))
+      (`self.TakeJar` Choice))))
 
 (event `AutoJar`
-  ; nobody chose in time: open it (they can afford it)
+  ; Timeout opens only if affordable. TakeJar applies the server price.
   $GSB
   (if (== (`@GS.Stage` _gs) 9)
     (`self.TakeJar` 1)))
@@ -807,18 +1165,26 @@
   (params (Choice :type Integer))
   $GSB
   (`KismetSystemLibrary.K2_ClearTimer` self "AutoJar")
+  (set `self.FirstStep` true)
   (set `@GS.Stage` _gs 3)
-  (if (== Choice 1)
+  (if (and (== Choice 1) (>= (`@MPS.MatchPoints` (cast `@MPS` (`@GS.TurnPlayer` _gs))) (`self.JarCost`)))
     (`self.OpenJar`)
     (else
       (`self.JarOn`))))
 
 (event `OpenJar`
   $GSB
+  (set `@GS.CookieUntil` _gs (+ (`GameStateBase.GetServerWorldTimeSeconds` _gs) 3.3))
+  (`KismetSystemLibrary.K2_SetTimer` self "CollectCookie" 3.3 false))
+
+(event `CollectCookie`
+  $GSB
+  (set `@GS.CookieUntil` _gs 0.0)
   (bind (_ps _ok) (cast `@PS` (`@GS.TurnPlayer` _gs) :!pure true))
   (if _ok
     (set `@MPS.MatchPoints` _ps (- (`@MPS.MatchPoints` _ps) (`self.JarCost`)))
     (set `@PS.Jars` _ps (+ (`@PS.Jars` _ps) 1))
+    (`self.UpdateRanks`)
     (`self.JarOpened` _ps)
     (else
       (`self.JarOn`))))
@@ -828,32 +1194,40 @@
   ; the last jar wins the game; else the jar moves somewhere away from everyone and the move goes on
   $GSB
   (bind _name (`@MGS.BallName` _gs (`@MPS.BallIndex` Player)))
-  (if (>= (`@PS.Jars` Player) (`@GS.JarTarget` _gs))
-    (set `@GS.Stage` _gs 6)
+  (if (and (> (`@GS.JarTarget` _gs) 0) (>= (`@PS.Jars` Player) (`@GS.JarTarget` _gs)))
+    (set `@GS.Destination` _gs null)
+  (set `@GS.Stage` _gs 6)
     (`self.Shout` (`KismetStringLibrary.Concat_StrStr` _name " OPENED THE LAST JAR!"))
     (`KismetSystemLibrary.K2_SetTimer` self "FinishMinigame" 2.5 false)
     (else
       (`self.Shout` (`KismetStringLibrary.Concat_StrStr` _name "  OPENED A COOKIE JAR!"))
-      (`self.MoveJar`)
-      (`KismetSystemLibrary.K2_SetTimer` self "JarOn" 2.8 false))))
+      (`KismetSystemLibrary.K2_SetTimer` self "RevealPurchase" 0.28 false))))
+
+(event `RevealPurchase`
+  ; Hold the old site long enough for the ball to rebound before cutting away.
+  (`self.MoveJar`)
+  (`KismetSystemLibrary.K2_SetTimer` self "JarOn" 2.8 false))
 
 (event `JarOn`
   ; the move goes on after the jar
   $GSB
+  (set `self.FirstStep` true)
   (set `@GS.Stage` _gs 3)
   (`self.HopNext`))
 
 (event `MoveJar`
-  ; a random blue space, at least JarAway from every piece; if none is that far, any other blue space
+  ; One multi-source forward BFS computes the minimum distance from any player.
   $GSB
+  (set `self.OldZone` "")
+  (if (`KismetSystemLibrary.IsValid` (`@GS.JarSpace` _gs))
+    (set `self.OldZone` (`@SPACE.Zone` (`@GS.JarSpace` _gs))))
+  (`self.Search` false)
+  (set `self.BestJarScore` -10000)
   (`KismetArrayLibrary.Array_Clear` (`self.JarCands`))
-  (for _array_element (`self.SpaceList`)
-    (if (`KismetSystemLibrary.IsValid` _array_element)
-      (if (and (== (`@SPACE.Kind` _array_element) 1) (!= _array_element (`@GS.JarSpace` _gs)))
-        (if (`self.FarFromAll` _array_element)
-          (`KismetArrayLibrary.Array_Add` (`self.JarCands`) _array_element)))))
-  (if (< (`KismetArrayLibrary.Array_Length` (`self.JarCands`)) 1)
-    (`self.AnyJarSpace`))
+  (for _s (`self.SpaceList`)
+    (if (`@SPACE.JarOK` _s)
+      (if (not (`KismetStringLibrary.EqualEqual_StrStr` (`@SPACE.Zone` _s) (`self.OldZone`)))
+        (`self.ScoreSite` _s (`|GetArrayItem` (`self.Depths`) (`@SPACE.Index` _s))))))
   (`self.PlaceJar`))
 
 (event `AnyJarSpace`
@@ -867,10 +1241,12 @@
   $GSB
   (if (> (`KismetArrayLibrary.Array_Length` (`self.JarCands`)) 0)
     (set `@GS.JarSpace` _gs (`|GetArrayItem` (`self.JarCands`) (`KismetMathLibrary.RandomIntegerInRange` 0 (- (`KismetArrayLibrary.Array_Length` (`self.JarCands`)) 1) :!pure false)))
-    (set `@GS.JarShowUntil` _gs (+ (`GameStateBase.GetServerWorldTimeSeconds` _gs) 2.6))))
+    (`self.MeasureJar`)))
 
 (event `EndTurn`
   $GSB
+  (`self.UpdateRanks`)
+  (set `@GS.Destination` _gs null)
   (set `@GS.Stage` _gs 0)
   (set `@GS.MovesLeft` _gs 0)
   (set `@GS.ForkSpace` _gs null)
@@ -918,6 +1294,14 @@
   (params (Player :type "@PS Object Reference"))
   $GIB
   (if (`KismetSystemLibrary.IsValid` (`@PS.Space` Player))
+    ; Interleave BallIndex in the low four bits. Replace only this colour's entries.
+    (`KismetArrayLibrary.Array_Clear` (`self.TrailBuffer`))
+    (for _saved (`@GI.BoardTrail` _gi)
+      (if (!= (mod _saved 16) (`@MPS.BallIndex` Player))
+        (`KismetArrayLibrary.Array_Add` (`self.TrailBuffer`) _saved)))
+    (for _visited (`@PS.Trail` Player)
+      (`KismetArrayLibrary.Array_Add` (`self.TrailBuffer`) (+ (* _visited 16) (`@MPS.BallIndex` Player))))
+    (set `@GI.BoardTrail` _gi (`self.TrailBuffer`))
     (`@GI.SaveBoardPlayer` _gi (`@MPS.BallIndex` Player) (+ (`@SPACE.Index` (`@PS.Space` Player)) 1) (`@MPS.MatchPoints` Player))
     (`@GI.SaveBoardJars` _gi (`@MPS.BallIndex` Player) (`@PS.Jars` Player))))
 
@@ -935,6 +1319,7 @@
 
 (event `ReachGoal`
   $GSB
+  (set `@GS.Destination` _gs null)
   (set `@GS.Stage` _gs 6)
   (bind (_ps _ok) (cast `@PS` (`self.HopPS`) :!pure true))
   (if _ok
@@ -957,6 +1342,7 @@
 
 (event `RankBoard`
   $GSB
+  (set `@GS.Destination` _gs null)
   (set `@GS.Stage` _gs 6)
   (set `@GS.bRiding` _gs false)
   (for _array_element (`GameStateBase.PlayerArray` _gs)
@@ -1009,7 +1395,7 @@
     (`self.DropPiece` _ps)
     (`self.LeaveOrder` _ps))
   ; their turn: on to the next player, who now has their place in the order
-  (if (and (and (== (`@MGS.Phase` _gs) 1) (!= (`@GS.Stage` _gs) 0)) (== (`@GS.TurnPlayer` _gs) (`Controller.PlayerState` ExitingController)))
+  (if (and (and (== (`@MGS.Phase` _gs) 1) (and (< (`@GS.Stage` _gs) 12) (!= (`@GS.Stage` _gs) 0))) (== (`@GS.TurnPlayer` _gs) (`Controller.PlayerState` ExitingController)))
     (`self.ClearTurnTimers`)
     (`KismetSystemLibrary.K2_SetTimer` self "TurnGone" 0.3 false))
   ; the player state is about to be destroyed: nothing replicated may still point at it
@@ -1033,6 +1419,7 @@
 (event `TurnGone`
   ; like EndTurn, without moving TurnIndex on: the next player is already at it
   $GSB
+  (set `@GS.Destination` _gs null)
   (set `@GS.Stage` _gs 0)
   (set `@GS.MovesLeft` _gs 0)
   (set `@GS.ForkSpace` _gs null)
@@ -1053,10 +1440,225 @@
   (params (Space :type "@SPACE Object Reference"))
   ; tests: put the cookie jar on a space (none: no jar)
   $GSB
-  (set `@GS.JarSpace` _gs Space))
+  (set `@GS.JarSpace` _gs Space)
+  (`self.MeasureJar`))
 
 (event `DevPurse`
   (params (Player :type "@PS Object Reference") (Shards :type Integer) (Jars :type Integer))
   ; tests: a player's cookie shards and jars
   (set `@MPS.MatchPoints` Player Shards)
   (set `@PS.Jars` Player Jars))
+
+(event `DealFaces`
+  $GSB
+  ; Always include the weighted draw. Fill remaining seats without replacement,
+  ; then give repeats to the largest weight divided by the next seat number.
+  (`KismetArrayLibrary.Array_Clear` (`self.TmpBalls`))
+  (`KismetArrayLibrary.Array_Add` (`self.TmpBalls`) (`@MPS.BallIndex` (`self.PickPS`)))
+  (for _seat (range 1 6)
+    (set `self.BestWeight` -1.0)
+    (set `self.Better` 0)
+    (for _c (`self.Cands`)
+      (`self.ScoreSeat` (`@MPS.BallIndex` _c))
+      (set `self.Better` (+ (`self.Better`) 1)))
+    (`KismetArrayLibrary.Array_Add` (`self.TmpBalls`) (`self.BestIndex`)))
+  (`KismetArrayLibrary.Array_Shuffle` (`self.TmpBalls`))
+  (set `@GS.PickBalls` _gs (`self.TmpBalls`))
+  (set `@GS.TargetFace` _gs (+ 1 (`KismetArrayLibrary.Array_Find` (`self.TmpBalls`) (`@MPS.BallIndex` (`self.PickPS`))))))
+
+(event `ScoreSeat`
+  (params (Ball :type Integer))
+  (set `self.TieCount` 0)
+  (for _b (`self.TmpBalls`)
+    (if (== _b Ball)
+      (set `self.TieCount` (+ (`self.TieCount`) 1))))
+  (bind _w (`|GetArrayItem` (`self.Weights`) (`self.Better`)))
+  (bind _score (`KismetMathLibrary.SelectFloat` (+ 500.0 (/ _w (`KismetMathLibrary.FMax` 0.0001 (- 0.0 (`KismetMathLibrary.Loge` (`KismetMathLibrary.FMax` 0.0001 (`KismetMathLibrary.RandomFloat` :!pure false))))))) (/ _w (+ 1.0 (`KismetMathLibrary.Conv_IntToDouble` (`self.TieCount`)))) (== (`self.TieCount`) 0)))
+  (if (> _score (`self.BestWeight`))
+    (set `self.BestWeight` _score)
+    (set `self.BestIndex` Ball)))
+
+(event `OpenContest`
+  $GSB
+  (set `@GS.Stage` _gs 13)
+  (set `@GS.TieRound` _gs 0)
+  (for _entry (`@GS.Order` _gs)
+    (bind _p (cast `@PS` _entry))
+    (set `@PS.OpeningKey` _p 0)
+    (set `@PS.OpeningFace` _p 0))
+  (`self.OfferContest`))
+
+(event `OfferContest`
+  $GSB
+  (bind _first (== (`@GS.TieRound` _gs) 0))
+  (set `@GS.EventText` _gs (`KismetMathLibrary.SelectString` "ROLL FOR TURN ORDER!" "TIE! ROLL AGAIN" _first))
+  (set `@GS.StageDeadline` _gs (+ (`GameStateBase.GetServerWorldTimeSeconds` _gs) (`KismetMathLibrary.SelectFloat` 6.0 3.0 _first)))
+  (`KismetSystemLibrary.K2_SetTimer` self "CheckContest" 0.1 true))
+
+(event `DevOpening`
+  (params (Player :type "PlayerState Object Reference") (Value :type Integer))
+  $GSB
+  (bind (_p _ok) (cast `@PS` Player :!pure true))
+  (if (and _ok (== (`@GS.Stage` _gs) 13))
+    (if (== (`@PS.OpeningFace` _p) 0)
+      (set `@PS.OpeningFace` _p (`KismetMathLibrary.SelectInt` (`KismetMathLibrary.Clamp` Value 1 6) (`KismetMathLibrary.RandomIntegerInRange` 1 6 :!pure false) (> Value 0)))
+      (bind _place (`KismetMathLibrary.SelectInt` 100 (`KismetMathLibrary.SelectInt` 10 1 (== (`@GS.TieRound` _gs) 1)) (== (`@PS.OpeningKey` _p) 0)))
+      (set `@PS.OpeningKey` _p (+ (`@PS.OpeningKey` _p) (* _place (`@PS.OpeningFace` _p)))))))
+
+(event `CheckContest`
+  $GSB
+  (set `self.Waiting` false)
+  (for _entry (`@GS.Order` _gs)
+    (bind _p (cast `@PS` _entry))
+    (if (== (`@PS.OpeningFace` _p) 0)
+      (if (>= (`GameStateBase.GetServerWorldTimeSeconds` _gs) (`@GS.StageDeadline` _gs))
+        (`self.DevOpening` _entry 0)))
+    (if (or (== (`@PS.OpeningFace` _p) 0) (< (`@PS.OpeningClock` _p) 2.65))
+      (set `self.Waiting` true)))
+  (if (not (`self.Waiting`))
+    (`KismetSystemLibrary.K2_ClearTimer` self "CheckContest")
+    (`self.ScoreContest`)))
+
+(event `ScoreContest`
+  $GSB
+  (set `self.HasTie` false)
+  (if (< (`@GS.TieRound` _gs) 2)
+    (for _entry (`@GS.Order` _gs)
+      (`self.FindTie` (cast `@PS` _entry))))
+  (if (`self.HasTie`)
+    (set `@GS.TieRound` _gs (+ 1 (`@GS.TieRound` _gs)))
+    (`self.OfferContest`)
+    (else
+      (set `self.TmpOrder` (`@GS.Order` _gs))
+      (`KismetArrayLibrary.Array_Shuffle` (`self.TmpOrder`))
+      (set `@GS.Order` _gs (`self.TmpOrder`))
+      (`KismetArrayLibrary.Array_Clear` (`self.TmpOrder`))
+      (for _rank (range 0 (`KismetArrayLibrary.Array_Length` (`@GS.Order` _gs)))
+        (for _item (`@GS.Order` _gs)
+          (`self.InsertOpening` (cast `@PS` _item) _rank)))
+      (set `@GS.Order` _gs (`self.TmpOrder`))
+      (`self.UpdateRanks`)
+      (`self.FirstBanner`))))
+
+(event `FindTie`
+  (params (Player :type "@PS Object Reference"))
+  $GSB
+  (for _other (`@GS.Order` _gs)
+    (bind _p (cast `@PS` _other))
+    (if (and (!= Player _other) (== (`@PS.OpeningKey` Player) (`@PS.OpeningKey` _p)))
+      (set `self.HasTie` true)
+      (set `@PS.OpeningFace` Player 0))))
+
+(event `InsertOpening`
+  (params (Player :type "@PS Object Reference") (Rank :type Integer))
+  $GSB
+  (set `self.Better` 0)
+  (for _other (`@GS.Order` _gs)
+    (bind _p (cast `@PS` _other))
+    (bind _a (`@PS.OpeningKey` _p))
+    (bind _b (`@PS.OpeningKey` Player))
+    (if (or (> _a _b) (and (== _a _b) (< (`KismetArrayLibrary.Array_Find` (`@GS.Order` _gs) _other) (`KismetArrayLibrary.Array_Find` (`@GS.Order` _gs) Player))))
+      (set `self.Better` (+ (`self.Better`) 1))))
+  (if (== Rank (`self.Better`))
+    (`KismetArrayLibrary.Array_Add` (`self.TmpOrder`) Player)))
+
+
+(event `ScoreSite`
+  (params (Site :type "@SPACE Object Reference") (Depth :type Integer))
+  ; 7..12 tie, then prefer the closest longer trip, then the furthest short one.
+  (if (> Depth 0)
+    (bind _score (`KismetMathLibrary.SelectInt` Depth (`KismetMathLibrary.SelectInt` 1000 (- 500 Depth) (<= Depth 12)) (< Depth 7)))
+    (if (> _score (`self.BestJarScore`))
+      (set `self.BestJarScore` _score)
+      (`KismetArrayLibrary.Array_Clear` (`self.JarCands`)))
+    (if (== _score (`self.BestJarScore`))
+      (`KismetArrayLibrary.Array_Add` (`self.JarCands`) Site))))
+
+(event `Enqueue`
+  (params (Node :type "@SPACE Object Reference") (Depth :type Integer))
+  (if (`KismetSystemLibrary.IsValid` Node)
+    (if (< (`|GetArrayItem` (`self.Depths`) (`@SPACE.Index` Node)) 0)
+      (`KismetArrayLibrary.Array_Set` (`self.Depths`) (`@SPACE.Index` Node) Depth false)
+      (`KismetArrayLibrary.Array_Add` (`self.SearchQueue`) Node))))
+
+(event `Search`
+  (params (Reverse :type Boolean))
+  $GSB
+  (`KismetArrayLibrary.Array_Clear` (`self.SearchQueue`))
+  (`KismetArrayLibrary.Array_Clear` (`self.Depths`))
+  (for _item (`self.SpaceList`)
+    (`KismetArrayLibrary.Array_Add` (`self.Depths`) -1))
+  (if Reverse
+    (`self.Enqueue` (`@GS.JarSpace` _gs) 0)
+    (else
+      (for _member (`GameStateBase.PlayerArray` _gs)
+        (bind (_ps _ok) (cast `@PS` _member :!pure true))
+        (if _ok (`self.Enqueue` (`@PS.Space` _ps) 0)))))
+  (for _i (range 0 (`KismetArrayLibrary.Array_Length` (`self.SpaceList`)))
+    (if (< _i (`KismetArrayLibrary.Array_Length` (`self.SearchQueue`)))
+      (bind _node (`|GetArrayItem` (`self.SearchQueue`) _i))
+      (bind _next (+ 1 (`|GetArrayItem` (`self.Depths`) (`@SPACE.Index` _node))))
+      (if Reverse
+        (for _prev (`@SPACE.AllPrevs` _node)
+          (`self.Enqueue` _prev _next))
+        (else
+          (`self.Enqueue` (`@SPACE.Next` _node) _next)
+          (`self.Enqueue` (`@SPACE.AltNext` _node) _next))))))
+
+(event `MeasureJar`
+  $GSB
+  (if (`KismetSystemLibrary.IsValid` (`@GS.JarSpace` _gs))
+    (`self.Search` true)
+    (set `@GS.Distances` _gs (`self.Depths`))
+    (`self.RefreshDistances`)
+    (set `@GS.JarShowUntil` _gs (+ (`GameStateBase.GetServerWorldTimeSeconds` _gs) 2.6))))
+
+(event `RefreshDistances`
+  $GSB
+  (for _player (`GameStateBase.PlayerArray` _gs)
+    (bind (_ps _ok) (cast `@PS` _player :!pure true))
+    (if _ok
+      (if (`KismetSystemLibrary.IsValid` (`@PS.Space` _ps))
+        (bind _index (`@SPACE.Index` (`@PS.Space` _ps)))
+        (if (< _index (`KismetArrayLibrary.Array_Length` (`@GS.Distances` _gs)))
+          (set `@PS.ToJar` _ps (`|GetArrayItem` (`@GS.Distances` _gs) _index)))))))
+
+
+(event `SelectEdge`
+  (params (FromSpot :type "@SPACE Object Reference") (ToSpot :type "@SPACE Object Reference"))
+  $GSB
+  (if (== (`@SPACE.AltNext` FromSpot) ToSpot)
+    (set `@GS.EdgeType` _gs (`@SPACE.AltType` FromSpot))
+    (set `self.RoutePoints` (`@SPACE.AltPath` FromSpot))
+    (else
+      (set `@GS.EdgeType` _gs (`@SPACE.NextType` FromSpot))
+      (set `self.RoutePoints` (`@SPACE.NextPath` FromSpot))))
+  (bind _type (`@GS.EdgeType` _gs))
+  (if (> _type 0)
+    (set `@GS.EdgeStart` _gs (`self.HopFrom`))
+    (set `@GS.EdgeEnd` _gs (`self.HopTo`))
+    (bind _speed (`KismetMathLibrary.SelectFloat` 2700.0 (`KismetMathLibrary.SelectFloat` 960.0 (`self.RollSpeed`) (<= _type 2)) (== _type 5)))
+    (set `@PS.Cruise` (`self.HopPS`) _speed)
+    (set `self.HopDur` (+ (/ (`KismetMathLibrary.Vector_Distance` (`self.HopFrom`) (`self.HopTo`)) _speed) (+ (`KismetMathLibrary.SelectFloat` 0.06 0.0 (`self.FirstStep`)) (`KismetMathLibrary.SelectFloat` 0.06 0.0 (`self.LastStep`)))))
+    (if (== _type 5) (`self.Shout` "WHEEE!"))))
+
+(event `FollowPath`
+  (params (Player :type "@PS Object Reference") (Progress :type "Float (double-precision)"))
+  ; Inset landings and the sky slide's flat lead-in are collinear in XY.
+  (bind _last (- (`KismetArrayLibrary.Array_Length` (`self.RoutePoints`)) 1))
+  (bind _a (`|GetArrayItem` (`self.RoutePoints`) 0))
+  (bind _b (`|GetArrayItem` (`self.RoutePoints`) _last))
+  (bind _distance (* Progress (`KismetMathLibrary.Vector_Distance2D` _a _b)))
+  (for _i (range 0 _last)
+    (bind _p (`|GetArrayItem` (`self.RoutePoints`) _i))
+    (bind _q (`|GetArrayItem` (`self.RoutePoints`) (+ _i 1)))
+    (bind _start (`KismetMathLibrary.Vector_Distance2D` _a _p))
+    (bind _end (`KismetMathLibrary.Vector_Distance2D` _a _q))
+    (if (and (>= _distance _start) (<= _distance _end))
+      (bind _pos (`KismetMathLibrary.VLerp` _p _q (/ (- _distance _start) (- _end _start))))
+      (bind _side (`KismetMathLibrary.SelectVector` (`self.HopTo`) (`self.HopFrom`) (== (`self.HopMode`) 1)))
+      (bind _far (`KismetMathLibrary.SelectVector` (`self.HopFrom`) (`self.HopTo`) (== (`self.HopMode`) 1)))
+      (bind _entry (`KismetMathLibrary.FMax` 0.0 (- 1.0 (/ _distance 260.0))))
+      (bind _exit (`KismetMathLibrary.FMax` 0.0 (- 1.0 (/ (- (`KismetMathLibrary.Vector_Distance2D` _a _b) _distance) 260.0))))
+      (bind _lift (`KismetMathLibrary.MakeVector` 0.0 0.0 76.0))
+      (set `@PS.Track` Player (+ (+ _pos _lift) (+ (* (- _side (+ _a _lift)) _entry) (* (- _far (+ _b _lift)) _exit)))))))

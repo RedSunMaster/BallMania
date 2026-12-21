@@ -1,0 +1,37 @@
+(event `BoardSummary`
+  (params (GameInstance :type "/Game/BallMania/Minigames/Core/BP_BallMania_GI Object Reference"))
+  (bind _boardrounds (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardRounds` GameInstance))
+  (if (and (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardJarTarget` GameInstance) 0) (<= (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardRounds` GameInstance) 0))
+    (set `/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardRounds` GameInstance (`KismetMathLibrary.SelectInt` 9 12 (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` GameInstance) 3))))
+  ; MAGMA FOUNDRY  -  RACE  -  12 ROUNDS, or MAGMA FOUNDRY  -  3 COOKIE JARS  -  NO ROUND LIMIT
+  (bind _asbp_minigame_gs (cast `/Game/BallMania/Minigames/Core/BP_Minigame_GS` (`GameplayStatics.GetGameState`)))
+  (set `/Game/BallMania/Minigames/Core/BP_Minigame_GS.Summary` _asbp_minigame_gs (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` (`KismetMathLibrary.SelectString` "THE CRATER" "MAGMA FOUNDRY" (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` GameInstance) 4)) "  -  ") (`KismetStringLibrary.Concat_StrStr` (`KismetMathLibrary.SelectString` (`KismetStringLibrary.Concat_StrStr` (`KismetMathLibrary.SelectString` "MOST" (`KismetStringLibrary.Conv_IntToString` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardJarTarget` GameInstance)) (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardJarTarget` GameInstance) 0)) " COOKIE JARS") "RACE" (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` GameInstance) 4)) "  -  ")) (`KismetMathLibrary.SelectString` "NO ROUND LIMIT" (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` _boardrounds) " ROUNDS") (<= _boardrounds 0)))))
+
+(event `self.StartMatch`
+  (bind _asbp_minigame_gs (cast `/Game/BallMania/Minigames/Core/BP_Minigame_GS` (`GameplayStatics.GetGameState`)))
+  (bind _asbp_ball_mania_gi (cast `/Game/BallMania/Minigames/Core/BP_BallMania_GI` (`GameplayStatics.GetGameInstance`)))
+  (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LoadMinigames` _asbp_ball_mania_gi)
+  (bind _playerarray (`GameStateBase.PlayerArray` _asbp_minigame_gs))
+  (if (and (not (`self.bLaunching`)) (> (`KismetArrayLibrary.Array_Length` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.All` _asbp_ball_mania_gi)) 0))
+    (set `self.bLaunching` true)
+    (set `/Game/BallMania/Minigames/Core/BP_BallMania_GI.bFromLobby` _asbp_ball_mania_gi true)
+    (if (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 0)
+      (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BeginMatch` _asbp_ball_mania_gi 3 1)
+      (elif (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 1)
+        ; cookies build up over single games; a showdown starts everyone from nothing
+        (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BeginMatch` _asbp_ball_mania_gi 1 (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.ShowdownGames` _asbp_ball_mania_gi))
+        (elif (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 2)
+          (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BeginMatch` _asbp_ball_mania_gi 2 (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.PointTarget` _asbp_ball_mania_gi))
+          (else
+            ; a board game (3 race, 4 cookie jars): the board first; minigames from the list come between its rounds
+            (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.SetBoardMode` _asbp_ball_mania_gi (`KismetMathLibrary.SelectInt` 1 0 (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 4)) (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardJarTarget` _asbp_ball_mania_gi))
+            (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BeginMatch` _asbp_ball_mania_gi 4 (`KismetMathLibrary.SelectInt` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardRounds` _asbp_ball_mania_gi) (`KismetMathLibrary.SelectInt` (`KismetMathLibrary.SelectInt` 9 12 (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 3)) (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardRounds` _asbp_ball_mania_gi) (<= (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardRounds` _asbp_ball_mania_gi) 0)) (and (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 4) (> (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardJarTarget` _asbp_ball_mania_gi) 0))))))))
+    (set `/Game/BallMania/Minigames/Core/BP_BallMania_GI.Expected` _asbp_ball_mania_gi (`KismetArrayLibrary.Array_Length` _playerarray))
+    (for _array_element _playerarray
+      (bind _asbp_minigame_ps (cast `/Game/BallMania/Minigames/Core/BP_Minigame_PS` _array_element))
+      (set `/Game/BallMania/Minigames/Core/BP_Minigame_PS.RoundWins` _asbp_minigame_ps 0)
+      (if (!= (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 0)
+        (set `/Game/BallMania/Minigames/Core/BP_Minigame_PS.MatchPoints` _asbp_minigame_ps 0)))
+    (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.PickGame` _asbp_ball_mania_gi)
+    (bind _path (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.PickMapPath` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Current` _asbp_ball_mania_gi)))
+    (`KismetSystemLibrary.ExecuteConsoleCommand` (`KismetStringLibrary.Concat_StrStr` "servertravel " _path))))

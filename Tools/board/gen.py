@@ -6,7 +6,7 @@ Tools/board/*.bp, which board_setup.write_graphs() writes into the Blueprints. E
 import os
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = HERE
-T = {"@SPACE": "/Game/BallMania/Board/Core/BP_BoardSpace", "@PS": "/Game/BallMania/Board/Core/BP_Board_PS",
+T = {"@ROW": "/Game/BallMania/Board/UI/WBP_JarRow", "@DIE": "/Game/BallMania/Board/Core/BP_BoardDie", "@SPACE": "/Game/BallMania/Board/Core/BP_BoardSpace", "@PS": "/Game/BallMania/Board/Core/BP_Board_PS",
      "@GS": "/Game/BallMania/Board/Core/BP_Board_GS", "@GM": "/Game/BallMania/Board/Core/BP_Board_GM",
      "@MGS": "/Game/BallMania/Minigames/Core/BP_Minigame_GS", "@MPS": "/Game/BallMania/Minigames/Core/BP_Minigame_PS",
      "@CHAR": "/Game/BallMania/Core/Characters/BP_Character", "@HUDC": "/Game/BallMania/Board/UI/WBP_BoardHUD.WBP_BoardHUD_C",
@@ -18,6 +18,9 @@ GSB = "(bind _gs (cast `@GS` (`GameplayStatics.GetGameState`)))"
 GIB = "(bind _gi (cast `/Game/BallMania/Minigames/Core/BP_BallMania_GI` (`GameplayStatics.GetGameInstance`)))"
 
 def put(name, text):
+    # Explicit component pins avoid actor/component searches every cosmetic tick.
+    text = text.replace("$SPRAY", "\n".join(
+        f"  (`self.Scatter` (`self.Crumb{i}`) Age {i}.0)" for i in range(14)))
     for k in sorted(T, key=len, reverse=True):
         text = text.replace(k, T[k])
     text = text.replace("$GSB", GSB.replace("@GS", T["@GS"])).replace("$GIB", GIB)

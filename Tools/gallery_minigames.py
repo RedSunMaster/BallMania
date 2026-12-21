@@ -12,14 +12,49 @@ View a group from the +Y side, e.g. camera at (group x, 12500, 4500) looking at 
 import math
 import unreal
 
+if unreal.EditorLevelLibrary.get_pie_worlds(False) or unreal.get_editor_subsystem(
+        unreal.UnrealEditorSubsystem).get_editor_world().get_name() != "KitGallery":
+    raise RuntimeError("Stop PIE and open KitGallery first")
+
 KIT = "/Game/BallMania/Art/Stylised/Kit/"
 PROPS = "/Game/BallMania/Art/Stylised/Props/"
 X0, STEP, FRONT_Y, Z = 120000.0, 7000.0, 9500.0, 1500.0   # first group's x, spacing, front edge, floor height
 FOLDERS = ["Beach", "Telegraph", "Desk", "Garden", "Balloon", "Bazaar", "Foundry"]
+FOLDERS.append("Stampede")
+# Set only_stampede in the editor script to refresh just this group in an existing gallery.
+only_stampede = globals().get("only_stampede", False)
+only_bazaar_trim = globals().get("only_bazaar_trim", False)
+only_foundry_trim = globals().get("only_foundry_trim", False)
+only_balloon_trim = globals().get("only_balloon_trim", False)
+if only_balloon_trim:
+    assert not (only_bazaar_trim or only_foundry_trim or only_stampede or unreal.EditorLoadingAndSavingUtils.get_dirty_map_packages())
+    for name in ("RampFoot", "RampTop", "Released", "Pad", "Surround"):
+        assert unreal.load_asset(KIT + "SM_Balloon_" + name)
+if only_foundry_trim:
+    assert not (only_bazaar_trim or only_stampede or unreal.EditorLoadingAndSavingUtils.get_dirty_map_packages())
+    for mesh in ("Foundry_Apron", "Foundry_TapPool", "Foundry_DriveBase", "Foundry_Trunnion",
+                 "Magma_Gantry", "Magma_Crucible", "Magma_Gear_Large", "Magma_Gear_Small"):
+        assert unreal.load_asset(KIT + "SM_" + mesh)
+if only_bazaar_trim:
+    assert not unreal.EditorLoadingAndSavingUtils.get_dirty_map_packages()
+    for suffix in ("ArcadePier", "CableTurn", "Curb"):
+        assert unreal.load_asset(KIT + "SM_Bazaar_" + suffix)
 
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 for a in eas.get_all_level_actors():
-    if str(a.get_folder_path()) in ["Gallery/" + f for f in FOLDERS]:
+    if only_balloon_trim:
+        if str(a.get_folder_path()) == "Gallery/Balloon" and a.get_actor_label().startswith("Balloon_UA_"):
+            assert eas.destroy_actor(a)
+        continue
+    if only_foundry_trim:
+        if str(a.get_folder_path()) == "Gallery/Foundry" and a.get_actor_label().startswith("Foundry_MD_"):
+            assert eas.destroy_actor(a)
+        continue
+    if only_bazaar_trim:
+        if str(a.get_folder_path()) == "Gallery/Bazaar" and a.get_actor_label().startswith("Bazaar_Trim_"):
+            eas.destroy_actor(a)
+        continue
+    if str(a.get_folder_path()) in ["Gallery/" + f for f in (["Stampede"] if only_stampede else FOLDERS)]:
         eas.destroy_actor(a)
 
 count = {}
@@ -31,6 +66,14 @@ def mat(name):
 
 def put(group, origin, mesh, at, yaw=0.0, pitch=0.0, scale=1.0, mats=None, label=None):
     """Spawn `mesh` at origin + at (cm). scale is a number or (x, y, z). mats: slot name -> material name."""
+    if only_balloon_trim and not (label or "").startswith("UA_"):
+        return
+    if only_foundry_trim and not (label or "").startswith("MD_"):
+        return
+    if only_bazaar_trim and not (label or "").startswith("Trim_"):
+        return
+    if only_stampede and group != "Stampede":
+        return
     path = mesh if mesh.startswith("/") else KIT + mesh
     sm = unreal.load_asset(path)
     if sm is None:
@@ -53,6 +96,10 @@ def put(group, origin, mesh, at, yaw=0.0, pitch=0.0, scale=1.0, mats=None, label
 
 
 def text(group, origin, words, at, size=260.0):
+    if only_balloon_trim or only_bazaar_trim or only_foundry_trim:
+        return
+    if only_stampede and group != "Stampede":
+        return
     actor = eas.spawn_actor_from_class(unreal.TextRenderActor,
                                        unreal.Vector(origin[0] + at[0], origin[1] + at[1], origin[2] + at[2]),
                                        unreal.Rotator(roll=0.0, pitch=0.0, yaw=90.0))
@@ -123,7 +170,8 @@ for end in (-500, 500):
 for i, kind in enumerate(["Rock", "Paper", "Scissors"]):
     x = -300 + 300 * i
     ball = put(G, O, "/Engine/BasicShapes/Sphere", (x, 1300, 25), scale=0.5, label="Ball_" + kind)
-    ball.static_mesh_component.set_material(0, mat("DeskType" + kind))
+    if ball:
+        ball.static_mesh_component.set_material(0, mat("DeskType" + kind))
     put(G, O, "SM_Desk_Cap" + kind, (x, 1300, 25), yaw=90)
     put(G, O, "SM_Desk_Icon" + kind, (x, 1300, 130), yaw=90)
 text(G, O, "DESK  (Rock Paper Stampede)", (0, 1900, 30))
@@ -149,6 +197,7 @@ def mole(at, yaw, hat=False):
 mole((-300, 1100), 90)
 mole((100, 1100), 60, hat=True)
 put(G, O, "SM_Garden_Molehill", (500, 1100))
+put(G, O, "SM_Garden_ClosedHill", (-700, 1100), label="ClosedHill")
 for i in range(3):
     put(G, O, "SM_Garden_Ridge", (800 + 115 * i, 1100))
 put(G, O, "SM_Garden_Clod", (1250, 1100, 8))
@@ -179,6 +228,11 @@ balloon((500, 2250), 1, "BalloonMint")
 balloon((0, 0, 900), 1, "BalloonGold", "BalloonRed", tether=False)
 put(G, O, "SM_Balloon_Ramp", (1500, 1100))
 put(G, O, "SM_Balloon_Step", (2000, 1300))
+put(G, O, "SM_Balloon_RampFoot", (-2100, 0), yaw=-90, label="UA_Foot")
+put(G, O, "SM_Balloon_RampTop", (0, 880, 600), yaw=180, label="UA_Top")
+put(G, O, "SM_Balloon_Released", (1440, 1980), label="UA_Released")
+put(G, O, "SM_Balloon_Pad", (1690, 1880), label="UA_Pad")
+put(G, O, "SM_Balloon_Surround", (0, -2200, 15), scale=.045, label="UA_Surround")
 put(G, O, "SM_Balloon_Sandbag", (1000, 2350, 25))
 put(G, O, "SM_Balloon_PipEmpty", (1150, 2350, 5))
 put(G, O, "SM_Balloon_PipFull", (1190, 2350, 5))
@@ -204,6 +258,10 @@ put(G, O, "SM_Bazaar_Devil", (600, 1800))
 put(G, O, "SM_Bazaar_Star", (900, 1800, 60), yaw=90)
 for i in range(7):
     put(G, O, "SM_Bazaar_Arcade", (-1200 + 400 * i, -2340), yaw=90)
+for x in (-1400, 1400):
+    put(G, O, "SM_Bazaar_ArcadePier", (x, -2340), label="Trim_Pier%d" % x)
+put(G, O, "SM_Bazaar_CableTurn", (900, 200, 870), label="Trim_Turn")
+put(G, O, "SM_Bazaar_Curb", (0, 2200), yaw=90, label="Trim_Curb")
 text(G, O, "BAZAAR  (Shade Parade)", (0, 2600, 30))
 
 # ---------------------------------------------------------------- Foundry (Meltdown)
@@ -218,7 +276,36 @@ for i in range(12):
 put(G, O, "SM_Foundry_Chimney", (-2000, -2000), yaw=45)
 put(G, O, "SM_Foundry_Ember", (0, 1500, 40))
 put(G, O, "SM_Foundry_LipWide", (3200, 0, 0))                  # the overlay shown from 50 s, laid beside the arena
+put(G, O, "SM_Foundry_Apron", (0, 0), label="MD_Apron")
+put(G, O, "SM_Foundry_TapPool", (0, 0, -643.68), label="MD_TapPool")
+for mesh, z in (("Magma_Gantry", 0), ("Magma_Crucible", 542.4), ("Foundry_Trunnion", 542.4)):
+    put(G, O, "SM_" + mesh, turned((2950, 0, z), 163), yaw=343, scale=1.13, label="MD_" + mesh)
+for mesh, x, z in (("Foundry_DriveBase", 0, 0), ("Magma_Gear_Large", 0, 262), ("Magma_Gear_Small", 386, 177)):
+    put(G, O, "SM_" + mesh, (x, -2890, z), scale=1.28 if z else 1, label="MD_" + mesh)
 text(G, O, "FOUNDRY  (Meltdown)", (0, 2550, 30))
 
-unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
+G = "Stampede"
+O = origin_for(7, 3200)
+put(G, O, "SM_Desk_Top", (0, 0))
+put(G, O, "SM_Classroom_Floor", (0, 0, -1250), scale=.45)
+put(G, O, "SM_Classroom_Window", (0, -2000), scale=.46)
+put(G, O, "SM_Classroom_Wall", (2650, 0), yaw=90, scale=.46)
+put(G, O, "SM_Classroom_Chair", (0, -1740), scale=.46)
+put(G, O, "SM_Stampede_Case", (0, 100))
+for i, kind in enumerate(("Rock", "Paper", "Scissors")):
+    if only_balloon_trim or only_bazaar_trim or only_foundry_trim:
+        break
+    x = (i-1)*640
+    put(G, O, "SM_Stampede_Note"+kind, (x, 750), yaw=-90)
+    ball = put(G, O, "/Engine/BasicShapes/Sphere", (x, 1230, 75), scale=1.5, label="Marble_"+kind)
+    ball.static_mesh_component.set_material(0, mat("DeskType"+kind))
+    put(G, O, "SM_Stampede_Cap"+kind, (x, 1230, 75), yaw=-90, scale=3)
+    put(G, O, "SM_Stampede_Icon"+kind, (x, 1230, 420), scale=3)
+text(G, O, "ROCK PAPER STAMPEDE", (0, 1890, 30))
+if only_balloon_trim:
+    package = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world().get_outer()
+    assert package.get_name() == KIT + "KitGallery" and count == {"Balloon": 5}
+    assert unreal.EditorLoadingAndSavingUtils.save_packages([package], False)
+else:
+    unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
 str(count)

@@ -6,69 +6,167 @@
 
 (event `DieTick`
   (params (DeltaSeconds :type "Float (single-precision)"))
-  ; over the turn player's ball: tumbles while they roll, then shows this screen the number rolled, then the spaces left.
+  ; The ring follows the piece even while both die meshes are hidden.
   ; Stage 7 is the player die (ball colours) and stage 8 the number die of an event
   (set `self.Shown` false)
   $GSB
   (bind _stage (`@GS.Stage` _gs))
-  (bind (_ps _ok) (cast `@PS` (`@GS.TurnPlayer` _gs) :!pure true))
-  ; over an event's target (FocusPS) while it is hit, else over the turn player
-  (bind (_f _fok) (cast `@PS` (`@GS.FocusPS` _gs) :!pure true))
-  (bind _value (`KismetMathLibrary.SelectInt` (`KismetMathLibrary.SelectInt` 1 (`@GS.MovesLeft` _gs) (== _stage 7)) (`@GS.Dice` _gs) (or (== _stage 2) (== _stage 8))))
-  (if (and _ok (or (and (>= _stage 1) (<= _stage 4)) (or (== _stage 7) (== _stage 8))))
-    (if _fok
-      (`self.Follow` _f _stage _value (`self.Tumbles` _gs) DeltaSeconds)
+  (bind _hit (and (== _stage 8) (`KismetSystemLibrary.IsValid` (`@GS.FocusPS` _gs))))
+  (bind _roller (`KismetMathLibrary.SelectObject` (`@GS.FocusPS` _gs) (`@GS.TurnPlayer` _gs) _hit))
+  (bind _owner (`KismetMathLibrary.SelectObject` (`self.Subject`) _roller (`KismetSystemLibrary.IsValid` (`self.Subject`))))
+  (bind (_ps _ok) (cast `@PS` _owner :!pure true))
+  (bind _pair (and (> (`@GS.BonusSides` _gs) 0) (or (== _stage 1) (or (== _stage 11) (== _stage 2)))))
+  (if (and (`self.Extra`) _pair)
+    (if (== (`@GS.BonusSides` _gs) 6)
+      (`StaticMeshComponent.SetStaticMesh` (`self.Mesh`) (`self.Gold`))
       (else
-        (`self.Follow` _ps _stage _value (`self.Tumbles` _gs) DeltaSeconds))))
-  (`self.PickFace` (== _stage 7) _gs)
-  (set `self.Pop` (`KismetMathLibrary.FMax` (- (`self.Pop`) (* DeltaSeconds 3.0)) 0.0))
-  ; the player die is drawn a little bigger: its colours have to read from the board camera
-  (bind _size (+ (`KismetMathLibrary.SelectFloat` 1.4 1.0 (== _stage 7)) (* 0.45 (`self.Pop`))))
-  (`self.SetActorScale3D` (`KismetMathLibrary.MakeVector` _size _size _size))
-  (`self.SetActorHiddenInGame` (not (`self.Shown`))))
+        (`StaticMeshComponent.SetStaticMesh` (`self.Mesh`) (`self.Silver`)))))
+  (bind _normal (or (or (== _stage 1) (== _stage 2)) (or (== _stage 11) (or (== _stage 7) (== _stage 8)))))
+  (if (`self.Opening`)
+    (if (and (== _stage 13) (`KismetSystemLibrary.IsValid` (`self.Subject`)))
+      (`self.Follow` _ps _stage (`@PS.OpeningFace` _ps) (> (`@PS.OpeningFace` _ps) 0) DeltaSeconds)
+      (else
+        (`self.SetActorTickEnabled` false)
+        (`self.SetLifeSpan` 0.05)))
+    (else
+      (if (and _ok (and _normal (or _pair (not (`self.Extra`)))))
+        (`self.Follow` _ps _stage (`self.FaceValue` _gs _stage) (!= _stage 1) DeltaSeconds))))
+  (`self.PickFace` (and (`self.Shown`) (== _stage 7)) _gs)
+  (if (not (`self.Shown`))
+    (set `self.Flight` 0.0)
+    (set `self.WasAir` false))
+  (`SceneComponent.SetVisibility` (`self.ActiveRing`) false false)
+  (if (and (not (`self.Opening`)) (and (not (`self.Extra`)) (and _ok (== (`@MGS.Phase` _gs) 1))))
+    ; The jar has its own softer locator. Keep race and all other turn markers.
+    (if (or (!= (`@GS.Mode` _gs) 1) (!= (`@PS.Space` _ps) (`@GS.JarSpace` _gs)))
+      (`self.MarkPiece` _ps)))
+  (if (and (`self.Extra`) (`KismetSystemLibrary.IsValid` (`@GS.Destination` _gs)))
+    (bind _r (+ 3.0 (* 0.22 (`KismetMathLibrary.DegSin` (* (`GameplayStatics.GetTimeSeconds`) 420.0)))))
+    (`SceneComponent.SetWorldScale3D` (`self.ActiveRing`) (`KismetMathLibrary.MakeVector` _r _r 1.2))
+    (`SceneComponent.K2_SetWorldLocation` (`self.ActiveRing`) (+ (`Actor.K2_GetActorLocation` (`@GS.Destination` _gs)) (0.0 0.0 35.0)) false false)
+    (`SceneComponent.SetVisibility` (`self.ActiveRing`) true false)))
+
+(event `MarkPiece`
+  (params (Player :type "@PS Object Reference"))
+  (if (`KismetSystemLibrary.IsValid` (`@PS.Piece` Player))
+    (bind _r (+ 2.85 (* 0.08 (`KismetMathLibrary.DegSin` (* (`GameplayStatics.GetTimeSeconds`) 260.0)))))
+    (`SceneComponent.SetWorldScale3D` (`self.ActiveRing`) (`KismetMathLibrary.MakeVector` _r _r 0.65))
+    (`SceneComponent.K2_SetWorldLocation` (`self.ActiveRing`) (- (`Actor.K2_GetActorLocation` (`@PS.Piece` Player)) (0.0 0.0 36.0)) false false)
+    (`SceneComponent.SetVisibility` (`self.ActiveRing`) true false)))
 
 (fn `Tumbles`
   (params (State :type "@GS Object Reference"))
   (returns (Tumble :type Boolean))
   ; while a roll is waiting, an event's number die is rolling, or the player die is spinning
   (bind _stage (`@GS.Stage` State))
-  (return (or (== _stage 1) (or (and (== _stage 8) (== (`@GS.Dice` State) 0)) (and (== _stage 7) (< (`@GS.PickResult` State) 0))))))
+  (if (== _stage 8)
+    (return (== (`@GS.Dice` State) 0)))
+  (return (or (== _stage 11) (and (== _stage 7) (< (`@GS.PickResult` State) 0)))))
 
 (event `Follow`
   (params (Player :type "@PS Object Reference") (Stage :type Integer) (Value :type Integer) (Tumble :type Boolean) (DeltaSeconds :type "Float (double-precision)"))
   (bind _piece (`@PS.Piece` Player))
-  (if (and (`KismetSystemLibrary.IsValid` _piece) (or (or Tumble (>= Stage 7)) (> Value 0)))
+  (if (`KismetSystemLibrary.IsValid` _piece)
     (set `self.Shown` true)
-    (bind _goal (+ (`Actor.K2_GetActorLocation` _piece) (`KismetMathLibrary.MakeVector` 0.0 0.0 (+ 165.0 (* 12.0 (`KismetMathLibrary.DegSin` (* (`GameplayStatics.GetTimeSeconds`) 200.0)))))))
-    (`self.K2_SetActorLocation` (`KismetMathLibrary.SelectVector` _goal (`KismetMathLibrary.VInterpTo` (`self.K2_GetActorLocation`) _goal DeltaSeconds 14.0) (> (`KismetMathLibrary.Vector_Distance` (`self.K2_GetActorLocation`) _goal) 800.0)) false false)
-    (`self.Turn` Tumble Value DeltaSeconds)))
+    $GSB
+    (bind _age (`KismetMathLibrary.SelectFloat` (`@PS.OpeningClock` Player) (* 2.1 (`@GS.ThrowAlpha` _gs)) (`self.Opening`)))
+    (bind _contact (and Tumble (or (>= _age 0.35) (or (== Stage 2) (and (== Stage 7) (>= (`@GS.PickResult` _gs) 0))))))
+    (bind _pair (and (> (`@GS.BonusSides` _gs) 0) (or (== Stage 1) (or (== Stage 11) (== Stage 2)))))
+    (bind _right (`KismetMathLibrary.GetRightVector` (`PlayerCameraManager.GetCameraRotation` (`GameplayStatics.GetPlayerCameraManager` 0))))
+    (bind _base (`KismetMathLibrary.SelectFloat` 1.05 1.32 (`self.Opening`)))
+    (if (not _contact)
+      (set `self.Flight` 0.0)
+      (set `self.WasAir` false)
+      (`self.K2_AddActorWorldRotation` (`KismetMathLibrary.MakeRotator` 0.0 0.0 (* DeltaSeconds 42.0)) false false)
+      (else
+        (if (not (`self.WasAir`))
+          (set `self.WasAir` true)
+          (`self.OnThrow`)
+          (set `self.StartRot` (`self.K2_GetActorRotation`)))
+        (if (> Value 0)
+          (if (< (`self.Flight`) 1.0)
+            (set `self.Flight` (`KismetMathLibrary.FMin` 1.0 (+ (`self.Flight`) (/ DeltaSeconds 1.65))))
+            (if (>= (`self.Flight`) 1.0)
+              (`self.OnLand`)))
+          (else
+            (`self.K2_AddActorWorldRotation` (`KismetMathLibrary.MakeRotator` 0.0 (* DeltaSeconds 550.0) (* DeltaSeconds 820.0)) false false)
+            (set `self.StartRot` (`self.K2_GetActorRotation`))))))
+    (bind _t (`self.Flight`))
+    (bind _hit (`KismetMathLibrary.SelectFloat` (`KismetMathLibrary.FMax` 0.0 (- 1.0 (* 8.0 _t))) 0.0 _contact))
+    (bind _size (* _base (+ 1.0 (* 0.16 _hit))))
+    (`self.SetActorScale3D` (`KismetMathLibrary.MakeVector` _size _size _size))
+    (bind _span (`KismetMathLibrary.Lerp` 48.0 104.0 (`KismetMathLibrary.FMin` 1.0 (* 5.0 _t))))
+    (bind _offset (* _right (`KismetMathLibrary.SelectFloat` (`KismetMathLibrary.SelectFloat` _span (- 0.0 _span) (`self.Extra`)) 0.0 _pair)))
+    (bind _arc (`KismetMathLibrary.FClamp` (/ _t 0.60) 0.0 1.0))
+    (bind _bounce (`KismetMathLibrary.FClamp` (/ (- _t 0.60) 0.25) 0.0 1.0))
+    (bind _settle (`KismetMathLibrary.FClamp` (/ (- _t 0.85) 0.15) 0.0 1.0))
+    (bind _lift (+ (* 900.0 (* _arc (- 1.0 _arc))) (+ (* 315.0 (* _bounce (- 1.0 _bounce))) (* 84.0 (* _settle (- 1.0 _settle))))))
+    (bind (_origin _extent _radius) (`KismetSystemLibrary.GetComponentBounds` (`@CHAR.Hat` _piece)))
+    (bind _hat (- (+ (.z _origin) (.z _extent)) (.z (`Actor.K2_GetActorLocation` _piece))))
+    (bind _top (`KismetMathLibrary.SelectFloat` (`KismetMathLibrary.FMax` 45.0 _hat) 45.0 (> (`@MPS.LookHat` Player) 0)))
+    (bind _z (+ (+ 130.0 _top) (+ (* 35.0 _base) _lift)))
+    (`self.K2_SetActorLocation` (+ (+ (`@PS.DrawPos` Player) _offset) (`KismetMathLibrary.MakeVector` 0.0 0.0 _z)) false false)
+    (if (and _contact (> Value 0))
+      (`self.Turn` Tumble Value DeltaSeconds))))
 
 (event `Turn`
   (params (Tumble :type Boolean) (Value :type Integer) (DeltaSeconds :type "Float (double-precision)"))
-  (if Tumble
-    (set `self.LastDice` 0)
-    (`self.K2_AddActorWorldRotation` (`KismetMathLibrary.MakeRotator` (* DeltaSeconds 260.0) (* DeltaSeconds 340.0) (* DeltaSeconds 470.0)) false false)
-    (else
-      ; face N turned to +X (FaceRots), then +X turned to this screen's camera
-      (`self.K2_SetActorRotation` (`KismetMathLibrary.RInterpTo` (`self.K2_GetActorRotation`) (`KismetMathLibrary.ComposeRotators` (`|GetArrayItem` (`self.FaceRots`) (`KismetMathLibrary.Clamp` Value 1 6)) (`KismetMathLibrary.FindLookAtRotation` (`self.K2_GetActorLocation`) (`PlayerCameraManager.GetCameraLocation` (`GameplayStatics.GetPlayerCameraManager` 0)))) DeltaSeconds 16.0) false)
-      (if (!= Value (`self.LastDice`))
-        (set `self.LastDice` Value)
-        (set `self.Pop` 1.0)))))
+  (bind _camera (`KismetMathLibrary.FindLookAtRotation` (`self.K2_GetActorLocation`) (`PlayerCameraManager.GetCameraLocation` (`GameplayStatics.GetPlayerCameraManager` 0))))
+  (bind _end (`KismetMathLibrary.ComposeRotators` (`|GetArrayItem` (`self.FaceRots`) (`KismetMathLibrary.Clamp` Value 1 6)) _camera))
+  (bind _remain (- 1.0 (`self.Flight`)))
+  (bind _ease (- 1.0 (* _remain _remain)))
+  (bind _basis (`KismetMathLibrary.RLerp` (`self.StartRot`) _end _ease true))
+  (bind _spin (`KismetMathLibrary.MakeRotator` (* 360.0 _ease) (* 720.0 _ease) (* 1080.0 _ease)))
+  (`self.K2_SetActorRotation` (`KismetMathLibrary.ComposeRotators` _spin _basis) false))
 
 (event `PickFace`
   (params (bPlayerDie :type Boolean) (State :type "@GS Object Reference"))
   ; the player die is the same actor with the colour die shown instead of the number die
-  (`SceneComponent.SetVisibility` (`self.PlayerDie`) bPlayerDie false)
-  (`SceneComponent.SetVisibility` (`self.Mesh`) (not bPlayerDie) false)
-  (if bPlayerDie
-    (`self.Tint` State)))
+  (`SceneComponent.SetVisibility` (`self.PlayerDie`) (and (`self.Shown`) bPlayerDie) false)
+  (`SceneComponent.SetVisibility` (`self.Mesh`) (and (`self.Shown`) (not bPlayerDie)) false)
+  (if (and (!= bPlayerDie (`self.Painted`)) (or (not bPlayerDie) (== (`KismetArrayLibrary.Array_Length` (`@GS.PickBalls` State)) 6)))
+    (set `self.Painted` bPlayerDie)
+    (if (and bPlayerDie (not (`KismetSystemLibrary.IsValid` (`self.DieMat`))))
+      (set `self.DieMat` (`PrimitiveComponent.CreateDynamicMaterialInstance` (`self.PlayerDie`) 0 null "None"))
+      (`PrimitiveComponent.SetMaterial` (`self.PlayerDie`) 1 (`self.DieMat`))
+      (`MaterialInstanceDynamic.SetVectorParameterValue` (`self.DieMat`) "Color" (make `LinearColor` 0.025 0.085 0.24 1.0)))
+    (`self.PaintMini` State (`self.Mini0`) 0 bPlayerDie)
+    (`self.PaintMini` State (`self.Mini1`) 1 bPlayerDie)
+    (`self.PaintMini` State (`self.Mini2`) 2 bPlayerDie)
+    (`self.PaintMini` State (`self.Mini3`) 3 bPlayerDie)
+    (`self.PaintMini` State (`self.Mini4`) 4 bPlayerDie)
+    (`self.PaintMini` State (`self.Mini5`) 5 bPlayerDie)
+    ))
 
-(event `Tint`
-  (params (State :type "@GS Object Reference"))
-  ; cycles through the colours of the players it can land on, then holds the one it picked
-  (if (not (`KismetSystemLibrary.IsValid` (`self.DieMat`)))
-    (set `self.DieMat` (`PrimitiveComponent.CreateDynamicMaterialInstance` (`self.PlayerDie`) 0 null "None")))
-  (bind _n (`KismetArrayLibrary.Array_Length` (`@GS.PickBalls` State)))
-  (if (> _n 0)
-    (set `self.ShownBall` (`KismetMathLibrary.SelectInt` (`@GS.PickResult` State) (`|GetArrayItem` (`@GS.PickBalls` State) (mod (`KismetMathLibrary.FTrunc` (* (`GameplayStatics.GetTimeSeconds`) 7.0)) _n)) (>= (`@GS.PickResult` State) 0)))
-    (`MaterialInstanceDynamic.SetVectorParameterValue` (`self.DieMat`) "Color" (`|GetArrayItem` (`self.Colours`) (mod (`KismetMathLibrary.Max` (`self.ShownBall`) 0) 12)))))
+(event `PaintMini`
+  (params (State :type "@GS Object Reference") (Mini :type "StaticMeshComponent Object Reference") (Index :type Integer) (Show :type Boolean))
+  (`SceneComponent.SetVisibility` Mini false false)
+  (if (and Show (== (`KismetArrayLibrary.Array_Length` (`@GS.PickBalls` State)) 6))
+    (bind _id (`|GetArrayItem` (`@GS.PickBalls` State) Index))
+    (for _entry (`@GS.Order` State)
+      (bind (_p _valid) (cast `@MPS` _entry :!pure true))
+      (if _valid
+        (if (== (`@MPS.BallIndex` _p) _id)
+          (bind (_studio _ok) (cast `/Game/BallMania/Lobby/BP_BallStudio` (`GameplayStatics.GetActorOfClass` "/Game/BallMania/Lobby/BP_BallStudio.BP_BallStudio_C") :!pure true))
+          (if _ok
+            (`/Game/BallMania/Lobby/BP_BallStudio.Make` _studio _id (`@MPS.LookSecondary` _p) (`@MPS.LookPattern` _p) (`@MPS.LookHat` _p))
+            (bind _mat (`PrimitiveComponent.CreateDynamicMaterialInstance` Mini 0 null "None"))
+            (`MaterialInstanceDynamic.SetTextureParameterValue` _mat "Shot" (`|GetArrayItem` (`/Game/BallMania/Lobby/BP_BallStudio.Targets` _studio) _id))
+            (`SceneComponent.SetVisibility` Mini true false)))))))
+
+(event `OnThrow`
+  (if (`KismetSystemLibrary.IsValid` (`self.ThrowCue`))
+    (`GameplayStatics.PlaySound2D` (`self.ThrowCue`))))
+
+(event `OnLand`
+  (if (`KismetSystemLibrary.IsValid` (`self.LandCue`))
+    (`GameplayStatics.PlaySound2D` (`self.LandCue`))))
+
+(fn `FaceValue`
+  (params (State :type "@GS Object Reference") (Stage :type Integer))
+  (returns (Face :type Integer))
+  (if (or (== Stage 7) (== Stage 8))
+    (return (`@GS.TargetFace` State)))
+  (if (or (== Stage 2) (== Stage 11))
+    (return (`KismetMathLibrary.SelectInt` (`@GS.BonusFace` State) (`@GS.Dice` State) (`self.Extra`))))
+  (return 1))

@@ -277,6 +277,8 @@ def build_well():
     o0, o1, i1, iw = ring(R + 0.04, 0.0, 0.02), ring(R, H - 0.08, 0.02), ring(Ri, H - 0.08, 0.0), ring(Ri, W, 0.0)
     cap(m, o0, "Stone", up=False)
     bridge(m, o0, o1, "Stone")
+    # Close the rim under the loose stones so normal recalculation keeps water facing up.
+    bridge(m, o1, i1, "Stone")
     bridge(m, i1, iw, "Stone")
     cap(m, iw, "Water")
     # cap stones round the rim: a big flat facet each, laid as a ring with a little wobble
@@ -318,7 +320,16 @@ def build_well():
     wall = [((R + 0.02) * math.cos(2 * math.pi * i / 10), (R + 0.02) * math.sin(2 * math.pi * i / 10), z)
             for i in range(10) for z in (0.0, H)]
     posts = [[(x, y + dy, z) for x in (-0.07, 0.07) for dy in (-0.07, 0.07) for z in (0.0, 2.3)] for y in (-0.98, 0.98)]
-    return [m.finish()] + collision_hulls("SM_Street_Well", [wall] + posts)
+    # Project each flat face in its own plane for non-degenerate UV tangents.
+    ob = m.finish()
+    uv = ob.data.uv_layers.new(name="UVMap")
+    for face in ob.data.polygons:
+        tangent = face.normal.orthogonal().normalized()
+        bitangent = face.normal.cross(tangent)
+        for loop in face.loop_indices:
+            co = ob.data.vertices[ob.data.loops[loop].vertex_index].co
+            uv.data[loop].uv = (co.dot(tangent), co.dot(bitangent))
+    return [ob] + collision_hulls("SM_Street_Well", [wall] + posts)
 
 
 # ---- fountain ------------------------------------------------------------------------------------------------------

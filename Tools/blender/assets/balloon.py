@@ -12,9 +12,12 @@ Hill (the map stacks them: tier 1 on the meadow, tier 2 at z 3 on tier 1, the su
   * SM_Balloon_Tier2      20.6 x 20.6 x 3  the same with a 10 m top radius.
   * SM_Balloon_Summit     8.6 x 8.6 x 3    the same with a 4 m top radius and a gold landing pad 2 m across, level
                                            with the grass. Origin at the centre of its floor.
-  * SM_Balloon_Ramp       4.4 x 10 x 3.1   earth wedge with a gravel path. The top is one flat plane 4 m wide rising
-                                           3 m over 10 m. Built rising toward -Y so it travels +Y in Unreal (FBX flips
+  * SM_Balloon_Ramp       4.5 x 6.5 x 3.1  gravel path with a level apron. The top is one flat plane 4 m wide rising
+                                           3 m over 5.6 m, then a 90 cm tongue over the curved gap. Built rising toward -Y so it travels +Y in Unreal (FBX flips
                                            Y). Origin at the centre of the LOW end, z 0 (the body reaches 0.1 m below).
+  * SM_Balloon_RampFoot   4.5 x 4.9 x 3.1  same width and rise, 4 m run plus landing for the small meadow.
+  * SM_Balloon_RampTop    4.5 x 5.7 x 3.1  4.8 m run and the same 90 cm landing for the summit.
+  * SM_Balloon_Pad        1.1 m wicker disc scaled to the rim as a cosmetic floor during flight.
   * SM_Balloon_Step       3.2 x 3.2 x 1.5  turf block, flat top 3 x 3 m at exactly z 1.5 (the jump route: ground, step,
                                            tier). Origin at the centre of its foot.
 Baskets (wicker ring walls, NO floor; origin at the centre on the ground; place board faces +X):
@@ -36,6 +39,8 @@ Balloon parts (no collision; a Blueprint assembles and flies them, offsets from 
                                            = basket + (0, 0, 2.8); its tip reaches the mouth.
   * SM_Balloon_Tether     2.2 x 0.15 x 0.85  leaning stake and a slack rope running +X to (2.0, 0, 0.8). Origin at the
                                            stake foot: stand it 2 m outside the basket wall, +X toward the basket.
+  * SM_Balloon_Released   same stake and rope at rest, origin and orientation match Tether.
+  * SM_Balloon_Surround   grass apron from the meadow edge to the hill rings. Origin at meadow centre.
   * SM_Balloon_PipEmpty   0.18 across, 0.04 thick   hollow ring lying flat (axis +Z). Origin at its centre.
   * SM_Balloon_PipFull    0.18 across, 0.04 thick   filled disc, the same way up.
   * SM_Balloon_Sandbag    0.42 x 0.42 x 0.5  tied sack (the riders' bomb). Origin at its centre.
@@ -82,7 +87,11 @@ MEADOW_R, MEADOW_THICK = 27.0, 1.0
 TIER_H = 3.0                    # every tier face
 TIER1_R, TIER2_R, SUMMIT_R = 17.0, 10.0, 4.0
 PAD_R = 1.0                     # gold landing pad on the summit
-RAMP_W, RAMP_RISE, RAMP_RUN = 4.0, 3.0, 10.0
+RAMP_W, RAMP_RISE, RAMP_RUN = 4.0, 3.0, 5.6
+FOOT_RUN, TOP_RUN = 4.0, 4.8
+SURROUND_RADII = (26.6, 28.0, 46.0, 55.0, 65.0, 80.0, 105.0, 146.0)
+RAMP_APRON = 0.90               # horizontal bridge over the chord gap
+PAD_RADIUS, PAD_HEIGHT = .55, 0.02
 RAMP_PATH_W = 3.2               # gravel strip down the middle of the ramp top
 STEP_SIZE, STEP_H = 3.0, 1.5
 FACE_LEAN = 0.3                 # how far a tier's foot stands outside its top edge
@@ -259,15 +268,16 @@ def build_summit():
     return tier("SM_Balloon_Summit", SUMMIT_R, 20, 34, pad=True)
 
 
-def build_ramp():
-    """Rises toward -Y (Unreal +Y). The whole top is one flat plane; the gravel strip is drawn in it."""
-    m = Mesh("SM_Balloon_Ramp", ["Path", "Earth"], seed=35)
+def ramp(name, run):
+    """Rises toward -Y (Unreal +Y). Flat gravel slope with a short apron at the crest."""
+    m = Mesh(name, ["Path", "Earth"], seed=35)
     rnd = m.rnd
-    hw, k = RAMP_W / 2, 5
+    hw, k = RAMP_W / 2, 12
     cols = []                                 # per section: top left, path left, path right, top right, foot l, foot r
-    for i in range(k + 1):
-        t = i / k
-        y, z = -RAMP_RUN * t, RAMP_RISE * t
+    for i in range(k + 2):
+        t = min(1, i / k)
+        y = -run * t - (RAMP_APRON if i > k else 0)
+        z = RAMP_RISE * t + (0.009 if i > k else 0)
         pw = RAMP_PATH_W / 2
         pl = -pw + rnd.uniform(-0.12, 0.12)
         pr = pw + rnd.uniform(-0.12, 0.12)
@@ -284,6 +294,53 @@ def build_ramp():
     lo, hi = cols[0], cols[-1]
     m.face((lo[0], lo[4], lo[5], lo[3], lo[2], lo[1]), "Earth")     # low end (a 10 cm kerb below the ground)
     m.face((hi[0], hi[1], hi[2], hi[3], hi[5], hi[4]), "Earth")     # high end, against the tier
+    return [m.finish()]
+
+
+def build_ramp():
+    return ramp("SM_Balloon_Ramp", RAMP_RUN)
+
+
+def build_ramp_foot():
+    return ramp("SM_Balloon_RampFoot", FOOT_RUN)
+
+
+def build_ramp_top():
+    return ramp("SM_Balloon_RampTop", TOP_RUN)
+
+
+def build_surround():
+    """Leave a level shelf for tent poles, roll up toward the backdrop. Never reachable."""
+    m = Mesh("SM_Balloon_Surround", ["Grass"], seed=55)
+    prev = None
+    for radius in SURROUND_RADII:
+        pts = []
+        for i in range(96):
+            a = 2 * math.pi * i / 96
+            k = min(1, max(0, (radius - 46) / 28))
+            h = -.06 + k * (1.6 + 1.05 * math.sin(a * 7 + radius / 14) +
+                            .6 * math.cos(4 * a - radius / 8) + m.rnd.uniform(-.32, .32))
+            pts.append((radius*math.cos(a), radius*math.sin(a), h))
+        ring = add_ring(m, pts)
+        if prev:
+            bridge(m, ring, prev, "Grass")
+        prev = ring
+    return [m.finish(recalc=False)]
+
+
+def build_pad():
+    """Wicker basket floor for the flight only. Planks share edges and a single collision plane."""
+    m = Mesh("SM_Balloon_Pad", ["Boards", "Light", "Rim"], seed=54)
+    n = 24
+    top = add_ring(m, circle(PAD_RADIUS, PAD_HEIGHT, n))
+    rim = add_ring(m, circle(PAD_RADIUS - .046, PAD_HEIGHT, n))
+    base = add_ring(m, circle(PAD_RADIUS, -.04, n))
+    bridge(m, base, top, "Rim")
+    bridge(m, top, rim, "Rim")
+    cap(m, base, "Rim", up=False)
+    for i in range(n // 2):
+        ids = list(dict.fromkeys([i, i+1, (-i-1) % n, -i % n]))
+        m.face(tuple(rim[k] for k in ids), "Light" if i % 2 else "Boards")
     return [m.finish()]
 
 
@@ -441,8 +498,8 @@ def build_flame():
     return [m.finish()]
 
 
-def build_tether():
-    m = Mesh("SM_Balloon_Tether", ["Wood", "Rope"], seed=49)
+def tether(name, loose):
+    m = Mesh(name, ["Wood", "Rope"], seed=49)
     top = Vector((-0.16, 0.0, 0.5))
     tube(m, [(0.02, 0, -0.02), top * 0.5, top], [0.065, 0.07, 0.06], "Wood", n=6, rot=0)
     hull(m, [(top.x + x, y, top.z + z) for x, y, z in circle(0.085, 0.0, 6)] +
@@ -455,8 +512,19 @@ def build_tether():
         t = i / k
         pts.append((knot.x + 0.08 + (TETHER_LEN - knot.x - 0.08) * t, 0.0,
                     knot.z + (TETHER_END_Z - knot.z) * t - TETHER_SAG * 4 * t * (1 - t)))
+    if loose:
+        pts = [(knot.x + .08, 0, knot.z), (.14, .025, .07), (.46, .02, .029), (.84, -.08, .029),
+               (1.25, -.14, .029), (1.56, -.03, .029), (1.69, .18, .029), (1.59, .31, .029)]
     tube(m, pts, 0.028, "Rope")
     return [m.finish()]
+
+
+def build_tether():
+    return tether("SM_Balloon_Tether", False)
+
+
+def build_released():
+    return tether("SM_Balloon_Released", True)
 
 
 def build_pip_empty():
@@ -519,6 +587,11 @@ ASSETS = [
     Asset("SM_Balloon_Tier2", build_tier2, {"Grass": GRASS, "Earth": EARTH}),
     Asset("SM_Balloon_Summit", build_summit, {"Grass": GRASS, "Earth": EARTH, "Pad": mi("Gold")}),
     Asset("SM_Balloon_Ramp", build_ramp, {"Path": PATH, "Earth": EARTH}),
+    Asset("SM_Balloon_RampFoot", build_ramp_foot, {"Path": PATH, "Earth": EARTH}),
+    Asset("SM_Balloon_RampTop", build_ramp_top, {"Path": PATH, "Earth": EARTH}),
+    Asset("SM_Balloon_Pad", build_pad, {"Boards": WICKER, "Light": SACK, "Rim": WICKER}),
+    Asset("SM_Balloon_Surround", build_surround, {"Grass": GRASS}),
+    Asset("SM_Balloon_Released", build_released, {"Wood": WOOD, "Rope": ROPE}),
     Asset("SM_Balloon_Step", build_step, {"Grass": GRASS, "Earth": EARTH}),
     Asset("SM_Balloon_Basket1", build_basket1, {"Wicker": WICKER, "Rim": SACK, "Board": CREAM}),
     Asset("SM_Balloon_Basket2", build_basket2, {"Wicker": WICKER, "Rim": SACK, "Board": CREAM}),
@@ -536,8 +609,8 @@ ASSETS = [
                                                      "PanelB": mi("Blueberry")}),
 ]
 # Collide with the visual mesh (complex as simple): everything a ball can touch.
-COMPLEX = ["SM_Balloon_Meadow", "SM_Balloon_Tier1", "SM_Balloon_Tier2", "SM_Balloon_Summit", "SM_Balloon_Ramp",
+COMPLEX = ["SM_Balloon_RampFoot", "SM_Balloon_RampTop", "SM_Balloon_Meadow", "SM_Balloon_Tier1", "SM_Balloon_Tier2", "SM_Balloon_Summit", "SM_Balloon_Ramp",
            "SM_Balloon_Step", "SM_Balloon_Basket1", "SM_Balloon_Basket2", "SM_Balloon_Basket3"]
-NO_COLLISION = ["SM_Balloon_Envelope", "SM_Balloon_Rigging1", "SM_Balloon_Rigging2", "SM_Balloon_Rigging3",
+NO_COLLISION = ["SM_Balloon_Released", "SM_Balloon_Surround", "SM_Balloon_Pad", "SM_Balloon_Envelope", "SM_Balloon_Rigging1", "SM_Balloon_Rigging2", "SM_Balloon_Rigging3",
                 "SM_Balloon_Flame", "SM_Balloon_Tether", "SM_Balloon_PipEmpty", "SM_Balloon_PipFull",
                 "SM_Balloon_Sandbag", "SM_Balloon_FencePost"]

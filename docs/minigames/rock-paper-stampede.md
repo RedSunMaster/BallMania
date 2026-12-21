@@ -1,6 +1,6 @@
 # Rock Paper Stampede
 
-**Status:** spec only, 20 December 2026. Not built, grey-boxed or played. Every number is a starting point to tune by playing. From [minigame-ideas.md](../minigame-ideas.md#3-rock-paper-stampede); build with the [playbook](README.md).
+**Playable, reviewed 21 December 2026.** Registered and enabled. With a common decision cutoff the host won five of six 150 ms chases and averaged 88.7% more points than the clients. The network and fairness gates remain open. Tested by script only. See [playtest notes](#playtest-notes) for coverage and remaining work. Based on the [pitch](../minigame-ideas.md#3-rock-paper-stampede) and [build playbook](README.md).
 
 ## At a glance
 
@@ -20,17 +20,17 @@
 
 1. **Three types.** Rock beats scissors, scissors beat paper, paper beats rock. Each ball has one type at a time (`Kind` 0 rock, 1 paper, 2 scissors).
 2. **Sides at the start.** Players sorted by `BallIndex` are dealt round the types in turn (rock, paper, scissors, rock...), then AI balls fill the smallest types (see Player counts). Each type starts on its own sticky note, three corners of a triangle round the pencil pot. Types are dealt in `StageBall`, so the ready check and intro already show them.
-3. **Catching.** Every 0.05 s the host checks each hunter against each ball of the type it beats. A catch is a centre-to-centre distance within `CatchRange` (70) at any point of the tick: both balls' paths over the tick are swept (closest approach of the two segments), because a boost at about 1300 crosses 65 cm a tick. Shielded and frozen balls neither catch nor are caught.
+3. **Catching.** Every 0.05 s the host checks each hunter against each ball of the type it beats. A catch is a centre-to-centre distance within `CatchRange` (70) during a common time interval in the two movement histories. The referee checks first entry because a boost at about 1300 crosses 65 cm a tick. Shielded and frozen balls neither catch nor are caught.
 4. **A caught ball:**
    - turns into the catcher's type at once;
    - is launched clear, away from the catcher (`FlingOut` 800 horizontal, `FlingUp` 350);
-   - is shielded for `ShieldSeconds` (3.0 s, longer than the 2.5 s boost cooldown): it can't catch or be caught, and shimmers white;
+   - is shielded for `ShieldSeconds` (3.0 s, longer than the 2.5 s boost cooldown): it can't catch or be caught, and flashes its white stripe while retaining the type colour;
    - loses its catch streak. It loses no points.
 5. **Points.** A catch pays `CatchPay` (2) plus one for each catch earlier in the current streak, at most `StreakMax` (3) extra: 2, 3, 4, 5, 5, 5... The streak ends when you are caught.
 6. **No type dies out.** If the caught ball is one of only `MinPerType` balls left of its type (1 with 6 or fewer bodies, 2 with more), the catch still pays, but the catcher and the caught **swap** types: the caught ball becomes the catcher's type and the catcher becomes the caught ball's old type. The caught ball is shielded as usual and the catcher gets `SwapShield` (1.5 s). Type counts stay the same, and the catcher is suddenly prey for the ball it just caught.
 7. **A player who leaves** can empty a type. Then one random unshielded ball from the largest type becomes that type, shielded for `ShieldSeconds`.
 8. **The squeeze.** From `SqueezeAtLeft` (25 s left, so 50 s), two giant rulers slide in from the desk's long sides over `SqueezeSeconds` (10 s), each stopping `SqueezeInset` (0.3) of the play area's depth in, so the last 15 s are played in the middle 40%.
-   - The rulers have no collision. Every 0.05 s the host launches any ball on the outer side of a ruler's line inward (`RulerPush` 700 horizontal, 250 up), at most once every 0.25 s per ball.
+   - The rulers have no collision. Every 0.05 s the host launches any ball on the outer side of a ruler's line inward (`RulerPush` 700 horizontal, 250 up), at most once per ball every 0.25 s or estimated round trip plus 0.05 s, whichever is longer.
    - The trigger reads the clock's time left, so the dev menu's CLOCK TO 10 SECONDS starts it at once.
 9. **Nobody falls off.** The desk edge has invisible Pawn-only walls, 800 high. There is no fall zone.
 
@@ -72,7 +72,7 @@ Bodies are players plus AI. AI fill rounds the bodies up to a multiple of three,
 
 | Players | AI | Bodies | Desk | Notes |
 |---|---|---|---|---|
-| 2 | 2 | 4 (2 / 1 / 1) | Small | The players start on rock and paper, so they hunt each other; both AI are scissors. With 4 bodies the swap rule fires often: it is a three-way duel |
+| 2 | 2 | 4 (1 / 1 / 2) | Small | The players start on rock and paper. Paper chases rock, rock chases both AI scissors, and the AI chase paper. |
 | 3 | 3 | 6 (2 / 2 / 2) | Small | One player per type |
 | 4 | 2 | 6 | Small | |
 | 5 to 8 | 1, 0, 2, 1 | 6, 6, 9, 9 | Small to 6 players, large (`BP_ArenaExtension`, `MinPlayers` 7) from 7 | `MinPerType` 2 from 7 bodies |
@@ -82,7 +82,7 @@ AI balls have no player state, so they are not on the results card and take no p
 
 ## Finishing order
 
-The Score module ranks players by total. Ties share a place. AI balls are left out of the Score module (they have no controller) and the game tracks their catches only for the fun log. `ResultText` is "`N` points". Check how the Score module breaks ties before building; if it doesn't share places, set placements yourself before calling the parent `FinishMinigame`.
+The Score module ranks players by total and shares places on ties. AI balls have no controller. Their catches count for the fun log only. `ResultText` is "`N` points".
 
 ## Controls
 
@@ -97,7 +97,7 @@ The Score module ranks players by total. Ties share a place. AI balls are left o
 | `BoostCooldown` | 2.5 | `ShieldSeconds` must stay above it |
 | `bCanDraft`, `bSlopeSpeed` | off | |
 
-`BumpScale` on the game mode: 1.0. The bounce is kept (unlike Zombie Tag's push), so a same-type ball can body-block a hunter for its herd.
+The inherited bump scale stays at 1.0. Stampede ignores capsule contact with other pawns. Same-type balls steer apart within 76 cm and cannot hard-block a hunter.
 
 **Every state against every button:** all three types have the same moves, so the restrictions are by state.
 
@@ -136,7 +136,7 @@ Units are cm, relative to the desk top (`FloorZ`; put it at z 2000 like the temp
 - **Start notes:** three sticky notes (`SM_Desk_Note`, 300 x 300, flat) on a circle of radius 900 (small) or 1300 (large) round the centre at 90, 210 and 330 degrees, each printed with its type. Four spawn markers on each note (12 in all), 92 above the desk, at least 200 apart. Large-desk notes are tagged `Extension`, small-desk notes `NoExtension`, each with its own markers (24 markers, half switched off by the extension; check that `BP_MinigameSpawn` can be tagged this way, and if not, move the markers in `StartMatch`).
 - **Tall props** (walls to loop round, only in the inner 40% of the depth so the rulers never cross them):
   - the pencil pot in the middle (radius 80, 240 high);
-  - two book stacks (300 x 220 x 160) either side of the pot at x -900 and +900 (small) or -1300 and +1300 (large);
+  - two book stacks (about 355 x 253 x 159) either side of the pot at x -900 and +900 (small) or -1300 and +1300 (large);
   - a pencil case (300 x 100 x 100) in the large area only.
 - **Low props** (anywhere, under 55 high, so a ruler passes over them): pencils lying flat (400 long, 32 across; a ball rolls over them under the 45 step height) and erasers (120 x 60 x 50; a hop or a detour). About 6 pencils and 4 erasers small, 10 and 6 large.
 - **Rulers:** standing on edge, their lower edge 60 above the desk on bulldog clips that run along the desk's lip at each end. They start at the play area's long edges and stop `SqueezeInset` of the depth in.
@@ -168,16 +168,27 @@ The shared pieces needed here (see the [playbook](README.md#shared-pieces)):
 
 - **Fun log** (Lightning Rod). Events: `score`, `lead`, `catch` (value = points), `caught`, `swap`, `streak` (value = streak length), `types` (every 5 s: the three counts as one value, e.g. 433), `ruler` (a push).
 - **Per-player pop** (Lightning Rod). This game sends the most pops at once: up to two per catch.
-- **Head-count scaling** (High and Dry): `PlayersAtStart` sets the AI count, `MinPerType` and the desk.
+- **Head-count scaling** (High and Dry): the roster determines AI fill and the desk at thaw. The swap threshold uses current bodies, including AI.
 
 ## Networking
 
 - The host decides catches, types, swaps, streaks, scores, AI movement and ruler pushes. Nothing is judged on a client.
 - Catches are a swept distance check on the host, so they come out the same whichever machine saw the bump, for AI and players alike.
-- `Kind` and `ShieldUntil` replicate on the ball, and each machine applies the cap, icon, shimmer and sound from them (no multicast). Call `ForceNetUpdate` on both balls after a catch or swap.
+- `Kind` and `ShieldUntil` replicate on the ball, and each machine applies the cap, icon and stripe shimmer from them. A timestamped reliable multicast delivers each award and its sound. The number sums awards at the same server time. No score history is replayed on relevance. Call `ForceNetUpdate` on both balls after a catch or swap.
 - The fling and the ruler push use `LaunchCharacter` through the shared launch path, so `TrustUntil` covers them. Count corrections at 150 ms during a catch.
 - The rulers carry no collision and move from `SqueezeStart` and the server clock on every machine.
 - The HUD's prey and hunter markers are worked out by each player's HUD from the replicated `Kind`s, so each split-screen view marks balls relative to its own player.
+
+### Fairness experiment applied 21 December 2026
+
+**Acceptance before the rerun.** Use the same twelve full-length, three-window assignments with three AI. Vary both orientations and all three rotations at 0 and 150 ms. At 150 ms no machine may win more than three of six rounds, counting a tie for first as a win for each tied machine. The host's mean must be between 75% and 125% of the pooled client mean. Report all correction counts, peak correction, positional separation, rejections and stalls even if scores pass. The baseline and the build below failed both gates. See [playtest notes](#playtest-notes) for the measured changes.
+
+- **Clock.** The menu calls `NetEmulation.PktLag` on each machine, so 150 means 150 ms outbound in each direction, about 300 ms round trip. A ball at the measured 620 cm/s controller limit covers 93 cm in 150 ms, already farther than the 70 cm catch radius. Raw median owner/server separation grew from 17.81 to 108.21 cm. The 90.40 cm difference is consistent with transport plus frame scheduling. The earlier 150 ms runs had 2,340 correction lines and 101 stalls against other balls.
+- **Server referee.** Keep the last ten accepted positions per ball. Stamp a host or AI sample at server time. Estimate a remote sample's age as half the server-side PlayerState ping, capped at 200 ms. Refuse to move the sample clock backward. Every 50 ms, `JudgeWindow` holds the unjudged portion of all trails until the oldest latest valid sample, at most 200 ms behind server time. End every sweep at that common cutoff or its last available point, whichever comes first. Start at the latest of `DecidedThrough`, the histories' oldest available times, both shield expiries and the 250 ms rewind cutoff. On time-up, latch the whistle time, allow 200 ms for final evidence and prohibit any later contact before calling the parent finish event. Skip empty intervals. Interpolate both paths there and solve for the first entry into 70 cm. Check the two paths and line of contact against blocking geometry. No extrapolation, teleport of live actors or client hit claims. This approximates a common clock, not the exact rendered position on a particular screen.
+- **History boundaries.** Clear history on spawn, staging, rejection, conversion and shield grant. Changes during resolution still invalidate queued contacts. Use the historical direction for the fling. Order candidates by server contact time and retain the server lottery for ties at the same rounded microsecond. Pay, streaks, minimum and shields stay unchanged.
+- **Movement experiment.** Only Stampede capsules ignore Pawn contacts. Solid props, desk and perimeter retain their original responses. Same-kind neighbours within 76 cm steer apart through local movement input, which the owner transmits in ordinary saved moves. This replaces hard body-blocks with soft separation. Unequal types pass through one another physically and the server adjudicates their contact. Catch flings and ruler pushes still use the shared multicast. A repeat ruler push waits the greater of 250 ms or estimated round trip plus 50 ms. The trust ceiling and lockout stay intact.
+- **Camera.** Each locally controlled pawn shortens its own 400 cm spring arm near the book fence, raises its pivot and tips the lens down. The calculation uses the selected desk size and that controller's viewing direction. Camera lag is disabled locally so the eye cannot trail beyond the fence. The white outline remains as a fallback.
+- **Regression coverage.** The new `rewind` regression injects controlled histories for a stack crossing, stale samples, changed role, active and expired shields, and a valid 175 ms hit. The chase also compares accepted positions to interpolated owner samples at their estimated timestamp. Report this residual separately from simultaneous peer distance. Inspect split captures as well as camera bounds.
 
 ## UI
 
@@ -223,7 +234,7 @@ The shared pieces needed here (see the [playbook](README.md#shared-pieces)):
 **In the world:**
 
 - The type cap on every ball and the type icon (glyph prism in the type's colour, 100 above the ball, turning slowly) on every machine.
-- **Shield shimmer:** the ball and its icon flash white at 6 Hz while shielded.
+- **Shield shimmer:** the stripe and icon flash white at 6 Hz while shielded.
 - **Numbers:** a white "+3" over a catcher.
 
 **Per-player pops:**
@@ -235,7 +246,7 @@ The shared pieces needed here (see the [playbook](README.md#shared-pieces)):
 
 **Shouts** (global only): "RULERS!" at 25 s left.
 
-**Camera:** the default follow camera. Pins vs Balls' lesson applies: each player is told their side before the round (type dealt in `StageBall`, card in the ready check).
+**Camera.** The follow camera rises and tilts down near the book fence independently for each local view. Pins vs Balls' lesson applies: each player is told their side before the round (type dealt in `StageBall`, card in the ready check).
 
 **Results:** "`N` points".
 
@@ -245,7 +256,7 @@ Script `Tools/blender/assets/desk.py`; import with `Tools/kit_import.py` (`await
 
 **Made on 20 December 2026** (first pass, in `KitGallery` as `Gallery/Desk`; not reviewed by Richard, not on a map). What differs from the table below:
 
-- **Not made, use what exists:** the book stack is `SM_Giant_BookStack` at scale 1.15 (3.45 x 2.3 x 1.61 m); override its materials with `DeskCover`, `DeskPaper` and `CandyRed` to match the book row.
+- **Not made, use what exists:** the book stack is `SM_Giant_BookStack` at scale 1.15 (about 3.55 x 2.53 x 1.59 m); override its materials with `DeskCover`, `DeskPaper` and `CandyRed` to match the book row.
 - **Collision is the visual mesh** (complex as simple) on the desk top, pot, pencil, eraser and case. The desk's grain is flush dark strips, not grooves.
 - The three glyphs differ in outline (a wide lump, a sheet with a folded corner, an open V with ring handles) and the same outlines make the notes, icons and the scissors cap.
 - The clip's body is 0.3 m tall so it sits on the desk's lip with its jaw at the ruler's lower edge. The ruler has ticks but no numbers (they would stretch when X is scaled).
@@ -353,7 +364,7 @@ Measure "both ways at once": the share of play time a player has both a prey bal
 
 **Kill criteria:** after two rounds of tuning (`CatchRange` 60 to 90, `ShieldSeconds` 2.6 to 4, the small desk 20% smaller or larger), either Richard says it feels like Zombie Tag, or players can't say what they're chasing one second after a flip (ask in a screenshot). Then rework (one type at a time hunts, rotating every 15 s) or drop the game.
 
-**Script scenario:** `Tools/mp_test/rps_round.py`, with 3 windows.
+**Script scenario.** The executable regression is `Tools/mp_test/rock_paper_stampede.py`. Run it with two windows for the forced conversion checks, then six and seven players across four windows for layout and result checks. The original three-window test plan follows.
 
 1. Before the round, read every ball's `Kind` on all three machines: they match, and the ready check shows each player's card.
 2. In play, steer the host at a ball its type beats (find one, then drive at it, re-aiming every 0.1 s): a catch happens on every machine, the victim's `Kind` changes everywhere, the host's score rises by 2, the victim is shielded.
@@ -457,16 +468,17 @@ docs/implementation.md and docs/minigame-framework.md. Tick the checklist.
 ## Checklist
 
 - [ ] Ticket on the board
-- [ ] Created with `new_minigame`; definition registered and enabled
-- [ ] Grey-box playable; AI chases and flees
+- [x] Created with `new_minigame`, definition registered and enabled
+- [x] Playable with AI chase and flee
 - [ ] Fun gate passed (numbers recorded below), including "doesn't feel like Zombie Tag"
-- [ ] Returns a finishing order; works in free play, showdown and board game
+- [x] Returns a finishing order in free play, showdown and board game
 - [ ] Network test with clients at 150 ms, no corrections from catches
-- [ ] HUD mock-up picked; HUD, markers and pops built
-- [ ] Art reviewed in the gallery; map rebuilt on real pieces
+- [x] HUD, markers and pops built using the existing sticker references
+- [ ] Owner selection of a HUD mock-up
+- [x] Gallery checked by screenshot and map rebuilt on real pieces
 - [ ] Sounds made and heard by Richard
 - [ ] Played by hand with real players
-- [ ] Lessons added to the docs
+- [x] Lessons added to the docs
 
 ## Open questions
 
@@ -476,10 +488,75 @@ docs/implementation.md and docs/minigame-framework.md. Tick the checklist.
   - The swap rule (catching the last of a type swaps the two balls) is new. Without it a type can die out, its hunters have nothing to chase and its prey have nothing to fear, and the round stalls.
   - The prey and hunter rings are screen-space HUD markers, not world meshes, so each split-screen view marks balls relative to its own player. World meshes would show one view's relations to both.
   - The squeeze is a launch from a moving line with no collision, because a sliding ruler with collision would move collision against predicted balls.
-- Do `BP_MinigameSpawn` markers work with extension tags, or must they be moved in `StartMatch`?
-- Does the Score module share places on a tie?
+- **Starts.** The extension toggles visibility and collision. The base `StageBall` still enumerates every marker in the world, including hidden ones. Stampede gives each marker a second tag such as `Small0` or `Wide5` and looks up the exact slot by the player's rank in BallIndex order. The deal repeats as players arrive and when the lobby closes. Each note gets the four corners of a 200 cm square. The rock note would straddle the boundary at radius 900 or 1300, so its centre is 190 cm inside the ruler. The triangle faces the classroom window.
+- **Two players.** The table's prose wins over its numerical order. One human starts as rock, one as paper, both AI as scissors (1 / 1 / 2). The first rock catch can convert an AI without swapping. The first paper catch on the sole rock swaps both roles. With three or more players, round up to 6, 9 or 12 bodies.
+- **Direction of contact.** Who rolled into whom has no effect. The referee checks the winning direction only. A reversed hunter/prey check pays nothing. A real contact between two different unprotected types always has a winner, even when the losing ball initiated the bump.
+- **Ties.** Score counts strictly higher totals, so tied players share a place. Catches and streaks live on the pawn, which is replaced each round. The match result and points live on player states. Controller-free AI never occupy a result row.
+- **Playtest questions.** Can players read the folded boat as paper immediately after a swap? Do the simultaneous attack and escape decisions feel different from Zombie Tag? The `both` log sample is 1 when both other types are within 800 cm, including shielded bodies. Average it per player to estimate the share of the round.
 - Keep it away from Zombie Tag in playlists. Nothing enforces playlist adjacency yet (design rule 12).
+
+- **Contested catches.** The server clips both paths to their shared history window, shield expiries and the rewind cap described in Networking. It solves for the first entry into the 70 cm range and resolves oldest contact first. Entries rounded to the same microsecond draw lots on the server using one shuffle of the candidate list. Recheck type and shield after every award. A protected overlap that ends before expiry never pays.
+- **Joining and leaving.** Re-deal during countdown on a roster change and check again before thaw. Freeze the selected footprint until the next round. During play a joiner takes a bot's slot, type and position if possible, otherwise a free note slot. Seed the sweep at the arrival position and grant a normal shield. Never exceed 12 bodies. After departures, use `MinPerType` plus one above six current bodies, recompute the lead and restore missing types. If fewer than three bodies remain, add AI to keep the triangle playable.
+- **Collision exceptions.** The desktop, pencil pot, pencils, erasers, stacks and case block on their visible triangles. The notes are nonblocking flat prints with a clipped corner. The books are fence dressing over straight Pawn-only walls that ignore cameras. Rulers and clips are nonblocking markers for the authoritative moving push line. They do not push by mesh collision.
+- **Movement.** Server trust applies to remote humans at thaw or admission for 0.35 s and after launch for at most 0.8 s. An active window cannot extend and is followed by a 0.35 s lockout. Both movement flags clear on expiry or rejection. The server allows a 70 cm burst above a budget of 850 cm/s, raised to 1750 during trust and launch recovery. A sample over budget or more than 150 cm/s above the current speed limit is rolled back and excluded from catches. This bounds a casual-game compromise. A logged prediction residual measures departure from constant velocity, distinct from network correction size or peer position gap.
 
 ## Playtest notes
 
-None yet.
+### 21 December 2026 — common decision cutoff, scripted PIE only
+
+**Both 150 ms targets failed.** All 72 cases ran. Every score and win triple below lists host, client 1 and client 2 in that order. The original local-view chase at 150 ms determines acceptance. Six 75-second rounds per cell used the same mirrored index and role assignments. The comparison gives all drivers one identical snapshot of targets at least 175 ms old. The snapshot uses owning positions and server roles. Drivers still know their own current position. Scoring stayed at 2 / 3 / 4 / 5.
+
+| One-way lag | Local-view wins | Mean scores | Equal-view wins | Mean scores | Local-view corrections | Median / p95 / peak simultaneous gap cm |
+|---|---|---|---|---|---|---|
+| 0 ms | 3 / 1 / 2 | 45 / 27.83 / 32.17 | 3 / 2 / 1 | 23.67 / 26 / 16 | 26 | 17.48 / 22.73 / 179.51 |
+| 50 ms | 2 / 1 / 3 | 40.17 / 35 / 46.5 | 5 / 1 / 0 | 26.67 / 17.83 / 15.5 | 323 | 54.91 / 67.56 / 249.42 |
+| 150 ms | 5 / 0 / 1 | 39 / 23.33 / 18 | 2 / 2 / 2 | 27 / 22.33 / 20 | 1,041 | 112.24 / 131.51 / 367.93 |
+
+**Crossings.** The earlier hunter won all 18 scripted path pairs with a 30 ms lead and all 18 live straight approaches with an observed 96–102 ms lead. Each machine won twice in each control at each lag. This tests a known ordering, leaving exact ties and obstructed or turning approaches as separate questions.
+
+**Steering.** At 150 ms the host earned 149 points from AI and 85 from humans. The clients earned 75 and 66 from AI, 65 and 42 from humans. Streak bonuses accounted for 46.4% of the host’s overall lead. On equal views the host still scored 27.6% more than the pooled client mean. At 50 ms equal views increased the gap. Six rounds and different evolving targets cannot isolate cause. The test records per-input target IDs, positions, accepted native move timestamps and the server cutoff separately. It uses half ping in gameplay. Native timestamps have independent client clocks.
+
+**Contact.** No shared pair launch or named bump victim in the 36 chases. All six capsules ignored Pawn. At 150 ms on local views the three players were caught 40 / 34 / 44 times and pushed by a ruler 16 / 11 / 13 times. These are separate game events. There were nine rejected samples, zero logged movement stalls and a 334.11 cm peak correction. The median error at estimated move time was 8.45 cm, with a 307.4 cm peak. Keep the network and hand-play checks open.
+
+**Regression after the common cutoff.** All 15 scripted checks passed, including the 175 ms rewind, shield and geometry guards, contest, double catch, bounded trust, roster changes, two-, six- and seven-seat rounds, showdown points and board return. The 150 ms two-player conversion interval still logged 18 corrections. In the seven-seat split results all rows were visible but the heading and footer met the viewport edges and were partly clipped.
+
+### 21 December 2026 — earlier pairwise history, scripted PIE only
+
+**Fairness failed.** Each run used three PIE worlds with one scripted player each and three AI. Two orientations and three rotations balanced machine, index and starting role. Drivers steered towards visible prey in their own world for 75 seconds. All twelve rounds reached identical results across peers and reset scores. No Blueprint runtime errors. Wins and means are in host, first client, second client order. Gaps are median / 95th percentile / peak in cm.
+
+| Outbound lag | Wins | Mean points | Correction lines (peak cm) | Rejected / stalls | Simultaneous gap | Gap at estimated move time |
+|---|---|---|---|---|---|---|
+| 0 ms | 3 / 1 / 2 | 41.17 / 30 / 30.33 | 11 (34.05) | 0 / 0 | 17.62 / 22.43 / 100.65 | 9.52 / 13.66 / 95.69 |
+| 150 ms | 4 / 0 / 2 | 41.50 / 12.50 / 28.33 | 1,073 (347.20) | 5 / 3 | 103.38 / 129.54 / 353.82 | 7.01 / 26.79 / 335.81 |
+
+The 150 ms host won more than three rounds and scored 103% above the pooled client mean of 20.42. The earlier build won six and averaged 63.33 against 8.50. Corrections during scored play fell from 2,340 to 1,073 and stalls from 101 to three. Including staging, the new build logged 1,269 corrections at 150 ms. There were 3,028 suppressed checks during scored play. Median estimated age was 176.46 ms. Ping, local rendering and movement packet timing differ. The small median error at the estimated move time does not guarantee a fair award or smooth play.
+
+**Remaining bias.** The host caught AI 56 times, the two clients combined 57. Host against clients was 33 catches and clients against host 18. Those pairwise sweeps finished at different times, so a later-arriving earlier contact could miss payment. This prompted the bounded wait and steering controls above. The collision and timing changes ran together, so this comparison cannot isolate their individual effects.
+
+**Regression.** The three-player 150 ms rewind case rejected a path through a book stack, stale data, a changed type and protected contact. A hit 175 ms ago paid only when protection had expired before contact. Contest ordering, a second contact, shield expiry, bounded trust, countdown roster changes and join/rejoin with two and ten starters passed. The two-seat rounds at both lags and six- and seven-seat rounds at 150 ms agreed on deals, ruler travel and results. Those four short rounds logged 0, 18, 33 and 95 corrections respectively. The zero-correction goal remains open. Larger tests used split seats in up to four windows. The sampled cameras were inside both desk footprints. In the seven-seat host and client captures the edge view now looks down at the player over the books. Check the steep pitch transition by hand. Two-player zero-lag travel through the Lobby shelf passed. Showdown awarded 10 and 7 match points. Both board worlds returned to round two in the same finishing order. Opening, contact and finish were staged.
+
+### 20 December 2026 — scripted PIE only
+
+The map uses the original desk kit with new `stampede` and `classroom` pieces. The new rock helmet, paper boat and scissors with a gold pivot have matching note prints and floating icons. See [the kit notes](../art-kit.md#minigame-art-sets-20-december-2026). The art table above describes the original brief. The build checks complex-as-simple collision on each solid mesh. Book rows use the specified Pawn-only boundaries. The lamp sits on the next desk. The concept shows oversized balls, four pencils and a single fence. The game keeps 25 cm ball radii, six or ten pencils, four or six erasers, the outer fence visible around the small one and the zip case on the wide desk only. Lighting is paler and the book rows are more regular than in the concept.
+
+**Blueprint decisions.** `OnPlayersKnown` creates controller-free AI. `Catch` performs the swap inline and stores streaks on round pawns. The server samples relative motion every 50 ms. Each machine positions rulers from the server clock. A nearby ruler between local camera zero and its pawn hides its stick locally so it cannot cover that ball. Clips, clock and push line remain active. This camera rule and the floating icons' gentle turn towards the camera need a split-screen check.
+
+**Readability.** The shared score card covered the beginning of the long title. Stampede now shows it only during play. The shared player colour identifies a name on the scoreboard. The centre strip explicitly names the type alongside its glyph, prey and hunter. The boat replaces the folded sheet throughout. `Tools/rps_icons.py` draws the icon and tintable masks. The existing `UI/Style/T_UI_TickGlyph` remains shared. All nine supplied Stampede sounds and music tracks are wired. Listen for the local heartbeat, bell, scrape and music transition in particular.
+
+**Regression.** With the saved map open and PIE stopped, run `python Tools/board/mcp.py py Tools/mp_test/rock_paper_stampede.py`. It restores the play settings and saves captures in `Saved/rps/`. The checks use forced contact and advance the clock to the last ten seconds. They passed on the following listen-server runs.
+
+| PIE players | Lag | Observed |
+|---|---|---|
+| 2 | 0 and 150 ms | 1/1/2 deal. Reversing the hunter check did nothing. Client rock converted AI scissors, host paper converted client rock, then AI swapped on the last scissors. Caps, icons, material colours, shields, type counts and scores agreed. The rulers pushed the host inward. Both players shared first with 2 points each. |
+| 6 | 150 ms | Small desk, 2/2/2, no AI. Both rulers moved inward. Six tied at zero. |
+| 7 | 150 ms | Wide desk, 3/3/3 with two AI. Rulers reached ±1102 cm at the sample. Seven tied at zero. The editor warned about GPU memory with seven windows. |
+
+All four final short runs logged zero `Server: Error for` lines. The longer chase below still had corrections, so the network gate remains open. A separate two-player disconnect removed the sole rock. The server reassigned a scissors AI to rock with 2.72 s of shield left at inspection and restored 1/1/1. A three-window HUD stress check added six extra AI in PIE for twelve balls on the small desk. The initial snapshots matched at 4/4/4. The last sample caught a host change to 3/5/4 before the clients updated. This tested crowded rendering only.
+
+**Match paths.** Two PIE players travelled from F6 and from the single-game lobby catalogue to the correct map with different role cards. With the playlist restricted to Stampede and the round ended early after a 2–0 catch, showdown awarded 10 and 7 match points. The board test used the opening-roll helper and ended the board round early. Both worlds went from Magma Foundry to Stampede and back to board round 2 with roll order [0, 5]. These were scripted shortcuts through the real travel paths.
+
+**Full rounds.** Three local PIE worlds with 150 ms lag, three AI and automated nearest-prey steering played two full 75 s free-play rounds. All machines agreed on results and the next deal restored six bodies with zero scores. The rulers moved from ±900 to ±360 cm. The first run scored 73/13/13 with 429 server movement corrections. The second scored 79/14/10 with 47 corrections. The first build applied the shared launch trust window immediately, accepted owner positions for 1.25 s after launch and briefly on thaw or close contact, and restored movement checks outside those windows. This is a casual-game tradeoff. The server still judges every catch. The second run also logged 20 temporary movement stalls in collisions. There are still corrections during active play.
+
+**Fun log.** The second run had 54 catches including AI, five swaps and a longest streak of seven. Human-controlled slots driven by script scored 23, six and five catches and had both other types within 800 cm for 89%, 77% and 88% of samples respectively. The largest type averaged 46.7% of bodies. The host led throughout both rounds. The large lead and streak length need hand testing before tuning. These scripts do not pass the five-round fun gate, lazy-player tests or comparison with Zombie Tag.
+
+**Still to test.** Play by hand, listen to the mix, repeat the full chase after a clean editor restart and test 8–12 real players, split screen, Steam and a packaged build. Check the player name against the changing role, target marker overlap in a crowd and whether a player can identify the type to chase one second after a flip.

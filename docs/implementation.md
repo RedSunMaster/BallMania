@@ -1,13 +1,13 @@
 # What is implemented
 
-Read on 15 December 2026 by loading a copy of the project in UE 5.9 headless and exporting every Blueprint graph, class default and map actor list. All 17 Blueprints compiled with no errors reported. **Nothing was play-tested**: behaviour and bugs below come from reading the graphs.
+First written on 15 December 2026 from an export of every Blueprint graph, and updated as features were added. Blueprints change faster than this page: recheck a graph before relying on what it says here.
 
 ## Summary
 
 - Offline, one player: rolling, camera, jump, boost, bounce, cookie pickup logic, crumbling floor logic.
 - **Online:** joining players get a ball, and movement, bouncing, jump and boost work (tested in Play In Editor, listen server with two clients, 60 ms simulated lag each way, on all three maps). The minigames replicate their match state.
 - Split screen: set `localPlayers` on the game mode (default 1). Only applies offline; not tested above 1.
-- Minigames: Cookie Crumble, Sumo, Cookie Run, Cookie Dash, Hot Cookie, Pins vs Balls and Zombie Tag run on a shared framework with free play and showdowns. See [minigame-framework.md](minigame-framework.md); the notes below were updated to match.
+- Minigames: Cookie Crumble, Sumo, Hot Bomb, Pins vs Balls, Zombie Tag, Lightning Rod, High and Dry, Rock Paper Stampede, Mole in One, Shade Parade, Meltdown and Up and Away run on a shared framework with free play, showdowns and the board game. Cookie Run was deleted and Cookie Dash disabled on 21 December 2026. See [minigame-framework.md](minigame-framework.md); games after Zombie Tag are documented in [minigames/](minigames/README.md).
 - Lobby: players roll around, ready up and the host picks the games, then everyone returns after the match. Steam join codes and invites are written but untested. See [lobby.md](lobby.md).
 - Customise (17 December 2026): main and trim colours, 12 patterns and 11 hats, chosen at the lobby's customise station, saved on the player's computer and worn in every game; hats lean with speed. See [customise.md](customise.md).
 - UI: main menu, pause menu, lobby, the minigame in-round display, live scoreboard and floating player names (see [Screens and cameras](#screens-and-cameras)).
@@ -22,9 +22,8 @@ All under `Content/BallMania/Core/`.
 | `BP_Minigame_GM` (child of `BP_Base_GM`) | `BP_Minigame_PC` | `BP_Minigame_GS` | `BP_Minigame_PS` | none |
 | `BP_CookieCrumble_GM` | `..._PC` | `..._GS` | `..._PS` | CookieCrumble |
 | `BP_Sumo_GM` | `..._PC` | `..._GS` | `BP_Minigame_PS` | Sumo |
-| `BP_MG_CookieRun_GM` | `BP_MG_CookieRun_PC` | `BP_Minigame_GS` | `BP_Minigame_PS` | `Minigames/CookieRun/CookieRun` |
 
-The Crumble, Sumo and Cookie Run classes are children of the minigame ones.
+The Crumble and Sumo classes are children of the minigame ones (`BP_MG_CookieRun_*` was deleted on 21 December 2026).
 
 The game modes use `BP_Character` as Default Pawn Class, so the engine spawns a ball for every player that joins. `BP_Base_GM` also adds split screen players and prints the winner on `gameEnded`.
 
@@ -66,27 +65,6 @@ The game modes use `BP_Character` as Default Pawn Class, so the engine spawns a 
 
 Camera zoom from the design document is not implemented.
 
-## Cookie Run
-
-Rebuilt as a framework minigame on 15 December 2026. Grab the most cookies in 90 seconds. The Blueprints and map are in `Content/BallMania/Minigames/CookieRun`; the definition is `DA_MG_CookieRun`.
-
-- **Scoring:** regular cookie 1, silver 3, gold 5. Uses the Score and Timer modules. A ball that falls in the milk respawns; nobody is eliminated.
-- **Arena:** a hub with the cookie jar in the middle (a spinner sweeps round it) and an outer ring. Since 16 December 2026 no two ways across are alike: the north bridge has no pusher, east and south keep theirs, and the west bridge is two crumbling stones with a silver cookie hanging over the gap. The four islands differ too: north-east is a high summit (z 2700, 1.3x wider, three golds) reached by a stronger pad; north-west has no pad and is climbed by a stair of three crumbling stones from the ring; south-west sits at ring height out over the milk, reached along a narrow pink plank; south-east keeps the original pad. Island centres are gold; a plate marks every cookie spot.
-- **Knocks:** ramming another ball faster than `KnockSpeed` (450) knocks up to three of its points loose (one per 400 of closing speed, no more than it has, then 1.5 s grace). Each lost point drops a regular cookie 140 to 260 units away that anyone can grab for 8 s; one that would land in the milk is lost. `BP_MG_CookieRun_GM.OnBump` does it; the dropped spawners exist on the host only.
-- **Jar tipping:** every 20 s the jar (`BP_CookieJar`, `bTipping`) wobbles and throws up to eight cookies round the hub; they last 8 s. The host runs it through the spawners marked `bBurst`.
-- **Gold rush:** with 20 s left (`RushSeconds`) every cookie turns silver or gold and they return after 2–4 s.
-- **Controls:** move, jump and boost (`maxRollSpeed` 750, `BoostPower` 2.5).
-- **Pickups:** `Core/Pickups/Cookie`. The host alone spawns cookies and scores them; `BP_Cookie` replicates its `CookieType`. `BP_CookieSpawner` has `ForcedType` (-1 picks by weight 70/30/10) and `MinRespawnTime` / `MaxRespawnTime`. Outside a minigame (the Playground) spawners fill themselves and nothing is scored.
-- **Pickup looks:** each value has its own shape (round cookie, silver iced sandwich, gold triple stack), set in `BP_Cookie` from `CookieType`. See [art-kit.md](art-kit.md).
-- **Bounce pads:** `BP_LaunchPad` with `bOverrideXY` on. The ball keeps its momentum with no air braking until it lands (`RideStart` on `BP_Character`), so hands off it arrives where the pad aims. `bSteerable` (on by default) lets the player steer in flight.
-- **Pad looks:** a pink jelly that wobbles when hit, with arrows showing the throw direction. See [art-kit.md](art-kit.md).
-
-Tested in Play In Editor with a listen server and one client, driven by script: pickups on both screens, bounce pads, falling, gold rush, results, the next round and launching from the lobby. **Not played by hand**, so its difficulty and fun are untried.
-
-Re-tested on 16 December 2026 after the art overhaul (listen server and one client, by script): jar bursts appear on both, the client scores, and pads work. The "Accessed None" errors `WBP_ScoreHUD` logged in those runs came from the test itself: `;` is the engine's debug camera shortcut, which swaps in a controller of its own. The HUD now waits for a `BP_PlayerController_Base`. When testing by script, keep the editor window on screen (or play in a floating window), or the host's HUD never ticks.
-
-The old `Maps/CookieRun` and `Core/Gamemodes/CookieRun` classes were deleted on 16 December 2026.
-
 ## Hot Bomb
 
 Added 15 December 2026 as Hot Cookie, renamed and rethemed on 16 December. One ball carries a bomb. Bump another ball to pass it on; whoever holds it when it blows is out. Last ball standing wins. Everything is in `Minigames/HotCookie`; the definition is `DA_MG_HotCookie`. Made with `new_minigame` (Elimination module) on the template map, and is being rethemed as a pirate dock bomb. Stage one (16 December 2026) is the arena: a 14 x 24 m sand beach with a T-shaped plank pier running out from it, crates, barrels, two masts and rope rails, sharing Sumo's sea and sky. Both beach and pier are play area; the sea is just below the planks (z 1880), so `BP_BreakawayEliminationZone` is raised in this map (actor z 1415). A log fence and grass bank close the back of the beach. Solid lookouts with ramps (`SM_Dock_Block`, `SM_Dock_Ramp`) give height. The wide end of the pier only exists with `MinPlayers` (5) or more: its actors are tagged `Extension` and `Minigames/Core/BP_ArenaExtension` hides them otherwise. The host decides between rounds and replicates it (`bOpen`); the Blueprint works in any minigame map.  `HotCookie.umap` was overwritten by a Race course by mistake on 15 December 2026 and re-copied from `Minigames/Template/Template`; its game mode is set to `BP_MG_HotCookie_GM` and it is in `MapsToCook`. Re-tested in Play In Editor after the restore: lit a ball, popped it, reset the fuse to 9 s.
@@ -119,9 +97,11 @@ Added 17 December 2026 from the [Zombie Tag card](roadmap.md). Everyone starts a
 - **Sound:** `S_Music_Graveyard` and `S_Music_GraveyardIntense` (38 s loops) replace the music in this game, and `S_Zombie_Bite` plays when a ball turns. All three are synthesised by `Tools/audio/make_zombie_audio.py` and **have not been heard by anyone**.
 - **Tested** on 17 December 2026 in Play In Editor, by script, with a listen server and one client: zombies rising and chasing, a bite, the host as a zombie catching the client, all three endings (nobody left, one survivor, time up), ranking and results on both machines, gravestones the same on both machines and different each round, the next round in free play, the large plot with its threshold lowered to 2 for the test, a solo round, and a showdown game (travelled in with `servertravel` after `BeginMatch`; it paid 10 and 7 cookies and travelled on). **Not played by hand, and never with more than two players.** Not tested: 7 real players, a player leaving mid-round, split screen, picking it from the lobby menu.
 
-## Cookie Dash
+## Cookie Dash (maps deleted and disabled 21 December 2026)
 
-Added 15 December 2026. Race to the finish line. Everything is in `Minigames/Race`; the definition is `DA_MG_Race`.
+> **Maps deleted and disabled 21 December 2026:** Richard found the Cookie Dash courses not fun ("delete the maps also, they were not fun and will not be used"). Every map (`Minigames/Race/Race.umap`, `Minigames/Race/Courses/*` and the per-course hill meshes under `Courses/Meshes/`) was deleted. The race Blueprints (`BP_MG_Race_GM`, `BP_MG_Race_PC`, `BP_Race_PS`, `BP_MGModule_Course`, `BP_CourseRules`, `BP_Race_Checkpoint`, `BP_Race_Hazard`, `BP_Race_CrumbleStone`), `MI_Race_*` materials and `DA_MG_Race` remain on disk for a later rework, with `DA_MG_Race` disabled (`Enabled` off, `MapPath` and `AltMaps` cleared) so it is not offered anywhere. The course generator scripts (`Tools/race_kit_gen.py`, `race_course_gen.py`, `race_kit_course.py`, `race_wire_kit.py`) remain on disk, though the courses they built are gone. Keep the playtest lessons below and in [level-design.md](level-design.md#races-what-cookie-dash-taught-us).
+
+Added 15 December 2026. Race to the finish line. The kept Blueprints and materials are in `Minigames/Race`; the disabled definition is `DA_MG_Race`.
 
 - **Course:** about 25,000 units, rising and falling: a jumping staircase, a two-tier cake with spinners, crumbling cookie stones stepping down, climbing beams with sliding pushers, two bounce pads up to the top, a downhill hammer bridge, then a slide and a leap to the finish.
 - **Rules:** falling into the milk puts you back at your last checkpoint. The first ball to finish starts a 20 s countdown (`FinishWindow`, was 30); anyone still racing is placed by checkpoint, then distance to the next one. The race is capped at 120 s (Timer module, was 180).
@@ -176,17 +156,26 @@ Added 16 December 2026, replacing Bowling in the menu. Half the players are bowl
   - **Pin's view:** the pin hid the middle of the lane. A pin's camera aims `PinCamUp` (120) above it (`CameraBoom` target offset in `Dress`).
   - **Left for Richard:** when every pin goes down, the last one knocked (`LastDown`) still gets the 1 for last pin standing (`EndRun`), so a lone pin scores even when it's flattened. A pin that falls off by itself no longer gets it.
 
-## Bowling (deleted)
-
-Added and replaced by Pins vs Balls on 16 December 2026, then deleted with its map, Blueprints, HUD and HUD art (`T_Bowl_*`, `Tools/bowling_hud_art.py`). Everyone bowled at once on their own lane, simulated on their own machine (see [minigame-framework.md](minigame-framework.md)); git has it if it is wanted back. Its meshes and materials stay in the art kit for Pins vs Balls.
-
 ## Cookie Crumble
 
 The round logic is in the minigame bases; `BP_CookieCrumble_GM` rebuilds the floors and runs sudden death and the finale, and the Elimination module decides who is out and who wins. The host runs the whole round (tested with a listen server, two clients and 60 ms simulated lag).
 
 1. **Ready check and countdown:** each ball floats in a ring above the arena (`floatRadius` 125, `floatHeight` 3200), held by the replicated `Frozen` flag on `BP_Character`. It starts when everyone is ready, when the auto-ready clock runs out or when the host forces it (`StartMatch`); the first round counts down from `introCountdown` (9) with the intro fly-up, later rounds from `countdownSeconds` (4).
 2. **Drop:** the game mode unfreezes everyone.
-3. **Floors:** four round "giant cookies", each broken into irregular chunks (30 on the top two, 46 on the lower two). Top to bottom: golden choc chip, pink frosted, mint, double chocolate. One touch starts a chunk crumbling (its trigger, or a ball standing on or hitting it, since a ball can rest on a rim outside the trigger): cracks spread as it heats to orange-red and it shakes, then it falls after about 1.6 s (`crumbleStepTime` 0.8, `maxFloorHealth` 2). Each `BP_BreakawaySpawner` holds its chunk meshes (`PieceMeshes`), their positions (`PieceOffsets`) and a `Flavour`; the spawner's scale sizes the cookie. `floorSize` is no longer used.
+3. **Floors:** four round "giant cookies", each broken into irregular chunks (30 on the top two, 46 on the lower two). Top to bottom: golden choc chip, pink frosted, mint, double chocolate. One touch starts a chunk crumbling (its trigger, or a ball standing on or hitting it, since a ball can rest on a rim outside the trigger): it splits into 3 to 5 real chunks along jagged seams, flashes, rattles and sheds crumbs in its own colours, then falls after about 1.0 s in Cookie Crumble (`CrumbleStep` 0.5 on each spawner) or 1.6 s by default (`crumbleStepTime` 0.8, `maxFloorHealth` 2). Each `BP_BreakawaySpawner` holds its chunk meshes (`PieceMeshes`), their positions (`PieceOffsets`) and a `Flavour`; the spawner's scale sizes the cookie. `floorSize` is no longer used.
+   **Cracks, warning and crumbs rework (21 December 2026):** the old world-space Voronoi cracks with a lava-orange tint were replaced, first by cracks drawn in the material and then, the same day, by pieces that really split (`Tools/cookie_crumble_rework.py`, `Tools/blender/cookie_split.py`, `Tools/cookie_split_import.py`, `Tools/blender/assets/cookie_crumbs.py`). Tested by script only, two players.
+   - **Why the old approach failed:** the crack pattern was worked out from world position, so it slid across the face whenever a shard tilted, moved or shook. Turning the whole shard orange did not read as a cookie.
+   - **What now exists:**
+     - **Split meshes.** Each of the 76 pieces has a pre-broken copy in `Art/Stylised/Pieces/Split/<name>_Split`, cut in Blender into 3 to 5 chunks along jagged lines from a point near the middle. The cut faces are real geometry. Every vertex carries its chunk's data in the three UV channels: UV0 is the chunk pivot (divided by 128 cm), UV1 the direction away from the hub, UV2 the chunk number and a cut-face flag. Source FBX files are in `Imports/Meshes/PiecesSource` and `PiecesSplit`.
+     - **Material.** `M_CookiePiece` moves each chunk rigidly with World Position Offset, in the mesh's own space, so nothing depends on texture UVs or world position. `Split` (0 to 1) opens the seams, `Warn` flashes the top pale and lights the cut faces, `Fall` throws the chunks apart as the piece drops. `SplitMesh` must be 1 for any of this to run: `BP_BreakawayFloor` sets it only for meshes in its `SplitKeys`/`SplitVals` table, so `SM_CookieDisc`, `BP_Cookie` and other users of the material are untouched.
+     - **Floor.** `BP_BreakawayFloor` swaps its visible `Floor` mesh for the split copy on the first touch. Stage 1: seams half open, a jolt and a few crumbs. Stage 2: seams fully open, a fast pale pulse, a stronger rattle and crumbs shed every 0.22 s. Then the chunks separate and tumble as it falls. The hidden flat `SolidCollider` still decides where balls stand, so timings, collision and replication are unchanged.
+     - **Crumbs.** `PS_CookieBreak_System` has a `CrumbColor` user value and uses `Effects/Cookie/M_CookieCrumb`. The floor spawns one burst in the flavour's dough colour and one in its topping colour (plus chip-coloured bits on the break), read from the flavour's `MI_Cookie*` instances into `DoughCols`, `TopCols` and `ChipCols`.
+   - **What was learned:**
+     - **Draw nothing that should be geometry.** A crack drawn in a material, however deep it is made to look, cannot become separate pieces. Cutting the mesh once in Blender and moving chunks in the material costs about 300 triangles a piece and no extra actors or physics.
+     - **Keep per-chunk data in UV channels and move chunks in local space.** It survives rotation, scale and tumbling. Unreal's FBX import mirrors Y and flips V, so the Blender script writes the data pre-flipped; `check_split()` reads it back to prove it.
+     - **A missing UV channel reads as a copy of the last one, not zero.** A material that reads chunk data must be switched off (`SplitMesh`) on ordinary meshes or they distort.
+     - **Separate what is seen from what is stood on.** The flat hidden collider avoids slope differences between host and client while the visible piece tilts and opens.
+     - **Warn with brightness and motion, not hue.** Lower cookies sit in the shadow of upper ones, and Double Chocolate is dark, so the warning is a pale pulse, lit cut faces, rattle and crumbs. Double Chocolate's crumb colour was lightened so its seams show.
    **Size and jump** (16 December 2026): the cookies were made about 1.75x wider (spawner scale 1.66 to 1.86), about three times the area, because a jump could reach anywhere on the old ones. Crumble's controller sets `JumpZ` 520 (about 140 high instead of 250) and `AirControlOverride` 0.35, so a jump is a short hop you have to commit to. Balls float in a wider ring at the start (`floatRadius` 320) and the spectate camera sits further back.
    **Harder to stay up** (v1.5 fixes, 16 December 2026): the wider cookies above had never been saved into the map, so the v1.5 playtest ran on the old narrow ones with the new wide starting ring, and balls dropped past the edge. They are saved now. Chunks fall about 1.0 s after a touch (`CrumbleStep` 0.5 on each spawner, which sets `crumbleStepTime` on its pieces) and are closer to one size (`SizeMin` 0.9, `SizeMax` 1.1), so there are fewer big safe slabs. Bumps are gentler here (`BumpScale` 0.45 on the game mode): a 300-speed ram moves the other ball about 150, where a full bump on a crumbling floor ended your round.
    **Sudden death:** `SuddenDeathAfter` (40 s; was 70, before that 45) into a round, "SUDDEN DEATH!" shows and every 0.3 s one more chunk on the layer under a random ball starts crumbling (`CrumbleMore`).
@@ -267,7 +256,7 @@ Added 15 December 2026. The Blueprints are in `Content/BallMania/Playground`:
 
 The main menu's background is a round island with 10 wander balls, ramps and launch pads (Outliner folder `MenuPlay`). The menu plays the main music, and its background blur is 0.5 (was 2).
 
-Cookies can be picked up outside Cookie Run; only Cookie Run scores them.
+Cookie pickups (`Core/Pickups/Cookie`) remain for `Playground`; no current minigame scores them.
 
 ## Audio
 
@@ -317,186 +306,34 @@ A Windows Development build, with the editor's own build of `BallSession` alread
 - Art: five birch trees with foliage types and a procedural spawner, landscape grass with runtime virtual texture, landscape and sky materials, rolling and cookie-break Niagara effects.
 - Online: Steam lobbies, join codes and invites are in `Plugins/BallSession` (untested); IP join works without Steam. Not started: matchmaking, tokens, the board game.
 
-## Problems found
+## Known problems
 
-Numbers are kept from the first review.
+Still open. Fixed problems and the dated fix logs (15 to 20 December 2026) were folded into this page and the docs linked below on 21 December 2026; git history has the full logs.
 
-Multiplayer:
+- **Network:** bounce is server-only and untested with real clients (expect a small correction when hit). `ClientAuthorativePosition=true` in `DefaultGame.ini` stops boost and bounce rubber-banding by trusting each player's position: fine for friends, not for a competitive mode. **Untested on Steam.**
+- **Gamepad:** `IMC_Default` has pad mappings and is a default context, but a pad was once not found at all; needs a test with a real pad (Steam Input may remap it).
+- **Boost:** with no key held a ball brakes to a stop after a boost (about 1.6 s from 2100), as after any roll. Sumo's base boost (1470 with a 1.1 s carry) may be too strong for the ring; `BoostPower` on `BP_Sumo_PC` is the dial. The Sumo smash is untested since the boost change.
+- **Sumo:** once seen, not reproduced: a ball 55 below its spot on the deck in walking mode. If a ball sinks into the dohyo again, that is this.
+- **Runtime-error guards** (17 December 2026) are unproven in Hot Bomb, the main menu with clients leaving and a showdown map change. Read `Saved/Logs` for `Blueprint Runtime Error` after a session.
+- **Board:** the results card's COOKIES column shows 0 in a race and the shards total in the jar mode; the old `LavaLuck` event and `Tokens` variable are still in the board Blueprints, unused.
 
-1. ~~Joining clients get no character.~~ Fixed.
-2. ~~CookieRun score and timer are not replicated.~~ Fixed by the rebuild.
-3. ~~Cookie spawners have no authority check and cookies don't replicate, so each machine gets its own.~~ Fixed.
-4. ~~Boost launches only on the owning client.~~ Fixed.
-5. Bounce is now server-only, but untested with real clients; expect a small correction on the client when hit.
-6. Steam test on 15 December 2026: the joining player rubber-banded. Cause: `LaunchCharacter` (boost, bounce, hazards) can't be replayed by movement prediction, so the server corrected the client. `GameNetworkManager` now has `ClientAuthorativePosition=true` (the server trusts each player's position; fine for friends, not for a competitive mode). **Untested on Steam.** These settings were in `DefaultEngine.ini`, where they did nothing, until 18 December 2026; they are in `DefaultGame.ini` now.
+## Rules learned in play
 
-Gameplay:
+Things a new map, ball, material or widget must follow, from the December playtests.
 
-6. ~~Crumble winner check never clears `alivePlayers` and removes by the wrong index. With three or more players the count can't settle at one~~ Fixed.
-7. ~~Floor damage timers stack.~~ Fixed.
-8. ~~Solo Crumble never ends (the list is empty, not one)~~ Fixed.
-9. ~~Breakaway spawner's first row ignores the spawner's Y position~~ Fixed.
-10. ~~Character is cached once.~~ Fixed.
-11. ~~CookieRun's player state prints to screen every tick.~~ No longer used.
-
-## Suggested order
-
-1. Play all three minigames by hand with a few people and tune them.
-2. Test Steam names, join codes and invites with two Steam accounts.
-3. Start a second kind of minigame (its own pawn or camera) to prove the framework.
-
-## Playtest fixes, 16 December 2026
-
-From Richard's second playtest. Per-game changes are in each game's section above.
-
-- **Cursor:** opening the pause menu over the lobby's host menu no longer takes the cursor away. `BP_Minigame_PC.OtherMenuOpen` tells `TogglePause` another menu still needs the mouse; `BP_Lobby_PC.ToggleHostMenu` sets it.
-- **Climbing trees:** walkable floor angle 90 let balls roll up trunks. It is 55 on every ball (`BP_Character`, `BP_WanderBall`, Sumo, Hot Bomb and Pins vs Balls balls).
-- **Camera:** scenery (trees, rocks, posts, barrels, lamps and so on, matched by name) ignores the camera channel, so the camera boom passes through it instead of zooming in. `Tools/scenery_camera.py` fixed every map, the classic `Race` map included, and `race_course_gen.py` applies it to new courses.
-- **Dust:** the rolling dust couldn't take the ground's material because the ground materials lacked *Used with Niagara Mesh Particles*. It is set on the 17 materials the floors use. A new floor material needs it too.
-- **Long names:** big callouts and the results title shrink to fit (a `ScaleBox` inside a `SizeBox` capped at 1400 or 1000 wide) in `WBP_SumoHUD`, `WBP_ScoreHUD` and `WBP_MinigameHUD`.
-- **Ready:** player states update 10 times a second (was 1). `ServerToggleReady` forces an update, and a client shows its own tick at once rather than waiting for the server.
-- **Intro on clients:** see the note on `bAutoManageActiveCameraTarget` under Screens and cameras.
-- **Bumps for games:** `BP_Character` calls `BP_Minigame_GM.OnBump(Initiator, Victim, Speed)` on the host after each ram that isn't head-on. It does nothing by default; Cookie Run uses it.
-- **How to play:** shortened for Pins vs Balls, Cookie Run and Hot Bomb, and brought up to date.
-- **Starting spots:** balls used to float in a ring 125 to 600 wide, 30 degrees apart, so neighbours could almost touch. Maps now place `BP_MinigameSpawn` markers: 12 on the ground each in Sumo (a ring on the dohyo), Hot Bomb (beach and pier, clear of props and ramps) and Cookie Run (six on the hub outside the spinner, six on the ring between cookies). Crumble keeps its mid-air drop, now in a ring at least 348 wide. Tested with three players in Hot Bomb.
-- **One ready-up:** the minigame ready check is off by default; see [lobby.md](lobby.md#ready-rules).
-- **Intro camera:** it rose from 1100 below the floor, built for floating arenas, so on maps with sea or ground underneath it started underwater or inside rock. `AimIntro` now sweeps round from high and wide (radius 2200 to 1300, scaled by `ViewScale`) and ends 850 above, looking at the height of your own ball. Checked in Sumo, Hot Bomb, Cookie Run and Crumble with traces and captures along the path.
-
-## v1.5 playtest fixes, 16 December 2026
-
-From Richard's online playtest of v1.5. Per-game changes are in each game's section above; the network ones are in [networking.md](unreal/networking.md#movement-and-bouncing). All of it is tested by script only.
-
-- **Other balls blocked the camera:** every ball's capsule and mesh now ignore the camera channel (`BP_Character`, Sumo, Hot Bomb and Pins vs Balls balls, `BP_WanderBall`), so the boom no longer zooms in when someone rolls behind you. A new ball class needs the same.
-- **Weaving lost speed** on every ball: `KeepTurnSpeed` on `BP_Character`. A 90 degree turn at 500 used to dip to 391; it now holds 500. A full reversal still brakes.
-- **Launches stuttered on clients:** the trust window after any launch (`TrustUntil`).
-- **Sumo:** the dash on clients (above), and a ball that started inside the deck. `StageBall` puts a ball 65 below its marker; `Spawn_05` sat on the floor and `Spawn_06` slightly low, so those balls began sunk in the dohyo. Both are at 2092 like the rest. The 92 markers in Hot Bomb and Cookie Run were checked and are fine.
-- **Not reproduced:** during testing one ball was once seen 55 below its spot on the Sumo deck, in walking mode, with all markers correct. A full round watched afterwards (start, ring drops, reset) didn't show it. If a ball sinks into the dohyo again, that is this.
-- **Left unsaved:** `BP_Minigame_PC` shows as modified in the editor after these tests; nothing in it was changed.
-
-## Playtest fixes, 15 December 2026
-
-- **Collision:** boulders, cliffs and trees had no collision in the meshes and the placed actors. Meshes now have convex hulls (rocks, cliffs) or a trunk box (trees); the actors in Race, CookieRun, Sumo, CookieCrumble, Playground and Lobby are `BlockAll`. Clouds, grass and the cookie discs on the milk stay non-colliding.
-- **Rolling dust:** takes the material of whatever the ball stands on (any primitive component, not just static meshes), else `M_Rolling`.
-- **Prompts:** `BP_PlayerController_Base` tracks `bUsingGamepad` (last device touched; checked every tick on the local controller) and `KeyLabel(Action)` returns `[SHIFT]` or `(B)` etc. Actions: boost, jump, ready, start, pause, next, prev, overview. Used by the ready card, lobby hint, spectate text, boost/dash cards and the how-to card. Replaced by icons on 17 December 2026: `KeyLabel` is gone, see [Key and button prompts](unreal/conventions-and-resources.md#key-and-button-prompts).
-- **Boost:** the Cookie Dash controller had `bCanBoost` off. `WBP_ScoreHUD` only refreshed in games with a score; its `Tick` now also drives the boost and how-to cards in games without one.
-- **Cookie Dash:** added a bounce-pad shortcut from the second rest stop over the crumbling stones (`Pad_Shortcut`, aimed by calculation, **not flown**), extra pushers on the last rest stop, a spinner before the finish, and balloons. Folders `Course/Added`, `Environment/Balloons`.
-- **Cookie Run:** a spinner on the cake's lower tier and a pusher on each bridge; respawns slowed (regular 12-18 s, silver 15-22 s, gold 24-32 s, cake top 30-40 s) so a ring of cookies can't be farmed.
-
-## Second playtest fixes, 15 December 2026
-
-- **Prompts:** `setup` (Tab / Share) and `invite` (I / D-pad up) were added; the lobby hint and the "invite friends" line on the join-code card use them.
-- **Trees:** now have 8 convex hulls over the whole mesh (leaves included), not just the trunk.
-- **Join codes:** the lobby ID rebuilt from a code used the wrong instance flags, so Steam found no lobby. `LobbyFromAccount` now sets `k_EChatInstanceFlagLobby | k_EChatInstanceFlagMMSLobby` (needs a C++ rebuild). `WBP_MainMenu.IPInput` upper-cases as you type.
-- **How-to card:** much smaller (font 15/18, tighter padding, wraps at 340).
-- **Jitter:** `BP_Character` smoothing times raised (simulated 0.16 s, listen-server view 0.1 s; rotation 0.1 / 0.08).
-- **Boost:** direction is the current roll direction, or the camera direction when standing still, so it works from a stop (since 17 December 2026 the way the player is pressing comes first: see [One boost for every game](#one-boost-for-every-game-17-december-2026)). Speed is `maxRollSpeed * BoostPower * 0.7`; `MaxWalkSpeed` is raised and eased back over 1.1 s (in `BP_PlayerController_Base.ReceiveTick`, on server and owning client) so it isn't braked away at once. Z is kept. Cooldown is 2.5 s on the client (`BoostReadyAt`, no timeline now) and 2.0 s on the server.
-- **Controller:** not found. `IMC_Default` has gamepad mappings for move, look, jump and boost, and it is a default mapping context. Needs a test with the actual pad; Steam Input may be remapping it.
-
-Not played by hand.
-
-## Procedural courses and breakaway floors, 15 December 2026
-
-- **Cookie Dash courses:** `Tools/race_course_gen.py` builds curving, forking, hilly courses from a seed (see its header for how to run it). Courses are maps in `Minigames/Race/Courses/Race_<Name>`, copied from `Race.umap`; the track is generated ribbon meshes (frosting top that collides, sponge body that doesn't) in `Courses/Meshes/<Name>`, plus hazards, crumble stones, launch pads, gates and hill islands with trees. The classic `Race.umap` stays in the pool.
-- **Picking a course:** `DA_MG_Race.AltMaps` lists the extra maps; `BP_MinigameDefinition.PickMapPath` picks one of MapPath and AltMaps at random, and `BP_BallMania_GI.TravelNext` and `BP_Lobby_GM.StartMatch` use it. Any minigame can list alternative maps this way.
-- **Finish area:** `BP_MG_Race_GM` sets `ArenaCentre` at BeginPlay to just past the finish gate, so each course ends in a different place.
-- **Run the generator headless**, never in the open editor: `UnrealEditor-Cmd BallMania.uproject -run=pythonscript -script=Tools/_run_build.py -unattended -nosplash -nullrhi`. Loading a map inside a shared editor session can fail silently and the script then edits whatever is open (it overwrote `HotCookie.umap` once); the script now refuses unless the expected map is loaded.
-- **Breakaway floors:** `BP_BreakawaySpawner` randomises each floor's size (x0.8-1.25), stretch, twist and height (+-70) every match, on the server.
-- Not played by hand. Hazards still use fixed settings per course.
-- **16 December 2026:** the seven generated courses were rebuilt from art kit pieces by `Tools/race_kit_gen.py`, in Race_Kit's style, keeping each course's sections and order. See [art-kit.md](art-kit.md#the-generated-courses-on-the-kit-16-dec-2026). Later that day they were cut to two or three sections each (17,700 to 22,300 units, down from 33,000 to 39,500). `Race_Kit` was cut from about 45,000 to about 23,500 (start, spinner run, bumper field, the hammer fork, pusher finale). The classic `Race` (25,000) is unchanged.
-
-
-## One boost for every game (17 December 2026)
-
-Richard found that in Sumo you could "dash" before the round started (nothing moved, but the meter emptied) and that the dash sounded different from the boost in other games.
-
-- **Cause:** Sumo had its own dash: a `DoBoost` override, `Server_Dash`, a `DashReady` timer and `DashFx` (a squash and the jump sound pitched up). The shared `IA_Boost` handler in `BP_PlayerController_Base` still ran first and spent the meter, and it never checked whether the ball was frozen.
-- **Now:** one boost in `BP_PlayerController_Base` for every game, set up by class defaults on each game's controller (table in [minigame-framework.md](minigame-framework.md#what-the-bases-provide)). New properties: `BoostCooldown`, `BoostFixedSpeed`, `BoostLift`, `bBoostSteer`, `BoostCarry`, and `Acceleration`, `Braking`, `GroundFriction` for handling. Sumo's dash became these settings, not separate code, and later the same day Sumo dropped its own boost settings altogether (below).
-- **Frozen balls can't boost** in any game, on the pressing machine and on the host, so the meter stays full until the round starts.
-- **Balls:** every ball was already a child of `BP_Character`. Only `BP_Sumo_Ball` had its own movement values; they moved to `BP_Sumo_PC` and the ball now matches the base. `BP_Sumo_Ball` keeps its bounce values and `ModifyLaunch`.
-- **Smash** reads `BP_Character.BoostHitUntil` (host only, 0.45 s after a boost) in place of Sumo's `DashUntil`.
-- The HUD meter reads the controller's `BoostCooldown` in place of a fixed 2.5.
-- Other games' numbers are unchanged: Cookie Run 750 x 2.5, Cookie Dash 750 x 2.2, Pins vs Balls 1150 x 1.8, all with a 1.1 s carry and 2.5 s cooldown. The host's cooldown check is `BoostCooldown` less 0.5 s.
-
-- **Boost goes where you press** (later on 17 December 2026). Richard found the ball stopped when he boosted. The boost followed the roll direction even when the keys pointed another way, so the launch and the input cancelled: rolling at 1000 in `Playground` and boosting while pressing the opposite way went 2040 to 0 in 0.3 s. `bBoostSteer` is now on for every controller except `BP_PvB_PC` (a bowling ball must not boost sideways or backwards), so the boost goes the way the player is pressing, and only falls back to the roll direction, or the camera from a stop, with nothing pressed. The input must be over 0.5 in the flat to count, so the small downhill push `BP_Character` adds on a slope doesn't aim the boost. Tested by script on the host in `Playground`: reversing and sideways boosts launch at 2100 the way pressed, and a straight boost is unchanged. **Not tested:** on a client, in the minigames, on a gamepad, by hand.
-- **Steering during a boost** (same day). Richard then found he couldn't steer mid-boost. Cause: `CharacterMovementComponent` only turns the velocity toward the input while the ball is at or under its top speed; over it, it brakes and skips the turn. The boost's top speed eases down every frame, so the ball was over it for the whole 1.1 s and the keys only added the plain 1000 of acceleration: a sideways key turned the ball about 5 degrees in 0.17 s. `KeepTurnSpeed` then gave back what the braking took, so a ball steered sideways kept about 2000 after the top speed was back at 1000. Fix, in `BP_Character.KeepTurnSpeed`: when last frame's speed was over top speed (by the engine's own 0.5 % margin) and a key is held, the ball does the same turn itself (the blend by `GroundFriction` x frame time), keeps the speed the engine braked it to, and skips the give-back. A reversal still brakes. This covers every over-speed case, not only the boost: slipstream and downhill momentum fading, and a bump after its 0.3 s. Tested by script on the host on flat ground in `Playground`: a sideways key mid-boost turns 90 degrees in about 0.8 s, the same as without a boost, and the speed follows the easing top speed; reversing mid-boost stops and turns back; a straight boost is unchanged. **Not tested:** on a client, in the minigames, by hand.
-- **Sumo takes the base boost** (same day). Richard found Sumo still didn't have the adjusted boost. It ran the shared code, but `BP_Sumo_PC` overrode four settings to imitate the old dash: `AbilityName` "DASH", `BoostFixedSpeed` 1300, `BoostLift` 110 and `BoostCarry` 0. With no carry and a hop, top speed was never raised and the ball was in the air, so the carry and the mid-boost steering never applied. All four are back at the base values, so Sumo boosts at 1470 (700 x 3.0 x 0.7) with a 1.1 s carry; its roll handling (`Acceleration` 1400, `Braking` 400, `GroundFriction` 3, air control 0.45) is unchanged. Tested by script, listen server and one client, pressing on the client in a live round: launch at 1443 the way pressed, top speed easing from 1443 to 700 over 1.1 s, a sideways key turning the ball 87 degrees in about 0.8 s mid-boost, and the host recording `LastBoostTime` and `BoostHitUntil`. **Not tested:** the smash, and whether 1470 with a carry is too much for the ring (the boost covers roughly 1100 units, and the scripted ball rolled off the edge); `BoostPower` on `BP_Sumo_PC` is the dial. Not played by hand.
-- **Not fixed:** with no key held the ball still brakes to a stop after a boost (about 1.6 s from 2100), as it does after any roll.
-
-Tested by script after an editor restart, listen server and one client: in Sumo and Cookie Run, Shift before the round does nothing on either machine (`bCanBoost` stays on, `BoostReadyAt` 0); in the round both boost, the host's copy of the client's controller records `LastBoostTime`, and the meter refills after 2.5 s. Sumo lunged at about 1100 to 1300 with `BoostHitUntil` set on the host; Cookie Run reached about 1000 with top speed raised to 1224 and eased back to 750. **Not tested:** the smash after the change, Cookie Dash and Pins vs Balls boosts, and anything by ear or by hand.
-
-## Blueprint runtime errors cleared (17 December 2026)
-
-Richard asked for every Blueprint runtime error to be fixed. They were read from `Saved/Logs` (search for `Blueprint Runtime Error`): one kind in the day's log, about twenty more in the morning's. None stopped the game, but each one filled the message log after Play.
-
-| Error | Where | Fix |
-|---|---|---|
-| Index -1 into `BallColours` (520 times in one `Playground` session) | `BP_Character.UpdateSpeedFeel`, the boost ghost. A ball with no colour yet has `ColorIndex` -1, and -1 mod 12 is -1 | Index from `Max(ColorIndex, 0)`; the same in `ApplyColour` |
-| `HitComponent` None | `BP_Character.ReceiveTick`, the dust material: `GetMaterial` on a floor with no component | Check the component first |
-| `StopJumping` on a destroyed ball | `BP_PlayerController_Base`, `IA_Jump` Completed | `IsValid` check |
-| `AddToViewport` on None (HUD, score, ready card, pause, dev menu) | `BP_Minigame_PC`: `CreateWidget` returns nothing while a client is leaving | `IsValid` before each `AddToViewport` |
-| `GetPawn` None in `Set CamLook` and `Set CamGoal` | `BP_Minigame_PC.AimIntro`: a Select reads both of its inputs, so the ball's height was read even with no ball | Read the height from the ball, or from the camera when there is no ball |
-| Game state "pending kill" (controller, score HUD, lobby and ready widgets, one frame at a map change) | Ticks that read the game state as the map is torn down | `BP_Minigame_PC.ReceiveTick` and the three widgets' `Tick` do nothing without a valid game state |
-| `BallSessionSubsystem` None | `WBP_MainMenu` (Construct, Tick, host, join) and `WBP_Lobby.Tick`, in a client window that is closing | `IsValid` checks |
-| Ball "pending kill" in `PlayerFell` | `BP_Minigame_GM` and `BP_CookieCrumble_GM`: a ball that fell twice before it was destroyed | Do nothing for an invalid ball |
-| `HotBall` pending kill | `BP_MG_HotCookie_GM.StartFinale` | `IsValid` check |
-
-Errors in older logs that were already gone: the score HUD's `KeyLabel` on a missing controller, `PickMapPath` reading one past the end of `AltMaps`, and everything in the deleted Bowling.
-
-Tested by script: a boost in `Playground`, and a three-player Cookie Crumble session (ready check, a round with two falls and the finale, the winner, the next ready check) logged no runtime errors. **Not rerun:** Hot Bomb, the main menu with clients leaving, and a map change in a showdown, which is where several of these came from. The checks there are simple, but they are unproven.
-
-## Customise (17 December 2026)
-
-Richard asked for character customisation from a sketch: a floating preview ball on the left, a tabbed card on the right. Built as [customise.md](customise.md) describes. What was learned:
-
-- **One ball material for every look.** `M_Ball` now takes a black and white pattern texture and two colours, so a pattern is a texture, not a material. Patterns are mapped from the mesh position round the sphere (equirectangular), with a seam-free gradient so the wrap seam doesn't show a line of blurred pixels. Drawing the textures on the sphere (`Tools/ball_patterns.py`) rather than flat keeps dots round at the poles.
-- **The main colour stays the player's identity.** Names, callouts, portraits and the HUD all use `BallIndex`, so the main colour stays unique and the host checks it; the trim, pattern and hat are free. A new player now gets the first unused colour (`FreeColour`) instead of the next in turn.
-- **Client-only menus are cheap to make private.** The preview is a local actor and other balls are hidden locally; only `bCustomising` (collision) goes through the host.
-- **The preview camera was framed by projecting.** The first framing, worked out from the field of view, put the ball at 12% across the screen and too big. `ProjectWorldToScreen` on the ball's centre and top gave the real numbers, and `CamDistance` 340, `CamShift` 52 put it at 28% across, a quarter of the screen wide. The editor's own play viewport is very wide, so judge framing in a 4:3 or 16:9 client window.
-- Tested by script: opening, every tab, picks, a taken colour refused, keys and pad buttons by `ApplyInput`, closing, the look reaching the host and the other player, the portrait, hiding and collision on host and client, the saved look coming back on the next Play. Not tested: the mouse, by hand, split screen.
-
-## Menu navigation with the pad (17 December 2026)
-
-After testing the customise menu, Richard asked for controller support in every menu, a clear highlight on the control the pad is on, DONE reachable by pad, and customise tabs of equal width. The main menu, pause and game setup became children of `UI/WBP_MenuBase`, which moves focus and lights the focused control. The customise menu got DONE on its cursor. How to use the base is in [Menu navigation](unreal/conventions-and-resources.md#menu-navigation-pad-and-keys). What was learned:
-
-- **Why the pad didn't navigate:** the menus opened in Game and UI mode with nothing focused, so d-pad and stick presses went to the game, not to Slate's navigation. Handling the keys in the menu itself, with focus kept inside the menu, settles it whatever the input mode. (This was `OnKeyDown` at first; it is `OnPreviewKeyDown` since the skipping fix below.)
-- **UMG buttons have no focus look**, and the hover sticker was only a shade lighter. The highlight swaps the button's style for a copy with a yellow-rimmed sticker, worked out ahead of time by `Tools/menu_nav.py`, rather than building brushes at run time.
-- **The first slider highlight was invisible.** Tinting the handle did nothing because the handle is a cookie picture. The whole row grows instead, and the bar turns yellow.
-- Tested by script on the main menu (all three pages, back from each), pause (buttons, sliders, B), game setup (both modes, the game toggles, focus kept when the mode changes, B) and customise (Down to DONE, Up back, A closes from the hat tab). Not tested: a real gamepad, by hand, clicks after a key highlight, the IP box with a pad.
-
-## Reusable buttons and pills (17 December 2026)
-
-Richard saw the per-colour, per-state, per-height pill textures and asked for UI built to be reusable and changeable: parent widgets with variables for colour, hover colour and size. Every pill button is now a `UI/Widgets/WBP_Button` and every one-line strip a `UI/Widgets/WBP_Pill`, drawn by `BFL_UI.MakePillLayer` (Slate's Rounded Box), with no textures at all (the shadow is the same pill, darker and lower). About 70 textures and `Tools/pill_stickers.py` were deleted. How to use them is in [UI style](unreal/conventions-and-resources.md#ui-style). Converted: main menu, pause, game setup and its game toggles, the lobby hint and summary, the ready prompt, the station prompt, and customise's chips and DONE. What was learned:
-
-- **Textures were the wrong tool for a shape the engine can draw.** Richard asked to keep custom textures for the look, but a texture-drawn pill only keeps round ends at its own height (Slate's 9-slice), so he chose the engine shape with a shadow texture. The shadow texture went too: stretched to a button's size its ends didn't match the button's (Richard: "not the same shape as the buttons"), so the shadow is now the button's own pill shape.
-- **Replacing widgets by script breaks click events and wrapper references**; see [editor-scripting.md](unreal/editor-scripting.md#changing-a-widgets-class-by-script). A half-finished swap broke game setup's `Refresh` (it hid the whole menu), and it was rebuilt by hand.
-- **A Rounded Box outline ignored render opacity**, which left white outlines where the lobby faded out under the customise menu, until `bUseBrushTransparency` was set.
-- Tested by script in play: the pause menu (focus ring, Resume clicked through `WBP_Button` closes it), game setup in both modes (labels set at run time, toggles lit), the main menu's front and settings pages (run-time labels, focus), the lobby strips, and customise (chips recoloured, DONE lit). No Blueprint errors in the log. Not tested: by hand, with a real gamepad, the mouse hovering and pressing, the designer preview, or the join page. `Tools/customise_widgets.py` was changed to make `WBP_Pill`s but not rerun.
-
-### Fixes after Richard's look (17 December 2026)
-
-Richard said the button shadows and edges were clipping and the controller skipped items in menus.
-
-- **Edges:** the pill's edge was the widget's own edge, cut hard and stair-stepped when tilted. Rim and fill are now separate layers drawn 2 units inside the widget (`MakePillLayer`), so each edge is smoothed.
-- **Shadow:** the soft texture's edge was cut off, and on tall buttons its ends were a different shape from the button's. The shadow is now the button's own pill in `ShadowColour`, moved down, and `T_UI_PillShadow` is deleted.
-- **Skipping:**
-  - Arrows and the d-pad never reached the menu's `OnKeyDown`. The focused Button used Slate's "nearest control on screen" navigation, which skipped items on the tilted buttons. The base now takes them in `OnPreviewKeyDown`.
-  - The stick moved focus twice (its key presses plus Slate's own stick navigation); the base now keeps the stick's axis.
-  - A hidden menu behind another (game setup under pause) took focus back every frame.
-- **Two stray buttons** (GAME and PLAY, unused and hidden) had appeared at the top of the main menu: converting them dropped their wrapper's hidden visibility.
-- Tested by script with real key events (`WidgetExecutor` PressKey): pause, game setup, pause over game setup, the main menu's three pages including the IP box, d-pad, arrows and stick, sliders keeping left and right. Each press moved exactly one item. Edges and shadows were checked in zoomed captures. Not tested with a real gamepad.
-
-### Customise rework (17 December 2026)
-
-Richard's second look at customise: the cursor ring wasn't on the item, too much white space, he wanted one card size with scrolling instead of pages, DONE was small, the plinth should be a pedestal, and the menu should be built from real reusable widgets. Details in [Customise](customise.md#how-it-works).
-
-- Tabs, card and chips are `WBP_Pill`s (new `CornerRadius` variable for the rounder panels), DONE a large `WBP_Button`, tiles round `WBP_LookTile`s whose ring and disc are Rounded Box circles.
-- The card is a fixed 540 × 690; the grid is a three-row scroll box, centred, that follows the cursor.
-- `SM_Customise_Pedestal`, from `Tools/blender/assets/pedestal.py`, replaces the cake plinth.
-- **Lesson:** converting widgets with `ReplaceWidgetWithTemplate` had copied the old Border's padding onto the new pill's outside, so the chips overflowed the card; the lobby hint, summary, ready and station prompt cards had the same stray margin, now removed. See [editor-scripting.md](unreal/editor-scripting.md).
-- **Third look, same day:** Richard found the scrolling poor (a scrollbar, the next row cut off) and the MAIN/TRIM chips wrong: they were meant as keys that set the colour under the cursor as main or trim, not two separate lists. Now COLOUR is one grid of 16 (Q main, E trim, green and pink tick badges), and the grid shows a faded peek of the next row and glides with no scrollbar. The fade is the Scroll Box's own shadow brushes with a white gradient tinted the card's colour; the badges are a new reusable `WBP_Badge` (the old tick texture had its green baked in, so it couldn't be tinted pink).
-- Tested by script with real key events on all three tabs, setting main and trim with Q and E, scrolling to the 4th row and back, and DONE. Richard's look was put back afterwards.
-- **Zombies not green (found by Richard in the v1.6 build):** the customise rework rewrote `BP_Character.ApplyColour` around a look key and stopped setting `AppliedColor`, which Zombie Tag (`ZombieLook`), Sumo (`GlowHeat`) and Hot Bomb (`HotVisual`, the whole bomb look) wait for before painting over the ball. So zombies stayed their normal colours and the Hot Bomb holder never became the bomb. `ApplyColour` sets it again. `ZombieLook` now keys on `AppliedLook` plus the zombie state, and tints the trim (and so the pattern) dark green too. **Lesson:** before rewriting a shared function, search every Blueprint for the variables it sets (the DSL `Read` of each one, as in [editor-scripting.md](unreal/editor-scripting.md)); "nothing in this Blueprint reads it" isn't enough. Tested by script: Zombie Tag's bots and an infected player green with the glow; Hot Bomb's holder shown as the bomb.
-- **Then:** hats on the ready-card portraits break out above the ring (a taller portrait, see [Lobby](lobby.md)), and the customise ball goes back to the equipped look when the cursor is on DONE or the mouse is off the tiles. Tested by script: captures of the lobby portrait with the chef hat, and the preview on a tile, on DONE and back. Not tested: mouse wheel, clicks and a real pad. The lobby's hint and ready prompt cards were checked in a capture after losing their margin and look right.
+- **Camera:** every ball's capsule and mesh, and all scenery (trees, rocks, posts, barrels, lamps), ignore the camera channel, so the boom never zooms in on them. `Tools/scenery_camera.py` applies it to scenery by name; a new ball class needs it set too.
+- **Walkable floor angle** is 55 on every ball (90 let balls climb tree trunks).
+- **Collision:** rocks and cliffs get convex hulls, trees 8 hulls over the whole mesh, placed scenery `BlockAll`. Clouds, grass and decals don't collide.
+- **Rolling dust** takes the material of the floor under the ball, so every floor material needs *Used with Niagara Mesh Particles*.
+- **Start spots:** place 12 `BP_MinigameSpawn` markers on the ground (see [minigame-framework.md](minigame-framework.md)); `StageBall` puts a ball 65 below its marker, so check marker heights.
+- **Intro camera** sweeps from high and wide to 850 above your ball; scaled by `ViewScale`.
+- **Long names:** big callouts and results titles sit in a `ScaleBox` inside a capped `SizeBox`.
+- **Alternative maps:** any definition can list `AltMaps`; `BP_MinigameDefinition.PickMapPath` picks one at random.
+- **Generators run headless, never in the open editor** (`UnrealEditor-Cmd BallMania.uproject -run=pythonscript -script=... -unattended -nosplash -nullrhi`): loading a map inside a shared editor session can fail silently, and a script once overwrote `HotCookie.umap`.
+- **Shared functions:** before rewriting one, search every Blueprint for the variables it sets. Rewriting `BP_Character.ApplyColour` stopped setting `AppliedColor`, which broke Zombie Tag, Sumo and Hot Bomb looks.
+- **Null guards:** `CreateWidget` can return nothing while a client leaves, the game state can be pending kill for a frame at a map change, and a Select node reads both inputs. Check `IsValid` before using them.
+- **Customise:** one `M_Ball` material takes a black and white pattern texture and two colours; the main colour (`BallIndex`) is the player's identity and must stay unique. Frame menu cameras with `ProjectWorldToScreen`, not field-of-view maths, and judge framing in a 16:9 client window. See [customise.md](customise.md).
+- **Menus:** keys are handled in `OnPreviewKeyDown` in `WBP_MenuBase` (Slate's own navigation skipped tilted buttons and the stick moved twice); see [Menu navigation](unreal/conventions-and-resources.md#menu-navigation-pad-and-keys). A Rounded Box outline needs `bUseBrushTransparency` to fade with render opacity. Replacing widgets by script copies margins and breaks click events; see [editor-scripting.md](unreal/editor-scripting.md).
 
 ## Board game fixes in shared Blueprints (19 December 2026)
 

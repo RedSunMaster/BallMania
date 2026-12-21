@@ -1,6 +1,6 @@
 # Mole in One
 
-**Status:** spec only, 20 December 2026. Not built, grey-boxed or played. Every number is a starting point to tune by playing. From [minigame-ideas.md](../minigame-ideas.md#4-mole-in-one); build with the [playbook](README.md).
+**Playable and enabled, 20 December 2026. Revised 21 December.** Tested by script only. The host still won more fixed-path races at all three lag settings after the timing change. The remote won every moving-cup chase at 50 and 150 ms one way. Fairness and the zero-correction gate remain open. The build uses the proposed handling values. Richard still needs to play the [feel test](#feel-test-first-stage-1-before-the-rules) and listen to the sounds. See [playtest notes](#playtest-notes) before tuning. From [minigame-ideas.md](../minigame-ideas.md#4-mole-in-one) and the [playbook](README.md).
 
 ## At a glance
 
@@ -21,12 +21,13 @@
 ## Rules
 
 1. Balls start spread round the lawn (12 `BP_MinigameSpawn` markers).
-2. **The ball crawls.** Rolling tops out at 260. Boost is the **putt**: a lunge at 1400 the way you press (or the way the camera looks, from a stop) that coasts a long way, about 28 m if you let go. Hold back during the coast to brake: it stops in about 10 m instead. Putt cooldown 2 s.
+2. **The ball crawls.** Rolling tops out at 260. Boost is the **putt**, a lunge at 1400 the way you press (or the way the camera looks, from a stop) that coasts about 28 m if you let go. Hold back during the coast to brake. The script measured 4.2–4.5 m to reversal with immediate braking. Putt cooldown 2 s.
 3. **Moles.** `MoleCount` moles are surfaced at a time: ceil(players / `PlayersPerMole`), with `PlayersPerMole` 4, at most 3. Each sits on a molehill, its cup.
 4. **Sinking.** A ball sinks into a cup when, on a host check every 0.05 s, its centre is within `CupRadius` (60) of the cup's centre and its flat speed is under `SinkSpeed` (420).
-   - Faster than that, it rolls straight over: "TOO FAST!".
+   - Leaving the rim too fast without sinking earns “TOO FAST!”. Slowing below the limit before leaving can still score. A ball 48 cm or more above the cup cannot sink.
    - A ball can sink into each opening of a cup only once.
 5. **Order pays.** The first ball to sink into a cup opening scores `CupPay[0]` (5). The cup then stays open `CupOpenSeconds` (4) and pays the next sinkers `CupPay[1..4]` (4, 3, 2, 1).
+   - The server compares all balls and the cup at a common time. It interpolates rim entry and the speed and height thresholds. The earliest eligible crossing starts a 16.67 ms tie window. The server waits for the full window, then shuffles just that group before paying it. Entrants after the window compete for the next place. The fun log records `draw` with opening ID and group size.
 6. **Spat out.** A sunk ball waits in the hole, frozen, for `SpitDelay` (1.5 s). Then the mole spits it out: launched `SpitOut` (700) in a random direction away from the cup and `SpitUp` (500) up.
 7. **The mole moves on** when the cup's window ends, when five balls have sunk, or when nobody has sunk for `CupMaxWait` (15 s):
    - it dives, and a ridge of turf travels at `RidgeSpeed` (450) toward the next spot, showing everyone where it is heading;
@@ -34,7 +35,7 @@
    - it surfaces (0.8 s) and the cup opens.
 8. **Bumps.** The shared bounce, `BumpScale` 1.0. A ball arriving on a putt clears crawling balls off the rim.
 9. **The golden mole.** At `GoldAt` (50 s) every mole dives. One golden mole surfaces (two from 9 players) and wanders at `GoldSpeed` (150) between nearby spots while open. It follows the same order rule at double pay, `GoldPay` (10, 8, 6, 4, 2). After each window it does a short hop (800 to 1500) under a golden ridge and reopens.
-10. **The pond** in one corner is out: a ball that rolls in respawns (the shared `bRespawnOnFall`, dropped in over `ArenaCentre`), about 3 s lost.
+10. **The pond** triggers the shared fall respawn over the centre. There is no timed three-second penalty.
 
 **Changed from the ideas doc:**
 
@@ -89,7 +90,7 @@ All on `BP_MG_MoleInOne_GM`, category `Tune`, except movement (on `BP_MO_PC`). C
 
 ## Finishing order
 
-The Score module ranks by total. Ties share a place. `ResultText` is "`N` points". Check how the Score module breaks ties before building.
+The Score module ranks by total. Ties share a place. `ResultText` is "`N` points". Four players tied for third in the six-player regression.
 
 ## Controls
 
@@ -100,7 +101,7 @@ The Score module ranks by total. Ties share a place. `ResultText` is "`N` points
 | `maxRollSpeed` | 260 | The crawl. Under `SinkSpeed`, so crawling in always sinks |
 | `Acceleration` | 600 | Up to crawl speed in under half a second |
 | `Braking` | 350 | Sets the coast: (1400² - 260²) / (2 x 350) = about 2700 with forward held, 2800 with nothing held |
-| `BrakingFriction` | 0 | **New property** (below). Without it, braking friction is `GroundFriction` x 2 and the coast dies in a metre |
+| `BrakingFriction` | 0 | Separate braking friction. The live ball has `BrakingFrictionFactor` 1.0. Without the override it uses ground friction. |
 | `GroundFriction` | 2 | Steering during the coast is weak, so the putt's aim matters |
 | `bCanJump` | off | A crawling game; a jump would hop the rim at any speed |
 | `bCanBoost` | on, "PUTT" | |
@@ -111,9 +112,9 @@ The Score module ranks by total. Ties share a place. `ResultText` is "`N` points
 | `BoostCooldown` | 2.0 | |
 | `bCanDraft`, `bSlopeSpeed` | off | |
 
-**The braking numbers.** With nothing pressed after a putt, the ball brakes at `Braking` and stops in 1400² / 700 = 2800. Holding back adds `Acceleration` against the motion: 350 + 600 = 950, so it stops in about 1030. Holding forward brakes it to crawl speed in about 2700. A full coast with nothing held arrives at a cup under 420 only from 25.5 to 28 m away; anything nearer needs braking. Check every one of these by measuring in the feel test: the engine's braking may not match this arithmetic exactly.
+**The braking estimates.** With nothing pressed the simple estimate is 1400² / 700 = 2800 cm. Forward to crawl speed is about 2700 cm. Adding 600 acceleration in reverse to 350 braking predicted about 1030 cm. That last estimate missed by more than half in PIE. Use the [measurements](#playtest-notes) and try delaying the brake on shorter approaches.
 
-**New shared property: `BrakingFriction`** on `BP_PlayerController_Base` (category Movement), "below 0 = keep the engine's" (the engine uses `GroundFriction` x `BrakingFrictionFactor` while braking). At 0 or above it turns on `bUseSeparateBrakingFriction` and sets `BrakingFriction` on the ball's movement component, the same way `Braking` is applied. Polar Shuffle uses it too. Add it to the property table in [minigame-framework.md](../minigame-framework.md#what-the-bases-provide).
+**Shared property `BrakingFriction`** on `BP_PlayerController_Base` (Movement) defaults to -1, leaving existing movement alone. At 0 or above it turns on `bUseSeparateBrakingFriction` and sets `BrakingFriction` on the ball's movement component alongside `Braking`. See [controller defaults](../minigame-framework.md#what-the-bases-provide).
 
 **Check `KeepTurnSpeed`** during a coast: over top speed with a key held, the ball turns itself by the `GroundFriction` blend. At `GroundFriction` 2 that should be a gentle curve. If it steers putts too well, lower `GroundFriction` to 1.5, which also slows turning while crawling.
 
@@ -148,12 +149,12 @@ Units are cm, relative to the lawn (`FloorZ`; lawn at z 2000 like the template).
 
 | Asset | Parent | Holds |
 |---|---|---|
-| `BP_MG_MoleInOne_GM` | `BP_Minigame_GM` (from `new_minigame`, modules Score and Timer) | Tune variables; `StartMatch` override (mole count from `PlayersAtStart`); `SinkTick` (0.05 s), `Sink(Ball, Mole)`, `Spit(Ball)`, `MoveMole(Mole)`, `PickSpot`, `StartGold`, `ResetArena`; `bRespawnOnFall` on; game-state class `BP_MO_GS`, controller `BP_MO_PC`, pawn `BP_MO_Ball` |
+| `BP_MG_MoleInOne_GM` | `BP_Minigame_GM` (from `new_minigame`, modules Score and Timer) | Tune variables; `OnPlayersKnown`, countdown `Plan`, `StartRound` roster lock; `SinkTick` (0.05 s), `Sink(Ball, Mole)`, `Spit(Ball)`, `Advance`, `Candidate`, `Resolve`, `PickSpot`, `StartGold`, `ResetArena`; `bRespawnOnFall` on; game-state class `BP_MO_GS`, controller `BP_MO_PC`, pawn `BP_MO_Ball` |
 | `BP_MO_GS` | `BP_Minigame_GS` | Replicated: `bGold` |
-| `BP_MO_Mole` | Actor, replicated, spawned per mole | Replicated `Stage` (0 hidden, 1 surfacing, 2 up, 3 spitting, 4 diving, 5 travelling), `StageTime`, `FromPos`, `ToPos`, `NextPay`, `bGolden`. Every machine plays the parts' timeline from `Stage` and `StageTime`, and moves the ridge (travelling) or the golden mole (wandering) from `FromPos`, `ToPos` and the server clock. `CupPos(Time)` is a pure function the host's sink check uses too |
+| `BP_MO_Mole` | Actor, replicated, spawned per mole | Replicated `Stage` (0 hidden, 1 surfacing, 2 up, 3 spitting, 4 diving, 5 travelling, 6 closed awaiting spit), `StageTime`, `FromPos`, `ToPos`, `Claimed`, `HeldTo`, `NextPay`, `bGolden`. Every machine plays the parts' timeline from `Stage` and `StageTime`, and moves the ridge (travelling) or the golden mole (wandering) from `FromPos`, `ToPos` and the server clock. `CupPos(Time)` is a pure function the host's sink check uses too |
 | `BP_MO_CupSpot` | Actor, placed (16) | A marker; editor-only arrow |
-| `BP_MO_Ball` | `BP_Character` | Replicated `SunkIn` (the mole, or none). While set: the ball mesh drops 40 into the hole (a mesh offset, not a move) on every machine, and the name tag hides |
-| `BP_MO_PC` | `BP_Minigame_PC` | Movement defaults; the aim arrow; creates `WBP_MO_HUD` when play starts (`AddToPlayerScreen`) |
+| `BP_MO_Ball` | `BP_Character` | Bank shots, aim guide, local pops, bounded launch trust, replicated `ClaimId`, `Pocket` and `SunkIn` (the mole, or none). While set: the ball mesh drops 40 into the hole (a mesh offset, not a move) on every machine, and the name tag hides |
+| `BP_MO_PC` | `BP_Minigame_PC` | Movement defaults; music and pop slots; creates `WBP_MO_HUD` when play starts (`AddToPlayerScreen`) |
 | `WBP_MO_HUD` | UserWidget | See UI |
 | `DA_MG_MoleInOne` | `BP_MinigameDefinition` | See UI; `MinPlayers` 2, `MaxPlayers` 12 |
 
@@ -168,18 +169,18 @@ No rigging. The golden mole is the same actor with `bGolden` swapping every part
 
 The shared pieces this game needs (see the [playbook](README.md#shared-pieces)):
 
-- **Fun log.** Events: `score`, `lead`, `putt`, `sink` (value = place in the cup), `skip` (a ball inside `CupRadius` over `SinkSpeed`; value = its speed), `dig` (a mole moves; value = seconds since it opened), `spit`.
+- **Fun log.** Join `cup_open` or `gold_open` (slot, opening ID) to `in_cup` (ball, opening ID) and `close_window`, `close_sunk_out`, `close_timeout`, `close_gold`, `close_retired` or `close_end` (slot, opening ID). IDs restart at GO. `sink` records place, `score` records points, `skip` records speed. `lead`, `co_lead`, `putt`, `dig`, `out`, `back`, `pond`, `hit`, `spit`, `resample` and `hop_fallback` explain the action.
 - **Per-player pop**, for "+5 FIRST IN!" and "TOO FAST!".
 - **Head-count scaling** (`PlayersAtStart`) for the number of moles.
 
 ## Networking
 
 - The host decides sinks, order, pay, spits and mole moves. Nothing is judged on a client.
-- **The putt is the shared boost** (`Server_Boost`, `LaunchCharacter`), so `TrustUntil` covers it.
-- **Handling is controller properties only**, applied the same way on the owner and the host. No per-frame changes, nothing set on the host outside the ball's moves.
-- **The sink is judged on the host with a generous dead zone.** The host's copy of a client's ball follows the client's own moves, so its position and speed match what the client saw within a few centimetres. The margin between crawl speed (260) and `SinkSpeed` (420) means a crawling ball always sinks; only a fast ball near 420 could be judged differently, and that is a near miss either way. The check runs 20 times a second inside a 120-wide cup, so a ball at 420 is checked about five times as it crosses.
-- **Sunk and spit:** `SunkIn` replicates and freezes the ball through `Frozen` (the shared state). The spit is a `LaunchCharacter` through the shared launch path.
-- **Moles and ridges replicate stages, not movement.** Every machine moves them from `FromPos`, `ToPos`, `StageTime` and `GetServerWorldTimeSeconds`.
+- **Launch checks.** The shared boost calls `LaunchCharacter`. This ball overrides `OnLaunched` with `LaunchWindow` 0.43 s (maximum 0.55), then requires `CheckedSeconds` 0.65 s (minimum 0.5) with corrections enabled. Further hits cannot extend the window. The global `ClientAuthorativePosition=true` remains. A server displacement above `SampleSlack` 190 + `TravelLimit` 2100 × elapsed seconds blocks scoring for 0.16 s and logs `resample`. This is a sanity check, not validation of every move.
+- **Banks.** During `BankSeconds` (4 s), a putt above `BankMin` (320 cm/s) can reflect from a tagged solid. The host reflects the previous horizontal velocity about the horizontal impact normal at `BankRetention` 0.79, then multicasts the launch. Pair bounce is unchanged.
+- **The server scores its own samples.** Keep 32 accepted positions, speeds and timestamps per ball. Local samples use server time. Subtract the greater of half the remote ping and one frame (frame capped at 50 ms, total capped at 250 ms). Interpolate at the oldest latest timestamp across eligible balls. Never extrapolate. Rejection, freezing and sinking clear the trail. Cup closure and the whistle still cut off pending entries, so late crossings can miss.
+- **Sunk and spit.** The host cancels trust, fixes the ball at `Pocket`, ignores pawn contact and sets `Frozen`. Gold pauses until the last occupant leaves. A closing cup stops accepting entries but waits to dive. Reliable multicast `Eject` restores movement at the server position and launches in one event with checks enabled. The opening tracks server identity by unique network ID, falling back to the engine player ID offline. A fresh offline ID cannot identify a returning player.
+- **Moles and ridges replicate stages.** Each machine animates from the server clock. The client adds half its local ping up to 250 ms to account for delivery time. `ViewStamp` records the display clock. Compare the historical cup against what the player saw when the sampled movement occurred. Comparing it to the current frame includes the rewind itself.
 - **Corrections test at 150 ms:** a client putting forward, sideways and back while turning, braking a putt, being spat out, and being hit by the host's putt. Count `Server: Error for` lines (the pass mark is 0).
 
 ## UI
@@ -203,10 +204,10 @@ The shared pieces this game needs (see the [playbook](README.md#shared-pieces)):
 
 **In the world:**
 
-- **Pay sign:** over each surfaced mole, a world-space `WBP_Pill` with the next pay ("5"), white on green (gold on the golden mole). It counts down as balls sink, and reads "MOVING" when the mole dives. The number is on the object itself (design rule 2).
+- **Pay sign.** A projected pill follows the mole on the owning screen. It shows the remaining award, OPENING, MOVING or DONE. A paid opening loses its off-screen pointer for that player.
 - **Ridge:** the travelling turf hump and flying clods show where the mole will surface.
-- **Aim arrow** (local only): a flat arrow on the lawn in front of your ball, the way the putt would go, shown while the putt is ready. It follows the stick, or the camera when nothing is pressed.
-- **Numbers:** a white "+5" over a ball as it sinks.
+- **Aim arrow** (local only). It follows the shared boost’s stick, then velocity above 200 cm/s, then the camera. It honours `bBoostSteer`. The stick threshold of 0.5 and velocity threshold of 200 mirror shared constants. Keep them in sync.
+- **Numbers.** One award pop on the owner’s screen. The floating number and shared scoreboard pop are suppressed here.
 - **Your ball:** the follow camera keeps it in the middle.
 
 **Per-player pops:**
@@ -216,7 +217,7 @@ The shared pieces this game needs (see the [playbook](README.md#shared-pieces)):
 
 **Shouts** (one at a time, global moments only): "GOLDEN MOLE!" at 50 s. Sinks use pops, never `Shout`.
 
-**Camera:** the default follow camera. Check at the feel test whether a higher camera (boom pitched 10 degrees more) makes putting easier to judge; if so, set it on `BP_MO_PC`.
+**Camera.** The follow camera now starts at −24° instead of −32°. Compare a higher framing on the same putts before changing power or braking.
 
 **Results:** "`N` points".
 
@@ -224,10 +225,10 @@ The shared pieces this game needs (see the [playbook](README.md#shared-pieces)):
 
 Script `Tools/blender/assets/garden.py`; import with `Tools/kit_import.py` (`await import_kit("garden")`); map with `Tools/mole_in_one_build.py`.
 
-**Made on 20 December 2026** (first pass, in `KitGallery` as `Gallery/Garden`; not reviewed by Richard, not on a map). What differs from the table below:
+**Made on 20 December 2026** and placed in `KitGallery` as `Gallery/Garden` and in the playable map. Richard's art review is outstanding. What differs from the table below:
 
-- **Not made, use what exists:** hedge `SM_Shrub_Hedge_Straight` and `_Corner` on a 2 m grid (1.2 to 1.33 m high); gnome `SM_Yard_Gnome`; birdbath `SM_Yard_Birdbath`; watering can `SM_Yard_WateringCan` at 1.4 (at 1 it is exactly the 45 cm step height); wheelbarrow `SM_Farm_Wheelbarrow` at 0.8; shed `SM_Cottage_Shed`; fence `SM_Yard_Fence_Panel` and `_Post`. The bed and ridge were made new: the prop library's bed is 30 cm high (balls would climb it) and its ridge is a 4 m tiling strip.
-- **Collision is the visual mesh** (complex as simple) on the lawn and the bed, in place of the wedge hulls.
+- **Reused props.** Straight hedge pieces overlap at corners on a 2 m grid. The builder fits imported bounds to a 60 cm gnome, an 80 × 100 cm birdbath, a 50 cm watering can and a 140 cm wheelbarrow. The shed, fence panels, posts and trees sit beside the hedge. The sealed mound is `SM_Garden_ClosedHill` from `assets/burrow.py`. The lawn and fence use Burrow grass and oak.
+- **Collision.** The lawn, beds, hedges and solid props use complex-as-simple collision. Separate pawn boundaries follow the hedge. The pond, moving mole parts, closed mound and travelling ridge have no blocking collision.
 - **Lawn layout** (Unreal cm from the lawn's centre): mounds at (-500, 450) and (750, -250); pond hole centred at (-1430, 1155), where `SM_Garden_Pond` goes, 60 below the lawn, unrotated. The mounds are 12 degrees on their steepest facet (10 is only possible as a sharp cone). A flush paving rim 35 cm wide marks the pond's edge.
 - **Mole sockets** in the body's space, cm, Unreal axes: nose (47.5, 0, 66.5) pitched up 25 degrees; paws (20, -37, 42) and (20, 37, 42), the second with scale Y -1; hat (5, 0, 80) pitched up 10 degrees. The star nose is 0.3 m across, not 0.22, so it reads from the high camera.
 - `MI_Kit_Lawn` reads as a bright playing floor in the gallery; no lighter `MI_Kit_GardenLawn` was needed.
@@ -344,7 +345,7 @@ In a scratch map copied from the template (open, flat ground), with `BP_MO_PC` o
 
 **Kill criteria:** the feel test fails (above), or after two rounds of tuning players still can't say why they skipped a cup, or the skip-per-sink ratio stays over 4. Then rework (a bigger cup, or a putt with a held charge) or drop the game for Shade Parade.
 
-**Script scenario:** `Tools/mp_test/mole_round.py`, with 3 windows.
+**Original script scenario** for three windows follows. The implemented regression is `Tools/mp_test/mole_in_one.py`. See [playtest notes](#playtest-notes) for coverage.
 
 1. Put a client's ball 200 from an open cup and crawl it in: it sinks on every machine, scores 5, and is spat out after 1.5 s.
 2. Putt the host's ball over the same cup at full speed: "TOO FAST!" for the host, no score.
@@ -449,20 +450,22 @@ docs/implementation.md and docs/minigame-framework.md. Tick the checklist.
 ## Checklist
 
 - [ ] Ticket on the board
-- [ ] `BrakingFriction` property added and documented
+- [x] `BrakingFriction` property added and documented
 - [ ] Feel test passed (numbers recorded below), or Shade Parade built instead
-- [ ] Created with `new_minigame`; definition registered and enabled
-- [ ] Grey-box playable
+- [x] Created with `new_minigame`, definition registered and enabled
+- [x] Playable with the Garden assets
 - [ ] Fun gate passed (numbers recorded below)
-- [ ] Returns a finishing order; works in free play, showdown and board game
+- [x] Returns a finishing order in free play, showdown and the board game
 - [ ] Network test with clients at 150 ms, no corrections from putts, braking or spits
-- [ ] HUD mock-up picked; HUD, pay signs, cup pointers, aim arrow and pops built
-- [ ] Art reviewed in the gallery; map rebuilt on real pieces
+- [x] HUD, pay signs, cup pointers, aim arrow and pops built in the shared style
+- [ ] Richard's HUD and art review
 - [ ] Sounds made and heard by Richard
 - [ ] Played by hand with real players
-- [ ] Lessons added to the docs
+- [x] Lessons added to the docs
 
 ## Open questions
+
+For the first hand test, use camera or stick aim, fixed power, braking, no extra immunity after a spit, flat cups and the current −24° follow camera (previously −32°). Compare a camera pitched 10 degrees higher before changing how the putt works.
 
 - Can a keyboard player aim a putt well enough by turning the camera, or does the putt need a finer aim (a held putt that turns the aim arrow)?
 - Should the putt's power vary (hold to charge)? That would need a new shared boost property; try braking first.
@@ -471,4 +474,71 @@ docs/implementation.md and docs/minigame-framework.md. Tick the checklist.
 
 ## Playtest notes
 
-None yet.
+### 20 December 2026 · scripted build
+
+The full game was built directly on the Garden art before the human feel test. The prompts above describe the original staged plan. There was no separate scratch court, player-selected HUD mock-up or play-by-hand tuning pass.
+
+**Build decisions**
+
+- The 36 × 28 m garden stays the same size. `OnPlayersKnown` deals one, two or three moles during countdown and reconciles the live count at GO. The first starts at either end of the clear putting lane. Additional moles start at N and H. The next normal destination is shuffled among legal choices. A closed soil mound marks the last departure site. An old site can be used again on a later hop.
+- Gold follows five straight, checked paths between markers. Two golden moles use separate halves of the lawn. The first transition to a valid path may exceed the preferred 8–15 m hop. Travel, waving, ducking, surfacing and spitting use a server-clock timeline on rigid pieces. The mole ducks and the dark cup liner stays visible. Cup and ridge effects have no collision. Solid garden meshes use complex-as-simple collision, with four extra Pawn boundaries.
+- Entry and release follow the networking rules above. `ReleaseLead` is obsolete. `RoundSeconds`, `CheckSeconds`, `SurfaceSeconds`, `GoldHopMin`, `GoldHopMax` and `SecondGoldAt` are editable on the GM. Nine players trigger two gold moles independently of the ordinary count. Empty schedules fall back to [5] and [10]. Each opening snapshots its own schedule. Impossible destination constraints use the least-penalty site and log `hop_fallback`.
+- Pay pills project from each cup into the local HUD. Off-screen targets use a tinted badge and pay pill. A separate prompt line shows braking during the intro. The controller relabels the shared boost row and meter. The owner-only arrow is on the ball and follows shared boost aim, including current roll direction above 200 with no stick input. The definition uses “Roll in slowly to score!”. All nine existing Garden sounds are wired. The fanfare and music switch at the gold call.
+- The two Unreal-look concepts guided the revised sky, shed, oak fence, tree line, mounds and clouds. In the live overview the shed and pond are on opposite sides to the concept. The camera sits higher and farther back than the close-up. Kit proportions, the two clear putt directions, 16 sites, five paths and the player count constrain dressing.
+
+**Checks**
+
+Run `python Tools/mole_in_one_build.py` to validate the layout offline. In the open MoleInOne map, the editor Python function `mole_in_one_build.build()` rebuilds the garden. Run `python Tools/board/mcp.py py Tools/mp_test/mole_in_one.py` while stopped for the two-player regression. Set `MIO_COUNT`, `MIO_LAG` or `MIO_MODE` above the test body to change the run. Travel modes begin in Lobby.
+
+- Reopened map verified 16 flat sites, 12 starts 92 cm above the lawn, 77 complex solids, 129 non-blocking scenery actors, four boundaries and a clear hole above the pond trigger at z 1850.
+- Two PIE worlds at 150 ms. A full-speed host putt skipped. A mapped client putt from 26.5 m sank for 5 and the spit reached 700 horizontal speed. The host scored 4. Both saw the new destination, the old cup stopped scoring, the pond respawned the host, and a moving gold cup paid 10. The full 70 s run ended 14–5 on both machines.
+- Six worlds at 150 ms agreed on two normal cups, one gold, 14–5 and four tied at zero. Nine players in four worlds with five extra local players agreed on three normal cups, two gold, 14–5 and seven tied at zero. Both used the Timer module to skip the idle middle after the first hop. Both exceeded the GPU budget. The nine-player setup produced widget errors on controllers without attached players and overlapping shared HUDs. The scoring checks passed, split screen did not. Those runs preceded the final skip-on-exit and aim changes.
+- High and Dry passed its two-player regression after the shared change. The test saw all four waves and sweeps, the doubled post and tower and both result screens.
+- Two clients launched via the F6 menu and via the Lobby free-play shelf. Showdown and Board each used the shelf with the other games excluded for that PIE session. After a 5–0 sink the script called `FinishMinigame` early. Showdown awarded 10 and 7 match points. Board travelled from Magma Foundry to Mole in One and back. Both saw round two with the winner first, indices [5, 0].
+- The original 2-, 6- and 9-player passes logged zero `Server: Error for` lines between the mapped client putt and 0.42 s after the spit. A further two-player run logged 14 corrections during the coast, up to 121 cm. Both machines agreed on 18–14 after extra client putts. The fixed-score assertion failed, so the driver now checks each scripted award, then calculates places independently from the final totals. Do not treat the zero-correction gate as passed.
+
+The original two-player round at 150 ms ended 14–5. Both sampled 482 cm/s at 109 cm. The old launch window disabled movement checking during part of the measurement, so zero logged corrections did not establish agreement.
+
+Earlier three-window checks (including a shortened run) at 0 and 150 ms each passed 14–5–0. Both views sampled 465 and 478 cm/s respectively near the cup. Checking was disabled during part of each launch. In a separate three-window `contact` run at 150 ms, the client crawled 2 m at up to 260, scored 5, was spat out at 700 and later took a hit from a host putt. The crawl logged two corrections up to 42.5 cm before the sink, and contact logged six up to 63.4 cm. At the last sample the two views still differed by 63 cm. Check this again at a stable frame rate before changing shared collision or launch behavior.
+
+**Original coast check** (`MIO_MODE="feel"`, two worlds, 150 ms). One trial each on a flat lane with mapped putt, then scripted movement input. No corrections logged during the eight measured moves. Reversal came from continuing to hold reverse input. It was not spontaneous. Checking was disabled during the original launch windows. The defaults are unchanged pending hand play.
+
+| After the putt | Host | Client |
+|---|---|---|
+| No input to rest | 28.66 m | 28.71 m |
+| Forward to crawl | 27.76 m | 27.74 m |
+| Back to first reversal | 4.20 m | 4.47 m |
+| Side input, lateral displacement at about 0.45 s | 2.86 m | 2.92 m |
+
+### 21 December 2026 · scripted review checks before the common clock
+
+Lag here is one way. 150 ms means roughly 300 ms round trip. At most four PIE windows. Gameplay and diagnostics are separate. The network gate failed.
+
+- **Fairness.** Both owners crawled from opposite sides, 245 cm away. Starts alternated, three trials each way at each lag. The script reset starts and openings but supplied only movement input until payment. Each machine sank six times at 0 ms and six at 150 ms. The host took all six firsts and won 30–24 at each lag. Host index 5 and client index 0 stayed fixed. Separately, forcing opposite endpoints into one server check paid 4/5 and then 5/4 when the nearer entry swapped. Equal entry times used the server draw.
+- **Full 70 s rounds.** Forced GO and tee placement, mapped client putt from 26.5 m, scripted host second entry, pond placement and gold entry. At 0 ms the host won 14–5, one correction. At 150 ms the client won 15–4 on both machines. Both sampled 483 cm/s at 107 cm from the marker before the putt slowed enough to sink. Old cup closed, equal-clock ridge positions agreed, gold paused with the ball frozen and spat it out. The 150 ms putt through release logged 21 ignored check messages and 34 corrections up to 247.5 cm. Maximum simultaneous separation was 252.3 cm, ending at 96.5 cm while moving. Comparing to a client sample one nominal delay earlier reduced the final gap to 10.7 cm. This is an estimate.
+- **Scaling.** Shortened three-player rounds ended 14–5–0 at zero and 15–4–0 at 150 ms. Six and nine players at 150 ms used four windows plus local seats, skipped the idle middle and agreed on 15–4 with the others tied in third. Two ordinary cups became one gold at six, three became two at nine. 4→5 and 9→8 before GO both yielded two then one. Two successive scripted rounds changed winner without extra cups. A removed and replaced local seat could not earn a second award when given its original offline ID. Real online reconnect remains open. Owned HUD counts passed. Shared widget creation and dev-menu lifetime errors prevent a split-screen pass.
+- **Feedback and handling.** One local award appeared and a second forced notice stacked. DONE removed the pointer. Empty schedules fell back to [5] and [10]. Gold music state switched on and off on both machines, unheard. A client bed bank reflected on host and owner at 0 and 150 ms. At 150 ms there were ten corrections. An eight-launch stress test showed two separate 0.43 s windows. At 150 ms host/client coast lengths were 28.73/28.73 m, forward to crawl 27.79/27.79 m and held reverse to reversal 4.05/4.13 m. Side displacement after about 0.45 s was 2.83/2.86 m. Reverse logged two client corrections up to 40.13 cm. Holding reverse caused the reversal.
+- **Travel.** Both worlds launched from Dev and the free-play shelf. Forced 5–0 client victories and early finishes yielded Showdown points 10–7 and board round two in order [0, 5] on both machines. The board opening and end-of-round hook were scripted.
+
+### 21 December 2026 · common-time referee
+
+Both owners sank in all 96 races. Firsts include server draws. The draw column counts races within the 16.67 ms band and the next column splits their winners. Every pair below is host / remote. Lag is one way.
+
+| Path | Lag | Firsts | Draws | Draw winners | Points | Mean points |
+|---|---:|---:|---:|---:|---:|---:|
+| Fixed | 0 ms | 12 / 4 | 16 | 12 / 4 | 76 / 68 | 4.75 / 4.25 |
+| Fixed | 50 ms | 11 / 5 | 10 | 5 / 5 | 75 / 69 | 4.6875 / 4.3125 |
+| Fixed | 150 ms | 12 / 4 | 12 | 8 / 4 | 76 / 68 | 4.75 / 4.25 |
+| Moving gold | 0 ms | 9 / 7 | 16 | 9 / 7 | 146 / 142 | 9.125 / 8.875 |
+| Moving gold | 50 ms | 0 / 16 | 0 | 0 / 0 | 128 / 160 | 8 / 10 |
+| Moving gold | 150 ms | 0 / 16 | 0 | 0 / 0 | 128 / 160 | 8 / 10 |
+
+Two PIE worlds in one process exchanged tees, input call order and colour indices 0 and 5. The script forced the start, openings, tee positions and stops between races. During each approach both owners supplied only crawl input, either constant opposite directions on one clock or steering at the moving mole each saw. The gold test changes target motion and the angle of contact as well as steering. The four synthetic trajectory controls passed separately, including a draw spanning two checks.
+
+**Fairness remains unresolved.** The 0 ms outcomes fit the declared range of 4–12 host firsts. The 150 ms points gaps relative to the smaller mean were 11.76% and 25%. Both meet the declared limit because even a 10–8 sweep gives exactly 25%. At 50 and 150 ms every decisive fixed-path arrival went to the host, while every chase logged the host as the bump victim and paid the remote first. The server still resolves contact on the live positions. Moving chases logged 0, 126 and 223 movement corrections respectively. The fixed paths logged none.
+
+At a historical scoring instant the host's sampled cup agreed with the judge. The remote had seen a cup roughly 12, 12 and 9 ms older at the corresponding instant, a median spatial error below 2 cm. The judge uses the same time for ball and cup. The display now runs ahead of that time while the judge waits for movement. See Saved/mio/history-report.md for the two clock comparisons, raw order, diagnostics and retrieval steps.
+
+**Regression after the change.** All 12 gameplay checks passed. Only the rematch passed diagnostics too. The three full 70 s rounds at 0, 50 and 150 ms finished 14–5, 4–15 and 4–15 on both machines, host first in each pair. The script selected the gold entrant. The 26.5 m client putt through release logged 1, 14 and 32 corrections, up to 8.21, 94.32 and 246.84 cm respectively. The host still received second place in time. Contact, bank and repeated launches also produced corrections. Shortened six- and nine-player rounds agreed across four worlds with extra local seats. Both countdown roster changes and a forced offline rejoin passed their gameplay checks. Shared widget errors persisted in all five cases with extra seats.
+
+**Still owed**. Try ten putts from each of 10, 18 and 25 m on keyboard and pad, with and without braking. Try crawling round the can, banking off a bed and contesting the rim. Record the measures and one-variable sweeps above before accepting the controls. The five-round fun gate, lazy strategies, the full contact and turning matrix, 11–12 players and a listening pass remain open. Check the direction of the digging loop, place pitches, the putt against boost and the music transition at 50 s.

@@ -74,6 +74,8 @@ Swapping Buttons for `WBP_Button` (17 December 2026, `Tools/ui_button.py`) added
 ## Python (`execute_python`)
 
 - The result is the value of the last expression, not a `result` variable. `print` output isn't returned.
+- **Git Bash rewrites `/Game/...` arguments** into `C:/Program Files/Git/Game/...`. On 21 December 2026, a loop of map tests run that way silently stayed on the open map for every game. Set `MSYS_NO_PATHCONV=1` or pass map paths inside the script, and check the map each result reports.
+- **A play session can change map under a test.** A round end or the lobby's ready-up travels it to another map, so its world names change. A clean-up that only stops worlds whose names it recorded will then leave its own session running. Record the window count as well, and don't call `execute_console_command` on a world recorded before the travel: the object is gone.
 - Top-level `await` works in the script itself but not in code run with `exec(open(...).read())`, so pass a script's text as the content.
 - A tool's result in Python is an object with the output schema's fields (`r['dsl']`, `r['revision']`), not wrapped in `returnValue`.
 - `call_method` can run a Blueprint event but not a function that returns a value, and can't pass an `FKey` ("call() takes at most 0 arguments"). Add a test event that takes an index into a fixed list of keys (`WBP_Customise.PressKey`).
@@ -102,6 +104,9 @@ Swapping Buttons for `WBP_Button` (17 December 2026, `Tools/ui_button.py`) added
 - A widget can't be named `Tick`; it clashes with the event (`WBP_LookTile` uses `TickMark`).
 - Passing a `KeyEvent` to a pin wanting an `InputEvent` (or an `AnalogInputEvent` to `GetKey`) works: the DSL puts in the conversion node itself.
 - Rebuilding a widget tree with `customise_widgets.py` leaves the graph's widget nodes unconnected even when names are kept; rewrite the graph's entries after.
+- **Reading a UV channel a mesh doesn't have is a fatal error that closes the editor.** `StaticMeshDescription.get_vertex_instance_uv(vi, 3)` on a three-channel mesh did it on 21 December 2026 ("Array index out of bounds"). Check `unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).get_num_uv_channels(mesh, 0)` first. `StaticMeshDescription` has no `get_vertex_instances`; loop `unreal.VertexInstanceID(i)` over `get_vertex_instance_count()`.
+- In a material, a UV channel the mesh lacks reads as a copy of its last channel, not as zero.
+- Importing a mesh while another session's PIE runs can give a mesh with 0 sections and no error. Wait for PIE to stop, check the section count and import again (`Tools/cookie_split_import.py` does this).
 - Saving an asset while Play In Editor runs is refused ("The Editor is currently in a play mode"); save again after `StopPIE`.
 - Imports go at the top level. `await asyncio.sleep` lets the game tick.
 - `execute_python` takes `script={'language':'Python','content':...}`. It runs `await call_tool(name, **args)` for other tools.
@@ -146,6 +151,36 @@ A child controller that handles an input action its parent also handles doesn't 
 
 Skip attached actors when moving and scaling a set of actors about a point. They already follow their parent, so doing both applies it twice: the bowling crowd's hats ended up outside the building.
 
+- For lobby HUD captures, the separate PIE client's `client_window_width` and `client_window_height` control the client viewport. On this Windows setup 1280×718 and 1920×1078 gave 1280×720 and 1920×1080 PNGs. Check the actual image dimensions and restore the settings. The embedded host viewport ignored `new_window_width`.
+- With more than one editor process, the live MCP server can be logging to `Saved/Logs/BallMania_2.log`. Check timestamps before interpreting a clean log.
+
+## Board travel and rebuilding widgets
+
+- PIE seamless travel can carry world time into the destination. Time a camera move from the controller’s mode change. Using world time directly skipped a three-second fly-in.
+- A widget can render its designer examples before the first valid game-state tick. Collapse results and spectator panels in `Construct`, then let the normal draw event reveal them. Guard reads of the game state as well as the player during teardown.
+- `GetWidgets` can list named-slot children with no panel parent. Removing the canvas also invalidates those entries. Remove just the known root and collect garbage before recreating names. After a tree rebuild, rewrite the HUD graph before compiling it because its old widget pins can be disconnected.
+
 ## Saving
 
 Save after each change. A dropped session or a closed editor loses whatever wasn't saved, so check what survived before carrying on.
+
+### Board camera and travel checks
+
+`CaptureGameViewport` caps output dimensions. It does not enforce the aspect ratio. Set PIE client dimensions before starting, restore them after the test, and check the actual PNG dimensions. The embedded editor viewport can stay ultrawide. During seamless travel a cached array of level actors can outlive its entries. Validate each actor and mesh before rotating local puck graphics. Blueprint DSL `range` excludes its upper bound, so use count + 1 for one-based rankings.
+
+### Board dice in PIE
+
+- Destroying an actor inside a Blueprint event leaves later execution pins active. `BP_BoardDie` now disables its tick and sets a short lifespan when the roll-off ends. Destroying it inline caused pending-kill errors on the mesh and ring visibility nodes.
+- A UI material cannot be assigned directly to a mesh. `board_setup.dress_faces` duplicates the studio material into the board folder, changes to unlit surface and routes opacity to opacity mask. Engine Plane U follows local +X and V follows +Y. Rotate the plane into the camera-facing frame before applying the inverse face rotation.
+- `CaptureGameViewport` takes real time. For a burst, slow both worlds and log game seconds and quaternions. Wait for each world's replicated reveal before comparing results, particularly with multiple PIE windows and packet lag.
+
+### Crater build checks
+
+- Check for PIE before each awaited import in a shared editor. A different session can start after the initial guard. ImportFile can return a mesh with zero LOD0 sections and the save can fail during play. Check section count, the save result and the saved package before rebuilding a map. Reimport interrupted meshes outside PIE.
+- The Crater geometry audit reads LOD0 sections in editor Python. Warnings about CPU access in a cooked build do not require enabling CPU access for an editor-only audit. A component camera trace misses collision-disabled scenery. Test the transformed triangles too.
+
+### Meltdown build checks
+
+- Before requesting PIE, capture the editor world object and path, a unique run token and the expected window count. In PIE, `get_editor_world()` can return None and report an error. Keep the original reference and bind the session to the game instances on the expected starting map. They survive travel. Only the script that started play should request the end, after checking the token, map and every live instance again. Two windows can both be named Meltdown. Log their full paths.
+- In Blueprint DSL a pure expression bound to a name can run again at each use. Meltdown wrote the current time between refilling the horizontal and vertical movement allowances. The second subtraction then returned zero and every ball stopped at the shaft edge. Update the timestamp after both calculations.
+- Look at the reversed mesh in PIE. A negative Y scale passed the transform assertions but hid a one-sided sheet from above. Meltdown uses a private two-sided swirl material. Check the actual image data in catalogue renders too. A completed render target export yielded transparent black here, so the staged shot uses SceneCaptureToolset.Capture.

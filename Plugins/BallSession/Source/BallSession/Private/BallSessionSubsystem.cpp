@@ -1,6 +1,7 @@
 #include "BallSessionSubsystem.h"
 
 #include "Async/Async.h"
+#include "BallJoinCode.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "GameFramework/PlayerController.h"
@@ -18,10 +19,6 @@ IMPLEMENT_MODULE(FDefaultModuleImpl, BallSession)
 
 namespace
 {
-	// No 0, O, 1 or I, so a code can be read out loud
-	const TCHAR* Alphabet = TEXT("23456789ABCDEFGHJKLMNPQRSTUVWXYZ");
-	constexpr int32 CodeLength = 7;
-
 	// The upper half of every Steam lobby ID is the same, so the lower half identifies it
 	CSteamID LobbyFromAccount(uint32 Account)
 	{
@@ -188,7 +185,9 @@ void UBallSessionSubsystem::JoinLobby(const FString& CodeOrAddress)
 {
 	const FString Text = CodeOrAddress.TrimStartAndEnd();
 	uint32 Account = 0;
-	if (Text.Contains(TEXT(".")) || Text.Contains(TEXT(":")) || Text.Equals(TEXT("localhost"), ESearchCase::IgnoreCase))
+	// Dots also separate words. Try the code first, even when Steam is offline.
+	const bool bIsCode = IdFromCode(Text, Account);
+	if (!bIsCode && (Text.Contains(TEXT(".")) || Text.Contains(TEXT(":")) || Text.Equals(TEXT("localhost"), ESearchCase::IgnoreCase)))
 	{
 		Status = TEXT("Joining...");
 		Travel(Text);
@@ -197,7 +196,7 @@ void UBallSessionSubsystem::JoinLobby(const FString& CodeOrAddress)
 	{
 		Status = TEXT("Join codes need Steam. Type the host's IP address instead.");
 	}
-	else if (IdFromCode(Text, Account))
+	else if (bIsCode)
 	{
 		Status = TEXT("Looking for the game...");
 		Lobby->Leave();
@@ -232,38 +231,14 @@ FString UBallSessionSubsystem::GetJoinCode() const
 
 FString UBallSessionSubsystem::CodeFromId(uint32 Id)
 {
-	FString Code;
-	for (int32 Index = 0; Index < CodeLength; ++Index)
-	{
-		Code.InsertAt(0, Alphabet[Id % 32]);
-		Id /= 32;
-	}
-	return Code;
+	const std::string Code = BallJoinCode::Encode(Id);
+	return FString(UTF8_TO_TCHAR(Code.c_str()));
 }
 
 bool UBallSessionSubsystem::IdFromCode(const FString& Code, uint32& OutId)
 {
-	const FString Upper = Code.ToUpper().Replace(TEXT(" "), TEXT("")).Replace(TEXT("-"), TEXT(""));
-	if (Upper.Len() != CodeLength)
-	{
-		return false;
-	}
-	uint64 Value = 0;
-	for (const TCHAR Char : Upper)
-	{
-		const TCHAR* Found = FCString::Strchr(Alphabet, Char);
-		if (!Found)
-		{
-			return false;
-		}
-		Value = Value * 32 + static_cast<uint64>(Found - Alphabet);
-	}
-	if (Value > MAX_uint32)
-	{
-		return false;
-	}
-	OutId = static_cast<uint32>(Value);
-	return true;
+	const FTCHARToUTF8 Utf8(*Code, Code.Len());
+	return BallJoinCode::Decode(std::string_view(Utf8.Get(), Utf8.Length()), OutId);
 }
 
 void UBallSessionSubsystem::OpenHostMap()

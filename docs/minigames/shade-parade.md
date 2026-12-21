@@ -1,6 +1,6 @@
 # Shade Parade
 
-**Status:** spec only, 20 December 2026. Not built, grey-boxed or played. Every number is a starting point to tune by playing. From [minigame-ideas.md](../minigame-ideas.md#6-shade-parade); build with the [playbook](README.md).
+**Status** — Playable, tested by script only. The design below is the original target. See [playtest notes](#playtest-notes) for the implementation, deviations and unresolved network and feel checks.
 
 ## At a glance
 
@@ -19,17 +19,18 @@
 ## Rules
 
 1. Balls start spread round the square (12 `BP_MinigameSpawn` markers).
-2. **Shadows.** `ShadeCount` parasols glide over the square, each on its own closed loop of cable, at `ShadeSpeed` (420, about two thirds of rolling speed). Each casts a round shadow of radius `ShadeRadius` (450) straight down, with a bullseye of radius `BullseyeRadius` (150) painted in the middle.
+2. **Shadows.** `ShadeCount` parasols glide over the square, each on its own closed loop of cable, at `ShadeSpeed` (420, about two thirds of rolling speed). Each casts a round shadow of radius `ShadeRadius` (450) straight down, with a darker bullseye of radius `BullseyeRadius` (150) in the middle.
    - `ShadeCount` = ceil(players / `PlayersPerShade`), with `PlayersPerShade` 3, at most 4: 1 shadow for 2 or 3 players, 2 for 4 to 6, 3 for 7 to 9, 4 for 10 to 12.
    - Players are counted once, in `StartMatch` (`PlayersAtStart`, the head-count scaling piece). A player leaving doesn't fold a parasol.
 3. **Shade pays.** Every `PayEvery` (0.5 s) the host ranks, for each shadow, the balls whose centres are inside it by flat distance to its centre, and pays `RankPay` (6, 3, 1) to the nearest three. Everyone else in that shadow, and everyone in the sun, gets 0. A ball under two overlapping shadows is ranked in each.
+   - The server breaks equal distances by drawing lots. It shuffles the entrants independently for each shadow on each pay tick. Only distances equal to the nearest millimetre use the shuffled order. Neither the host nor a lower ball index gets priority.
 4. **Rams.** The shared bounce, `BumpScale` 1.0. The aggressor advantage means a boosted ram knocks the sitter out of the middle and the rammer mostly keeps the spot. No extra code.
 5. **Dust devils.** From `DevilFirst` (10 s), every `DevilEvery` (9 s):
-   - The host picks a random active shadow and the point its centre will reach in `DevilLead` (2.5 s).
-   - A telegraph (the telegraph kit: a ground ring shrinking over 2 s, a whistle) marks the point.
-   - The devil then spins there for `DevilLife` (3 s). Any ball whose centre comes within `DevilRadius` (160) is launched up `DevilUp` (900) and out `DevilOut` (500), once per devil.
-
-   The shadow passes over the devil, so whoever holds the middle must step aside or be thrown.
+   - The host picks a random active shadow and forecasts its centre `DevilLead` (2.5 s) ahead. If necessary it shifts the marked spot away from a planter to give 275 cm of centre clearance. The red ring and whistle count down the final two seconds.
+   - The funnel grows in place for 0.25 s without hitting anyone. It then drifts at 215 cm/s, about a third of normal roll speed. Its first bearing points roughly towards the nearest eligible ball with up to 16° of random deviation. A sinusoidal crosswind and a weak pull towards the chosen position steer subsequent steps. Players can leave it behind without boosting.
+   - Every two seconds it takes a fresh aim at the nearest validated ball, excluding its previous choice when another is available. A server shuffle decides equal distances rounded to a millimetre. Only one devil can be active. At a planter it follows the forward tangent. At the curb it turns back into the square.
+   - The full life is now 5.75 s, up from 3 s. In the final second travel, spin, sound, size and hit radius diminish together. The last devil has a shorter life so it winds down before bullseye scoring.
+   - A ball centre inside the current radius (initially 160 cm) receives the existing 900 cm/s upward and 500 cm/s horizontal launch once per devil. A kick projected through the curb points inward instead. The player's immunity lasts through the rest of that devil's life.
 6. **The finish:**
    - From `FoldAt` (55 s) the parasols fold one at a time, every `FoldEvery` (3 s), until `FinalShades` remain: ceil(players / 6), so 1 up to 6 players and 2 for 7 to 12. A parasol flashes and its shadow's rim turns red for 2 s before it folds. The one with the fewest balls under it folds first.
    - From `BullseyeAt` (61 s) each remaining shadow pays only its nearest ball, and only if that ball is inside the bullseye: `PayBullseye` (6) per 0.5 s. The bullseye ring turns gold.
@@ -67,7 +68,13 @@ All on `BP_MG_ShadeParade_GM`, category `Tune`. Change the defaults, not the gra
 | `RankPay` | 6, 3, 1 | Widen the first-to-second gap to reward the middle | Even it out |
 | `PayEvery` | 0.5 s | | |
 | `BullseyeRadius`, `PayBullseye` | 150, 6 | A friendlier finish | A harder one |
-| `DevilFirst`, `DevilEvery`, `DevilLead`, `DevilLife` | 10, 9, 2.5, 3 s | `DevilEvery`: fewer devils | More chaos in the middle |
+| `DevilFirst`, `DevilEvery`, `DevilLead` | 10, 9, 2.5 s | Increase the interval for fewer devils | More pressure on the middle |
+| `DevilSpeed` | 215 cm/s | Cover more ground | Make escape easier |
+| `DevilTurnRate` | 60°/s | Tighten turns in open space | Let the wind carry it past |
+| `DevilPursuit` | 0.28 | Give the chosen position more influence | Let the crosswind dominate |
+| `DevilRetarget` | 2 s | Stay on a bearing longer | Change aim sooner, in 0.25 s steps |
+| `DevilLife` | 5.75 s | Keep the funnel around longer | Clear the lane sooner |
+| `DevilWindDown` | 1 s | Ease out earlier | End more abruptly |
 | `DevilRadius`, `DevilUp`, `DevilOut` | 160, 900, 500 | Punish the sitter more | Gentler |
 | `FoldAt`, `FoldEvery`, `BullseyeAt` | 55, 3, 61 s | | |
 
@@ -82,7 +89,7 @@ All on `BP_MG_ShadeParade_GM`, category `Tune`. Change the defaults, not the gra
 
 ## Finishing order
 
-The Score module ranks by total. Ties share a place. `ResultText` is "`N` points". Check how the Score module breaks ties before building.
+The Score module ranks by total. Placement is one plus the number of strictly higher scores, so tied totals share a place. `ResultText` is "`N` points".
 
 ## Controls
 
@@ -128,7 +135,7 @@ Units are cm, relative to the floor (`FloorZ`; floor at z 2000 like the template
 - **Parasols** hang from their cable 700 up, canopy 900 across. Out of reach of balls; no collision.
 - **Masts:** 8 masts, each in a round stone planter 200 across and 60 high (solid, a ball bounces off it). They are the only obstacles. Loops share masts where they meet.
 - **Spawn markers:** 12 in a ring of radius 1900 round the centre, 92 above the floor, none under a loop's starting point.
-- **Shadows are painted** discs on the floor, not engine shadows (the parasols cast none), so they are crisp, cool blue and easy to read against the sun-baked stone.
+- **Shadows** darken the paving through a translucent 48-sided mesh. The mesh and the judge share the same centre, orientation and radius. The canopy has engine shadow casting disabled.
 
 ## Blueprints
 
@@ -137,14 +144,14 @@ Units are cm, relative to the floor (`FloorZ`; floor at z 2000 like the template
 | `BP_MG_ShadeParade_GM` | `BP_Minigame_GM` (from `new_minigame`, modules Score and Timer) | Tune variables; `StartMatch` override (picks the loops from `PlayersAtStart`); `DevilTick`, `DevilHitTick` (0.05 s), `StartFold`, `FoldNext`, `StartBullseye`, `ResetArena`; sets the zone pay helper's `Centres` each pay tick; game-state class `BP_SP_GS`, controller `BP_SP_PC`, pawn `BP_Character` |
 | `BP_SP_GS` | `BP_Minigame_GS` | Replicated: `RoundStartTime`, `bBullseyeOnly`; `ShadeCentre(Index, Time)` (pure, from the loops and the server clock) |
 | `BP_SP_Parasol` | Actor, placed (4) | A spline (the loop), `LoopIndex`, `Speed`, `Phase`; replicated `bActive`, `FoldAt`. Every machine places the canopy and the shadow disc from the server clock; folds by scaling the canopy on a timeline from `FoldAt` |
-| `BP_SP_Devil` | Actor, replicated | `StartTime` (expose on spawn). Spins and fades on every machine; visual only. The host's `DevilHitTick` does the launching |
+| `BP_SP_Devil` | One placed replicated actor | `StormPoint` interpolates the route. `StormScale` drives the shrinking ring and hit radius. The host's `DevilHitTick` checks contacts. |
 | `BP_SP_PC` | `BP_Minigame_PC` | Movement defaults; creates `WBP_SP_HUD` when play starts (`AddToPlayerScreen`) |
 | `WBP_SP_HUD` | UserWidget | See UI |
 | `DA_MG_ShadeParade` | `BP_MinigameDefinition` | See UI; `MinPlayers` 2, `MaxPlayers` 12 |
 
 The shared pieces this game needs (see the [playbook](README.md#shared-pieces)):
 
-- **Fun log.** Events: `score`, `lead`, `rank` (twice a second per shadow: value = how many balls were inside), `devil` (value = balls thrown), `fold`, `switch` (a ball that was ranked under one shadow is ranked under another).
+- **Fun log.** `devilHit` records the victim's ball index and 1 for a centre inside any active shade at judgment, 0 for sun. `devil` still records the total thrown. Other events include `score`, `lead`, `rank`, `fold` and `switch`.
 - **Per-player pop**, for "+6" and "THROWN!".
 - **Zone pay helper, mode Distance** (`BP_MGModule_ZonePay`). Lightning Rod builds the module with mode Height. Shade Parade and Meltdown both need mode Distance; whichever is built first adds it:
   - `Mode` Distance measures the flat distance from each ball's centre to each point in `Centres`, an array of vectors the game sets before each pay tick.
@@ -158,9 +165,15 @@ The shared pieces this game needs (see the [playbook](README.md#shared-pieces)):
 ## Networking
 
 - The host decides ranks, pay, devils and folds. Nothing is judged on a client.
-- **Parasols and shadows replicate nothing per frame.** Every machine poses them from the loop, `Speed`, `Phase` and `GetServerWorldTimeSeconds` - `RoundStartTime`. A fold is a replicated `FoldAt` time.
-- **Ranking a moving target under lag:** see the zone pay helper's lag allowance above. Check it in stage 2: a client at 150 ms sitting dead in the middle of a moving shadow (by its own screen) must be ranked first against a host ball 40 cm off centre.
-- **Devil launches** use `LaunchCharacter` through the shared launch path, so `TrustUntil` covers them.
+- **One target clock.** The server samples validated ball histories at 20 Hz. It chooses the most recent time supported by all eligible histories and evaluates every ball and shade at that time. The host subtracts the age of that sample from its draw clock. At GO and payment, `PaintSample` also poses the active rigs at the exact judged time so actor and timer tick order cannot leave the previous frame on screen.
+- The client’s game-state clock already trails the server. Each ball receives `ViewTrim`, the positive remainder of the common delay after subtracting its own estimated move age. A locally controlled client pawn supplies that remainder to the local game state. The canopy and disc then follow the same analytical path at `GetServerWorldTimeSeconds` minus `PaintDelay`. No per-frame transforms are sent. `FoldAt` remains a round-clock deadline. Ping estimates, clock jitter and the difference between a live local ball and its scored historical pose still permit edge disagreements.
+- **Compensation check.** The forced 40 cm test replays the same moving history off and on. The host must win off and the remote must win on at measured RTT above 240 ms and target travel above 49 cm.
+- **Devil motion.** The server plans one leg at a time, starting 0.6 s before the first step of each leg. It appends up to eight quarter-second positions per update to replicated `Knots` (23 positions for a full life including the start). No transform stream or client target selection. Each world interpolates at the same delayed game-state clock as the parasols. The host calls `DrawStorm` again at the exact common history sample used for hits. The local ring and judged radius share the same wind-down function. Network timing and pawn history can still disagree at an edge.
+- **Devil launches (changed 21 December 2026, tested by script only).** `BP_SP_Ball`'s private impulse queue (`Impulses`, `ImpulseTimes`, `FromServer` and the `AckImpulse` release) was removed. The devil throw now uses the shared launch hand-off in `BP_Character` (see [networking](../unreal/networking.md#movement-and-bouncing)), because with both in place a remote ball would have been launched twice. `AckImpulse` is still in the Blueprint but nothing calls it.
+  - **Effect on the devil throw, 150 ms forced `devil` run:** movement checks are now held for 14 frames after `devilHit`, and two corrections of about 21 cm follow at the end of the hold. The old queue gave 0 and 0. The run fails the test's "no ignored checks" rule.
+  - **Other changes in that run:** "camp" client median/peak rose from 6.3–7.3 / 8.4–9.4 cm to 9.2 / 11.0 cm, and "escape" from 1.0–1.3 / 1.6–2.4 cm to 3.4 / 3.6 cm. Single run.
+  - **Boost runs:** unchanged.
+  - **Proposed:** a per-launch "no hold" option in the shared hand-off for this throw. Not applied. See `Saved/collision/report.md`.
 - **Corrections test at 150 ms:** a client following a shadow for 10 s, rammed out of the middle by the host's boost, and thrown by a devil. Count `Server: Error for` lines (the pass mark is 0).
 
 ## UI
@@ -184,9 +197,9 @@ The shared pieces this game needs (see the [playbook](README.md#shared-pieces)):
 
 **In the world:**
 
-- **Shadow discs:** cool blue with three rings and a bullseye, readable from the follow camera. The rim turns red and flashes for 2 s before a fold; the bullseye turns gold at 61 s.
+- **Shadow cue.** Paving joints remain visible beneath eight gently shaded panels. A darker centre and a fine inner shadow mark the bullseye. The outer edge pulses red for the two-second fold warning. At 61 s the centre takes on a warm tint with a gold inner rim. The existing star still identifies first place.
 - **Leader star:** a small gold star (`SM_Bazaar_Star`) spins 90 cm over the ball ranked first in each shadow, on every machine, from a replicated `ShadeRank` on the player state. Shape plus colour, so it reads for colour-blind players.
-- **Devil telegraph:** the telegraph kit's shrinking ring, red, under the devil's spot.
+- **Devil telegraph.** The red ring marks the spawn, follows the drifting funnel and shrinks with its hit radius in the last second.
 - **Numbers:** a white "+6" over a ball when its rank changes to first, not every pay tick (twice a second would flood the screen).
 
 **Per-player pops:**
@@ -204,18 +217,20 @@ The shared pieces this game needs (see the [playbook](README.md#shared-pieces)):
 
 Script `Tools/blender/assets/bazaar.py`; import with `Tools/kit_import.py` (`await import_kit("bazaar")`); map with `Tools/shade_parade_build.py`.
 
-**Made on 20 December 2026** (first pass, in `KitGallery` as `Gallery/Bazaar`; not reviewed by Richard, not on a map). What differs from the table below:
+The kit is in `KitGallery` under `Gallery/Bazaar` and in the playable map. The notes below describe the original kit. The map uses a private warm floor material, colliding private mast and palm copies, stone curbs and four cable heights. Richard's review remains open.
 
 - **Not made, use what exists:** the stall is `SM_Desert_Stall` at about 1.2 and the rug is `SM_Desert_Rug_Flat`, so `MI_Kit_BazaarRug` was not made.
 - **The planter is two meshes** at the same origin: `SM_Bazaar_Planter` (the tub, filled with a low soil mound, collides with its visual mesh) and `SM_Bazaar_PlanterPalm` (no collision). The floor also collides with its visual mesh; its top is one flat plane with the grout drawn flush.
-- **The shade disc has a fourth slot, `Rim`** (the outer band), so a parasol about to fold can turn its rim red. `Eye` is the dot and the 1.5 m ring together. Lay the disc 1 cm above the floor. The blue reads at once on the cream stone in the gallery.
+- **Playable shadow.** `BP_SP_Parasol.Pose` drives one translucent `MI_SP_CanopyShadow` on all four sections of `Paint`. The old `Lines` and `Eye` layers stay hidden. Custom primitive data supplies the gold and warning flags, both radii and the canopy yaw. Only the fabric shading turns. The stationary polygon orientation matches `InsidePaint`. Scallops pull the narrow transition up to 2.1 cm inward and the mesh clips everything outside the paying boundary. This keeps the silhouette nearly circular at playing distance.
+- **Ball lighting.** Each world has its own `MPC_SP_Shade`. Each parasol writes its displayed XY and radius, using zero when hidden. `BP_SP_Ball` applies `MI_SP_BallShade` to ball and hat surfaces. Each visible point uses the same 7.5° chord test, with one tint even where two shadows overlap. The server continues to judge the ball centre at the existing payment time. A partly darkened ball may still be outside.
+- **Rebuilding.** With ShadeParade open and PIE stopped, `Tools/shade_parade_shadow.py` provides `make_shadow()` for the floor and `make_shadow(ball=True)` for the overlay and parameter collection. Each creates its master and instance. Use the after-DOF translucency pass to retain the centre and warning colours through the follow camera's post-processing. The map builder reuses the saved instance. The kit mesh and gallery materials are unchanged.
 - **The parasol's origin is the point on the cable**; the trolley wheel rides just above it, the canopy's rim hangs 2.1 m below and the pole ends 3 m below. With cables at the masts' pulleys (8.7 m) the rim is 6.6 m up, not the 7 m cable height in Arena: pick one.
 - The dust devil is a funnel (narrow waist, wider hollow top) with three ribbons; its dust skirt is 1.6 m across. The star stands upright, so spin it about Z.
 
 | Mesh | Size and origin | Slots and materials | Collision |
 |---|---|---|---|
 | `SM_Bazaar_Floor` | Square, 46 x 46 m (past the 44 m walls), 1 m thick, big flagstones with shallow bevels. Origin at the centre of the top | `Stone` (`MI_Kit_BazaarStone`), `Grout` (`MI_Kit_Grout`) | One flat box |
-| `SM_Bazaar_Shade` | Flat disc, radius 4.5 m, 2 cm thick, one-sided top: rings at 4.5, 3 and 1.5 m, bullseye dot. Origin at the centre | `Shade` (`MI_Kit_BazaarShade`), `Ring` (`MI_Kit_BazaarShadeRing`), `Eye` (`MI_Kit_BazaarShadeRing`, swapped to `MI_Kit_Gold` at 61 s) | None |
+| `SM_Bazaar_Shade` | Flat 48-gon, radius 4.5 m, 2 cm thick, one-sided top. Origin at the centre | `Shade`, `Ring`, `Rim` and `Eye` share `MI_SP_CanopyShadow` in play | None |
 | `SM_Bazaar_Parasol` | Canopy 9 m across, eight panels with a scalloped edge, 1.2 m deep, a short pole up to a trolley wheel. Origin at the trolley (hangs below) | `CanvasA` (`MI_Kit_BazaarCanvas`), `CanvasB` (`MI_Kit_Cream`), `Wood` (`MI_Kit_DockWood`) | None |
 | `SM_Bazaar_Mast` | Pole 9 m, 0.3 m across, pulley wheel on top. Origin at the foot | `Wood` (`MI_Kit_DockWoodDark`), `Iron` (`MI_Kit_Iron`) | None (the planter blocks) |
 | `SM_Bazaar_Planter` | Round stone tub, 2 m across, 0.6 m high, with a small palm. Origin at the foot | `Stone` (`MI_Kit_Clay`), `Leaf` (`MI_Kit_PalmLeaf`), `Trunk` (`MI_Kit_PalmTrunk`) | One 12-sided hull on the tub only |
@@ -237,7 +252,7 @@ Script `Tools/blender/assets/bazaar.py`; import with `Tools/kit_import.py` (`awa
 | `MI_Kit_BazaarDust` | Ochre (0.7, 0.45, 0.2) | `Variation` 0.25 |
 | `MI_Kit_BazaarRug` | Indigo (0.15, 0.12, 0.5) | |
 
-The shadow must contrast with the floor: check in the lit gallery that the blue disc reads at once on the cream stone from the intro camera.
+Check the shadow in the playable square from both the intro and follow cameras. The paving joints should remain visible, including in the dark centre and under the gold tint.
 
 **Map** (`Tools/shade_parade_build.py`, safe to rerun):
 
@@ -261,7 +276,7 @@ Add a `Gallery/Bazaar` group to `KitGallery`.
 
 Synthesise with `Tools/audio/make_bazaar_audio.py`, modelled on `make_zombie_audio.py`.
 
-**Made on 20 December 2026** and imported to `/Game/BallMania/Audio` (loops set to loop, music in `SCL_Music`); nobody has heard them. In `S_Bazaar_Devil` the whistle lasts 2.0 s and the roar 1 s, against a `DevilLead` of 2.5 s and a 3 s devil: start it 0.5 s into the telegraph, or change the script.
+The existing `S_Bazaar_Devil` is a three-second one-shot. Its two-second whistle starts 0.5 s into the warning, followed by a one-second sandy roar. The existing `S_Storm_Wind` loop follows the moving twister using `SA_Ball` attenuation and fades with the funnel. No new recordings. Listening remains outstanding.
 
 ## Fun test
 
@@ -290,7 +305,7 @@ Synthesise with `Tools/audio/make_bazaar_audio.py`, modelled on `make_zombie_aud
 
 **Kill criteria:** after two rounds of tuning (`ShadeSpeed` 300 to 520, `RankPay` first 4 to 8), either the round is a blob of balls under one shadow with nobody switching, or the leader at 75% wins over 75% of rounds. Then rework (shadows that split and merge, or one big shadow that shrinks) or drop the game.
 
-**Script scenario:** `Tools/mp_test/shade_round.py`, with 3 windows.
+**Script scenario:** `Tools/mp_test/shade_parade.py`, with 3 windows.
 
 1. Each pay tick, move the host's ball to a shadow's centre and a client 200 to the side of it (moving them with the shadow).
 2. Check:
@@ -338,7 +353,7 @@ a play test after editing graphs by script. Don't start art or custom UI.
 
 ```
 Network-test Shade Parade (docs/minigames/shade-parade.md, Networking and Fun test sections). Write
-Tools/mp_test/shade_round.py as the spec describes and run it with 3 windows at 0 and 150 ms of lag.
+Tools/mp_test/shade_parade.py as the spec describes and run it with 3 windows at 0 and 150 ms of lag.
 Check that shadows sit in the same place on every machine, that the lag allowance ranks a centred client
 first at 150 ms, and that devil throws and rams cause no corrections. Fix what fails, then record results
 and lessons in the spec and in docs/minigame-framework.md.
@@ -390,24 +405,132 @@ docs/implementation.md and docs/minigame-framework.md. Tick the checklist.
 ## Checklist
 
 - [ ] Ticket on the board
-- [ ] Created with `new_minigame`; definition registered and enabled
-- [ ] Grey-box playable; zone pay Distance mode with lag allowance built
+- [x] Created with `new_minigame` and enabled in the definition folder
+- [x] Playable with distance pay and a lag allowance
 - [ ] Fun gate passed (numbers recorded below)
-- [ ] Returns a finishing order; works in free play, showdown and board game
+- [x] Standalone scripted results agree. Dev and free-play catalogue tests reach play.
+- [x] Forced showdown awards and forced board return checked separately.
+- [ ] Complete free-play and showdown sessions and a full board game with human players
 - [ ] Network test with clients at 150 ms, shadows agree, no corrections from devils or rams
-- [ ] HUD mock-up picked; HUD, leader star and pops built
-- [ ] Art reviewed in the gallery; map rebuilt on real pieces
+- [x] HUD, leader star and pops built in the approved sticker style
+- [x] Art checked by script and screenshot in the gallery and map
+- [ ] Richard has chosen a Shade Parade mockup and approved the art.
+- [ ] First-time players can read the rules, targets and scores without explanation.
 - [ ] Sounds made and heard by Richard
 - [ ] Played by hand with real players
-- [ ] Lessons added to the docs
+- [x] Lessons added to the docs
 
 ## Open questions
 
-- Is a cable loop readable from the ground, or should the shadows be painted with an arrow showing which way they move?
+- The first build uses overhead cables and continuous disc motion. Add an arrow only if hand tests show that players lose the direction.
 - Is "nearest to the centre" too fiddly to read at 12? A fallback is "the ball inside the bullseye longest", which shows on the ball.
-- Should being in the sun cost something (a slow tick of heat), or is earning nothing enough?
-- Shade Parade is Mole in One's fallback in the build order. If it is built in that slot, the zone pay Distance mode may arrive before Lightning Rod's Height mode; build the module with both modes then.
+- Sun pays zero. There is no heat penalty. Distance pay sits alongside Lightning Rod's original height function.
+- The integrated build went through art and HUD before the grey-box fun gate passed. Human approval, play and tuning remain open.
+- True ties retain competition ranks. Board conversion still inserts equal places in player-array order. A proposed server draw for each tied group would happen once in `BP_BallMania_GI.RecordBoardOrder` before travel, with the result persisted for `BP_Board_GM.ResumeOrder`.
 
 ## Playtest notes
 
-None yet.
+### 20–21 December 2026 — first build, before review
+
+- `Tools/shade_parade_build.py` builds a 44 m square inside a 46 m floor at Z 2000. It checks the open map, PIE, dirty level and dependencies before replacing only actors with `SP_Generated_v1`. The one-time template cleanup is separate. A disk reload verified 12 starts at +92, four Pawn-only walls, 69 complex solids and 270 non-blocking scenery actors. Floor, planters, private mast and palm copies and stone curbs use their triangles. The invisible perimeter is deliberate. Cables, overhead canopies, ground paint, warnings, stars, spinning dust and scenery outside the boundary have no gameplay collision.
+- The level keeps all four sides, eight planters, 9 m canopies and 6.6 m rims. The concept's open front and canopy shadows would misrepresent play. Two stalls per side, capped arcades, palms, dunes and mesas surround the court. `bazaar_trim` adds curved corners, piers and curbs. The kit's existing saffron canopies remain the same colour.
+- The game state evaluates straight spans and 6 m quarter circles by arc length. Its epoch starts during the intro for continuous motion through GO. Every machine poses the placed parasols independently. Blue fill, lines and eye use separate sections of the same 48-sided mesh so two overlapping targets keep their rings. The rule uses the actual polygon edges, including the eye, with no dependency on shadow quality. The nearest player is decided by centre distance. A 250 ms cap limits the half-ping rewind. The payoff module runs on demand and this game owns the timer and eligibility.
+- `OnPlayersKnown` locks the layout for that round. A new ball takes a marker far from current bodies. A new arrival during play can score immediately from zero. Departures leave the same loops open. No AI is added. The game uses a child of the shared ball for replicated feedback and ranks. Simultaneous awards sum into one amount. Throws have their own timestamp. A placed devil uses the shared telegraph ring directly, spins up and scales away. There is no reusable telegraph actor. The warning sound starts two seconds before impact. No closing shout if there is nothing to fold.
+- The initial 2-player 150 ms run used forced start, teleports and direct pay calls to test sun, +6/+3, the centred client versus a host 40 cm off, and the gold cutoff. The 40 cm case bypasses physical separation. The timer ran to zero and both machines agreed on 108–39. Two balls were placed at the first warning and thrown, then lined up for a mapped host boost. The log contained 18 correction messages and 74 ignored checks. Test teardown tried to read the editor world during play and failed after the results capture. The session was stopped separately.
+- The case runner is `Tools/mp_test/shade_parade.py`. The menu checks used two worlds at zero added lag. Dev-menu keyboard navigation plus the Run handler and free play's shelf PickGame handler both reached play. Showdown and board used a forced single-entry pool, one forced 6–3 award and FinishMinigame. Showdown paid 10 and 7. With opening rolls and the board turn accelerated, both worlds returned to round 2 with order 5 then 0. High and Dry's existing forced two-player regression passed all four waves and sweeps, doubled post and tower, and both results screens.
+- At 150 ms, 6, 9 and 12 balls in four PIE windows with extra local controllers went from two, three and four targets down to one, two and two. Forced starts and a clock jump to 19 seconds remaining. All worlds matched totals, competition ranks and result text. The larger cases have stationary players. The 12-seat split captures exposed clipped scores and oversized overlays. The controller now uses the owning player's screen and resizes shared components on that instance. An initial run also caught a removed local controller's dev overlay still ticking. EndPlay now removes it. The scripted check asserts a single personal marker and all rows per seat.
+- Three windows, forced 3 → 4 → 3 during countdown and again during play. One loop stayed active. The play joiner was live at zero and the scoreboard updated after both changes. With packet lag then set to 150 ms, forced snapshots proved sun, 6/3/1, two different centred clients against runners 40 cm off, and the final 6/0/0. All three saw the result 18/16/8. A 62.68 cm simultaneous paint gap reflects clock lag. At a common timestamp the independent reference and each machine's paint agreed to the reported 0.001 cm precision. Positions on different clocks are not identical.
+- The two-player contact rerun got 16 correction lines after the throw and 17 after the ram. Each window also skipped 37 checks. Mean/peak client versus server gaps were 32/214 and 27/102 cm. This failed the zero-correction requirement. The local ball subclass starts both ignore-checks and accept-owner-position on a remote launch, with the shared 0.7 s limit and a 0.35 s lockout against renewals. Server movement checking resumes on expiry. The game has no independent validation during that window.
+### Mirrored steering and the network gate
+
+Each pair exchanged both ball index and opposite starting marker. The script forced the countdown seats and start, then supplied identical local movement input toward the moving target with the same 0.34 s lead. No pay calls, clock skips, boosts or position changes by the script after GO. Each full round reached matching results, with the remote owner winning all four. These are two paired observations per lag setting. Index and start changed together. The experiment cannot separate their effects or predict human play.
+
+| Added lag | Host index and start angle | Host / client points | Server corrections / ignored | Owner gap mean / peak / peak while ignored (cm) | Longest first (s) | Paid ticks host / client | Lead changes |
+|---|---|---|---|---|---|---|---|
+| 0 | 0 at 15° | 435 / 702 | 0 / 1256 | 10 / 49 / 49 | 14.5 | 87% / 89% | 1 |
+| 0 | 1 at 195° | 456 / 699 | 0 / 1170 | 10 / 58 / 29 | 8.5 | 82% / 96% | 0 |
+| 150 ms | 0 at 15° | 414 / 738 | 102 / 213 | 85 / 220 / 176 | 11 | 84% / 94% | 1 |
+| 150 ms | 1 at 195° | 396 / 759 | 142 / 287 | 83 / 214 / 167 | 11 | 81% / 97% | 0 |
+
+These runs show a client advantage in this chase. The movement gaps include transit time. At 150 ms the target could appear 76.53 cm apart on simultaneous samples even though it matched the same-clock geometry. The leader at 75% won every run. One active shade makes switching impossible. Lead changes and paid shares missed the fun targets. The network and fun gates remain open.
+
+The separate 150 ms drive case had ten seconds of owner input, zero corrections and zero ignored checks with mean/peak separation 75/129 cm. The forced devil position then produced 18 corrections and 37 skipped checks with 32/214 cm separation. The forced ram lineup produced 0 and 35 with 22/97 cm separation. Results agreed at 120–21 after a forced timer skip and gold pay. The correction assertion failed.
+### Final checks
+
+The final controller defers parent setup by one tick for a local controller with no attached player. The pawn stops and freezes immediately on staging. Repeating both roster changes and the 12-seat test yielded zero PIE and Blueprint runtime errors. All four countdown seats were on the 19 m ring, Z 2027. The final 12-ball run ended with A/C and a top score of 42. These synthetic windows still exceeded the GPU budget at 768 × 432. The last HUD change shifts the chip away from the score card on narrow screens. The shared score-delta animation is hidden locally to avoid a duplicate pop.
+
+The final full 70 s run at 150 ms used forced start, temporary score fixtures, owner steering, forced devil placement and ram alignment, and a final forced gold payment. All checks except the correction gate passed. Both worlds finished at 159–36, with no PIE or Blueprint runtime errors. Paint error normalised to the same clock was 0.000 cm and raw paint separation peaked at 74.14 cm. During the ten-second chase there were no corrections or ignored checks and the mean/peak owner gap was 79/143 cm. During the devil window there were 18 corrections and 38 ignored checks, with a gap of 35/180 cm. During the ram there were 17 corrections and 37 ignored checks, with a gap of 29/98 cm. The script still asserts zero corrections.
+
+Blueprint compiles returned no diagnostics. No restart, packaged build, physical split-screen session, real large group, human play or listening test. Hand tuning, the five-round fun gate and the lazy-player cases remain outstanding.
+
+### 21 December 2026 — review revision, tested by script only
+
+**The fairness gate failed at all three latencies.** In `Tools/mp_test/shade_parade.py` the `mirror` cases 0–7 rotate machine, assigned index, initial seat and input order. The script releases the dev hold, starts the match, assigns the two seats before GO and uses movement input through all 140 payments. Each driver observes its own drawn clock and leads by 0.34 seconds. The fixed-path control uses a shared 805 cm circle with a 12.8 second period. Lag is one-way.
+
+| Lag | Host/client mean | Host/client wins | Client normal wins when both inside | Client gold wins when both inside | Server corrections / ignored checks | Fixed-path host/client scores |
+|---|---|---|---|---|---|---|
+| 0 ms | 475.125 / 672.75 | 0 / 8 | 655/909 | 39/57 | 4 / 0 | 540/588, 564/561 |
+| 50 ms | 376.5 / 778.125 | 0 / 8 | 850/919 | 152/152 | 142 / 0 | 672/474, 690/468 |
+| 150 ms | 430.125 / 717.375 | 0 / 8 | 693/916 | 152/152 | 191 / 0 | 489/660, 639/507 |
+
+The two-sided exact binomial p was 0.0078125 at each lag, below 0.05. The larger mean also exceeded 1.25 times the smaller at each lag. One whole round was one trial. All 24 late leaders won. The common path reduced or reversed the client advantage in these six diagnostic rounds. That does not isolate the cause. Gold eligibility comes from the stored coordinates and the 48-sided eye because only first gets a paid rank. No driver or rule tuning followed this test.
+
+- **Referee.** The GM samples a live roster at 20 Hz, stores 16 positions per ball and interpolates once at the earliest latest supported time. Every ball and centre uses that instant. Age for a remote move is estimated as half measured RTT capped at 250 ms. History is invalidated on rejection. No extrapolation, maximum 200 ms bracket and 320 ms stale cutoff. The `LogNetPlayerMovement` accepted timestamps are diagnostic. At 0/50/150 ms the median accepted move age at pay was 20/80/180 ms and median absolute estimation error was 10.96/10.27/9.73 ms. Simultaneous owner gaps peaked at 76.9/182.3/197.2 cm. A forced moving-history check at 284 ms RTT and 59.57 cm of target travel changed the winner from host to remote when compensation was restored.
+- **Movement.** The child suppresses the inherited launch trust grant. Checks stay enabled. Server travel credit accrues at 700 cm/s, with 28 cm plus 180 ms of burst capacity and a 75 cm/s speed tolerance. A launch permits its observed speed up to 2,100 cm/s for 0.85 seconds. Rejected movement rolls back to the last accepted point. The server queues up to three remote impulses. An owner acknowledgement can release only the server's matching pending impulse, with a 380 ms timeout cap. The revised forced 150 ms round ended 165–36 for the remote with zero corrections or ignored checks across chase, devil and ram. The separate self-boost runs failed on six and eight sub-centimetre startup corrections. Sustained collisions remain a problem.
+- **Round and geometry.** The layout locks at countdown. Additions during countdown or play get a free marker and zero points. A results arrival stays frozen. Fold selection uses the same validated population at warning and commits two seconds later. Starts use 18°, 45° and 72° per quadrant. The epoch is GO plus 0.25 seconds. Two zero-lag diagnostic setups saw 6–7 cm disagreement at the GO clock reset. Cables sit 8.7, 12.4, 16.1 and 19.8 m above the floor, each rim 2.1 m lower. This separates near-coincident paths. Overhead pairs on both machines at three times on all four paths put the painted centre within 1 cm of the canopy axis. Canopies cast no engine shadows. The builder preflights dependencies and level ownership, stages replacement, validates generated identities and saves its own world package. A rebuild and reload verified four limits, 69 complex solids and 282 nonblocking scenery meshes. Warm sandstone and three fill lights keep the arcade readable.
+- **Feedback.** The controller stacks reliable personal notices, refreshes pill colours and restores the main music only on leaving the intense state. Each local HUD projects other players' first-place numbers. Entering, staying, losing first and taking it back are tracked per loop. A two-zone award can total nine with a six-point first-place notice. Two short columns show three-digit totals and competition placements in split screen.
+- **Module contract.** The game supplies cadence, geometry, eligibility and shuffled order. `BP_MGModule_ZonePay.RankDistances` consumes `DistancesMM` with negative values outside and returns `Ranks` and `Amounts`. Empty `RankPay` uses the first matching `DistBands` entry (X cm, Y points). No generic Mode or CanBePaid interface. Height boundary checks, Lightning Rod and High and Dry regressions passed.
+- **Passive controls.** With six steering controllers, a stationary spawn scored 7, a forced crossing start 54, a forced corner 0 and held boost 21. All four finished seventh. The crossing player was displaced 11.6 m, so continuous occupation remains untested. The corner player stayed still and the server confirmed repeated boosts.
+- **Limits.** Full stationary rounds at 2–12 seats passed at 150 ms with up to four windows and extra local seats. The large run still triggered a GPU budget warning. Local roster churn, forced ties and menu shortcuts do not establish remote late join, full travel or split-screen usability on hardware. No human play, listening, packaged test or approval. The network and fun gates remain open.
+
+### 21 December 2026 — final scripted clock and contact checks
+
+**The host draw offset is fixed. The scripted fairness gate still fails.** The two-window PIE schedule used exactly the previous eight assignments per lag for each chase. The ordinary drivers used their own drawn clocks. The equal-delay drivers used the older of the two observations and checked that both received the same aim coordinates. The fixed-path control used two mirrored starts and a common circle independent of the target. The 0.34 s prediction is a driver setting. The harness expects 140 payments from the current 70 s round and 0.5 s cadence. Neither number constrains how a human steers.
+
+All pairs below are **host / remote**. Lag is added in each direction. Victims are the two roles counted by the server's `OnBump` event. Contacts with no classified victim are listed separately.
+
+| Driver | Lag ms | Wins | Mean points | Bump victims | Unclassified | Correction lines |
+|---|---:|---|---|---|---:|---:|
+| Ordinary | 0 | 0 / 8 | 462.375 / 682.875 | 408 / 42 | 14 | 5 |
+| Ordinary | 50 | 0 / 8 | 457.5 / 697.125 | 57 / 47 | 5 | 235 |
+| Ordinary | 150 | 0 / 8 | 423 / 726 | 10 / 4 | 0 | 191 |
+| Equal delay | 0 | 2 / 6 | 506.625 / 640.125 | 333 / 116 | 22 | 4 |
+| Equal delay | 50 | 0 / 8 | 467.25 / 688.5 | 77 / 32 | 8 | 186 |
+| Equal delay | 150 | 0 / 8 | 456.375 / 692.625 | 25 / 4 | 0 | 364 |
+| Fixed circle | 0 | 2 / 0 | 589.5 / 555 | 75 / 33 | 10 | 2 |
+| Fixed circle | 50 | 2 / 0 | 727.5 / 429 | 9 / 6 | 3 | 27 |
+| Fixed circle | 150 | 1 / 1 | 579 / 565.5 | 29 / 1 | 0 | 257 |
+
+Each ordinary lag failed the original 1.25 mean ratio limit and two-sided win test (p = 0.0078125). The client lead at 150 ms fell from 71.6% to 51.8% with equal observations. This is a smaller reduction than Stampede's host lead of 88.7% to 27.6%. The client still swept both lagged chase controls. At 50 ms, during equal delay, the client saw the two pawn centres within their summed capsule radii plus 2 cm on 49.0% of sampled frames. The host saw that on 1.1%. These are proximity observations. The server classified the host as victim on 57 of 104 ordinary bumps at 50 ms and 10 of 14 at 150 ms. The measurements do not establish contact as the cause. There were zero ignored-check lines across all 54 runs. Both worlds agreed on final scores and ranks.
+
+Across the 3,360 ordinary payments, the host's draw time equalled the judgment time every time. Previously the median lead was 29.4 cm at 50 ms and 71.6 cm at 150 ms. Median absolute remote draw errors were 4.51, 4.16 and 3.91 cm at 0, 50 and 150 ms. The largest was 23.02 cm. The live owner ball appeared on a different side of the paying polygon from the judged ball in 10 host and 17 client observations out of 3,360 each. That comparison measures eligibility, independent of rank. A player can be inside and still miss a gold payment. Literal screen agreement at every edge remains unproven.
+
+Two- and ten-seat overhead captures at three times confirmed canopy and disc XY within 1 cm on each machine with engine canopy shadows off. These early forced-start tests still saw simultaneous paint separation across worlds peak at 37.81 and 97.40 cm respectively. Local alignment cannot guarantee clock agreement across machines. Forced two- and three-player negatives flipped winners with 62.4 and 71.58 cm of travel. The forced two-player round ended 36 / 147 with zero correction and ignored-check lines in the chase, devil and ram windows.
+
+**Hand test for Richard.** Use two machines on a real connection. Take turns hosting, swap starts and play several normal rounds without a scripted lead. First follow the rim and cross the gold eye without contact. Then race side by side and boost across one another. Have each player independently mark the moments they felt cheated, what they saw under their ball, who seemed to hit whom and who received the points. Compare both views after swapping hosts. The scripts show a repeatable advantage for this chase strategy. They cannot establish who feels disadvantaged in human play. No more scripted tuning is planned for this pass.
+
+### 21 December 2026 — canopy shadow, tested by script only
+
+The before and after views in `Saved/sp/shadow/comparison.html` use forced ball placements and frozen poses. The green line traces the judged 48-gon. The raw and marked host views were byte-identical to their respective client views at that timestamp. Disabling dynamic shadows on the client left the playable shadow visible. The final crowd used three four-seat PIE windows after four windows exceeded the video memory budget.
+
+At 150 ms one-way lag, the two- and ten-seat overhead runs sampled three times per active loop. Canopy and mesh centres matched within 1 cm on each machine. The ball overlay centre matched the local mesh within 0.1 cm. Simultaneous raw shadow positions on different machines still differed by up to 41.92 and 90.46 cm respectively during these early samples. The material change leaves the clock and scoring rules alone.
+
+The short two-player run ended 60–45 on both machines. The three-player roster run ended 18–16–8 on all three. Forced payment tests confirmed zero in sun, normal 6/3/1 and gold 6/0/0. Both runs advanced the closing clock and used staged positions. Neither logged a movement correction, an ignored check or a Blueprint runtime error. See `Saved/sp/runs/20261221-073323-c60bc8a0` and `Saved/sp/runs/20261221-073526-73d6388f`. Other hardware, all quality presets and hand play remain unverified.
+
+### 21 December 2026 — drifting dust devils, tested by script only
+
+`Tools/mp_test/shade_parade.py` mode `devil` forces two marked starts per run. It places a stationary ball in the path of shade on D and uses continuous owner input for a second ball escaping along a clear lane. It swaps starts, host index and roles across cases. The actual server planner, common clock, hit test, launch and expiry run during both fixtures. All five campers took exactly one hit in shade. Both machines identified the same victim. All five runners reached 650 cm/s without boost and escaped. The attached wind component followed the funnel and stopped at expiry. Nobody listened to the mix.
+
+| One-way lag | Paths | Samples | Host peak | Client median | Client peak |
+|---|---:|---:|---:|---:|---:|
+| 0 ms | 2 | 230 | <0.01 cm | 2.46 cm | 2.94 cm |
+| 50 ms | 2 | 229 | <0.01 cm | 2.09 cm | 3.24 cm |
+| 150 ms | 6 | 667 | <0.01 cm | 1.31 cm | 9.38 cm |
+
+These are simultaneous distances from the rendered funnel to the server's last new judgment sample. The checks require less than 1 cm host error, less than 40 cm remote error and less than 1 cm when evaluating the path at each local draw clock. Local-clock error stayed below 0.01 cm. The client saw the staged camper 154.38–159.01 cm from the funnel centre at judgment, within the 160 cm ring. Fast crossings, real networks and human perception remain untested. During the final short 150 ms regression, raw pawn disagreement peaked at 168 cm during the launch. The test forces payment, devil and ram placements and a clock advance. Both machines finished 54–45 with the expected payouts, zero corrections, zero ignored checks and no Blueprint runtime errors.
+
+`windties` forced 512 equal-distance picks in each assignment. The host drew 241 with index 0 and 249 with index 1. The next pick always switched. These samples show no large preference and cannot establish perfect fairness. A forced corner route exposed an 18 cm overshoot of the 2,000 cm centre limit. After correcting the adjacent-edge turn, all 40 forced routes stayed inside that limit, cleared the masts by at least 275 cm and maintained the expected travel per step through wind-down.
+
+An earlier warning check compared both views to host time across the spawn frame. It now checks each view's own pose clock. During an attempted 50 ms run the board session opened Lobby in the same frame as the PIE request. The timeout cleanup ended that board session. The harness now checks the origin package and remembers only matching game instances. The editor world getter is unavailable during PIE, so the check uses PIE package paths. The interrupted runs are excluded above.
+
+Use `python Saved/sp/devil/report.py 20261221-074951-726ff886 20261221-075933-6309460e` for the motion summary. The tie and obstacle checks are in `Saved/sp/runs/20261221-074656-c988ff87`. The 150 ms client stills are in `Saved/sp/devil/20261221-075933-6309460e/150-0/`.

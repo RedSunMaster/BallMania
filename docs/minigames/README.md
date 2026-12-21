@@ -10,11 +10,11 @@ Read [minigame-framework.md](../minigame-framework.md) before starting any of th
 |---|---|---|---|
 | Lightning Rod | [lightning-rod.md](lightning-rod.md) | S | Build first |
 | High and Dry | [high-and-dry.md](high-and-dry.md) | S | Playable, scripted tests |
-| Rock Paper Stampede | [rock-paper-stampede.md](rock-paper-stampede.md) | S | Build first |
-| Mole in One | [mole-in-one.md](mole-in-one.md) | S | Build first |
-| Up and Away | [up-and-away.md](up-and-away.md) | S | Build first |
-| Shade Parade | [shade-parade.md](shade-parade.md) | S | Build first |
-| Meltdown | [meltdown.md](meltdown.md) | S | Build first |
+| Rock Paper Stampede | [rock-paper-stampede.md](rock-paper-stampede.md) | S | Playable, scripted tests. Host advantage at 150 ms |
+| Mole in One | [mole-in-one.md](mole-in-one.md) | S | Playable, scripted only. Host advantage and corrections observed. Feel and split-screen checks open |
+| Up and Away | [up-and-away.md](up-and-away.md) | S | Playable and enabled, tested by script only. [Fairness, networking and fun gates remain open](up-and-away.md#playtest-notes) |
+| Shade Parade | [shade-parade.md](shade-parade.md) | S | Playable with common-time scoring, tested by script only. Network and fun gates open |
+| Meltdown | [meltdown.md](meltdown.md) | S | Playable and enabled, tested by script only. [Movement and two chase comparisons failed](meltdown.md#playtest-notes). Hand play due. |
 | Gate Crashers | [gate-crashers.md](gate-crashers.md) | M | Build first |
 | Red Rag Rodeo | [red-rag-rodeo.md](red-rag-rodeo.md) | M | Strong |
 | Hey Presto | [hey-presto.md](hey-presto.md) | S | Strong |
@@ -77,7 +77,7 @@ Each spec lists its own hypotheses, metrics and kill criteria on top of these. A
 
 ### The fun log
 
-A shared piece to build once, with the first game, then reuse. **Not built yet.**
+Built on `BP_Minigame_GM`. Call `FunLog` for each event. Check `bFunLog` and the active PIE log before drawing conclusions.
 
 - Each game mode prints one line per meaningful event to the output log:
 
@@ -93,7 +93,7 @@ A shared piece to build once, with the first game, then reuse. **Not built yet.*
   - longest setback
   - hits per minute
   - each game event per minute
-- Put the `FUN|` print behind a game-mode variable `bFunLog` (on by default in Play In Editor only).
+- `bFunLog` gates the print. The game supplies its event names and values. Document any slot IDs that take the place of player IDs.
 
 ## UI rules for every game
 
@@ -108,8 +108,8 @@ From [UI style](../unreal/conventions-and-resources.md#ui-style). Every spec's U
 - **Keys** are icons, never text. Use `WBP_PromptLine` with `{boost}`, `{jump}` and so on.
 - **Strips and chips** are `WBP_Pill`; badges are `WBP_Badge`; buttons are `WBP_Button`. Never a new texture per colour or size.
 - **Callouts:** `Shout` on the game mode has one replicated slot, so two shouts in one frame show only the second. For per-player events (catches, steals, strikes), use the per-player pop below, not `Shout`.
-- **Per-player pop:** a shared piece to build once with the first game that needs it, then reuse. **Not built yet.**
-  - A client RPC on `BP_Minigame_PC` (`Pop(Text, Colour, Size)`) adds a `WBP_Pill` that rises and fades over 1.2 s, stacking up to three.
+- **Per-player pop:** built for Lightning Rod and reused by Stampede.
+  - `BP_Minigame_PC.Pop` is a local event. Trigger feedback on the owning screen from replicated state. `WBP_Pop` rises for 1.2 s. Mole in One offsets the root of each widget to stack up to three.
   - A number over a ball (`+4`) is a world-space text widget spawned locally from a multicast or a replicated counter, white with a dark purple outline.
 - **Your ball:** at 12 players the player must never lose their own ball. Any game with a fixed or far camera adds a ring or arrow under the local ball.
 - **Colour and shape:** every role or team marker differs in shape as well as colour (ring vs. triangle, solid vs. dashed) for colour-blind players.
@@ -173,11 +173,11 @@ Several games need the same pieces. Build each one the first time a game needs i
 |---|---|---|---|
 | Fun log and `Tools/fun_report.py` | Lightning Rod | [lightning-rod.md](lightning-rod.md) | `BP_Minigame_GM` (`FunLog(Event, Player, Value)`) |
 | Per-player pop | Lightning Rod | [lightning-rod.md](lightning-rod.md) | `BP_Minigame_PC` and a `UI/WBP_Pop` |
-| Zone pay helper. Height mode first; Distance mode, with a lag allowance, added by Shade Parade. `HeightSource` added by Crate Expectations | Lightning Rod | [lightning-rod.md](lightning-rod.md), [shade-parade.md](shade-parade.md) | A module, `BP_MGModule_ZonePay` |
+| Zone pay helper. `PayForZ` handles height. Shade Parade added `RankDistances` and `RewindSeconds`. The game supplies eligible distances at each payment. | Lightning Rod | [lightning-rod.md](lightning-rod.md), [shade-parade.md](shade-parade.md) | A module, `BP_MGModule_ZonePay` |
 | Head-count scaling (`PlayersAtStart`, set in `StartMatch`) and the `MinPlayers` filter fixed for free play and a match's first game | Lightning Rod (bolts per player) | [high-and-dry.md](high-and-dry.md) | `BP_Minigame_GM`, `BP_MatchRules` |
 | Telegraph kit (ground shadow with a shrinking ring, horn, countdown) | High and Dry | [high-and-dry.md](high-and-dry.md) | `Minigames/Core/BP_Telegraph` and `Telegraph(...)` on `BP_Minigame_GM` |
-| Pull as owner input (`GetPull`, added to the stick on the owning machine and the host for AI; `StickInput` keeps the player's own input for `KeepTurnSpeed` and boost aim) | Meltdown | [meltdown.md](meltdown.md) | `BP_Minigame_PC` |
-| `BrakingFriction` movement property, so a coast or slide doesn't stop within a metre | Mole in One | [mole-in-one.md](mole-in-one.md) | Controller movement properties |
+| Pull as owner input. The owner records stick input before adding `GetPull` and uses it for boost aim. Shared steering is unchanged. | Meltdown | [meltdown.md](meltdown.md) | Local to `BP_MD_PC` and `BP_MD_GS` |
+| `BrakingFriction` movement property, so a coast or slide doesn't stop within a metre | Mole in One | [mole-in-one.md](mole-in-one.md) | Built on `BP_PlayerController_Base`, default -1 leaves braking unchanged |
 | Per-ball speed scale and boost mode (`SetSpeedScale`, `SetBoostMode`: normal, refused, replaced by a game action), lifted from Zombie Tag's ball | Red Rag Rodeo | [red-rag-rodeo.md](red-rag-rodeo.md) | `BP_Character` and the shared boost path on `BP_PlayerController_Base` |
 | Steal helper (a swept distance check inside the boost window, not a hit event; launch the thief clear, immunity, callout) | Red Rag Rodeo | [red-rag-rodeo.md](red-rag-rodeo.md) | A module, `BP_MGModule_Steal` |
 | Flattened state with immunity (`Flatten(Seconds, ImmuneAfter)`) | Button It | [button-it.md](button-it.md) | `BP_Character` |

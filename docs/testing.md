@@ -14,17 +14,27 @@ F6 works in the lobby and in every minigame map. It doesn't work in the main men
 
 Dev mode exists only in Play In Editor, or in a game started with `-dev` on the command line. A normal build never shows it.
 
+## Split-screen tests
+
+Keep the editor **restored with the game viewport visible**, or use **New Editor Window (PIE)** with the play window visible. In a minimized editor, a selected-viewport host accepted F6 but its widgets did not paint or tick. Down, Up and Enter appeared dead. Both visible launch modes painted the HUD and moved the menu selection in the same listen-server test. Changing keyboard focus alone is insufficient if the window stays minimized.
+
+Tested by script only on 21 December 2026. Open Lobby with PIE stopped. Use two players, Play As Listen Server, Run Under One Process. Those two windows represent two machines. `Tools/mp_test/splitscreen.py` runs inside async editor Python with a `SPLIT` dict. For example, `dict(side="host", route="single", games=["Sumo"])` creates a second local user on the host. Sides `client` and `none` test a guest on the remote machine and a one-per-machine control. Routes include `lobby`, `rejoin`, `playlist` and `board`. The standalone test needs `localPlayers` temporarily set to 2 on the lobby game mode, then restored. It uses the game's startup loop.
+
+For a remote seat, try `dict(side="client", route="single", games=["UpAndAway"], probe_ready=True, dwell=5, check_bindings=True, return_ready=True)`. Then try `route="playlist"` and `route="board"` with their default games. Keep the guest from the lobby. Check that the same child connection binds each replacement controller, including on return. Check local controller IDs, BallIndex, both rosters and the guest's own pause and roll prompt. With `session_probe=True` the driver checks the seven session methods are present and Steam is off in both PIE worlds. It does not open a Steam lobby.
+
+Remote guest travel passed through a single game, a playlist change and back to the board after the [native fix](unreal/networking.md#local-players-on-a-remote-client). Local-only RemovePlayer still leaves a stale server seat. An injected primary D-pad or Space input and a direct guest RPC cannot verify second-pad routing. See `Saved/splitscreen/report.md` for hand checks and `Saved/splitscreen/runs` for traces, screenshots and log slices. Check first-run logs too. After two crashes at results, BP_BallStudio now replaces the departing world's portrait texture on EndPlay. A separate Slate zero-scale ensure still occurred on the first minigame after editor restart.
+
 ## The dev menu
 
 Arrow keys move and change, Enter runs the row, F6 closes. The ball keeps rolling with WASD while it is open, and the mouse isn't used. Left on a sub-page goes back.
 
 | Row | What it does |
 |---|---|
-| PLAY A GAME | Lists every enabled minigame, and each Cookie Dash course by name. Takes everyone there in free play: the game repeats until you leave |
+| PLAY A GAME | Lists every enabled minigame (and any `AltMaps` on its definition; Cookie Run was deleted and Cookie Dash disabled with all courses deleted on 21 December 2026). Takes everyone there in free play: the game repeats until you leave |
 | SHOWDOWN OF 3 GAMES | Starts a real showdown of three random games, then returns to the lobby |
 | FIRST TO 20 COOKIES | Starts a first-to-20 match, then returns to the lobby |
 | BOARD RACE OF 3 ROUNDS | Starts a Magma Foundry board race (first to the temple) of three rounds, with a minigame between rounds, then returns to the lobby |
-| COOKIE JAR BOARD OF 3 ROUNDS | The same in the cookie jar mode (`BoardMode` 1): shards, jars and the mine cart. See [board-game.md](board-game.md#two-modes) |
+| COOKIE JAR BOARD OF 3 ROUNDS | The same in the cookie jar mode (`BoardMode` 1): The Crater, 15 starting shards, 15 per jar. See [board-game.md](board-game.md#two-modes) |
 | BACK TO THE LOBBY | Ends any match and takes everyone to the lobby |
 | HOLD THE START | ON: no game leaves its waiting phase until you pick SKIP THE WAIT, so there is time to set a test up. It applies to every round and to the lobby, and is remembered between Play sessions (saved with the volume settings). The host sees "START HELD" on the right while it waits |
 | SKIP THE WAIT | Skips the wait for players, then the countdown (press it twice). In the lobby it starts the match the host menu has set up |
@@ -65,12 +75,12 @@ The other Play In Editor windows are real network clients, so anything they do i
 - `pvb_lag.py`: one run at a set lag, marked in the log so the server's movement corrections can be counted.
 - `board_turns.py` and `board_paths.py`: the board game with a host and a client: turns and dice, then a yellow boost, a fork chosen from the client and the ending. See [board-game.md](board-game.md#testing).
 - `board_minigame.py`: three players, two board rounds with the minigame between them; checks the order it sets and the pieces restored. Set `MODE` (0 race, 1 cookie jars) and `JARS` at the top; it calls the Game Instance's `SetBoardMode`. `board_leave.py`: a client leaves on its turn and rejoins.
-- `board_jars.py`: the cookie jar mode and the new spaces with a host and a client: the jar placed away from the start, opened from the host, skipped from the client, the mine-cart ride from the temple to the start, swap, eruption, chance, red, a lava chute in a race, and the last jar winning. It uses the game mode's dev events `DevMode`, `DevJar`, `DevPurse` and `DevPlace`. See [board-game.md](board-game.md#testing).
+- `board_jars.py` covers race space effects. Run `crater_network.py` for a two-player jar, fork, distance, movement and win test. `crater_bots.py` plays six rounds with four players and writes `Saved/MpTest/crater_bot_moves.json`. `board_most_jars.py` exercises the actual host menu and round cap.
 
 Lessons from writing it (18 December 2026):
 
 - Runs keep going between scripts, so a scenario must wait for a run and act on it in one script; several "missing" runs were just played out while the next script was being sent.
-- With HOLD THE START saved on, call `StartMatch` then `StartRound` on the game mode to release the round. `StartMatch` alone waits on the held countdown; `StartRound` alone leaves the ready check's "Press R" strip on screen through the round.
+- With HOLD THE START saved on, call `StartMatch` then `StartRound` on the game mode to release the round. `StartMatch` is also what the host's hold-to-start calls, and from 21 December 2026 it is the only way a game with the ready check off begins. `StartMatch` alone waits on the held countdown; `StartRound` alone leaves the ready check's "Press R" strip on screen through the round.
 - Seamless travel passes through the `Transition` map; a scenario that waits for the next map must skip it.
 - `ApplyInput` key presses don't reach Slate menus such as the host menu; use `WidgetExecutor.WidgetExecutorSubsystem.PressKey`.
 - A character's `Frozen` can't be set from Python. To keep balls out of the way, move them back to the start every 0.05 s.

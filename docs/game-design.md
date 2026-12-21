@@ -12,7 +12,7 @@ A fast, family-friendly multiplayer game of minigames in a low-poly cartoon worl
 - **Camera:** perspective, follows the ball, rotates and zooms
 - **Art:** low poly and stylised, modelled in Blender. Scenery and foliage are decorative
 
-## Screen display (deferred: no UI yet)
+## Screen display
 
 Boost cooldown, current points, time remaining, and rule popups at the top of the screen.
 
@@ -36,46 +36,16 @@ Each map holds one minigame and varies in size.
 
 ### Built
 
-**Cookie Run / Collect the Cookies:** collect the most within the time limit. Gold is 5 points, silver 3, regular 1; higher value spawns less often. Map: circular spawn area, a centre landmark, respawning cookies, jumps and bridges.
+Enabled: Cookie Crumble, Sumo, Hot Bomb, Pins vs Balls, Zombie Tag, Lightning Rod, High and Dry, Rock Paper Stampede, Mole in One, Shade Parade, Meltdown and Up and Away. See [implementation.md](implementation.md) for the first five and [docs/minigames](minigames/README.md) for the rest.
 
-**Cookie Crumble:** platforms destroy themselves when touched.
+Removed on 21 December 2026 because Richard found them not fun: Cookie Run (collect the most cookies) and Cookie Dash (race; Blueprints kept, `DA_MG_Race` disabled). See [level-design.md](level-design.md#races-what-cookie-dash-taught-us).
 
-**Hot Cookie:** one ball is lit; bump someone to pass the fuse on, and whoever holds it at zero is out. The fuse gets shorter each pop. See [implementation.md](implementation.md#hot-cookie).
+### Ideas
 
-**Cookie Dash (race):** first across an obstacle course over the milk. See [implementation.md](implementation.md#cookie-dash).
-
-### In the design document
-
-| Mode | Rules |
-|---|---|
-| Sumo | Knock others off a small raised platform |
-| Race | First from A to B; top three get tokens |
-| Zombie Tag | One random zombie infects by touch. Survivors win at the time limit, or the first zombie wins if all are infected. **Built differently on 17 December 2026, following the ticket:** the first zombies are AI, and the infected rank by how long they lasted (see [implementation](implementation.md#zombie-tag)) |
-| Balance Beams | Tilt a platform to roll your ball into holes without falling off |
-
-### Trello backlog
-
-| Mode | Rules |
-|---|---|
-| Obstacle Course | First through hurdles and narrow passages |
-| Capture the Flag | Collect flags without being tagged |
-| King of the Hill | Stay on a small platform the longest |
-| Last Man Standing | Survive on a shrinking platform |
-| Time Attack | Fastest course time |
-| Maze | First to the end |
-| Balloon Pop | Pop the most balloons in the time limit |
-| Football | Score goals |
-| Ball Bowling | Knock down the most pins in the time limit |
-| Musical Chairs | Claim a chair before the music stops |
-| Ball Balance | Stay on a platform while knocking others off |
-
-### New ideas (20 December 2026)
-
-[minigame-ideas.md](minigame-ideas.md) has 27 further ideas across many themes and styles, none built. From this backlog it reworks King of the Hill (as Shade Parade) and Musical Chairs (as High and Dry, Up and Away and Gate Crashers); Football is left for later.
+[minigame-ideas.md](minigame-ideas.md) has 27 ideas (20 December 2026) and the [specs](minigames/README.md) track which are built. Ideas from the original design document and Trello board that aren't covered there (Balance Beams, Capture the Flag, Maze, Balloon Pop, Football) are on the [ticket board](roadmap.md) if wanted.
 
 ## Open questions
 
-- Which mode list is current? The design document and the board overlap only loosely (Sumo, King of the Hill and Ball Balance are similar).
 - How are in-round points converted into tokens?
 - Split screen is configured for up to 4 players per machine. Can online and split screen be combined toward the 12?
 - The bounce card says to use overlap components instead of On Hit, but `BP_Character` implements it with On Component Hit. Change it, or update the card?

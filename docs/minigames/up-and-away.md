@@ -1,6 +1,6 @@
 # Up and Away
 
-**Status:** spec only, 20 December 2026. Not built, grey-boxed or played. Every number is a starting point to tune by playing. From [minigame-ideas.md](../minigame-ideas.md#5-up-and-away); build with the [playbook](README.md).
+**Status:** built in UE 5.9 on 21 December 2026, tested by script only. See [playtest notes](#playtest-notes) for failures and outstanding checks. From [minigame-ideas.md](../minigame-ideas.md#5-up-and-away); build with the [playbook](README.md).
 
 ## At a glance
 
@@ -21,20 +21,20 @@
 1. Balls start round the foot of the hill (12 `BP_MinigameSpawn` markers).
 2. **Baskets** stand on the hill, each tethered under a balloon. Each has:
    - a number of **seats**, shown as pips on its rim;
-   - a **place**, printed on a board on its side ("6TH");
+   - a **label** such as "6TH", showing its place if every higher seat fills;
    - a **lift time**.
 
-   Lower baskets have more seats, leave sooner and carry worse places. The summit basket has one seat and carries 1st.
+   Lower baskets leave sooner. The summit has one seat. Later flights beat earlier flights and empty seats never count.
 3. **Sitting:** a basket is a ring of wicker 90 high with no lid. A ball is in it when its centre is within the inner radius less 15 and between the basket floor and 300 above the rim (so a seated ball that jumps stays seated). Rolling can't get you in; you jump in.
 4. **Full baskets can't be overloaded.** A ball that jumps into a full basket always takes a seat, and the unguarded sitter nearest it is thrown out (launched up 600 and out 450 from the basket centre). A ball that has just taken its seat is guarded for `GuardSeconds` (1.5). If every sitter is guarded, the newcomer is thrown out instead. So the only way into a full basket is to land on someone.
 5. **Lift-off:** `LiftWarn` (3) seconds before a basket lifts, its burner roars, its pips flash and a ring closes round it. At its lift time, whoever is seated rides: they are placed, and their ball stays in the basket as it rises. A basket lifts on time whether it is full or not.
-6. **The summit balloon** comes down late. A disc telegraph marks the summit pad from `SummitLandAt` - 3 s; at `SummitLandAt` (26 s) the host launches any ball on the pad clear (out 500, up 300) and the basket's collision turns on. It has one seat and lifts at `SummitLiftAt` (38 s).
-7. **Sandbags:** every rider gets one. While riding, move aims a target on the hill within `AimRadius` (1200) of the point under their balloon, and boost drops it.
+6. **The summit balloon** comes down late. A disc telegraph marks the summit pad from `SummitLandAt` - 3 s; at `SummitLandAt` (26 s) the host launches any ball on the pad clear (out 500, up 300) and clears campers again at 26.25 s when the rim opens. A fresh outside-to-inside crossing is required after opening. It has one seat and lifts at `SummitLiftAt` (38 s).
+7. **Sandbags:** each lower rider gets one. While riding, move aims a target on the hill within `AimRadius` (1200) of the point under their balloon, and boost drops it.
    - It falls for `SandbagFall` (1.2 s) under a disc telegraph.
-   - On landing, every ball within `SandbagRadius` (200) is launched out 700 and up 400. A seated ball hit by a sandbag loses its seat.
-   - Riders can drop until the summit lifts.
+   - On landing, every grounded or low ball within `SandbagRadius` (200 horizontally and 145 vertically) is launched out 700 and up 400. A seated ball hit by a sandbag loses its seat.
+   - The server must receive the drop by 36.8 s so it can land by 38 s. Late drops keep the bag and report the cutoff. Simultaneous impacts count against a single snapshot and combine their directions into one launch per ball.
 8. **Placing:**
-   - Summit riders 1st, then each balloon in reverse order of leaving. Riders of one balloon share its place (ties share a number).
+   - A ball’s place is one plus the number of actual finishers ahead. Count riders on later flights first. Riders on the same flight tie. The numbers on the balloons are labels only.
    - Balls left on the hill rank below every rider, by how recently they were last seated (latest highest). Balls never seated share last.
 9. **The end:** at `SummitLiftAt` every ball freezes, the finale camera follows the gold balloon up (`FinalePoint` at the summit), `bFinale` clears at 39.5 and the Timer ends the game at 40.
 10. **Nobody falls out.** A fence of bunting posts round the foot hides invisible Pawn-only walls (800 high). There is no fall zone.
@@ -79,11 +79,11 @@ All on `BP_MG_UpAndAway_GM`, category `Tune`. Change the defaults, not the graph
 
 ## Player counts
 
-Total seats = max(2, round(`SeatFraction` x players)). The summit always has 1; the rest go round-robin over the lower baskets, starting with B1. Worked out in `OnPlayersKnown`.
+Total seats = max(number of active balloons, round(`SeatFraction` x players)). This honours the four-player table and guarantees a seat on each active balloon. The summit always has 1; the rest go round-robin over the lower baskets, starting with B1. Worked out in `OnPlayersKnown`.
 
 | Players | Baskets and seats (lift time) | Places carried | Left on the hill | Notes |
 |---|---|---|---|---|
-| 2 | Not offered (`MinPlayers` 3). In free play: B1 1 seat (16 s), summit | 2nd, 1st | 0 | A straight fight for the summit; for testing only |
+| 2 | Requires a third player to start | — | — | The map also guards against direct travel |
 | 3 | B1 1 (16 s), summit | 2nd, 1st | 1 | Thin, as the ideas doc warns |
 | 4 to 5 | B1 1 (12 s), B2 1 (24 s), summit | 3rd, 2nd, 1st | 1 to 2 | Every seat is one ball's |
 | 6 | B1 2, B2 1, summit | 3rd, 2nd, 1st | 2 | |
@@ -96,9 +96,9 @@ Each basket is the 1-, 2- or 3-seat mesh for its seat count, set in `OnPlayersKn
 
 The game mode writes every placement, then calls the parent `FinishMinigame`, as Zombie Tag does. No Score module.
 
-- `ResultText`: "Gold balloon", "2nd balloon" (by the place it carried), "Last seated at 31 s", "Never seated".
-- One summit rider gets the usual winner shot. If the summit lifts empty (possible with few players), nobody is 1st: override `DeclareWinner` so there is no winner shot, and set `WinnerName` to "NOBODY MADE THE TOP!".
-- In a board game, the order sets the next roll order like any other game.
+A single B1 rider with two empty higher balloons, one player who gave up a seat and two never-seated players produces **1, 2, 3, 3**. With no riders, the most recent hill entry leads. All never-seated players tie for first if no one ever boarded. Departed players and unranked late arrivals contribute no places.
+
+`ResultText` names the flight or last successful entry. The shared results roll-off retains equal `Placement` values and computes a strict `FinalOrder` and `ResolvedRank` for awards and board turns. The winner shot and one round win require a valid first player with both place and resolved rank one. Gold need not have a rider.
 
 ## Controls
 
@@ -112,7 +112,7 @@ The game mode writes every placement, then calls the parent `FinishMinigame`, as
 | `BoostPower` | 3.0 | Default |
 | `bCanDraft`, `bSlopeSpeed` | off | Slope speed would make the hill a slide down to B1 |
 
-While riding, the ball is frozen, so the shared boost refuses. `BP_UA_PC` handles `IA_Boost` itself while `bRiding` (parent and child bindings both run) and moves the aim with `IA_Move`; check the base move handler does nothing to a frozen ball.
+While riding, the ball is frozen, so the shared boost refuses. `BP_UA_PC` handles `IA_Boost` itself while `bInFlight` and moves the aim with `IA_Move`. The child boost action also calls inherited `DoBoost` on foot. Relying on both action bindings left Shift inert on host and client.
 
 `BumpScale` on the game mode: 1.0.
 
@@ -130,29 +130,29 @@ Units are cm, relative to the foot meadow (`FloorZ`; put it at z 2000 like the t
  ___/ B1  meadow r 2600 (small 2200), z 0       \___ fence
 ```
 
-- **Meadow:** flat grass out to radius 2600 (2200 for 2 to 8 players: the outer ring is tagged `Extension`, with the matching walls `ExtensionWall` / `NoExtensionWall`). Spawn markers on a circle of radius 2000 (1800 small), 92 above the floor.
-- **Tier 1:** a ring plateau out to radius 1700, 300 high, steep earth sides. Three ramps, 400 wide, rising 300 over 1000 (17 degrees), at 60, 180 and 300 degrees, and three 150-high step blocks between them for a jump route.
-- **Tier 2:** out to radius 1000, 600 high, three ramps at 0, 120 and 240 degrees, and three steps between.
-- **Summit:** a disc of radius 400 at 900, reached by two ramps from tier 2 at 90 and 270 degrees, 400 wide.
+- **Meadow:** flat grass out to radius 2600 (2200 for 3 to 8 players. The grass continues to 2700. The outer fence is tagged `Extension`, with the matching walls `ExtensionWall` / `NoExtensionWall`). Spawn markers on a circle of radius 2000 (1800 small), 92 above the floor.
+- **Tier 1:** a ring plateau out to radius 1700, 300 high, steep earth sides. Three ramps, 400 wide, rising 300 over 400 (36.87 degrees), at 60, 180 and 300 degrees, and three 150-high step blocks between them for a jump route.
+- **Tier 2:** out to radius 1000, 600 high, three ramps rising 300 over 560 (28.18 degrees) at 0, 120 and 240 degrees, and three steps between.
+- **Summit:** a disc of radius 400 at 900, reached by two ramps from tier 2 at 90 and 270 degrees, 400 wide, each rising 300 over 480 (32.01 degrees).
 - **Baskets** (outer diameter and inner diameter): 1 seat 110 and 90, 2 seats 150 and 130, 3 seats 190 and 170; all 90 high with no floor. The balloon's envelope is 9 m above the basket, so it never blocks a jump.
-  - B1 on the meadow at 0 degrees, radius 2150.
-  - B2 on tier 1 at 120 degrees, radius 1350.
-  - B3 on tier 2 at 240 degrees, radius 750.
+  - B1 on the meadow at 0 degrees, radius 1990.
+  - B2 on tier 1 at 94 degrees, radius 1350.
+  - B3 on tier 2 at 225 degrees, radius 750.
   - Summit pad at the centre, a 200-across disc painted gold.
 - **Distances:** spawn to B1 3 to 7 s; foot to summit about 5.5 s by ramps. A sitter thrown 450 from B1 is back in a jump in about 2 s.
 - **Jump checks:** tier faces are 300 (more than the 295 a jump plus step height can climb), so ramps and steps are the only ways up. A 90 rim is a hop. The basket rings are three balls wide at most, so a crowd at a basket can't be locked out by one ball.
 - **Gaps:** ramps 400 wide (eight balls); keep scenery and tethers off them.
-- **Flight paths:** each balloon follows a placed spline: up 800 in 3 s, then out over the meadow and away, rising to 2500. Keep them clear of the intro sweep, and check with captures.
+- **Flight paths:** each balloon uses two smoothstep segments from its home: up 800 in 3 s, then out over the meadow and away, rising to 2500. Keep them clear of the intro sweep, and check with captures.
 
 ## Blueprints
 
 | Asset | Parent | Holds |
 |---|---|---|
-| `BP_MG_UpAndAway_GM` | `BP_Minigame_GM` (from `new_minigame`, module Timer) | Tune variables; `OnPlayersKnown` (plans seats, lift times, places; hides unused baskets), `SeatTick` (0.1 s: who is in each basket, throws, guards, `LastSeatedAt`), `StartLift(Basket)`, `Lift(Basket)`, `LandSummit`, `DropSandbag(Rider, Target)`, `SandbagLand(Bag)`, `Rank`, `StartFinale`, `FinaleEnd`, `ResetArena`; game-state class `BP_UA_GS`, controller `BP_UA_PC`, pawn `BP_UA_Ball` |
+| `BP_MG_UpAndAway_GM` | `BP_Minigame_GM` (from `new_minigame`, module Timer) | Tune variables; `OnPlayersKnown` (plans seats, lift times, places; hides unused baskets), `SeatTick` (0.05 s, checking seats, throws, guards and `LastSeat`), `Contest`, `Resolve`, `Lift(Basket)`, `LandSummit`, `DropSandbag(Rider, Target)`, `Impacts`, `Rank`, `Finale`, `ResetArena`; game-state class `BP_UA_GS`, controller `BP_UA_PC`, pawn `BP_UA_Ball` |
 | `BP_UA_GS` | `BP_Minigame_GS` | Replicated: `NextLiftAt`, `NextPlace`, `bSummitDown`; `bHideCount` on |
 | `BP_UA_PC` | `BP_Minigame_PC` | Movement defaults; `IA_Move` and `IA_Boost` while riding (aim, `Server_DropSandbag(Target)`, Run on Server); a rider view mode in `ChooseView`; creates `WBP_UA_HUD` when play starts (`AddToPlayerScreen`) |
-| `BP_UA_Ball` | `BP_Character` | Replicated `bRiding`, `RideBasket`, `RideSeat`, `bHasSandbag`, `SeatedIn`. While riding: frozen, no collision, movement disabled every frame, placed at its seat in the basket's pose on every machine |
-| `BP_UA_Basket` | Actor, replicated, placed | `Seats`, `Place`, `LiftAt` (set by the game mode), replicated `Sitters` (array of player states), `bLifted`; `FlightPath` (spline). Every machine poses the basket and balloon from `LiftAt` and the server clock; collision off from `LiftAt`. Pips and the place board read `Sitters` and `Place` |
+| `BP_UA_Ball` | `BP_Character` | Replicated `bInFlight`, `RideBasket`, `RideSeat`, `bHasSandbag`, `SeatedIn`. While riding: frozen, no collision, movement disabled every frame, placed at its seat in the basket's pose on every machine |
+| `BP_UA_Basket` | Actor, replicated, placed | `Seats`, `Place`, `LiftAt` (set by the game mode), replicated `Sitters` (array of player states), `bLifted`; `Flight` (position function). Every machine poses the basket and balloon from `LiftAt` and the server clock; collision off from `LiftAt`. Pips and the place board read `Sitters` and `Place` |
 | `BP_UA_Sandbag` | Actor, replicated | `StartPos`, `EndPos`, `StartAt`, `LandAt` (expose on spawn); every machine moves it along the drop from the server clock; lies 3 s, no collision |
 | `BP_UA_Reticle` | Actor, local only (`SetReplicates false` in `BeginPlay`) | The rider's aim ring on the hill, spawned by the owning controller |
 | `WBP_UA_HUD` | UserWidget | See UI |
@@ -168,13 +168,16 @@ Shared pieces used (see the [playbook](README.md#shared-pieces)); build them as 
 
 ## Networking
 
-- The host decides seats, throws, guards, lifts, sandbag hits and placements, all by distance and height on a 0.1 s timer. No client judges anything.
+- Authority samples each CharacterMovement update, integrating simulated move duration against a bounded ping-adjusted server anchor. Blueprint exposes simulation deltas, not native movement packet IDs. The sequence and reconstructed owner time are estimates. The local pawn child clears the inherited trust window after launch and refuses unchecked samples. Keep the old boost handler until the new shared launch path is live.
+- Keep 64 endpoints. Clip to a common time and split the 50 ms check at every movement endpoint, landing, opening, impact and lift. Never bridge gaps over 200 ms. A missing player can hold the watermark for at most 250 ms since receipt. Estimated transit plus silence may total at most 450 ms. Recover at most 3 ms of clock drift per accepted move. Without a usable segment a sitter loses occupancy and a challenger cannot enter. Sweep the horizontal cylinder and vertical slab together. Process entries and exits chronologically, exits first on an equal microsecond. Shuffle tied entrants on the server. Only occupancy at closure counts.
+- For ejection only, temporarily ignore the source wicker and other pawns. Restore collision once clear. Require a fresh crossing and a fixed 0.65 s retry delay. A blocked throw gets one server recovery placement after 1.65 s. The visual clock advances monotonically per world and the basket positions its riders.
+- Countdown changes replan seats and bounds. Fewer than three live pawns hold at ready and return to selection after 15 s. After GO, arrivals can play until the finale closes admission at 38 s. Later arrivals wait frozen and unranked. Leavers release seats. The seat plan remains fixed, the placing counts only remaining finishers.
 - **Baskets never move while they collide.** A basket is static until its lift time; at `LiftAt` every machine turns its collision off and poses it from the server clock. Riders are carried as frozen, collisionless balls placed each frame on every machine, as Pins vs Balls' downed pins follow their body. Nothing moving touches a predicted ball.
 - **The summit pad** gets collision only after the host has launched everyone off it, at a replicated server time, like a High and Dry perch rising.
 - **Throws and sandbag hits** are `LaunchCharacter` through the shared path, so `TrustUntil` covers them. Count corrections at 150 ms during a throw, a sandbag hit and a lift with a ball beside the basket.
 - **Seat lag:** a client that jumps in sees its seat only when `Sitters` arrives (a ping later). The pips and the "SEATED!" pop come from the host, so nobody is told they are in before they are. A sitter that is thrown out a ping late lands outside, which looks right.
-- **The sandbag target** comes from the client (`Server_DropSandbag`). The host clamps it to `AimRadius` + 200 of the balloon's ground point and traces it onto the hill. It doesn't trust the client's value.
-- `Sitters` replicates on each basket and `bRiding` on the ball; call `ForceNetUpdate` after each change.
+- **The sandbag target** comes from the client (`Server_DropSandbag`). The host clamps it to `AimRadius` of the balloon's ground point and traces it onto the hill. It doesn't trust the client's value.
+- `Sitters` replicates on each basket and `bInFlight` on the ball; call `ForceNetUpdate` after each change.
 
 ## UI
 
@@ -182,7 +185,7 @@ Shared pieces used (see the [playbook](README.md#shared-pieces)); build them as 
 
 - `DisplayName` UP AND AWAY.
 - `Tagline` "Grab a seat".
-- `HowToPlay` "Later balloons rank higher!" (27 characters).
+- `HowToPlay` "Jump in to toss rivals! Later rides win. Empty seats don't count."
 - `ControlHints`: move, jump, boost.
 - `AccentColour` sky blue (0.3, 0.65, 1.0).
 - `Icon`: a striped balloon with "1ST" on its basket.
@@ -220,7 +223,7 @@ Shared pieces used (see the [playbook](README.md#shared-pieces)); build them as 
 
 Script `Tools/blender/assets/balloon.py`; import with `Tools/kit_import.py` (`await import_kit("balloon")`); map with `Tools/up_and_away_build.py`.
 
-**Made on 20 December 2026** (first pass, in `KitGallery` as `Gallery/Balloon`; not reviewed by Richard, not on a map). What differs from the table below:
+**First pass on 20 December, revised 21 December 2026.** The initial set is in `Gallery/Balloon`. The map uses 24 meshes including the new ramps, floor, released rope and surround. The table is the original art brief with the following changes.
 
 - **Not made, use what exists:** the tent is `SM_Carnival_Tent_Striped` at 0.55; the bunting between fence posts is `SM_Carnival_Bunting` (4 m along its X, hung at 1.4 m), so `SM_Balloon_FencePost` is the post and pennant only.
 - **Three rigging meshes**, `SM_Balloon_Rigging1`/`2`/`3`, one per basket size, so the ropes start on that basket's wall.
@@ -234,7 +237,7 @@ Script `Tools/blender/assets/balloon.py`; import with `Tools/kit_import.py` (`aw
 | `SM_Balloon_Meadow` | Grass disc, radius 27 m, 1 m thick, a few flower dots drawn. Origin at the centre of the top | `Grass` (`MI_Kit_Lawn`), `Flowers` (`MI_Kit_Sun`) | One flat convex box |
 | `SM_Balloon_Tier` | Ring plateau, outer radius 17 m, 3 m high, faceted earth sides, grass top. Origin at the floor centre. Built twice: `SM_Balloon_Tier1` (17 m) and `SM_Balloon_Tier2` (10 m) | `Grass`, `Earth` (`MI_Kit_BalloonEarth`) | 16 wedge hulls (`UCX_`) |
 | `SM_Balloon_Summit` | Disc radius 4 m, 3 m high, with a gold landing pad 2 m across. Origin at the floor centre | `Grass`, `Earth`, `Pad` (`MI_Kit_Gold`) | One 16-sided hull |
-| `SM_Balloon_Ramp` | 4 m wide, rising 3 m over 10 m along +Y (check the FBX Y flip), gravel path. Origin at the low end, centre | `Path` (`MI_Kit_BalloonPath`), `Earth` | One wedge hull |
+| `SM_Balloon_RampFoot`, `SM_Balloon_Ramp`, `SM_Balloon_RampTop` | 4 m wide, rising 3 m over 4, 5.6 or 4.8 m along +Y plus 0.9 m at crest. Origin at low end, centre | `Path`, `Earth` | Complex as simple |
 | `SM_Balloon_Step` | 3 x 3 m, 1.5 m high turf block. Origin at the foot | `Grass`, `Earth` | Box |
 | `SM_Balloon_Basket1`, `_Basket2`, `_Basket3` | Wicker ring, 0.9 m high, outer 1.1, 1.5 and 1.9 m across, 0.1 m walls, a padded rim, a board on one side for the place, sandbags hanging outside. No floor. Origin at the ground centre | `Wicker` (`MI_Kit_BalloonWicker`), `Rim` (`MI_Kit_BalloonSack`), `Board` (`MI_Kit_Cream`) | A ring of 12 thin box hulls (the wall only) |
 | `SM_Balloon_Envelope` | Teardrop of 12 gores, 7 m across, 9 m tall, mouth 1.2 m across at the bottom. Origin at the mouth centre | `PanelA`, `PanelB` (set per balloon, below) | None |
@@ -260,7 +263,7 @@ Script `Tools/blender/assets/balloon.py`; import with `Tools/kit_import.py` (`aw
 **Map** (`Tools/up_and_away_build.py`, safe to rerun):
 
 - meadow, tiers, summit, ramps, steps;
-- four `BP_UA_Basket` actors with tethers, balloons and flight path splines;
+- four `BP_UA_Basket` actors with tethers, balloons and clock-driven flight;
 - the outer meadow ring and walls tagged for `BP_ArenaExtension` (`MinPlayers` 9);
 - fence posts with bunting over invisible walls, 12 spawn markers;
 - tents outside the fence, a clear morning sky with a few cloud puffs well above the flight paths.
@@ -314,10 +317,10 @@ The playbook's pace checks are for scoring games; here use "in contention" (seat
 
 **Kill criteria:** after two rounds of tuning (`GuardSeconds` 0.5 to 2.5, `LiftTimes`), either nobody gambles (every B1 seat is taken in the first 5 s and kept), or players call the summit random (whoever jumps in last wins, with no way to defend). Then rework (the summit with two seats and a gold seat chosen by height) or drop the game.
 
-**Script scenario:** `Tools/mp_test/up_and_away_lift.py`, with 3 windows (B1 has 1 seat, B2 none, summit 1).
+**Script scenario:** `Tools/mp_test/up_and_away.py`, with 3 windows (B1 has 1 seat, B2 none, summit 1).
 
-1. Hold the start, then release it. Move the host into B1. Then jump client 1 in on top.
-2. Check the host was thrown out and client 1 holds the seat on every machine, and that the host can't take it back within `GuardSeconds`.
+1. Release the forced start and wait for GO. Force the host into B1 and then position client 1 above it.
+2. Check the host was thrown out and client 1 holds the seat on every machine, and that a third entrant cannot take it during `GuardSeconds`.
 3. Wait for B1 to lift. Check client 1 rides, its ball is within 30 units of its seat on every machine, and it gets a sandbag prompt.
 4. Drop client 1's sandbag on the host. Check the host is launched on every machine.
 5. Wait for the summit to land, put the host in it, and let it lift. Check placements: host 1st, client 1 2nd, client 2 3rd, the same on every machine.
@@ -363,7 +366,7 @@ graphs by script. Don't start art or custom UI.
 
 ```
 Network-test Up and Away (docs/minigames/up-and-away.md, Networking and Fun test sections). Write
-Tools/mp_test/up_and_away_lift.py as the spec describes and run it with 3 windows at 0 and 150 ms of lag.
+Tools/mp_test/up_and_away.py as the spec describes and run it with 3 windows at 0 and 150 ms of lag.
 Check every seat, throw, lift, rider pose, sandbag and placement from the client side as well as the host.
 Fix what fails, then record results and lessons in the spec and in docs/minigame-framework.md.
 ```
@@ -413,20 +416,21 @@ docs/implementation.md and docs/minigame-framework.md. Tick the checklist.
 ## Checklist
 
 - [ ] Ticket on the board
-- [ ] Created with `new_minigame`; definition registered and enabled
+- [x] Created with `new_minigame`; definition registered and enabled
 - [ ] Grey-box playable on the shared head-count scaling, filter and telegraph kit
 - [ ] Fun gate passed (numbers recorded below)
 - [ ] Returns a full finishing order; works in free play, showdown and board game; not offered below 3
 - [ ] Network test with clients at 150 ms, no corrections from throws, sandbags or lifts
-- [ ] HUD mock-up picked; HUD, place boards, pips and pops built
+- [x] HUD mock-up picked; HUD, place boards, pips and pops built
 - [ ] Art reviewed in the gallery; map rebuilt on real pieces
 - [ ] Sounds made and heard by Richard
 - [ ] Played by hand with real players
-- [ ] Lessons added to the docs
+- [x] Lessons added to the docs
 
 ## Open questions
 
-- **The ramps don't fit as specified** (found while making the art, 20 December 2026). A ramp rising 300 over 1000 that ends on tier 1's edge (radius 1700) starts at 2700, outside the meadow; tier 2's would start at 2000, past tier 1's edge; and the summit's 1000 ramps are longer than the summit is wide. Choose before building the map: shorter, steeper ramps (300 over 600 is 27 degrees), ramps laid along the tier faces, or wider tiers.
+- **Resolved on 21 December.** Empty seats never reserve places or awards. See [finishing order](#finishing-order).
+- **Resolved on 21 December.** A 1000 cm run exceeded every supporting ring. Even 600 would start outside the small fence. The three shorter runs above have 90 cm tongues over the curved edges and stay below the ball's 55° walkable slope. B1 moves inward for the small wall, B2 and B3 rotate off the ramp lines. Steps stand at 30/150/270 and 60/180/300 degrees. The shared place appears on each board. Keep 26 s for the landing until human tests.
 - Should a sitter be able to leave a basket for a better one and keep a "last seated" time that ranks above everyone who never sat? It already does; check it doesn't reward hopping in and out.
 - Is one sandbag per rider enough to keep early riders interested for 26 s?
 - Should balloons' places be printed as a range ("2ND-3RD", as the ideas doc had) or the shared place ("2ND")? Ties share the best number, so this spec prints "2ND".
@@ -434,4 +438,78 @@ docs/implementation.md and docs/minigame-framework.md. Tick the checklist.
 
 ## Playtest notes
 
-None yet.
+### 21 December 2026 · revised build, tested by script only
+
+**Empty seats no longer reserve places.** Forced staging with one actual B1 rider, one former sitter and two never-seated players finished naturally. All four windows gave 1, 2, 3, 3. Shared dice settled the tie and all four copies agreed on the winner, one round win and awards of 10, 7, 5 and 4. After restart, all five forced setups passed through Showdown payouts and board return. These covered all-empty, empty gold, a half-full two-seat basket, a seated leaver and the four-player gap. Six-player and leaver fixtures added host-local players during the countdown. Forced local creation in the lobby produced null HUD errors, and client-side split entrants disconnected during travel. Every board turn and bonus die matched the strict order after the shared roll-off. Movement failed in all ten tests. The initial board result showed a die over the hill label, so the game now uses compact board-only captions.
+
+The three-player forced rounds at 0, 50 and 150 ms one way produced the same 1, 2, 3 result on every machine. At 50 ms a second full round reversed the order. Median draw minus judge offsets in milliseconds were 3.2 / 12.6 / 12.6, 2.4 / 17.1 / 17.2 and 3.7 / 27.2 / 26.6 respectively, host first. The 50 ms repeat followed the final adjustment to the history age limit.
+
+**Movement failed at all three lags.** The three completed single rounds logged 5, 35 and 103 correction warnings, with 1, 23 and 81 outside setup. Across 122 revision attempts including failures, there were 1,766 corrections and zero ignored-check lines. The biggest launch recovery correction was 408.556 cm in the 150 ms equal-view control. Two larger 2,000.469 cm warnings came after all-empty rounds ended, when the server moved the winner to the summit. The forced lottery split 97/103, 103/97 and 104/96 from 200 draws at each lag.
+
+**Who keeps a contested seat is unproven.** All 49 scripted approaches ended with an empty lift on every machine, including 40 paired attempts and nine solo controls. The driver releases movement at 0.68 s and coasts through the basket. In solo runs it stopped 183–191 cm past the centre of a 30 cm seat radius. Contact and ejection can carry a ball farther. Empty runs fail. The driver, braking, flight schedule and handling remain unchanged at the owner's request.
+
+Fixed-path first claims, host then client, split **3/3, 5/0, 0/5** at 0, 50 and 150 ms one way. The zero-lag group had no pairs with both owner crossings recorded within 1 ms. The 50 and 150 ms groups had five matched pairs each, below the ten required per group. At 50 ms the host claimed first in all five, but in those five the referee never recorded two distinct arrivals. At 150 ms both arrivals were recorded and the client was first each time. Contact timing, frame batching and uncertainty in the estimated remote move time could contribute. These observations do not isolate a cause or establish a host or client advantage. In all 25 paired runs with two distinct accepted arrivals the earlier one won first claim. Bounce timestamps changed in 21 contests, yet **the server never named anyone as bumped**.
+
+**Two-machine hand test**
+
+1. Connect two machines with a third player in a local slot. Keep the third player clear. Swap host and starting sides between runs.
+2. Jump into B1 alone and try to stop inside. Check the seat count and guard and stay through lift.
+3. Approach the last seat together. Compare who appears to enter first, who holds the guard and who actually rides on both screens. Check which ball the server names as bumped.
+4. Wait for the guard to expire, jump in to throw the sitter out and check that they clear the wicker, land outside and can come back.
+5. From an early flight, drop a sandbag just before and just after 36.8 s in separate rounds. Check the target, impact and feedback, including whether a late refusal keeps the bag.
+6. Leave gold empty. Check that the highest occupied flight wins, equal placements roll off and the same order returns to the board.
+
+**Other results.** Forced staging with a natural finish at six and twelve passed on three machines. Host-local growth and shrink passed. Real remote disconnects released seats on the ground, in flight and on gold. Remote split removal failed. The shelf, direct, fallback and shrinking-preview paths admitted two players, but the game refused to start and returned the party to the lobby. Dev launch required the submenu handler after simulated Enter failed. The final shared briefing fits. The revised board captions clear the tie dice.
+
+**Scripted checks still owed when testing resumes**. The owner stopped further contest work for hand play. No new approach tests or braking changes are planned.
+
+- Full flight through both segments and lateral rider offsets at 0, 50 and 150 ms. Recheck launch, clearance, retry and both complete rounds at 0 and 150 ms after shared collision and boost work. The 50 ms reversed second round passed. The single 50 ms round predates the final age change.
+- Late entrants at 37.9, 38.1 and 39.6 s through next GO. Recheck remote split removal, lobby creation and travel after the underlying failures are addressed. Check all four picker paths after a shared eligibility fix.
+- Summit camping cases 0–15, sandbag deadlines 0–2 and grouped, reversed, cross-ledge and staggered impacts 0–11. The full revised ramp and tier-skip sweep at all three lags, including front, rear and side timing, boosted ram, crest, diagonal, stacked and edge starts with reversed roles.
+- Isolated map recovery under staging failure, partial removal and save refusal, with an untagged sentinel and a successful rerun. The production level passed read-only group and collision checks. No disposable level was created.
+- Check stale pop delivery after relevance changes, bounded overlapping audio and actual thud timing. Hand play, separate hardware, physical split screen, gamepads, 8–12 real players, packaged play, hearing the audio and the five-round incentive test remain open.
+
+All twelve package fingerprints matched after restart and 90 authored entry names matched the final readback. See `Saved/ua/revision-report.md`, `Saved/ua/live-ledger.md` and `Saved/ua/race-report.md` for the results, per-machine traces, images and limitations.
+
+### Review and next hand test
+
+**The reviewed build failed the contested-ride test.** Ten of eleven paired approaches briefly registered a claim. All eleven ended with an empty basket. The earlier first-claim counts do not establish fairness. A remote sandbag correction reached 403 cm. The earlier shared launch path suppressed movement checks, so a zero correction count in those windows is inconclusive. Retain the original runs, including the failed remote removal and the selector that let two players travel. These observations describe the original build before the revision.
+
+Run five hand-led rounds across 3, 6 and 9–12 players, rotating host, spawn and approach. Record first crest, first seat, actual rider, finish and last successful entry for each player. Time how long B1 is full and how long each player lacks a reachable seat or useful bag target. Aim for B1 full under 6 s, at least one throw in each final three-second window, two or more summit occupant changes with four or more players, over 80% bag use, 0.3–1.2 hits per bag and less than 8 s continuously out of contention. Record whether players wait for a protected final entry.
+
+At three players the 16–26.25 s gap has no open basket. At seven or more, B1 riders can spend 26 s airborne, and their 1200 cm aim plus 200 cm blast cannot reach gold from 1990 cm out. Keep the baseline schedule. If people disengage, change only the small-game landing time in one trial. In another, restore that time and try an inward leg for early flights. Show remaining guard time before considering any change to its duration.
+
+### Original build on 21 December 2026 · historical scripted results
+
+Built with `Tools/new_minigame.py`, `Tools/up_and_away_build.py` and the graph and widget sources in `Saved/ua/`. The editor map uses the large balloon models for preview. PIE uses the live seat plan and one fence. The backdrop has a denser tree line, a lighter lawn and a lower horizon than the initial pass. The blue and mint balloons follow the playable ramp layout, so their screen positions differ from the concept. In play, the gold balloon starts overhead and out of sight. Wicker labels and the timer strip give the exact shared places.
+
+**Method.** `Tools/mp_test/up_and_away.py` used a listen host and two clients. Additional players are split-screen controllers, at most four per window. Lag is one-way. Start release, positions, paired arrivals, roster changes, menu handlers, board round advancement and early finishes are forced fixtures. The clock runs normally after GO. Tests count server correction warnings and each line saying checks were ignored. A zero during a trust window does not establish correct motion. Full traces and captures are in `Saved/ua/runs/`. See `Saved/ua/results.md` for each run, including failures.
+
+- All eight slopes were climbed from rest without boost (0.98–1.25 s with a 45 cm approach). At a bare face, jump, boost, rear bump and all combinations failed to skip tier one. The high point was Z 2257.3, below the 2327 centre on tier one. Boost and contact were logged when requested. Jump pressed just after a bump did not produce another full jump. Other timings and stacking on a second ball remain untested.
+- Addition and departure during countdown and play worked for 3→4→3 and 8→9→8 with a host-local join. The first remote-local removal test timed out at countdown shrink. The later test used a different distribution with room on the host. A forced finish and automatic second GO produced one HUD per owner and one set of baskets.
+- With forced fill and finish at six, the two B1 riders shared third and everyone else fifth. At twelve, three shared sixth and the nine others ninth. All three copies agreed, including the empty summit message. Each extra entrant was rejected during guard. At twelve, three four-way windows triggered video-memory warnings. This is not a twelve-machine result.
+- The forced cylinder test chose the earlier ball in either order. Equal arrivals produced host/client counts of 134/122, 126/130 and 130/126 in 256 draws at 0/50/150 ms. The declared interval was 96–160. This check exercises the shuffled minimum only.
+- **Fairness gate failed.** The reduced movement controls awarded the host ten of eleven first seats, the client none. One mirrored zero-lag run had no seat. Fixed input at 0/50/150 and a shared delayed view at 50/150 all went to the host. Swapping sides, indices and input order gave host/none, host/host and host/host in the three mirrored pairs. The server reported no bump victim in these approaches. The fixed paths at 0 and 50 stopped the client at 35.5 and 38.2 cm from the centre, outside the 30 cm seat. All four 150 ms runs logged corrections. Keep this gate open even though forced draws worked. No approach was retuned or discarded. In seven runs both owners first appeared within the seat radius on the same sampled frame. The accepted timestamps still put the host ahead by 3.376–40.209 ms. This is not proof of simultaneous ground truth. Inspect server acceptance against actual move timestamps before changing the referee. Separately, the cliff tests logged client 0 bumping host 5 four times.
+- A thrown ball must now clear the seat before being considered again. The original retry timer could expire over the same basket and trigger several unwanted swaps at 150 ms. A carried ball disables its movement component tick while posing from the clock. Previously, the remote owner kept submitting its airborne path to movement prediction.
+
+**Local screens and launch.** A two-way host plus two remotes had one HUD per player. Twelve local and remote players across three windows fit the result panel after reducing its split scale. A forced three-event burst at 50 ms stacked white, red and gold notices at −85, 0 and +85 on the intended client. Replaying the last serial produced no new notice. The host and second client showed none.
+
+The developer menu and free-play shelf reached the game on three machines. Two-player eligibility failed at the shared shelf. It allowed selection and travel, but even direct StartMatch and StartRound calls left both players waiting in phase zero. The minimum is three. See `Saved/ua/proposals.md` for the unapplied catalogue, HUD and launch-check changes. Board travel used a forced opening and end of the board round, one eligible minigame and an isolated forced remote seat. All three returned to Board Magma Foundry, round two, order 5, 0, 1. An isolated showdown returned 10, 7 and 5 match points. One correction at lift failed the movement gate in each flow. The earlier contested showdown fixture stopped before results because the guard test never registered its third entrant.
+
+The editor build compiled all nine graphs and read back 73 authored events and functions. The second map load confirmed 399 generated actors, collision on 18 solid floor and walk pieces and 78 boundary segments, and no collision on scenery. The generated set can be replaced without deleting untagged actors. The code for a scoped five-piece gallery addition is in `Tools/gallery_minigames.py` with `only_balloon_trim`. The shared gallery map was left unchanged.
+
+**Hand checks still open.** Play five rounds at 6–12, swap host and client on opposite sides of the same basket, and compare what each player saw at the rim. Record empty seats, the last three seconds of each fight, bag use, missed inputs, bench time, music change at landing and release at results. Try staggered jumps against an incoming boost and late entries through split-screen. Verify the top landing clears a camping ball. Physical split-screen, gamepads, a real remote crowd, a cold editor restart, packaged play and listening to the audio are outstanding. Forced seats cannot establish the fun gate.
+
+### Original three-player lift and scoring checks
+
+The same host, client A and client B held indices 5, 0 and 1. All three worlds recorded ranks 1, 2 and 3 respectively. The host was evicted from B1, client A held it against a guarded attempt and then dropped a bag. The host took gold. These are forced-position runs with normal lift timing. The 50 ms run continued through a second start with movement ticking on every pawn and no duplicate HUD or baskets.
+
+| One-way lag | B1 closes on host / A / B (s) | Median draw minus judgement (ms) | Peak absolute host offset (ms) | Eviction, lift, bag corrections / ignored | Whole run incl. fixtures |
+|---|---|---|---|---|---|
+| 0 | 16.000 / 16.010 / 16.010 | 0 / 15.6 / 15.6 | 34.5 | 1/0, 1/0, 0/0 | 5/23 |
+| 50 | 16.000 / 16.007 / 16.008 | 0 / 3.2 / 4.3 | 34.6 | 3/0, 5/0, 0/0 | 39/25 |
+| 150 | 16.000 / 16.025 / 16.025 | 0 / 6.6 / 6.6 | 31.9 | 15/0, 12/0, 12/18 | 101/61 |
+
+**The correction gate failed at every lag.** The table counts server correction log entries, including the forced drop into B1 at the start of the eviction window. Ignored lines count disabled checks rather than players. They prevent a clean-motion inference from sparse warnings. Basket heights stayed within 3 cm of the pose function and the carried centre ended 27 cm above the basket origin on every machine. The script measured the basket clock, not screen presentation latency.
+
+The four-player controls run used one idle ball, a held boost, two real jumps from a forced seat and a forced challenge after guard. The seated ball peaked at Z 2277 and stayed seated through both jumps. The challenger displaced it. With gold and B2 empty, B1 kept its advertised third, the evicted player was fourth and the idle and boosting players shared fifth. All copies agreed. This old policy allowed places above the roster size. It logged one correction and 325 ignored checks. The owner chose actual finishers for the revision, which reproduced this placing pattern as 1, 2, 3, 3.

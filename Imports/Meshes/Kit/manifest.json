@@ -1029,7 +1029,8 @@
       "Face": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardBlue",
       "Icon": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardIcon",
       "Base": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark"
-    }
+    },
+    "module": "magma"
   },
   "SM_Board_Space_Red": {
     "fbx": "SM_Board_Space_Red.fbx",
@@ -1038,16 +1039,18 @@
       "Face": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardRed",
       "Icon": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardIcon",
       "Base": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark"
-    }
+    },
+    "module": "magma"
   },
   "SM_Board_Space_Yellow": {
     "fbx": "SM_Board_Space_Yellow.fbx",
     "slots": {
       "Rim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardRim",
       "Face": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardYellow",
-      "Icon": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardIcon",
+      "Icon": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardCheckDark",
       "Base": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark"
-    }
+    },
+    "module": "magma"
   },
   "SM_Board_Space_Purple": {
     "fbx": "SM_Board_Space_Purple.fbx",
@@ -1056,7 +1059,8 @@
       "Face": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardPurple",
       "Icon": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardIcon",
       "Base": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark"
-    }
+    },
+    "module": "magma"
   },
   "SM_Board_Space_Green": {
     "fbx": "SM_Board_Space_Green.fbx",
@@ -1065,16 +1069,16 @@
       "Face": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardGreen",
       "Icon": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardIcon",
       "Base": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark"
-    }
+    },
+    "module": "magma"
   },
   "SM_Board_StartPad": {
     "fbx": "SM_Board_StartPad.fbx",
     "slots": {
       "Rim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardRim",
-      "Check": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardIcon",
-      "CheckDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardCheckDark",
       "Base": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_Terrain": {
     "fbx": "SM_Magma_Terrain.fbx",
@@ -1085,7 +1089,8 @@
       "Sand": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaSand",
       "Scorch": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaScorch",
       "Sinter": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaSinter"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_Lava": {
     "fbx": "SM_Magma_Lava.fbx",
@@ -1093,7 +1098,8 @@
       "Lava": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
       "LavaHot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLavaHot",
       "Crust": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_Sea": {
     "fbx": "SM_Magma_Sea.fbx",
@@ -1101,13 +1107,15 @@
       "Water": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWater",
       "Shallow": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaShallow",
       "Mid": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaSeaMid"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_Foam": {
     "fbx": "SM_Magma_Foam.fbx",
     "slots": {
       "Foam": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaFoam"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_Temple": {
     "fbx": "SM_Magma_Temple.fbx",
@@ -1116,7 +1124,8 @@
       "SandstoneDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaSandstoneDark",
       "Gold": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold",
       "Glow": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaGlow"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_Trophy": {
     "fbx": "SM_Magma_Trophy.fbx",
@@ -1124,7 +1133,8 @@
       "Gold": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold",
       "Base": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaSandstoneDark",
       "Glow": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaGlow"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_Totem": {
     "fbx": "SM_Magma_Totem.fbx",
@@ -1132,28 +1142,32 @@
       "Stone": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaTotem",
       "StoneDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaTotemDark",
       "Glow": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaGlow"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_Crystal": {
     "fbx": "SM_Magma_Crystal.fbx",
     "slots": {
       "Crystal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrystal",
       "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_Gear_Large": {
     "fbx": "SM_Magma_Gear_Large.fbx",
     "slots": {
       "Gear": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaGear",
       "Bolt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaStoneDark"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_Gear_Small": {
     "fbx": "SM_Magma_Gear_Small.fbx",
     "slots": {
       "Gear": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaGear",
       "Bolt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaStoneDark"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_Rock_A": {
     "fbx": "SM_Magma_Rock_A.fbx",
@@ -1161,7 +1175,8 @@
       "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
       "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
       "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_Rock_B": {
     "fbx": "SM_Magma_Rock_B.fbx",
@@ -1169,7 +1184,8 @@
       "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
       "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
       "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_Rock_C": {
     "fbx": "SM_Magma_Rock_C.fbx",
@@ -1177,7 +1193,8 @@
       "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
       "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
       "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_Columns": {
     "fbx": "SM_Magma_Columns.fbx",
@@ -1185,7 +1202,8 @@
       "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
       "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
       "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_SeaStack": {
     "fbx": "SM_Magma_SeaStack.fbx",
@@ -1194,7 +1212,8 @@
       "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
       "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
       "Sand": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaSand"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_Vent": {
     "fbx": "SM_Magma_Vent.fbx",
@@ -1203,28 +1222,32 @@
       "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
       "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
       "Glow": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLavaHot"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_Tree": {
     "fbx": "SM_Magma_Tree.fbx",
     "slots": {
       "Charred": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCharred",
       "Ember": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaEmber"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_Fern": {
     "fbx": "SM_Magma_Fern.fbx",
     "slots": {
       "Leaf": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLeaf",
       "LeafTip": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLeafTip"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_Grass": {
     "fbx": "SM_Magma_Grass.fbx",
     "slots": {
       "Grass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaGrass",
       "GrassTip": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaGrassTip"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_Shrub": {
     "fbx": "SM_Magma_Shrub.fbx",
@@ -1232,7 +1255,8 @@
       "Bush": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBush",
       "BushLight": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBushLight",
       "Berry": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBerry"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_Pebbles": {
     "fbx": "SM_Magma_Pebbles.fbx",
@@ -1240,7 +1264,8 @@
       "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
       "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
       "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_Brazier": {
     "fbx": "SM_Magma_Brazier.fbx",
@@ -1249,14 +1274,16 @@
       "StoneDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaStoneDark",
       "Coal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCharred",
       "Flame": "/Game/BallMania/Art/Stylised/Kit/M_Kit_BlastFire"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_Pillar": {
     "fbx": "SM_Magma_Pillar.fbx",
     "slots": {
       "Sandstone": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaSandstone",
       "SandstoneDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaSandstoneDark"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_RopeBridge": {
     "fbx": "SM_Magma_RopeBridge.fbx",
@@ -1264,7 +1291,8 @@
       "Wood": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWood",
       "WoodDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark",
       "Rope": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaRope"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_StoneBridge": {
     "fbx": "SM_Magma_StoneBridge.fbx",
@@ -1272,30 +1300,34 @@
       "Stone": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaStone",
       "StoneDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaStoneDark",
       "Path": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaPath"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_Stairs": {
     "fbx": "SM_Magma_Stairs.fbx",
     "slots": {
       "Step": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaPath",
       "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt"
-    }
+    },
+    "module": "magma"
   },
   "SM_Board_Die": {
     "fbx": "SM_Board_Die.fbx",
     "slots": {
       "Body": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardIcon",
       "Pip": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardCheckDark"
-    }
+    },
+    "module": "magma"
   },
   "SM_Board_Space_Orange": {
     "fbx": "SM_Board_Space_Orange.fbx",
     "slots": {
       "Rim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardRim",
-      "Face": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardOrange",
+      "Face": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardCyan",
       "Icon": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardIcon",
       "Base": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark"
-    }
+    },
+    "module": "magma"
   },
   "SM_Board_Space_Charcoal": {
     "fbx": "SM_Board_Space_Charcoal.fbx",
@@ -1304,32 +1336,36 @@
       "Face": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardCharcoal",
       "Icon": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardIcon",
       "Base": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark"
-    }
+    },
+    "module": "magma"
   },
   "SM_Board_Space_Cyan": {
     "fbx": "SM_Board_Space_Cyan.fbx",
     "slots": {
       "Rim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardRim",
-      "Face": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardCyan",
-      "Icon": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardIcon",
+      "Face": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardYellow",
+      "Icon": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardCheckDark",
       "Base": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark"
-    }
+    },
+    "module": "magma"
   },
   "SM_Board_Space_Brown": {
     "fbx": "SM_Board_Space_Brown.fbx",
     "slots": {
       "Rim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardRim",
-      "Face": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardBrown",
+      "Face": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardRed",
       "Icon": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardIcon",
       "Base": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark"
-    }
+    },
+    "module": "magma"
   },
   "SM_Board_PlayerDie": {
     "fbx": "SM_Board_PlayerDie.fbx",
     "slots": {
       "Body": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardIcon",
       "Disc": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardIcon"
-    }
+    },
+    "module": "magma"
   },
   "SM_Board_CookieJar": {
     "fbx": "SM_Board_CookieJar.fbx",
@@ -1340,13 +1376,15 @@
       "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold",
       "Cookie": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_JarCookie",
       "Chip": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_JarChip"
-    }
+    },
+    "module": "magma"
   },
   "SM_Board_JarBeam": {
     "fbx": "SM_Board_JarBeam.fbx",
     "slots": {
       "Beam": "/Game/BallMania/Board/Materials/M_Board_Beam"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_MineCart": {
     "fbx": "SM_Magma_MineCart.fbx",
@@ -1355,7 +1393,8 @@
       "WoodDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark",
       "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
       "IronDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIronDark"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_Track": {
     "fbx": "SM_Magma_Track.fbx",
@@ -1363,7 +1402,8 @@
       "Rail": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
       "Sleeper": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark",
       "Trestle": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWood"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_TunnelArch": {
     "fbx": "SM_Magma_TunnelArch.fbx",
@@ -1372,7 +1412,8 @@
       "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
       "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
       "Wood": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_Geyser": {
     "fbx": "SM_Magma_Geyser.fbx",
@@ -1381,7 +1422,8 @@
       "SinterDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaSinterDark",
       "Hot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLavaHot",
       "Steam": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaSteam"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_Crucible": {
     "fbx": "SM_Magma_Crucible.fbx",
@@ -1390,7 +1432,8 @@
       "IronDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIronDark",
       "Lava": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
       "LavaHot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLavaHot"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_Gantry": {
     "fbx": "SM_Magma_Gantry.fbx",
@@ -1399,7 +1442,8 @@
       "IronDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIronDark",
       "Chain": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIronDark",
       "Stone": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaStoneDark"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_Smelter": {
     "fbx": "SM_Magma_Smelter.fbx",
@@ -1408,7 +1452,8 @@
       "StoneDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaStoneDark",
       "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
       "Glow": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaGlow"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_IronBridge": {
     "fbx": "SM_Magma_IronBridge.fbx",
@@ -1416,7 +1461,8 @@
       "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
       "IronDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIronDark",
       "Deck": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIronDark"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_Ingots": {
     "fbx": "SM_Magma_Ingots.fbx",
@@ -1424,21 +1470,24 @@
       "Gold": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold",
       "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
       "Wood": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_CrystalBig": {
     "fbx": "SM_Magma_CrystalBig.fbx",
     "slots": {
       "Crystal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrystalBlue",
       "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_CrystalBlue": {
     "fbx": "SM_Magma_CrystalBlue.fbx",
     "slots": {
       "Crystal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrystalBlue",
       "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt"
-    }
+    },
+    "module": "magma"
   },
   "SM_Magma_RockArch": {
     "fbx": "SM_Magma_RockArch.fbx",
@@ -1447,7 +1496,8 @@
       "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
       "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
       "Crystal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrystalBlue"
-    }
+    },
+    "module": "magma"
   },
   "SM_Storm_Base": {
     "fbx": "SM_Storm_Base.fbx",
@@ -7607,5 +7657,798 @@
       "Crust": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust"
     },
     "module": "foundry"
+  },
+  "SM_Board_Space_Blank": {
+    "fbx": "SM_Board_Space_Blank.fbx",
+    "slots": {
+      "Rim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardRim",
+      "Face": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardRim",
+      "Icon": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardIcon",
+      "Base": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark"
+    },
+    "module": "magma"
+  },
+  "SM_Board_Space_Loss": {
+    "fbx": "SM_Board_Space_Loss.fbx",
+    "slots": {
+      "Rim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardRim",
+      "Face": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardRed",
+      "Icon": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardIcon",
+      "Base": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark"
+    },
+    "module": "magma"
+  },
+  "SM_Board_DieGold": {
+    "fbx": "SM_Board_DieGold.fbx",
+    "slots": {
+      "Body": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardYellow",
+      "Pip": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardCheckDark"
+    },
+    "module": "magma"
+  },
+  "SM_Board_DieSilver": {
+    "fbx": "SM_Board_DieSilver.fbx",
+    "slots": {
+      "Body": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardRim",
+      "Pip": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardCheckDark"
+    },
+    "module": "magma"
+  },
+  "SM_Magma_StartArch": {
+    "fbx": "SM_Magma_StartArch.fbx",
+    "slots": {
+      "Stone": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaTotem",
+      "Dark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaTotemDark",
+      "Lava": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLavaHot",
+      "Gold": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardYellow"
+    },
+    "module": "magma"
+  },
+  "SM_MagmaLoop_Terrain": {
+    "fbx": "SM_MagmaLoop_Terrain.fbx",
+    "slots": {
+      "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
+      "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "Path": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaPath",
+      "Scorch": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaScorch"
+    },
+    "module": "magma_loop"
+  },
+  "SM_MagmaLoop_Lava": {
+    "fbx": "SM_MagmaLoop_Lava.fbx",
+    "slots": {
+      "Lava": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "LavaHot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLavaHot",
+      "Crust": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust"
+    },
+    "module": "magma_loop"
+  },
+  "SM_MagmaLoop_Sea": {
+    "fbx": "SM_MagmaLoop_Sea.fbx",
+    "slots": {
+      "Water": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWater",
+      "Shallow": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaShallow",
+      "Mid": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaSeaMid"
+    },
+    "module": "magma_loop"
+  },
+  "SM_MagmaLoop_Foam": {
+    "fbx": "SM_MagmaLoop_Foam.fbx",
+    "slots": {
+      "Foam": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaFoam"
+    },
+    "module": "magma_loop"
+  },
+  "SM_MagmaLoop_Slides": {
+    "fbx": "SM_MagmaLoop_Slides.fbx",
+    "slots": {
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Dark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIronDark",
+      "Lip": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "Crust": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust",
+      "Wood": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWood",
+      "Ember": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "Rail": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaSinterDark"
+    },
+    "module": "magma_loop"
+  },
+  "SM_Stampede_CapRock": {
+    "fbx": "SM_Stampede_CapRock.fbx",
+    "slots": {
+      "Type": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropOrange",
+      "Shadow": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropClay",
+      "Light": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "stampede"
+  },
+  "SM_Stampede_CapPaper": {
+    "fbx": "SM_Stampede_CapPaper.fbx",
+    "slots": {
+      "Type": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropBlue",
+      "Lining": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropTrimWhite",
+      "Fold": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropIce",
+      "Shade": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropRoofBlue"
+    },
+    "module": "stampede"
+  },
+  "SM_Stampede_CapScissors": {
+    "fbx": "SM_Stampede_CapScissors.fbx",
+    "slots": {
+      "Type": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropPurple",
+      "Steel": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Silver",
+      "Pivot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropYellow",
+      "Edge": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropTrimWhite"
+    },
+    "module": "stampede"
+  },
+  "SM_Stampede_Case": {
+    "fbx": "SM_Stampede_Case.fbx",
+    "slots": {
+      "Case": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropRoofSlate",
+      "Tape": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropBlack",
+      "Teeth": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropTrimWhite",
+      "Slider": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Silver"
+    },
+    "module": "stampede"
+  },
+  "SM_Stampede_IconRock": {
+    "fbx": "SM_Stampede_IconRock.fbx",
+    "slots": {
+      "Type": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropOrange",
+      "Shadow": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropClay",
+      "Light": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "stampede"
+  },
+  "SM_Stampede_NoteRock": {
+    "fbx": "SM_Stampede_NoteRock.fbx",
+    "slots": {
+      "Note": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Peach",
+      "Type": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropOrange",
+      "Shadow": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropClay",
+      "Light": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "stampede"
+  },
+  "SM_Stampede_IconPaper": {
+    "fbx": "SM_Stampede_IconPaper.fbx",
+    "slots": {
+      "Type": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropBlue",
+      "Lining": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropTrimWhite",
+      "Fold": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropIce",
+      "Shade": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropRoofBlue"
+    },
+    "module": "stampede"
+  },
+  "SM_Stampede_NotePaper": {
+    "fbx": "SM_Stampede_NotePaper.fbx",
+    "slots": {
+      "Note": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropIce",
+      "Type": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropBlue",
+      "Lining": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropTrimWhite",
+      "Fold": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropIce",
+      "Shade": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropRoofBlue"
+    },
+    "module": "stampede"
+  },
+  "SM_Stampede_IconScissors": {
+    "fbx": "SM_Stampede_IconScissors.fbx",
+    "slots": {
+      "Type": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropPurple",
+      "Steel": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Silver",
+      "Pivot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropYellow"
+    },
+    "module": "stampede"
+  },
+  "SM_Stampede_NoteScissors": {
+    "fbx": "SM_Stampede_NoteScissors.fbx",
+    "slots": {
+      "Note": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Lilac",
+      "Type": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropPurple",
+      "Steel": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Silver",
+      "Pivot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropYellow"
+    },
+    "module": "stampede"
+  },
+  "SM_Classroom_Chair": {
+    "fbx": "SM_Classroom_Chair.fbx",
+    "slots": {
+      "Wood": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropWoodLight",
+      "Edge": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Wood",
+      "Steel": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropMetal",
+      "Socket": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropMetalDark",
+      "Feet": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropRubber"
+    },
+    "module": "classroom"
+  },
+  "SM_Classroom_Window": {
+    "fbx": "SM_Classroom_Window.fbx",
+    "slots": {
+      "Plaster": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Wall",
+      "Timber": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Wood",
+      "Moulding": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropWoodLight",
+      "Trim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Cream",
+      "Linen": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BalloonCream",
+      "Rod": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropBrass",
+      "Leaf": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropLeafLight",
+      "Shade": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropLeafMid",
+      "Tips": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropGrassTip",
+      "Sky": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Sky",
+      "Cloud": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Cloud"
+    },
+    "module": "classroom"
+  },
+  "SM_Classroom_Wall": {
+    "fbx": "SM_Classroom_Wall.fbx",
+    "slots": {
+      "Plaster": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Wall",
+      "Timber": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Wood",
+      "Moulding": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropWoodLight"
+    },
+    "module": "classroom"
+  },
+  "SM_Classroom_Floor": {
+    "fbx": "SM_Classroom_Floor.fbx",
+    "slots": {
+      "Board": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Bowl_Wood",
+      "BoardAlt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropWoodMid",
+      "Seam": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropWoodDark"
+    },
+    "module": "classroom"
+  },
+  "SM_MagmaLoop_Fumarole": {
+    "fbx": "SM_MagmaLoop_Fumarole.fbx",
+    "slots": {
+      "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
+      "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Char": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark",
+      "Coal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust",
+      "Hot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "Brass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "magma_loop"
+  },
+  "SM_MagmaLoop_SpatterCone": {
+    "fbx": "SM_MagmaLoop_SpatterCone.fbx",
+    "slots": {
+      "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
+      "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Char": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark",
+      "Coal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust",
+      "Hot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "Brass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "magma_loop"
+  },
+  "SM_MagmaLoop_CinderPool": {
+    "fbx": "SM_MagmaLoop_CinderPool.fbx",
+    "slots": {
+      "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
+      "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Char": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark",
+      "Coal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust",
+      "Hot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "Brass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "magma_loop"
+  },
+  "SM_MagmaLoop_OrganPipes": {
+    "fbx": "SM_MagmaLoop_OrganPipes.fbx",
+    "slots": {
+      "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
+      "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Char": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark",
+      "Coal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust",
+      "Hot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "Brass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "magma_loop"
+  },
+  "SM_MagmaLoop_ObsidianCrown": {
+    "fbx": "SM_MagmaLoop_ObsidianCrown.fbx",
+    "slots": {
+      "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
+      "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Char": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark",
+      "Coal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust",
+      "Hot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "Brass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "magma_loop"
+  },
+  "SM_MagmaLoop_OreVein": {
+    "fbx": "SM_MagmaLoop_OreVein.fbx",
+    "slots": {
+      "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
+      "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Char": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark",
+      "Coal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust",
+      "Hot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "Brass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "magma_loop"
+  },
+  "SM_MagmaLoop_CrackedPlate": {
+    "fbx": "SM_MagmaLoop_CrackedPlate.fbx",
+    "slots": {
+      "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
+      "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Char": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark",
+      "Coal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust",
+      "Hot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "Brass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "magma_loop"
+  },
+  "SM_MagmaLoop_RopeLava": {
+    "fbx": "SM_MagmaLoop_RopeLava.fbx",
+    "slots": {
+      "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
+      "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Char": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark",
+      "Coal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust",
+      "Hot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "Brass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "magma_loop"
+  },
+  "SM_MagmaLoop_SlagHeap": {
+    "fbx": "SM_MagmaLoop_SlagHeap.fbx",
+    "slots": {
+      "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
+      "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Char": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark",
+      "Coal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust",
+      "Hot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "Brass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "magma_loop"
+  },
+  "SM_MagmaLoop_AshTwig": {
+    "fbx": "SM_MagmaLoop_AshTwig.fbx",
+    "slots": {
+      "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
+      "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Char": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark",
+      "Coal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust",
+      "Hot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "Brass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "magma_loop"
+  },
+  "SM_MagmaLoop_CoalSpray": {
+    "fbx": "SM_MagmaLoop_CoalSpray.fbx",
+    "slots": {
+      "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
+      "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Char": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark",
+      "Coal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust",
+      "Hot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "Brass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "magma_loop"
+  },
+  "SM_MagmaLoop_EmberClump": {
+    "fbx": "SM_MagmaLoop_EmberClump.fbx",
+    "slots": {
+      "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
+      "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Char": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark",
+      "Coal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust",
+      "Hot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "Brass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "magma_loop"
+  },
+  "SM_MagmaLoop_Beacon": {
+    "fbx": "SM_MagmaLoop_Beacon.fbx",
+    "slots": {
+      "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
+      "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Char": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark",
+      "Coal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust",
+      "Hot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "Brass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "magma_loop"
+  },
+  "SM_MagmaLoop_SignalFire": {
+    "fbx": "SM_MagmaLoop_SignalFire.fbx",
+    "slots": {
+      "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
+      "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Char": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark",
+      "Coal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust",
+      "Hot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "Brass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "magma_loop"
+  },
+  "SM_MagmaLoop_IronLantern": {
+    "fbx": "SM_MagmaLoop_IronLantern.fbx",
+    "slots": {
+      "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
+      "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Char": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark",
+      "Coal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust",
+      "Hot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "Brass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "magma_loop"
+  },
+  "SM_MagmaLoop_Kiln": {
+    "fbx": "SM_MagmaLoop_Kiln.fbx",
+    "slots": {
+      "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
+      "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Char": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark",
+      "Coal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust",
+      "Hot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "Brass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "magma_loop"
+  },
+  "SM_MagmaLoop_Anvil": {
+    "fbx": "SM_MagmaLoop_Anvil.fbx",
+    "slots": {
+      "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
+      "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Char": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark",
+      "Coal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust",
+      "Hot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "Brass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "magma_loop"
+  },
+  "SM_MagmaLoop_QuenchTank": {
+    "fbx": "SM_MagmaLoop_QuenchTank.fbx",
+    "slots": {
+      "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
+      "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Char": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark",
+      "Coal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust",
+      "Hot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "Brass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "magma_loop"
+  },
+  "SM_MagmaLoop_Bellows": {
+    "fbx": "SM_MagmaLoop_Bellows.fbx",
+    "slots": {
+      "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
+      "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Char": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark",
+      "Coal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust",
+      "Hot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "Brass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "magma_loop"
+  },
+  "SM_MagmaLoop_IngotPallet": {
+    "fbx": "SM_MagmaLoop_IngotPallet.fbx",
+    "slots": {
+      "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
+      "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Char": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark",
+      "Coal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust",
+      "Hot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "Brass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "magma_loop"
+  },
+  "SM_MagmaLoop_OreCart": {
+    "fbx": "SM_MagmaLoop_OreCart.fbx",
+    "slots": {
+      "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
+      "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Char": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark",
+      "Coal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust",
+      "Hot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "Brass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "magma_loop"
+  },
+  "SM_MagmaLoop_Buffer": {
+    "fbx": "SM_MagmaLoop_Buffer.fbx",
+    "slots": {
+      "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
+      "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Char": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark",
+      "Coal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust",
+      "Hot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "Brass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "magma_loop"
+  },
+  "SM_MagmaLoop_PickRack": {
+    "fbx": "SM_MagmaLoop_PickRack.fbx",
+    "slots": {
+      "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
+      "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Char": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark",
+      "Coal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust",
+      "Hot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "Brass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "magma_loop"
+  },
+  "SM_MagmaLoop_Breakwater": {
+    "fbx": "SM_MagmaLoop_Breakwater.fbx",
+    "slots": {
+      "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
+      "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Char": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark",
+      "Coal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust",
+      "Hot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "Brass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "magma_loop"
+  },
+  "SM_MagmaLoop_Mooring": {
+    "fbx": "SM_MagmaLoop_Mooring.fbx",
+    "slots": {
+      "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
+      "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Char": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark",
+      "Coal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust",
+      "Hot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "Brass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "magma_loop"
+  },
+  "SM_MagmaLoop_RuinGate": {
+    "fbx": "SM_MagmaLoop_RuinGate.fbx",
+    "slots": {
+      "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
+      "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Char": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark",
+      "Coal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust",
+      "Hot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "Brass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "magma_loop"
+  },
+  "SM_MagmaLoop_Sentinel": {
+    "fbx": "SM_MagmaLoop_Sentinel.fbx",
+    "slots": {
+      "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "BasaltDark": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
+      "Ash": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaAsh",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Char": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaWoodDark",
+      "Coal": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust",
+      "Hot": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "Brass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Gold"
+    },
+    "module": "magma_loop"
+  },
+  "SM_Bazaar_ArcadePier": {
+    "fbx": "SM_Bazaar_ArcadePier.fbx",
+    "slots": {
+      "Plaster": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BazaarStone",
+      "Trim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_PropSandDark"
+    },
+    "module": "bazaar_trim"
+  },
+  "SM_Bazaar_Curb": {
+    "fbx": "SM_Bazaar_Curb.fbx",
+    "slots": {
+      "Stone": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BazaarStone",
+      "Joint": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Grout"
+    },
+    "module": "bazaar_trim"
+  },
+  "SM_Bazaar_CableTurn": {
+    "fbx": "SM_Bazaar_CableTurn.fbx",
+    "slots": {
+      "Rope": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Rope"
+    },
+    "module": "bazaar_trim"
+  },
+  "SM_Garden_ClosedHill": {
+    "fbx": "SM_Garden_ClosedHill.fbx",
+    "slots": {
+      "Soil": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BurrowSoil",
+      "Lip": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BurrowLip"
+    },
+    "module": "burrow"
+  },
+  "SM_Balloon_Pad": {
+    "fbx": "SM_Balloon_Pad.fbx",
+    "slots": {
+      "Boards": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BalloonWicker",
+      "Light": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BalloonSack",
+      "Rim": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BalloonWicker"
+    },
+    "module": "balloon"
+  },
+  "SM_Balloon_RampFoot": {
+    "fbx": "SM_Balloon_RampFoot.fbx",
+    "slots": {
+      "Path": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BalloonPath",
+      "Earth": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BalloonEarth"
+    },
+    "module": "balloon"
+  },
+  "SM_Balloon_RampTop": {
+    "fbx": "SM_Balloon_RampTop.fbx",
+    "slots": {
+      "Path": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BalloonPath",
+      "Earth": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BalloonEarth"
+    },
+    "module": "balloon"
+  },
+  "SM_Balloon_Surround": {
+    "fbx": "SM_Balloon_Surround.fbx",
+    "slots": {
+      "Grass": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Lawn"
+    },
+    "module": "balloon"
+  },
+  "SM_Balloon_Released": {
+    "fbx": "SM_Balloon_Released.fbx",
+    "slots": {
+      "Wood": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_DockWoodDark",
+      "Rope": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Rope"
+    },
+    "module": "balloon"
+  },
+  "SM_Board_CookieHalo": {
+    "fbx": "SM_Board_CookieHalo.fbx",
+    "slots": {
+      "Shine": "/Game/BallMania/Art/Stylised/Kit/M_Kit_SparkCore"
+    },
+    "module": "biscuit"
+  },
+  "SM_Board_BiscuitCrock": {
+    "fbx": "SM_Board_BiscuitCrock.fbx",
+    "slots": {
+      "Cream": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardRim",
+      "Berry": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardRed",
+      "Honey": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardYellow",
+      "Dough": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_JarCookie",
+      "Cocoa": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_JarChip",
+      "Milk": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardIcon",
+      "Glass": "/Game/BallMania/Board/Materials/M_BakeryGlass"
+    },
+    "module": "biscuit"
+  },
+  "SM_Board_BiscuitLid": {
+    "fbx": "SM_Board_BiscuitLid.fbx",
+    "slots": {
+      "Cream": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardRim",
+      "Berry": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardRed",
+      "Honey": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardYellow",
+      "Dough": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_JarCookie",
+      "Cocoa": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_JarChip",
+      "Milk": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardIcon",
+      "Glass": "/Game/BallMania/Board/Materials/M_BakeryGlass"
+    },
+    "module": "biscuit"
+  },
+  "SM_Foundry_Apron": {
+    "fbx": "SM_Foundry_Apron.fbx",
+    "slots": {
+      "Lava": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "Heat": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLavaHot",
+      "Crust": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust",
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIronDark",
+      "Basalt": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasalt",
+      "Rock": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaBasaltDark",
+      "Cut": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaStoneDark"
+    },
+    "module": "foundry_trim"
+  },
+  "SM_Foundry_TapPool": {
+    "fbx": "SM_Foundry_TapPool.fbx",
+    "slots": {
+      "Lava": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLava",
+      "Heat": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaLavaHot",
+      "Crust": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaCrust"
+    },
+    "module": "foundry_trim"
+  },
+  "SM_Foundry_DriveBase": {
+    "fbx": "SM_Foundry_DriveBase.fbx",
+    "slots": {
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIronDark"
+    },
+    "module": "foundry_trim"
+  },
+  "SM_Foundry_Trunnion": {
+    "fbx": "SM_Foundry_Trunnion.fbx",
+    "slots": {
+      "Iron": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIron",
+      "Band": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_MagmaIronDark"
+    },
+    "module": "foundry_trim"
+  },
+  "SM_Board_BiscuitFill": {
+    "fbx": "SM_Board_BiscuitFill.fbx",
+    "slots": {
+      "Cream": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardRim",
+      "Berry": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardRed",
+      "Honey": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardYellow",
+      "Dough": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_JarCookie",
+      "Cocoa": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_JarChip",
+      "Milk": "/Game/BallMania/Art/Stylised/Kit/MI_Kit_BoardIcon",
+      "Glass": "/Game/BallMania/Board/Materials/M_BakeryGlass"
+    },
+    "module": "biscuit"
+  },
+  "SM_CookieCrumb_A": {
+    "fbx": "SM_CookieCrumb_A.fbx",
+    "slots": {
+      "Crumb": "/Game/BallMania/Art/Stylised/MI_CookieChoc_Dough"
+    },
+    "module": "cookie_crumbs"
+  },
+  "SM_CookieCrumb_B": {
+    "fbx": "SM_CookieCrumb_B.fbx",
+    "slots": {
+      "Crumb": "/Game/BallMania/Art/Stylised/MI_CookieChoc_Dough"
+    },
+    "module": "cookie_crumbs"
+  },
+  "SM_CookieCrumb_C": {
+    "fbx": "SM_CookieCrumb_C.fbx",
+    "slots": {
+      "Crumb": "/Game/BallMania/Art/Stylised/MI_CookieChoc_Dough"
+    },
+    "module": "cookie_crumbs"
   }
 }
