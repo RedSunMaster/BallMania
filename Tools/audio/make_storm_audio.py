@@ -8,6 +8,11 @@ Run: python Tools/audio/make_storm_audio.py
         S_Storm_Wind.wav           (20.0 s seamless loop)
         S_Music_Storm.wav          (38.4 s seamless loop)
         S_Music_StormIntense.wav   (38.4 s seamless loop)
+        S_Storm_Zap.wav            (0.7 s one-shot: electric buzz and crack on the struck ball, 22 Dec 2026)
+        S_Storm_Lock.wav           (0.35 s one-shot: rising zing when the bolt locks on, 0.3 s before it lands)
+        S_Olympus_LiftWarn.wav     (1.2 s one-shot: stone grind and bell before a lift moves)
+
+`python Tools/audio/make_storm_audio.py --new` writes only the three 22 December sounds.
 
 Then import to /Game/BallMania/Audio (music: looping, SCL_Music; crackle & wind: looping, SCL_Effects;
 thunder & spark: one-shot, SCL_Effects).
@@ -178,6 +183,56 @@ def music_track(intense):
     return buf
 
 
+def zap():
+    """Struck ball: a hard crack, then a buzzing 120 Hz arc that splutters out."""
+    dur = 0.7
+    n = int(round(RATE * dur))
+    t = np.arange(n) / RATE
+    rng = np.random.default_rng(81)
+    crack = rng.standard_normal(n) * np.exp(-t * 45.0) * np.minimum(t / 0.001, 1.0)
+    saw = 2 * ((t * 118.0) % 1.0) - 1
+    gate = (rng.random(n // 441 + 1) > 0.25).repeat(441)[:n]
+    buzz = (0.6 * saw + 0.4 * np.sign(np.sin(2 * np.pi * 236.0 * t))) * gate * np.exp(-t * 4.5)
+    hiss = bandpass_loop(n, 82, 2500.0, 8000.0) * np.exp(-t * 7.0)
+    return (0.9 * crack + 0.45 * buzz + 0.35 * hiss) * np.clip((dur - t) / 0.05, 0.0, 1.0)
+
+
+def lock_zing():
+    """The bolt locking on: a quick upward sweep with a fizz."""
+    dur = 0.35
+    n = int(round(RATE * dur))
+    t = np.arange(n) / RATE
+    f = np.interp(t, [0, dur], [900.0, 3600.0])
+    tone = np.sin(2 * np.pi * np.cumsum(f) / RATE)
+    fizz = bandpass_loop(n, 83, 3000.0, 9000.0)
+    env = np.minimum(t / 0.02, 1.0) * np.clip((dur - t) / 0.06, 0.0, 1.0)
+    return (0.55 * tone + 0.3 * fizz) * env
+
+
+def lift_warn():
+    """A stone lift about to move: low grinding rumble under a soft temple bell."""
+    dur = 1.2
+    n = int(round(RATE * dur))
+    t = np.arange(n) / RATE
+    grind = bandpass_loop(n, 84, 60.0, 260.0) * (0.6 + 0.4 * np.sin(2 * np.pi * 7 * t)) * np.minimum(t / 0.25, 1.0)
+    bell = sum(np.sin(2 * np.pi * hz("E", 5) * k * t) / k ** 1.5 for k in (1, 2.76, 5.4)) * np.exp(-t * 3.0)
+    return (0.8 * grind + 0.35 * bell) * np.clip((dur - t) / 0.15, 0.0, 1.0)
+
+
+def pay_chime():
+    """Paid at a strike: three quick rising bells, soft enough to sit under the thunder."""
+    dur = 0.6
+    n = int(round(RATE * dur))
+    t = np.arange(n) / RATE
+    sig = np.zeros(n)
+    for i, note in enumerate(("E", "G#", "B")):
+        s = t - 0.07 * i
+        f = hz("Ab" if note == "G#" else note, 6)
+        on = np.clip(s / 0.004, 0.0, 1.0)
+        sig += on * np.exp(-np.maximum(s, 0.0) * 9.0) * (np.sin(2 * np.pi * f * s) + 0.3 * np.sin(4 * np.pi * f * s))
+    return sig * np.clip((dur - t) / 0.08, 0.0, 1.0)
+
+
 def save(name, sig, peak=0.72):
     sig = sig / (np.max(np.abs(sig)) + 1e-9) * peak
     path = os.path.abspath(os.path.join(OUT, name + ".wav"))
@@ -190,9 +245,19 @@ def save(name, sig, peak=0.72):
 
 
 if __name__ == "__main__":
+    import sys
+    if "--pay" in sys.argv:             # only the payday chime
+        save("S_Storm_Pay", pay_chime(), 0.7)
+        raise SystemExit
+    save("S_Storm_Zap", zap(), 0.85)
+    save("S_Storm_Lock", lock_zing(), 0.6)
+    save("S_Olympus_LiftWarn", lift_warn(), 0.7)
+    if "--new" in sys.argv:
+        raise SystemExit
     save("S_Storm_Crackle", crackle_loop(), 0.7)
     save("S_Storm_Thunder", thunder(), 0.9)
     save("S_Storm_Spark", spark_chime(), 0.8)
+    save("S_Storm_Pay", pay_chime(), 0.7)
     save("S_Storm_Wind", wind_loop(), 0.55)
     save("S_Music_Storm", music_track(False), 0.72)
     save("S_Music_StormIntense", music_track(True), 0.75)

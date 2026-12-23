@@ -23,7 +23,11 @@ CARD = unreal.LinearColor(0.955, 0.955, 1.0, 1.0)
 BLUE = unreal.LinearColor(0.003, 0.231, 0.672, 1.0)
 NAVY = unreal.LinearColor(0.023, 0.014, 0.076, 1.0)
 GREEN = unreal.LinearColor(0.009, 0.445, 0.145, 1.0)
-SOFT = unreal.LinearColor(0.10, 0.09, 0.22, 1.0)        # second line of the rules
+SOFT = unreal.LinearColor(0.10, 0.09, 0.22, 1.0)        # quiet text
+GOLD = unreal.LinearColor(1.0, 0.896, 0.434, 1.0)        # #FFF3B0, the winner colour on the results mockup
+
+RULE_SIZE = 25        # a 47 character rule fits on one line
+RULE_GAP = 12
 
 PILL = "/Game/BallMania/UI/Widgets/WBP_Pill.WBP_Pill_C"
 PROMPT = "/Game/BallMania/UI/WBP_PromptLine.WBP_PromptLine_C"
@@ -168,17 +172,24 @@ async def tree():
     img.set_editor_property("brush", b)
 
     # right: what the game is and how to play it
-    info_card = await _pill(bp, "InfoCard", stage, CARD, (50, 42, 50, 40), 40.0, var=False)
+    info_card = await _pill(bp, "InfoCard", stage, CARD, (40, 42, 36, 40), 40.0, var=False)
     _place(info_card, 1080, 104, 741, 657)
     info_card.set_editor_property("ContentHAlign", HF.H_ALIGN_FILL)
     info_card.set_editor_property("ContentVAlign", VF.V_ALIGN_FILL)
     col = await _into(bp, unreal.VerticalBox, "InfoCol", info_card, var=False)
-    pills = await _add(bp, unreal.HorizontalBox, "PillRow", col, var=False)
+    pfit = await _add(bp, unreal.ScaleBox, "PillFit", col, var=False)       # mode, time and win rule on one row
+    pfit.set_editor_property("stretch", unreal.Stretch.SCALE_TO_FIT)
+    pfit.set_editor_property("stretch_direction", unreal.StretchDirection.DOWN_ONLY)
+    _slot(pfit, HF.H_ALIGN_LEFT)
+    pills = await _add(bp, unreal.HorizontalBox, "PillRow", pfit, var=False)
     mode = await _pill(bp, "ModePill", pills, BLUE, (36, 15, 36, 13), centre=True)
     _slot(mode, pad=(0, 0, 14, 0))
     _text(await _into(bp, unreal.TextBlock, "ModeText", mode), "BOARD RACE", 26, WHITE)
     time = await _pill(bp, "TimePill", pills, NAVY, (32, 15, 32, 13), centre=True)
     _text(await _into(bp, unreal.TextBlock, "TimeText", time), "60 SEC", 26, WHITE)
+    _slot(time, pad=(0, 0, 14, 0))
+    win = await _pill(bp, "WinPill", pills, GOLD, (32, 15, 32, 13), centre=True)        # the definition's WinRule
+    _text(await _into(bp, unreal.TextBlock, "WinText", win), "Last ball wins", 26, INK)
 
     tfit = await _add(bp, unreal.ScaleBox, "TitleFit", col, var=False)      # a long name shrinks to the card
     tfit.set_editor_property("stretch", unreal.Stretch.SCALE_TO_FIT)
@@ -190,25 +201,25 @@ async def tree():
     t.angle = -1.5
     title.set_editor_property("render_transform", t)
 
-    how = await _add(bp, unreal.TextBlock, "HowText", col)
-    _text(how, "Climb high, dodge the bolt!", 32, INK)
-    how.set_editor_property("auto_wrap_text", True)
-    _slot(how, pad=(0, 4, 0, 0))
-    tag = await _add(bp, unreal.TextBlock, "TagText", col)
-    _text(tag, "Don't be highest", 27, SOFT)
-    tag.set_editor_property("auto_wrap_text", True)
-    _slot(tag, pad=(0, 4, 0, 0))
+    # up to three rules, each its own block so a wrapped rule still reads as one
+    for i, line in enumerate(("The higher you are, the faster you score.",
+                              "When the bar fills, the highest ball is struck.", "Struck balls lose points.")):
+        rule = await _add(bp, unreal.TextBlock, "Rule%d" % i, col)
+        _text(rule, line, RULE_SIZE, INK)
+        rule.set_editor_property("auto_wrap_text", True)
+        _slot(rule, pad=(0, 4 if i == 0 else RULE_GAP, 0, 0))
 
     gap = await _add(bp, unreal.Spacer, "InfoGap", col, var=False)
     _slot(gap, fill=1.0)
     head = await _add(bp, unreal.TextBlock, "ControlsHead", col, var=False)
     _text(head, "CONTROLS", 28, BLUE)
     _slot(head, pad=(0, 6, 0, 10))
+    # four cells, filled in order by DrawControls: a game that uses fewer actions leaves no holes
     for row, pair in enumerate((("Move", "Look"), ("Jump", "Boost"))):
         line = await _add(bp, unreal.HorizontalBox, "CtlRow%d" % row, col, var=False)
         _slot(line, pad=(0, 0, 0, 12 if row == 0 else 0))
-        for label in pair:
-            p = await _prompt(bp, "Ctl" + label, line, "{%s}   %s" % (label.lower(), label), 32)
+        for i, label in enumerate(pair):
+            p = await _prompt(bp, "Ctl%d" % (row * 2 + i), line, "{%s}   %s" % (label.lower(), label), 32)
             _slot(p, HF.H_ALIGN_LEFT, VF.V_ALIGN_CENTER, fill=1.0)
 
     # bottom: who is here, then the ready prompt (ready check on) or the host's start (ready check off)
@@ -268,6 +279,9 @@ async def variables():
     for name, kind in (("ReadyCount", "int"), ("bHasBoost", "bool"), ("bOff", "bool")):
         if name not in have:
             lib.add_member_variable(bp, name, lib.get_basic_type_by_name(kind))
+    for name in ("RuleLines", "CtlLines"):
+        if name not in have:
+            lib.add_member_variable(bp, name, lib.get_array_type(lib.get_basic_type_by_name("string")))
     return "variables added"
 
 

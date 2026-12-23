@@ -7,9 +7,17 @@ In the editor's Python console, with /Game/BallMania/Minigames/LightningRod/Ligh
 The layout matches the review render in Tools/blender/olympus_scene.py (angles mirrored: FBX flips Y).
 See docs/minigames/lightning-rod.md (Arena and Art sections).
 """
+import importlib
 import math
+import os
 import random
+import sys
 import unreal
+
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals()
+                             else "G:/Documents/Projects/BallMania/Tools", "blender", "assets"))
+import olympus_peaks                                  # the terrain's own layout: peaks, lifts, heights
+importlib.reload(olympus_peaks)
 
 MAP = "/Game/BallMania/Minigames/LightningRod/LightningRod"
 KIT = "/Game/BallMania/Art/Stylised/Kit/"
@@ -18,9 +26,11 @@ CORE = "/Game/BallMania/Minigames/Core/"
 FLOOR = 2000.0
 WALL_R = 2540.0
 WALL_SEGS = 24
-RAMP_R = 2100.0        # low end of each 800 cm ramp (high end meets the 1300 cm terrace edge)
-STEP_R = 1460.0        # 300 x 300 x 150 cm puff blocks tucked against the terrace at 45, 135, 225, 315 deg
-SPAWN_R = 2300.0
+SPAWN_R = 2360.0       # on the flat rim, outside the Greek key's inner edge
+# Peaks rework (22 December 2026): SM_Olympus_Peaks is the whole floor: three hills, knolls, a bowl and two lift
+# shafts. Positions come from Tools/blender/assets/olympus_peaks.py (layout(), height_ue()).
+LIFT_HIGH = 720.0      # lift top at the height of its ride: above the summit (600), so the rider is the rod
+SPAWN_DEGS = [q * 90.0 + d for q in range(4) for d in (15.0, 30.0, 60.0, 75.0)]   # clear of the arch pillars
 RIM_R = 2635.0         # columns, arches and braziers stand on the parapet blocks, outside the wall
 BASE_YAW = 5.0         # turns the floor so a tall parapet block sits on each ramp axis (and every 30 deg)
 FOLDER = "Olympus"
@@ -80,9 +90,9 @@ def _flat(name, colour, folder=LR):
     return m
 
 
-def _sky_material():
+def _sky_material(name="M_LR_OlympusSky", haze=(0.78, 0.8, 0.97), glow=(1.0, 0.78, 0.58), mid=(0.22, 0.4, 0.95),
+                  top=(0.07, 0.05, 0.2)):
     """Unlit gradient by view height: warm haze at the horizon, blue above, storm indigo overhead."""
-    name = "M_LR_OlympusSky"
     lib = unreal.MaterialEditingLibrary
     if unreal.EditorAssetLibrary.does_asset_exist(LR + name):
         m = unreal.load_asset(LR + name)
@@ -119,15 +129,15 @@ def _sky_material():
 
     low = node(unreal.MaterialExpressionLinearInterpolate, -400, 0)
     under = node(unreal.MaterialExpressionLinearInterpolate, -500, -300)                 # below the horizon: haze
-    lib.connect_material_expressions(colour((0.78, 0.8, 0.97), -450), "", under, "A")
-    lib.connect_material_expressions(colour((1.0, 0.78, 0.58), -350), "", under, "B")    # horizon glow
+    lib.connect_material_expressions(colour(haze, -450), "", under, "A")
+    lib.connect_material_expressions(colour(glow, -350), "", under, "B")    # horizon glow
     lib.connect_material_expressions(ramp(6.0, 1.0, -500), "", under, "Alpha")
     lib.connect_material_expressions(under, "", low, "A")
-    lib.connect_material_expressions(colour((0.22, 0.4, 0.95), -100), "", low, "B")      # blue sky
+    lib.connect_material_expressions(colour(mid, -100), "", low, "B")      # blue sky
     lib.connect_material_expressions(ramp(3.5, 0.0, 100), "", low, "Alpha")
     high = node(unreal.MaterialExpressionLinearInterpolate, -200, 0)
     lib.connect_material_expressions(low, "", high, "A")
-    lib.connect_material_expressions(colour((0.07, 0.05, 0.2), 300), "", high, "B")      # storm overhead
+    lib.connect_material_expressions(colour(top, 300), "", high, "B")      # storm overhead
     lib.connect_material_expressions(ramp(1.8, -0.55, 400), "", high, "Alpha")
     lib.connect_material_property(high, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     lib.recompile_material(m)
@@ -190,34 +200,35 @@ def build():
     _clear()
     block = (unreal.CollisionChannel.ECC_CAMERA, unreal.CollisionResponseType.ECR_BLOCK)
 
-    # Floor (with its parapet and rock underside), Greek key band, terrace
-    base = _spawn_mesh(_mesh("SM_Olympus_Base"), "Base", (0, 0, FLOOR), yaw=BASE_YAW, folder="Arena")
+    # The floor is one sculpted mesh (hills, bowl, lift shafts, parapet and rock underside) with the Greek key band
+    # on its flat rim. Arches stand on the parapet at 0, 90, 180 and 270 deg, outside the wall.
+    lay = olympus_peaks.layout()
+    base = _spawn_mesh(_mesh("SM_Olympus_Peaks"), "Base", (0, 0, FLOOR), yaw=BASE_YAW, folder="Arena")
     base.static_mesh_component.set_collision_response_to_channel(*block)
-    _spawn_mesh(_mesh("SM_Olympus_Meander"), "Meander", (0, 0, FLOOR), folder="Arena", collide=False) \
-        .static_mesh_component.set_editor_property("cast_shadow", False)
-    terrace = _spawn_mesh(_mesh("SM_Olympus_Terrace"), "Terrace", (0, 0, FLOOR), folder="Arena")
-    terrace.static_mesh_component.set_collision_response_to_channel(*block)
-
-    # Four ramps at 0, 90, 180, 270 deg (low end at RAMP_R, rising along local +Y toward the centre) and four jump
-    # plinths between them. Each ramp has an arch behind it on the parapet, outside the wall: arches over the ramp
-    # feet stood between the spawns and the ramps, and the scripted players got stuck on the pillars.
+    _spawn_mesh(_mesh("SM_Olympus_Meander"), "Meander", (0, 0, FLOOR), yaw=BASE_YAW, folder="Arena",
+                collide=False).static_mesh_component.set_editor_property("cast_shadow", False)
     for i in range(4):
         deg = i * 90.0
-        _spawn_mesh(_mesh("SM_Olympus_Ramp"), "Ramp_%d" % i, _polar(RAMP_R, deg), yaw=deg + 90.0, folder="Arena")
         _spawn_mesh(_mesh("SM_Olympus_Arch"), "Arch_%d" % i, _polar(RIM_R, deg, 50.0), yaw=deg + 90.0,
                     folder="Rim")
-        _spawn_mesh(_mesh("SM_Olympus_Step"), "Step_%d" % i, _polar(STEP_R, deg + 45.0), yaw=deg + 45.0,
-                    folder="Arena")
 
-    # Small dome (<9 players) and large dome (9-12 players) behind BP_ArenaExtension
-    _spawn_mesh(_mesh("SM_Olympus_Dome"), "Dome_Small", (0, 0, FLOOR + 300.0), folder="Arena", tags=["NoExtension"])
-    _spawn_mesh(_mesh("SM_Olympus_DomeLarge"), "Dome_Large", (0, 0, FLOOR + 300.0), folder="Arena",
-                tags=["Extension"])
-    ext = _actors.spawn_actor_from_class(unreal.load_asset(CORE + "BP_ArenaExtension").generated_class(),
-                                         unreal.Vector(0, 0, FLOOR + 600.0))
-    ext.set_actor_label("ArenaExtension")
-    ext.set_folder_path(FOLDER)
-    ext.set_editor_property("MinPlayers", 9)
+    # Two lifts (shared BP_MovingPlatform) in the shafts, half a cycle apart: one rises while the other sinks.
+    # Low: top 320 below the floor (the deepest spot, below the bowl); high: above the summit (top pay, and the rod).
+    # The top is tinted by the pay band it is in, in the terrain's own band colours.
+    bands = [float(b) for b in lay["bands_surface_cm"]]
+    tints = [unreal.LinearColor(0.86, 0.84, 0.8, 1.0), unreal.LinearColor(0.42, 0.64, 0.95, 1.0),
+             unreal.LinearColor(0.6, 0.48, 0.93, 1.0), unreal.LinearColor(0.95, 0.47, 0.62, 1.0),
+             unreal.LinearColor(1.0, 0.62, 0.08, 1.0)]
+    plat_cls = unreal.load_asset(CORE + "BP_MovingPlatform").generated_class()
+    for k, (x, y, _z) in enumerate(lay["lifts"]):
+        lift = _actors.spawn_actor_from_class(plat_cls, unreal.Vector(x, y, FLOOR))
+        lift.set_actor_label("Lift_%d" % k)
+        lift.set_folder_path(FOLDER + "/Arena")
+        for name, value in (("LowZ", -320.0), ("HighZ", LIFT_HIGH), ("HoldLow", 6.0), ("Rise", 4.0),
+                            ("HoldHigh", 4.0), ("Sink", 4.0), ("Phase", 9.0 * k), ("WarnSeconds", 1.5), ("Ease", 1.5),
+                            ("TintSlot", 0), ("TintHeights", bands), ("TintColours", tints),
+                            ("WarnSound", unreal.load_asset("/Game/BallMania/Audio/S_Olympus_LiftWarn"))):
+            lift.set_editor_property(name, value)
 
     # Parapet (tall blocks at 0, 30, 60 ... deg, short ones between): a column on each tall block that is not under
     # an arch, two of them broken; a brazier under each arch and on the short blocks either side of each diagonal.
@@ -247,8 +258,11 @@ def build():
         c.set_light_color(unreal.LinearColor(1.0, 0.5, 0.15, 1.0))
         c.set_cast_shadows(False)
 
-    # Thunderhead ring overhead (open eye over the dome for the intro sweep)
-    _scenery(_mesh("SM_Storm_Thunderhead"), "Thunderhead", (0, 0, FLOOR + 3500.0))
+    # The living storm cloud overhead (Tools/lightning_rod_storm.py makes it). The intro sweep stays below 25 m
+    storm = _actors.spawn_actor_from_class(unreal.load_class(None, "/Game/BallMania/Minigames/LightningRod/BP_LR_Storm.BP_LR_Storm_C"),
+                                           unreal.Vector(0, 0, FLOOR + 3750.0))
+    storm.set_actor_label("StormCloud")
+    storm.set_folder_path(FOLDER + "/Scenery")
 
     # Clouds: a collar hugging the island below its rim, a cloud sea further down, and towers on the horizon
     rnd = random.Random(7)
@@ -284,29 +298,29 @@ def build():
             _scenery(_mesh("SM_Olympus_Cypress"), "Cypress_%d_%d" % (n, k),
                      (c[0] + 550.0 * math.cos(ang), c[1] + 550.0 * math.sin(ang), c[2] + 10.0), folder="Islets")
 
-    # 24 invisible Pawn-only wall boxes around WALL_R, 800 cm high
+    # 24 invisible Pawn-only wall boxes around WALL_R, 30 m high (a strike on a raised lift cleared 8 m)
     cube = unreal.load_asset("/Engine/BasicShapes/Cube")
     seg_w = 2.0 * WALL_R * math.tan(math.pi / WALL_SEGS) + 60.0
     for i in range(WALL_SEGS):
         deg = i * (360.0 / WALL_SEGS)
         ang = math.radians(deg)
         w = _spawn_mesh(cube, "Wall_%02d" % i,
-                        (math.cos(ang) * WALL_R, math.sin(ang) * WALL_R, FLOOR + 400.0),
-                        yaw=deg, scale=(0.6, seg_w / 100.0, 8.0), folder="Walls", collide=True)
+                        (math.cos(ang) * WALL_R, math.sin(ang) * WALL_R, FLOOR + 1500.0),
+                        yaw=deg, scale=(0.6, seg_w / 100.0, 30.0), folder="Walls", collide=True)
         w.set_actor_hidden_in_game(True)
         c = w.static_mesh_component
         c.set_editor_property("cast_shadow", False)
         c.set_collision_response_to_all_channels(unreal.CollisionResponseType.ECR_IGNORE)
         c.set_collision_response_to_channel(unreal.CollisionChannel.ECC_PAWN, unreal.CollisionResponseType.ECR_BLOCK)
 
-    # 12 spawn markers at radius 2300, angles 15, 45, 75 ... (clear of the ramps and arch pillars), facing inward
+    # 16 spawn markers on the flat rim (SPAWN_DEGS: clear of the arch pillars), facing inward
     spawn_cls = unreal.load_asset(CORE + "BP_MinigameSpawn").generated_class()
-    for i in range(12):
-        deg = 15.0 + i * 30.0
+    for i, deg in enumerate(SPAWN_DEGS):
         ang = math.radians(deg)
         a = _actors.spawn_actor_from_class(
             spawn_cls,
-            unreal.Vector(math.cos(ang) * SPAWN_R, math.sin(ang) * SPAWN_R, FLOOR + 92.0),
+            unreal.Vector(math.cos(ang) * SPAWN_R, math.sin(ang) * SPAWN_R,
+                          FLOOR + olympus_peaks.height_ue(math.cos(ang) * SPAWN_R, math.sin(ang) * SPAWN_R) + 92.0),
             unreal.Rotator(0, 0, deg + 180.0),
         )
         a.set_actor_label("Spawn_%02d" % i)
@@ -314,4 +328,4 @@ def build():
 
     _sky_and_light()
     unreal.EditorLevelLibrary.save_current_level()
-    return "built LightningRod (Olympus)"
+    return "built LightningRod (Olympus, peaks rework)"

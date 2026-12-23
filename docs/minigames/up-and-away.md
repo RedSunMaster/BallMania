@@ -49,10 +49,10 @@ Times for 7 to 12 players; see Player counts for smaller lobbies.
 |---|---|
 | Intro | The shared sweep circles the hill past each balloon and its place board; the burner roars once during the countdown |
 | 0 to 9 s | Everyone picks: the low basket now, or climb for a better one |
-| 9 s | B1's burner roars, "6TH PLACE LEAVING!" |
+| 9 s | B1's burner roars, "6TH LEAVING!" |
 | 12 s | B1 lifts with its riders. They get a sandbag each |
 | 17 to 20 s | B2 warns and lifts |
-| 23 s | "THE TOP BALLOON IS LANDING!"; disc telegraph on the summit pad |
+| 23 s | "LAST BALLOON!"; disc telegraph on the summit pad |
 | 25 to 28 s | B3 warns and lifts |
 | 26 s | The gold balloon lands on the summit. The music switches to its intense version |
 | 26 to 38 s | One seat, everyone left on the hill, sandbags falling |
@@ -150,7 +150,7 @@ Units are cm, relative to the foot meadow (`FloorZ`; put it at z 2000 like the t
 |---|---|---|
 | `BP_MG_UpAndAway_GM` | `BP_Minigame_GM` (from `new_minigame`, module Timer) | Tune variables; `OnPlayersKnown` (plans seats, lift times, places; hides unused baskets), `SeatTick` (0.05 s, checking seats, throws, guards and `LastSeat`), `Contest`, `Resolve`, `Lift(Basket)`, `LandSummit`, `DropSandbag(Rider, Target)`, `Impacts`, `Rank`, `Finale`, `ResetArena`; game-state class `BP_UA_GS`, controller `BP_UA_PC`, pawn `BP_UA_Ball` |
 | `BP_UA_GS` | `BP_Minigame_GS` | Replicated: `NextLiftAt`, `NextPlace`, `bSummitDown`; `bHideCount` on |
-| `BP_UA_PC` | `BP_Minigame_PC` | Movement defaults; `IA_Move` and `IA_Boost` while riding (aim, `Server_DropSandbag(Target)`, Run on Server); a rider view mode in `ChooseView`; creates `WBP_UA_HUD` when play starts (`AddToPlayerScreen`) |
+| `BP_UA_PC` | `BP_Minigame_PC` | Movement defaults; `IA_Move` and `IA_Boost` while riding (aim, `Server_DropSandbag(Target)`, Run on Server); a rider view mode in `ChooseView`; feeds the shared HUD frame (`FeedHud`) |
 | `BP_UA_Ball` | `BP_Character` | Replicated `bInFlight`, `RideBasket`, `RideSeat`, `bHasSandbag`, `SeatedIn`. While riding: frozen, no collision, movement disabled every frame, placed at its seat in the basket's pose on every machine |
 | `BP_UA_Basket` | Actor, replicated, placed | `Seats`, `Place`, `LiftAt` (set by the game mode), replicated `Sitters` (array of player states), `bLifted`; `Flight` (position function). Every machine poses the basket and balloon from `LiftAt` and the server clock; collision off from `LiftAt`. Pips and the place board read `Sitters` and `Place` |
 | `BP_UA_Sandbag` | Actor, replicated | `StartPos`, `EndPos`, `StartAt`, `LandAt` (expose on spawn); every machine moves it along the drop from the server clock; lies 3 s, no collision |
@@ -185,19 +185,20 @@ Shared pieces used (see the [playbook](README.md#shared-pieces)); build them as 
 
 - `DisplayName` UP AND AWAY.
 - `Tagline` "Grab a seat".
-- `HowToPlay` "Jump in to toss rivals! Later rides win. Empty seats don't count."
-- `ControlHints`: move, jump, boost.
+- `HowToPlay` "Be in a balloon when it lifts off." / "The later you leave, the better you place." / "Basket full? Jump in to throw a rival out." (22 December 2026, [format](../minigame-framework.md#help-text)). `WinRule` "Last balloon wins".
+- `Controls`: empty (every action the controller allows).
 - `AccentColour` sky blue (0.3, 0.65, 1.0).
 - `Icon`: a striped balloon with "1ST" on its basket.
 
 **How-to card:** the shared card, with jump and boost rows. While riding, `HowCardTitle` "YOU'RE AWAY!" and `HowCardText` "Drop your sandbag on the hill" with `bHowCardShow` for 3 s after lift-off.
 
-**HUD (`WBP_UA_HUD`, over the shared HUD; no scoreboard, since there are no points):**
+**HUD:** Built on the [shared HUD frame](../minigame-framework.md) on 23 December 2026 (`Tools/hud/games/UpAndAway.py`), tested by script only. The old `WBP_UA_HUD` is kept but never created.
 
-- **Next balloon strip**, top centre under the clock: a `WBP_Pill` with the next place and its countdown, "4TH LEAVES IN 6", tinted the balloon's envelope colour. It turns gold for the summit.
-- **Your status chip**, bottom left: "ON THE HILL" on Slate, "SEATED: 4TH" on the basket's colour, or "RIDING: 4TH" with a tick `WBP_Badge`.
-- **Rider prompt:** a `WBP_PromptLine` "Drop your sandbag {boost}" until it is used.
-- **Places panel**, top right: one row per balloon (place, pips, lift time), so the whole schedule is readable at a glance. Rows grey out as they lift.
+- **Bar under the clock:** towards the next lift-off, in the balloon's colour, tagged with the place it pays ("FOR 2ND"; a bare "2ND" read as your own place).
+- **Player list, top left:** no scores; each row says "SEATED" or "AWAY 2ND".
+- **Controls:** AIM and DROP while you ride with a sandbag, and no boost ring once it is gone.
+- **Status, bottom right:** only "CLEAR THE RIM", after a throw, until you may board again.
+- **Alerts:** "SEATED!", "THROWN OUT!", "AWAY! 2ND" (takes over from "SEATED!" at once). **Feed:** "BLUE AWAY 2ND". **Card:** "YOU'RE AWAY!".
 
 **In the world:**
 
@@ -208,12 +209,12 @@ Shared pieces used (see the [playbook](README.md#shared-pieces)); build them as 
 
 **Per-player pops:**
 
-- "SEATED!" (white) on taking a seat.
+- "SEATED!" (green) on taking a seat.
 - "THROWN OUT!" (red) when thrown or hit off a seat.
 - "AWAY! 4TH" (gold) at lift-off.
 - "BULLSEYE! x2" (gold) for a rider whose sandbag hits two or more balls.
 
-**Shouts** (one at a time, so only for global moments): "6TH PLACE LEAVING!" at each lift warning, "THE TOP BALLOON IS LANDING!" at 23 s, "LAST SEAT!" at 35 s. With the default times no two shouts are less than 2 s apart, so they never share a frame; keep it so when tuning `LiftTimes` and `SummitLandAt`.
+**Shouts** (one at a time, so only for global moments): "6TH LEAVING!" at each lift warning, "LAST BALLOON!" at 23 s, "LAST SEAT!" at 35 s. With the default times no two shouts are less than 2 s apart, so they never share a frame; keep it so when tuning `LiftTimes` and `SummitLandAt`.
 
 **Camera:** the default follow camera on the hill. Riders get the rider view: above and behind their basket, looking down at the hill and their aim. The finale follows the gold balloon.
 
@@ -444,7 +445,7 @@ Richard confirmed the minimum is 3 and asked for no two-player version. What cha
 
 - `BP_BallMania_GI.PickGame`: a lobby's chosen single game (`MatchType` 3) that doesn't fit the live player count (`Expected`, set by the lobby, the board and the dev menu before every pick) is swapped for a playlist draw. The lobby's default `Chosen` is `All[0]`, whose order varies between sessions, so a two-player lobby could otherwise start Up and Away without anyone picking it.
 - `BP_BallMania_GI.PickFromPlaylist`: the fallback that ignores the host's excluded games now still applies the player count; only the last fallback (nothing at all fits) ignores it. Before, a two-player showdown that had used every other included game could draw it.
-- `BP_MG_UpAndAway_GM.HoldForThree` shouts "NEEDS 3 PLAYERS" when the hold starts.
+- `BP_MG_UpAndAway_GM.HoldForThree` shouts "NEEDS 3 PLAYERS" when the hold starts. While the briefing shows it (23 December 2026, tested by script only), Ready is hidden and its key does nothing, and the host's start reads "Hold for lobby" and goes there at once (`BP_UA_PC.ReadyKeys`, `WBP_Briefing.DrawFoot`).
 
 Tested (`Tools/mp_test/ua_filter.py`, `ua_hold.py`): with 2 players, 40 playlist draws gave the other 10 enabled games 4 times each and never Up and Away or Pins vs Balls; Up and Away chosen in the host menu became Cookie Crumble. With 3 players it was drawn 4 times in 40 and the chosen pick was kept. Direct travel with 2 players: the briefing stays up after the host starts, the shout is sent but hidden under the briefing (the "NEEDS 3 PLAYERS" card is too), and both machines were back in the lobby 16.4 s after the host started. Learned: the host menu still lists the game for two players (menus were out of scope), so a host who picks it gets another game without being told why.
 

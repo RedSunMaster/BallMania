@@ -1,0 +1,95 @@
+(event `Begin`
+  (params (Ball :type "/Game/BallMania/Core/Characters/BP_Character Object Reference") (Number :type Integer) (Won :type Boolean))
+  ; One burst of cookie shards on a board piece (BP_Board_GS.ShardBurst), local to this machine and cosmetic: up to
+  ; ten crumbs about 30 cm across (SM_Board_CookieShard_Crumb at 2.8 to 3.0, every fourth a small chipped wedge at 0.4
+  ; of that; the HUD's T_BoardCrumbs). A gain flies them in from round the ball and they shrink into it; a loss throws
+  ; them out of the ball with up to four smaller crumbs to tumble, land flat, lie and shrink away. No collision, no
+  ; shadows, gone in 2.2 s
+  (set `self.Piece` Ball)
+  (set `self.Count` Number)
+  (set `self.Gain` Won)
+  (set `self.Born` (`GameplayStatics.GetTimeSeconds`))
+  (set `self.Seed` (`KismetMathLibrary.RandomFloatInRange` 0.0 360.0 :!pure false))
+  (set `self.Origin` (`Actor.K2_GetActorLocation` Ball))
+  (bind (_hit _blocked) (`KismetSystemLibrary.LineTraceSingle` (+ (`self.Origin`) (0.0 0.0 50.0)) (- (`self.Origin`) (0.0 0.0 600.0)) "TraceTypeQuery2" false))
+  (bind (_block _inside _time _distance _location _impact) (`GameplayStatics.BreakHitResult` _hit))
+  (set `self.Floor` (`KismetMathLibrary.SelectFloat` (+ (.z _impact) 6.0) (- (.z (`self.Origin`)) 70.0) _blocked))
+  (`self.SetLifeSpan` 2.2)
+  (if (not Won)
+    (`GameplayStatics.PlaySound2D` (`self.LossCue`) 0.45 1.1)))
+
+(event `self.ReceiveTick`
+  (params (DeltaSeconds :type "Float (single-precision)"))
+  (if (`KismetSystemLibrary.IsValid` (`self.Piece`))
+    (bind _age (- (`GameplayStatics.GetTimeSeconds`) (`self.Born`)))
+    (`self.Fly` (`self.Shard0`) _age 0)
+    (`self.Fly` (`self.Shard1`) _age 1)
+    (`self.Fly` (`self.Shard2`) _age 2)
+    (`self.Fly` (`self.Shard3`) _age 3)
+    (`self.Fly` (`self.Shard4`) _age 4)
+    (`self.Fly` (`self.Shard5`) _age 5)
+    (`self.Fly` (`self.Shard6`) _age 6)
+    (`self.Fly` (`self.Shard7`) _age 7)
+    (`self.Fly` (`self.Shard8`) _age 8)
+    (`self.Fly` (`self.Shard9`) _age 9)
+    (`self.Crumb` (`self.Crumb0`) _age 0)
+    (`self.Crumb` (`self.Crumb1`) _age 1)
+    (`self.Crumb` (`self.Crumb2`) _age 2)
+    (`self.Crumb` (`self.Crumb3`) _age 3)
+    (if (and (`self.Gain`) (and (not (`self.Played`)) (> _age 0.62)))
+      (set `self.Played` true)
+      (`GameplayStatics.PlaySound2D` (`self.GainCue`) 0.4 1.2))
+    (else
+      (`self.K2_DestroyActor`))))
+
+(event `Fly`
+  (params (Bit :type "StaticMeshComponent Object Reference") (Age :type "Float (double-precision)") (I :type Integer))
+  (if (< I (`self.Count`))
+    (if (`self.Gain`)
+      (`self.FlyIn` Bit Age I)
+      (else
+        (`self.FlyOut` Bit Age I false)))
+    (else
+      (`SceneComponent.SetVisibility` Bit false false))))
+
+(event `Crumb`
+  (params (Bit :type "StaticMeshComponent Object Reference") (Age :type "Float (double-precision)") (I :type Integer))
+  ; A loss's debris: one crumb for each shard lost, up to four, thrown between the shards
+  (if (and (not (`self.Gain`)) (< I (`self.Count`)))
+    (`self.FlyOut` Bit Age I true)
+    (else
+      (`SceneComponent.SetVisibility` Bit false false))))
+
+(event `FlyIn`
+  (params (Bit :type "StaticMeshComponent Object Reference") (Age :type "Float (double-precision)") (I :type Integer))
+  ; From a ring 2.1 m round the ball, staggered 70 ms apart: 0.6 s each, speeding up, over a small hump and into the
+  ; middle of the ball (followed if it moves), shrinking to nothing over the last quarter
+  (bind _a (+ (`self.Seed`) (* (`KismetMathLibrary.Conv_IntToDouble` I) 137.5)))
+  (bind _t (`KismetMathLibrary.FClamp` (/ (- Age (* (`KismetMathLibrary.Conv_IntToDouble` I) 0.07)) 0.6) 0.0 1.0))
+  (bind _ball (`Actor.K2_GetActorLocation` (`self.Piece`)))
+  (bind _from (+ _ball (`KismetMathLibrary.MakeVector` (* 210.0 (`KismetMathLibrary.DegCos` _a)) (* 210.0 (`KismetMathLibrary.DegSin` _a)) (+ 80.0 (* 40.0 (`KismetMathLibrary.DegSin` (* _a 3.0)))))))
+  (bind _pos (+ (`KismetMathLibrary.VLerp` _from _ball (* _t _t)) (`KismetMathLibrary.MakeVector` 0.0 0.0 (* 70.0 (`KismetMathLibrary.DegSin` (* 180.0 _t))))))
+  (bind _size (* (* 3.0 (`KismetMathLibrary.SelectFloat` 0.4 1.0 (== (`KismetMathLibrary.Percent_IntInt` I 4) 3))) (* (`KismetMathLibrary.FClamp` (* _t 8.0) 0.0 1.0) (- 1.0 (`KismetMathLibrary.FClamp` (/ (- _t 0.75) 0.25) 0.0 1.0)))))
+  (`SceneComponent.SetVisibility` Bit (and (> _t 0.0) (> _size 0.02)) false)
+  (`SceneComponent.K2_SetWorldLocationAndRotation` Bit _pos (`KismetMathLibrary.MakeRotator` 0.0 25.0 (+ _a (* Age 420.0))) false false)
+  (`SceneComponent.SetWorldScale3D` Bit (`KismetMathLibrary.MakeVector` _size _size _size)))
+
+(event `FlyOut`
+  (params (Bit :type "StaticMeshComponent Object Reference") (Age :type "Float (double-precision)") (I :type Integer) (Small :type Boolean))
+  ; Thrown from the ball's middle where the loss happened, 30 ms apart, out 1.7 to 2.3 m a second and up 2.9 to 3.9,
+  ; under gravity (crumbs half a turn round, faster out and lower); each tumbles a whole number of turns so it lands
+  ; flat, chips up, on the ground under the ball (about 0.9 s), then shrinks away from 1.15 to 1.65 s
+  (bind _a (+ (+ (`self.Seed`) (* (`KismetMathLibrary.Conv_IntToDouble` I) 137.5)) (`KismetMathLibrary.SelectFloat` 68.0 0.0 Small)))
+  (bind _t (`KismetMathLibrary.FMax` 0.0 (- Age (* (`KismetMathLibrary.Conv_IntToDouble` I) 0.03))))
+  (bind _out (+ (`KismetMathLibrary.SelectFloat` 270.0 200.0 Small) (* 30.0 (`KismetMathLibrary.DegSin` (* _a 5.0)))))
+  (bind _up (+ (`KismetMathLibrary.SelectFloat` 260.0 340.0 Small) (* 50.0 (`KismetMathLibrary.DegCos` (* _a 2.0)))))
+  (bind _drop (+ (- (.z (`self.Origin`)) (`self.Floor`)) 20.0))
+  (bind _land (/ (+ _up (`KismetMathLibrary.Sqrt` (+ (* _up _up) (* 1960.0 _drop)))) 980.0))
+  (bind _fly (`KismetMathLibrary.FMin` _t _land))
+  (bind _turn (/ _fly _land))
+  (bind _z (`KismetMathLibrary.FMax` (+ (+ (.z (`self.Origin`)) 20.0) (* _fly (- _up (* 490.0 _fly)))) (`self.Floor`)))
+  (bind _pos (`KismetMathLibrary.MakeVector` (+ (.x (`self.Origin`)) (* (* _out _fly) (`KismetMathLibrary.DegCos` _a))) (+ (.y (`self.Origin`)) (* (* _out _fly) (`KismetMathLibrary.DegSin` _a))) _z))
+  (bind _size (* (* (* 2.8 (`KismetMathLibrary.SelectFloat` 0.4 1.0 (and (not Small) (== (`KismetMathLibrary.Percent_IntInt` I 4) 3)))) (`KismetMathLibrary.SelectFloat` 0.6 1.0 Small)) (* (`KismetMathLibrary.FClamp` (* _t 10.0) 0.0 1.0) (- 1.0 (`KismetMathLibrary.FClamp` (/ (- Age 1.15) 0.5) 0.0 1.0)))))
+  (`SceneComponent.SetVisibility` Bit (and (> Age (* (`KismetMathLibrary.Conv_IntToDouble` I) 0.03)) (> _size 0.02)) false)
+  (`SceneComponent.K2_SetWorldLocationAndRotation` Bit _pos (`KismetMathLibrary.MakeRotator` (* _turn 360.0) (* _turn 720.0) (+ _a (* _fly 300.0))) false false)
+  (`SceneComponent.SetWorldScale3D` Bit (`KismetMathLibrary.MakeVector` _size _size _size)))

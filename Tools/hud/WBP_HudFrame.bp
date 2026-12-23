@@ -1,0 +1,720 @@
+(event `self.Tick`
+  (params (MyGeometry :type "Geometry Structure") (InDeltaTime :type "Float (single-precision)"))
+  (bind (_pc _ok) (cast `@PC` (`self.GetOwningPlayer` self) :!pure true))
+  (bind _state (`GameplayStatics.GetGameState`))
+  (bind (_gs _ok2) (cast `@GS` _state :!pure true))
+  ; at a map change the game state passes the cast for a frame while being destroyed
+  (if (and (`@SYS.IsValid` _state) _ok _ok2)
+    (`self.Refresh` _pc _gs)))
+
+(event `Refresh`
+  (params (PC :type "@PC Object Reference") (State :type "@GS Object Reference"))
+  (bind _phase (`@GS.Phase` State))
+  (set `self.Now` (`GameplayStatics.GetTimeSeconds`))
+  (set `self.InPlay` (== _phase 1))
+  ; the briefing covers the ready check, so the frame starts with the countdown and goes when the results come
+  (set `self.InCount` (and (== _phase 0) (not (`@GS.LobbyOpen` State))))
+  (set `self.InFinale` (`@GS.bFinale` State))
+  (`self.NewPhase` State)
+  (`self.ShowPart` (`self.Root`) (or (`self.InPlay`) (`self.InCount`)))
+  (if (or (`self.InPlay`) (`self.InCount`))
+    (`self.DrawTop` State)
+    (if (>= (`self.Now`) (`self.NextBoard`))
+      (set `self.NextBoard` (+ (`self.Now`) 0.2))
+      (`self.PickBoard` State)
+      (`self.ReadScores` State)
+      (`self.SortScores`)
+      (`self.DrawRows` State)
+      (`self.DrawPlace` State))
+    (`self.DrawAlert` State)
+    (`self.DrawFeed`)
+    (`self.DrawControls` PC State)
+    (`self.DrawRole` PC)
+    (`self.DrawSpectate` PC State)
+    (`self.DrawWorld` PC)))
+
+(event `NewPhase`
+  (params (State :type "@GS Object Reference"))
+  ; a new phase starts clean. A push from the game calls this first (CatchUp), so what it says at GO isn't wiped a moment later
+  (if (!= (`@GS.Phase` State) (`self.SeenPhase`))
+    ; a shout sent together with GO is news; one left from before a player joined isn't
+    (if (or (!= (`@GS.Phase` State) 1) (< (`self.SeenPhase`) 0))
+      (set `self.LastCallout` (`@GS.CalloutId` State)))
+    (set `self.SeenPhase` (`@GS.Phase` State))
+    (set `self.PhaseAt` (`self.Now`))
+    (set `self.NextBoard` 0.0)
+    (set `self.PromptsAt` (`self.Now`))
+    (set `self.LastPts` 0)
+    (set `self.AlertUntil` 0.0)
+    (set `self.HeldText` "")
+    (set `self.HeldUrgent` false)
+    (set `self.SeenPlace` 0)
+    (set `self.ShownPlace` 0)
+    (`@KA.Array_Clear` (`self.OutSeen`))
+    ; a new round starts with clean rows
+    (if (== (`@GS.Phase` State) 0)
+      (`@KA.Array_Clear` (`self.NoteBalls`))
+      (`@KA.Array_Clear` (`self.Notes`))
+      (`@KA.Array_Clear` (`self.NoteCols`))
+      (set `self.NoteWide` "")
+      (set `self.bOwnLeft` false)
+      (set `self.bNoOutAlert` false))
+    (`@KA.Array_Clear` (`self.QText`))
+    (`@KA.Array_Clear` (`self.QCol`))
+    (`@KA.Array_Clear` (`self.QPri`))
+    (`@KA.Array_Clear` (`self.QSecs`))
+    (`@KA.Array_Clear` (`self.FText`))
+    (`@KA.Array_Clear` (`self.FCol`))
+    (`@KA.Array_Clear` (`self.FAt`))))
+
+(event `CatchUp`
+  (bind _state (`GameplayStatics.GetGameState`))
+  (bind (_gs _ok) (cast `@GS` _state :!pure true))
+  (if (and (`@SYS.IsValid` _state) _ok)
+    (set `self.Now` (`GameplayStatics.GetTimeSeconds`))
+    (`self.NewPhase` _gs)
+    ; the big GO! has the middle of the screen: alerts wait for it, all of them. A game with bHideGo has no GO!
+    (set `self.GoHold` (and (== (`self.SeenPhase`) 1) (not (`@GS.bHideGo` _gs)) (< (- (`self.Now`) (`self.PhaseAt`)) (`self.GoSeconds`))))))
+
+(event `DrawTop`
+  (params (State :type "@GS Object Reference"))
+  (bind _def (`@GS.Definition` State))
+  (bind _since (- (`self.Now`) (`self.PhaseAt`)))
+  (bind _big (`@KM.SelectFloat` 1.0 (`@KM.FClamp` (- 1.0 (/ _since 0.35)) 0.0 1.0) (`self.InCount`)))
+  (bind _players (`@KA.Array_Length` (`GameStateBase.PlayerArray` State)))
+  (bind _time (`@GS.TimeLeft` State))
+  ; words the game has not set itself come from its definition
+  (if (`@SYS.IsValid` _def)
+    (`TextBlock.SetText` (`self.TitleText`) (`@TXT.Conv_StringToText` (`@KM.SelectString` (`self.TitleOverride`) (`@DEF.DisplayName` _def) (> (`@KS.Len` (`self.TitleOverride`)) 0))))
+    (`TextBlock.SetText` (`self.TitleSmall`) (`TextBlock.GetText` (`self.TitleText`)))
+    ; in a board minigame the line under the title says what the places are worth
+    (`TextBlock.SetText` (`self.TitleSub`) (`@TXT.Conv_StringToText` (`@KM.SelectString` (`@KM.SelectString` "1ST: GOLD DIE    2ND: SILVER DIE" "1ST: GOLD DIE" (> _players 2)) (`@DEF.Tagline` _def) (and (== (`@GS.MatchType` State) 4) (> _players 1))))))
+  ; the briefing has said how to win, so the frame only repeats it for a game that asks with SetWinRule
+  (`self.ShowPart` (`self.WinPill`) (> (`@KS.Len` (`self.WinOverride`)) 0))
+  (`TextBlock.SetText` (`self.WinText`) (`@TXT.Conv_StringToText` (`@KS.ToUpper` (`self.WinOverride`))))
+  ; the title is big until GO, then shrinks away and leaves its name beside the clock for the first seconds
+  (`self.ShowPart` (`self.TitleBox`) (> _big 0.0))
+  (`self.SetRenderOpacity` (`self.TitleBox`) _big)
+  (`self.SetRenderScale` (`self.TitleBox`) (`@KM.MakeVector2D` (+ 0.45 (* 0.55 _big)) (+ 0.45 (* 0.55 _big))))
+  (`self.ShowPart` (`self.ZoneTop`) (`self.InPlay`))
+  (`self.ShowPart` (`self.TitlePill`) (and (< _since (`self.TitleSeconds`)) (<= (`@KS.Len` (`@TXT.Conv_TextToString` (`TextBlock.GetText` (`self.TitleText`)))) (`self.TitleMaxLetters`))))
+  (`self.SetRenderOpacity` (`self.TitlePill`) (`@KM.FClamp` (/ (- (`self.TitleSeconds`) _since) 0.4) 0.0 1.0))
+  ; -1 is "no time limit", in every game: an elimination game with one shows its clock too
+  (`self.ShowPart` (`self.ClockPill`) (>= _time 0))
+  (`TextBlock.SetText` (`self.ClockText`) (`@TXT.Conv_StringToText` (`@KS.Concat_StrStr` (`@KS.Conv_IntToString` (/ (`@KM.Max` _time 0) 60)) (`@KS.Concat_StrStr` (`@KM.SelectString` ":0" ":" (< (mod (`@KM.Max` _time 0) 60) 10)) (`@KS.Conv_IntToString` (mod (`@KM.Max` _time 0) 60))))))
+  (`TextBlock.SetColorAndOpacity` (`self.ClockText`) (make `SlateColor` (`@KM.SelectColor` (`self.Pink`) (`self.Ink`) (<= _time 10))))
+  (`self.ShowPart` (`self.MeterPill`) (`self.MeterOn`)))
+
+(event `PickBoard`
+  (params (State :type "@GS Object Reference"))
+  ; what the card counts: 0 points, 1 who is still in, 2 live places, 3 nothing, 4 just the players. SetBoardMode wins; -1 asks the game state
+  (set `self.Board` (`@KM.SelectInt` (`self.BoardMode`) (`@KM.SelectInt` 1 (`@KM.SelectInt` 2 0 (`@GS.bRankByPlace` State)) (`@GS.ShowAliveCount` State)) (>= (`self.BoardMode`) 0)))
+  ; not in the countdown: nobody has scored and the big title needs the room
+  (`self.ShowPart` (`self.ZoneScores`) (and (`self.InPlay`) (!= (`self.Board`) 3)))
+  (`self.ShowPart` (`self.ZoneGoal`) (`self.InPlay`))
+  (`TextBlock.SetText` (`self.ScoreTitle`) (`@TXT.Conv_StringToText` (`|GetArrayItem` (`|MakeArray` (`self.PointsTitle`) (`self.PlayersTitle`) (`self.PlacesTitle`) "" (`self.PlayersTitle`)) (`@KM.Clamp` (`self.Board`) 0 4)))))
+
+(event `ReadScores`
+  (params (State :type "@GS Object Reference"))
+  (`@KA.Array_Clear` (`self.Balls`))
+  (`@KA.Array_Clear` (`self.Pts`))
+  (`@KA.Array_Clear` (`self.Keys`))
+  (`@KA.Array_Clear` (`self.Outs`))
+  (set `self.MyBall` -1)
+  (set `self.AliveCount` 0)
+  (for _each (`GameStateBase.PlayerArray` State)
+    (bind (_ps _ok) (cast `@PS` _each :!pure true))
+    (if _ok
+      (`self.ReadPlayer` State _ps)))
+  ; DevRows pads the board with made-up players so a full lobby can be checked alone (0 in play)
+  (for _index (range 12)
+    (if (and (< (`@KA.Array_Length` (`self.Balls`)) (`self.DevRows`)) (not (`@KA.Array_Contains` (`self.Balls`) _index)))
+      (`@KA.Array_Add` (`self.Balls`) _index)
+      (`@KA.Array_Add` (`self.Pts`) (+ 3 (mod (* _index 17) 50)))
+      (`@KA.Array_Add` (`self.Keys`) (+ 3 (mod (* _index 17) 50)))
+      (`@KA.Array_Add` (`self.Outs`) false)))
+  (if (and (`self.InPlay`) (> (`self.MyPts`) (`self.LastPts`)))
+    (`self.PushValue` (`@KS.Concat_StrStr` "+" (`@KS.Conv_IntToString` (- (`self.MyPts`) (`self.LastPts`)))) (`self.Gold`)))
+  (set `self.LastPts` (`self.MyPts`)))
+
+(event `ReadPlayer`
+  (params (State :type "@GS Object Reference") (PS :type "@PS Object Reference"))
+  (bind _ball (`@PS.BallIndex` PS))
+  (bind _alive (`@PS.isPlayerAlive` PS))
+  (bind _place (`@PS.Placement` PS))
+  (`@KA.Array_Add` (`self.Balls`) _ball)
+  (`@KA.Array_Add` (`self.Pts`) (+ (`@PS.Points` PS) (`self.DevExtra`)))
+  (`@KA.Array_Add` (`self.Outs`) (not _alive))
+  ; the order: by points; or everyone still in, then the last to go first (Placement is where they came); or by live place;
+  ; a plain list of players keeps its order
+  (`@KA.Array_Add` (`self.Keys`) (* (`@KM.SelectInt` 0 1 (== (`self.Board`) 4)) (`@KM.SelectInt` (+ (`@PS.Points` PS) (`self.DevExtra`)) (`@KM.SelectInt` 1 (- 0 (`@KM.SelectInt` _place 99 (> _place 0))) (and _alive (== (`self.Board`) 1))) (or (== (`self.Board`) 0) (== (`self.Board`) 3)))))
+  (if _alive
+    (set `self.AliveCount` (+ (`self.AliveCount`) 1)))
+  (if (== PS (`Controller.PlayerState` (`self.GetOwningPlayer` self)))
+    (set `self.MyBall` _ball)
+    (set `self.MyPts` (`@PS.Points` PS)))
+  ; somebody went out: the feed says so in every game, and the player it happened to gets an alert
+  (if (`self.InPlay`)
+    (if _alive
+      (if (`@KA.Array_Contains` (`self.OutSeen`) _ball)
+        (`@KA.Array_RemoveItem` (`self.OutSeen`) _ball))
+      (elif (not (`@KA.Array_Contains` (`self.OutSeen`) _ball))
+        (`@KA.Array_Add` (`self.OutSeen`) _ball)
+        (`self.TellOut` State _ball)))))
+
+(event `TellOut`
+  (params (State :type "@GS Object Reference") (Ball :type Integer))
+  ; not in the first moments: someone who joined late is out from the start and that is no news. SetOutWords changes the words, "-" keeps quiet
+  (if (and (> (- (`self.Now`) (`self.PhaseAt`)) 0.6) (not (`@KS.EqualEqual_StrStr` (`self.OutWords`) "-")))
+    (bind _col (`self.BallColour` Ball))
+    (`self.PushFeed` (`@KS.Concat_StrStr` (`@GS.BallName` State Ball) (`@KS.Concat_StrStr` " " (`self.OutWords`))) _col)
+    (if (== Ball (`self.MyBall`))
+      (if (not (`self.bNoOutAlert`))
+        (`self.PushAlert` (`self.MyOutWords`) (`self.Pink`) 3 (`self.AlertSeconds`))))))
+
+(event `SortScores`
+  ; places are shared: 1, 1, 3. Order among equals follows the player list, so rows don't flicker
+  (`@KA.Array_Clear` (`self.Above`))
+  (`@KA.Array_Clear` (`self.SBalls`))
+  (`@KA.Array_Clear` (`self.SPts`))
+  (`@KA.Array_Clear` (`self.SRank`))
+  (`@KA.Array_Clear` (`self.SOuts`))
+  (for _mine (`self.Keys`)
+    (set `self.Higher` 0)
+    (for _other (`self.Keys`)
+      (if (> _other _mine)
+        (set `self.Higher` (+ (`self.Higher`) 1))))
+    (`@KA.Array_Add` (`self.Above`) (`self.Higher`)))
+  (for _rank (range (`@KA.Array_Length` (`self.Above`)))
+    (for (_above _at) (`self.Above`)
+      (if (== _above _rank)
+        (`@KA.Array_Add` (`self.SBalls`) (`|GetArrayItem` (`self.Balls`) _at))
+        (`@KA.Array_Add` (`self.SPts`) (`|GetArrayItem` (`self.Pts`) _at))
+        (`@KA.Array_Add` (`self.SOuts`) (`|GetArrayItem` (`self.Outs`) _at))
+        (`@KA.Array_Add` (`self.SRank`) (+ _rank 1)))))
+  ; how wide the rank and score columns must be: as many digits as the biggest, at least two, all noughts (the widest digit)
+  (set `self.ScoreLen` 2)
+  (set `self.bScored` false)
+  (for _each (`self.SPts`)
+    (if (!= _each 0)
+      (set `self.bScored` true))
+    (set `self.ScoreLen` (`@KM.Max` (`self.ScoreLen`) (`@KS.Len` (`@KS.Conv_IntToString` _each)))))
+  ; without points the column is as wide as OUT; a longer row note (SetRowNote) widens it once and it stays that wide
+  (set `self.ScoreWide` (`|GetArrayItem` (`|MakeArray` (`@KS.GetSubstring` "00000000" 0 (`self.ScoreLen`)) (`self.OutCell`) "" "" "") (`@KM.Clamp` (`self.Board`) 0 4)))
+  (if (> (`@KS.Len` (`self.NoteWide`)) (`@KS.Len` (`self.ScoreWide`)))
+    (set `self.ScoreWide` (`self.NoteWide`)))
+  (set `self.RankWide` (`@KM.SelectString` "10." "4." (> (`@KA.Array_Length` (`self.SRank`)) 9)))
+  (set `self.MyPos` (`@KA.Array_Find` (`self.SBalls`) (`self.MyBall`))))
+
+(event `DrawRows`
+  (params (State :type "@GS Object Reference"))
+  ; up to MaxRows players: everyone. More: the leader, then you with your nearest rivals (one row goes to the gap)
+  (set `self.Total` (`@KA.Array_Length` (`self.SBalls`)))
+  (set `self.RowCap` (`@KM.Clamp` (`self.MaxRows`) 3 (`PanelWidget.GetChildrenCount` (`self.Rows`))))
+  (set `self.WindowAt` (`@KM.SelectInt` (`@KM.Clamp` (- (`self.MyPos`) 1) 1 (`@KM.Max` (- (`self.Total`) (- (`self.RowCap`) 2)) 1)) 1 (and (> (`self.Total`) (`self.RowCap`)) (> (`self.MyPos`) (- (`self.RowCap`) 3)))))
+  (for _index (range (`PanelWidget.GetChildrenCount` (`self.Rows`)))
+    (set `self.RowAt` (`@KM.SelectInt` 0 (+ (`self.WindowAt`) (- _index 1)) (== _index 0)))
+    (`self.DrawRow` State _index (`self.RowAt`) (< _index (`@KM.SelectInt` (- (`self.RowCap`) 1) (`self.Total`) (> (`self.Total`) (`self.RowCap`)))))))
+
+(event `DrawRow`
+  (params (State :type "@GS Object Reference") (Slot :type Integer) (At :type Integer) (bShow :type Boolean))
+  (bind (_row _ok) (cast `@ROW` (`PanelWidget.GetChildAt` (`self.Rows`) Slot) :!pure true))
+  (if _ok
+    (`self.ShowPart` _row (and bShow (< At (`self.Total`))))
+    (if (and bShow (< At (`self.Total`)))
+      (bind _ball (`|GetArrayItem` (`self.SBalls`) At))
+      (`@ROW.SetColumns` _row (`self.RankWide`) (`self.ScoreWide`))
+      (`@ROW.SetLook` _row (`self.NameMaxWidth`) (and (!= (`self.Board`) 1) (!= (`self.Board`) 4)))
+      (bind _col (`self.BallColour` _ball))
+      (`@ROW.Fill` _row (`|GetArrayItem` (`self.SRank`) At) _ball _col (`@GS.BallName` State _ball) (`|GetArrayItem` (`self.SPts`) At) (== _ball (`self.MyBall`)) (and (== Slot 1) (> (`self.WindowAt`) 1)))
+      (`self.DrawCell` _row _ball (`|GetArrayItem` (`self.SPts`) At) (and (== (`self.Board`) 1) (`|GetArrayItem` (`self.SOuts`) At))))))
+
+(event `DrawCell`
+  (params (Row :type "@ROW Object Reference") (Ball :type Integer) (Points :type Integer) (bOut :type Boolean))
+  ; the end of a row: the game's own note, or OUT, or the points
+  (set `self.CellText` (`@KM.SelectString` (`self.OutCell`) (`@KM.SelectString` (`@KS.Conv_IntToString` Points) "" (== (`self.Board`) 0)) bOut))
+  (set `self.CellCol` (`self.Ink`))
+  (set `self.NoteAt` (`@KA.Array_Find` (`self.NoteBalls`) Ball))
+  (if (>= (`self.NoteAt`) 0)
+    (set `self.CellText` (`|GetArrayItem` (`self.Notes`) (`self.NoteAt`)))
+    (set `self.CellCol` (`|GetArrayItem` (`self.NoteCols`) (`self.NoteAt`))))
+  (`@ROW.SetCell` Row (`self.CellText`) (`self.CellCol`) bOut))
+
+(event `DrawPlace`
+  (params (State :type "@GS Object Reference"))
+  ; your place and nothing else; players level on points share it, and it waits until somebody has scored. While balls go
+  ; out it is how many are left instead, for a spectator too
+  (if (== (`self.Board`) 1)
+    (`self.ShowPart` (`self.PlacePill`) (and (> (`self.Total`) 1) (not (`@GS.bHideCount` State))))
+    (`TextBlock.SetText` (`self.PlaceText`) (`@TXT.Conv_StringToText` (`@KS.Concat_StrStr` (`@KS.Conv_IntToString` (`@KM.SelectInt` (`self.LeftCount`) (`self.AliveCount`) (`self.bOwnLeft`))) (`@KS.Concat_StrStr` " " (`self.LeftWord`)))))
+    (`@PILL.SetColour` (`self.PlacePill`) (`self.Paper`))
+    (elif (>= (`self.MyPos`) 0)
+      (set `self.PlaceShown` (`@KM.Clamp` (`|GetArrayItem` (`self.SRank`) (`self.MyPos`)) 0 12))
+      (set `self.PlaceWord` (`|GetArrayItem` (`|MakeArray` "" "1ST" "2ND" "3RD" "4TH" "5TH" "6TH" "7TH" "8TH" "9TH" "10TH" "11TH" "12TH") (`self.PlaceShown`)))
+      (`self.ShowPart` (`self.PlacePill`) (and (> (`self.Total`) 1) (or (== (`self.Board`) 2) (and (== (`self.Board`) 0) (`self.bScored`)))))
+      (`TextBlock.SetText` (`self.PlaceText`) (`@TXT.Conv_StringToText` (`@KM.SelectString` (`@KS.Concat_StrStr` (`self.PlaceWord`) (`@KS.Concat_StrStr` " OF " (`@KS.Conv_IntToString` (`self.Total`)))) (`self.PlaceWord`) (== (`self.Board`) 2))))
+      (`@PILL.SetColour` (`self.PlacePill`) (`@KM.SelectColor` (`self.Gold`) (`self.Paper`) (== (`self.PlaceShown`) 1)))
+      (if (and (== (`self.Board`) 2) (`self.InPlay`))
+        (`self.TellPlace`))
+      (else
+        (`self.ShowPart` (`self.PlacePill`) false)))))
+
+(event `TellPlace`
+  ; live places: passing or being passed shows beside the ball once it has held for half a second
+  (if (!= (`self.PlaceShown`) (`self.SeenPlace`))
+    (set `self.SeenPlace` (`self.PlaceShown`))
+    (set `self.PlaceSince` (`self.Now`)))
+  (if (and (!= (`self.SeenPlace`) (`self.ShownPlace`)) (>= (- (`self.Now`) (`self.PlaceSince`)) 0.5))
+    (if (> (`self.ShownPlace`) 0)
+      (`self.PushValue` (`@KS.Concat_StrStr` (`@KM.SelectString` "UP TO " "DOWN TO " (< (`self.SeenPlace`) (`self.ShownPlace`))) (`self.PlaceWord`)) (`self.Gold`)))
+    (set `self.ShownPlace` (`self.SeenPlace`))))
+
+(event `DrawAlert`
+  (params (State :type "@GS Object Reference"))
+  ; the game mode's Shout reaches every machine through the game state; it joins the queue like any other alert
+  (if (!= (`@GS.CalloutId` State) (`self.LastCallout`))
+    (set `self.LastCallout` (`@GS.CalloutId` State))
+    (`self.PushAlert` (`@GS.Callout` State) (`self.Pink`) 1 (`self.AlertSeconds`)))
+  ; an urgent held warning keeps its place: what is queued waits under it
+  (set `self.HeldFirst` (and (`self.HeldUrgent`) (> (`@KS.Len` (`self.HeldText`)) 0)))
+  (`self.CatchUp`)
+  (if (and (not (or (`self.HeldFirst`) (`self.GoHold`))) (>= (`self.Now`) (`self.AlertUntil`)) (> (`@KA.Array_Length` (`self.QText`)) 0))
+    ; the most important first; equals in the order they came
+    (bind (_best _value) (`@KM.MaxOfIntArray` (`self.QPri`)))
+    (set `self.NextAt` _best)
+    (`self.StartAlert` (`|GetArrayItem` (`self.QText`) (`self.NextAt`)) (`|GetArrayItem` (`self.QCol`) (`self.NextAt`)) (`|GetArrayItem` (`self.QPri`) (`self.NextAt`)) (`|GetArrayItem` (`self.QSecs`) (`self.NextAt`)))
+    (`@KA.Array_Remove` (`self.QText`) (`self.NextAt`))
+    (`@KA.Array_Remove` (`self.QCol`) (`self.NextAt`))
+    (`@KA.Array_Remove` (`self.QPri`) (`self.NextAt`))
+    (`@KA.Array_Remove` (`self.QSecs`) (`self.NextAt`)))
+  (set `self.AlertOn` (and (< (`self.Now`) (`self.AlertUntil`)) (not (`self.HeldFirst`))))
+  (set `self.AlertShown` (`@KM.SelectString` (`self.AlertText0`) (`self.HeldText`) (`self.AlertOn`)))
+  (set `self.AlertScale` (`@KM.SelectFloat` (+ 1.0 (* 2.0 (`@KM.FMax` (- (+ (`self.AlertAt`) 0.16) (`self.Now`)) 0.0))) (+ 1.0 (* 0.05 (`@KM.Sin` (* (`self.Now`) 14.0)))) (`self.AlertOn`)))
+  (`self.ShowPart` (`self.AlertText`) (and (`self.InPlay`) (not (`self.GoHold`)) (> (`@KS.Len` (`self.AlertShown`)) 0)))
+  (`TextBlock.SetText` (`self.AlertText`) (`@TXT.Conv_StringToText` (`self.AlertShown`)))
+  (`TextBlock.SetColorAndOpacity` (`self.AlertText`) (make `SlateColor` (`@KM.SelectColor` (`self.AlertCol`) (`self.HeldCol`) (`self.AlertOn`))))
+  (`self.SetRenderScale` (`self.AlertText`) (`@KM.MakeVector2D` (`self.AlertScale`) (`self.AlertScale`))))
+
+(event `StartAlert`
+  (params (Msg :type String) (Col :type "LinearColor Structure") (Priority :type Integer) (Seconds :type "Float (double-precision)"))
+  (set `self.AlertText0` Msg)
+  (set `self.AlertCol` Col)
+  (set `self.AlertPri` Priority)
+  (set `self.AlertAt` (`self.Now`))
+  (set `self.AlertUntil` (+ (`self.Now`) Seconds)))
+
+(event `DrawFeed`
+  (if (> (`@KA.Array_Length` (`self.FAt`)) 0)
+    (if (> (- (`self.Now`) (`|GetArrayItem` (`self.FAt`) 0)) (`self.FeedSeconds`))
+      (`self.DropFeed`)))
+  (for _index (range (`PanelWidget.GetChildrenCount` (`self.ZoneFeed`)))
+    (`self.DrawFeedLine` _index)))
+
+(event `DrawFeedLine`
+  (params (At :type Integer))
+  (bind (_line _ok) (cast `@FEED` (`PanelWidget.GetChildAt` (`self.ZoneFeed`) At) :!pure true))
+  (if _ok
+    (`self.ShowPart` _line (`@KA.Array_IsValidIndex` (`self.FText`) At))
+    (if (`@KA.Array_IsValidIndex` (`self.FText`) At)
+      (`@FEED.Fill` _line (`|GetArrayItem` (`self.FText`) At) (`|GetArrayItem` (`self.FCol`) At) (`@KM.FClamp` (/ (- (+ (`|GetArrayItem` (`self.FAt`) At) (`self.FeedSeconds`)) (`self.Now`)) (`self.FeedFade`)) 0.0 1.0)))))
+
+(event `DropFeed`
+  (`@KA.Array_Remove` (`self.FText`) 0)
+  (`@KA.Array_Remove` (`self.FCol`) 0)
+  (`@KA.Array_Remove` (`self.FAt`) 0))
+
+(fn `ActionLabel`
+  (params (Def :type "@DEF Object Reference") (Action :type String) (bAllowed :type Boolean) (Own :type String))
+  (returns (Label :type String))
+  (locals (Found :type String))
+  ; what this action is called here, or nothing if it isn't offered. The game's own word (SetControls) wins, then the
+  ; definition's Controls map, which can rename an action or leave it out, as on the briefing
+  (set `local.Found` "")
+  (if (and bAllowed (`@SYS.IsValid` Def))
+    (bind (_value _has) (`BlueprintMapLibrary.Map_Find` (`@DEF.Controls` Def) Action))
+    (if (or _has (== (`BlueprintMapLibrary.Map_Length` (`@DEF.Controls` Def)) 0))
+      (set `local.Found` (`@KM.SelectString` _value Action _has))))
+  (if (> (`@KS.Len` Own) 0)
+    (set `local.Found` (`@KM.SelectString` "" Own (`@KS.EqualEqual_StrStr` Own "-"))))
+  (return (`@KS.ToUpper` (`local.Found`))))
+
+(event `DrawControls`
+  (params (PC :type "@PC Object Reference") (State :type "@GS Object Reference"))
+  (bind _can (`@PB.bCanBoost` PC))
+  (bind _def (`@GS.Definition` State))
+  (bind (_ball _isball) (cast `@CHAR` (`Controller.K2_GetPawn` PC) :!pure true))
+  ; the ball itself can change its boost (BP_Character.SetBoostMode: 1 refused, 2 another action with its own word) or be
+  ; squashed flat, when there is none. SetBoost, for a boost that isn't the shared one, wins over all of it
+  (set `self.BallBoost` 0)
+  (set `self.BallWord` "")
+  (set `self.RingHidden` false)
+  (if (and _isball (`@SYS.IsValid` (`Controller.K2_GetPawn` PC)))
+    (set `self.BallBoost` (`@KM.Conv_ByteToInt` (`@CHAR.BoostMode` _ball)))
+    (set `self.BallWord` (`@TXT.Conv_TextToString` (`@CHAR.BoostLabel` _ball)))
+    (set `self.RingHidden` (`@CHAR.FlatShown` _ball)))
+  (set `self.RingLocked` (== (`self.BallBoost`) 1))
+  (if (`self.bOwnBoost`)
+    (set `self.RingHidden` (`self.OwnBoostHidden`))
+    (set `self.RingLocked` (`self.OwnBoostLocked`)))
+  ; bCanBoost is off while the boost recharges, so remember that this game has one
+  (if _can
+    (set `self.HasBoost` true))
+  (bind _move (`self.ActionLabel` _def "Move" true (`self.MoveWord`)))
+  (set `self.MoveLabel` _move)
+  (bind _jump (`self.ActionLabel` _def "Jump" (`@PB.bCanJump` PC) (`self.JumpWord`)))
+  (set `self.JumpLabel` _jump)
+  (bind _boost (`self.ActionLabel` _def "Boost" (or (`self.HasBoost`) (`self.bOwnBoost`)) (`self.BoostWord`)))
+  (set `self.BoostLabel` (`@KM.SelectString` "" (`@KM.SelectString` (`@KS.ToUpper` (`self.BallWord`)) _boost (and (== (`self.BallBoost`) 2) (> (`@KS.Len` (`self.BallWord`)) 0))) (`self.RingHidden`)))
+  ; the prompts come back whenever an action changes or the player picks up another device
+  (set `self.ControlSig` (`@KS.Concat_StrStr` (`@KS.Concat_StrStr` (`self.MoveLabel`) (`self.JumpLabel`)) (`@KS.Concat_StrStr` (`self.BoostLabel`) (`@KM.SelectString` "p" "k" (`@PB.bUsingGamepad` PC)))))
+  (if (not (`@KS.EqualEqual_StrStr` (`self.ControlSig`) (`self.SeenSig`)))
+    (set `self.SeenSig` (`self.ControlSig`))
+    (set `self.PromptsAt` (`self.Now`)))
+  (set `self.PromptAlpha` (`@KM.SelectFloat` 1.0 (`@KM.FClamp` (/ (- (+ (`self.PromptsAt`) (`self.PromptSeconds`)) (`self.Now`)) (`self.PromptFade`)) 0.0 1.0) (`self.InCount`)))
+  (`self.DrawPrompt` (`self.MovePrompt`) "{move} " (`self.MoveLabel`))
+  (`self.DrawPrompt` (`self.JumpPrompt`) "{jump} " (`self.JumpLabel`))
+  (`self.ShowPart` (`self.BoostGroup`) (> (`@KS.Len` (`self.BoostLabel`)) 0))
+  (`@PROMPT.SetLine` (`self.BoostPrompt`) (`@KS.Concat_StrStr` "{boost} " (`self.BoostLabel`)))
+  (set `self.BoostPct` (`@KM.SelectFloat` 1.0 (`@KM.FClamp` (- 1.0 (/ (- (`@PB.BoostReadyAt` PC) (`self.Now`)) (`@KM.FMax` (`@PB.BoostCooldown` PC) 0.1))) 0.0 1.0) _can))
+  (if (`self.bOwnBoost`)
+    (set `self.BoostPct` (`self.OwnBoostPct`)))
+  (`@RING.SetRing` (`self.BoostRing`) (`self.BoostPct`))
+  (`@RING.SetLocked` (`self.BoostRing`) (`self.RingLocked`))
+  (`self.SetRenderOpacity` (`self.BoostPrompt`) (`@KM.SelectFloat` 0.4 1.0 (`self.RingLocked`)))
+  ; rolling in another ball's slipstream (a game with bCanDraft)
+  (set `self.DraftOn` (and (`@PB.bCanDraft` PC) (`self.InPlay`) (> (`@PB.Draft` PC) 0.02)))
+  (`self.ShowPart` (`self.DraftGroup`) (`self.DraftOn`))
+  (`@RING.SetRing` (`self.DraftRing`) (`@PB.Draft` PC))
+  (`self.ShowPart` (`self.ZoneControls`) (and (`@SYS.IsValid` (`Controller.K2_GetPawn` PC)) (not (`self.InFinale`)) (!= (`@PC.ViewMode` PC) 3) (or (> (`self.PromptAlpha`) 0.0) (> (`@KS.Len` (`self.BoostLabel`)) 0) (`self.DraftOn`))))
+  (`self.ShowPart` (`self.ZoneStatus`) (and (`self.InPlay`) (not (`self.InFinale`)) (!= (`@PC.ViewMode` PC) 3) (> (`@KS.Len` (`self.StatusShown`)) 0))))
+
+(event `DrawRole`
+  (params (PC :type "@PC Object Reference"))
+  ; the player's own card, for a game that gives them one (HowCardTitle, HowCardText on the controller): in the countdown,
+  ; and in play while bHowCardShow is on. The game's general rules are on the briefing, not here
+  (bind _title (`@PB.HowCardTitle` PC))
+  (bind _text (`@PB.HowCardText` PC))
+  (`self.ShowPart` (`self.ZoneRole`) (and (> (+ (`@KS.Len` _title) (`@KS.Len` _text)) 0) (or (`self.InCount`) (`@PB.bHowCardShow` PC)) (not (`self.InFinale`))))
+  (`TextBlock.SetText` (`self.RoleTitle`) (`@TXT.Conv_StringToText` _title))
+  (`self.ShowPart` (`self.RoleTitle`) (> (`@KS.Len` _title) 0))
+  (`TextBlock.SetText` (`self.RoleText`) (`@TXT.Conv_StringToText` _text))
+  (`self.ShowPart` (`self.RoleText`) (> (`@KS.Len` _text) 0)))
+
+(event `DrawSpectate`
+  (params (PC :type "@PC Object Reference") (State :type "@GS Object Reference"))
+  ; out and watching: whose ball it is, and how to look round. It sits where the controls were. A player who is still in and
+  ; only waits for a new ball isn't watching; somebody who never gets one counts as watching after WatchAfter seconds
+  (bind (_ps _isps) (cast `@PS` (`Controller.PlayerState` PC) :!pure true))
+  (if (!= (`@PC.ViewMode` PC) 3)
+    (set `self.NoBallAt` (`self.Now`)))
+  (set `self.StillIn` false)
+  (if _isps
+    (set `self.StillIn` (`@PS.isPlayerAlive` _ps)))
+  (set `self.Watching` (and (== (`@PC.ViewMode` PC) 3) (not (`self.InFinale`)) (or (not (`self.StillIn`)) (>= (- (`self.Now`) (`self.NoBallAt`)) (`self.WatchAfter`)))))
+  (`self.ShowPart` (`self.ZoneSpectate`) (`self.Watching`))
+  (set `self.WatchWord` (`self.OverviewWord`))
+  (if (and (not (`@PC.Overview` PC)) (`@SYS.IsValid` (`@PC.SpecBall` PC)))
+    (bind (_ball _ok) (cast `@CHAR` (`@PC.SpecBall` PC) :!pure true))
+    (if _ok
+      (set `self.WatchWord` (`@KS.Concat_StrStr` (`self.WatchingWord`) (`@GS.BallName` State (`@CHAR.ColorIndex` _ball))))))
+  (`TextBlock.SetText` (`self.SpectateText`) (`@TXT.Conv_StringToText` (`self.WatchWord`))))
+
+(event `DrawPrompt`
+  (params (Prompt :type "@PROMPT Object Reference") (Icon :type String) (Label :type String))
+  (`self.ShowPart` Prompt (and (> (`@KS.Len` Label) 0) (> (`self.PromptAlpha`) 0.0)))
+  (`self.SetRenderOpacity` Prompt (`self.PromptAlpha`))
+  (`@PROMPT.SetLine` Prompt (`@KS.Concat_StrStr` Icon Label)))
+
+(event `DrawWorld`
+  (params (PC :type "@PC Object Reference"))
+  (bind _pawn (`Controller.K2_GetPawn` PC))
+  (set `self.BallSeen` false)
+  (if (`@SYS.IsValid` _pawn)
+    (bind (_at _on) (`WidgetLayoutLibrary.ProjectWorldLocationToWidgetPosition` PC (`Actor.K2_GetActorLocation` _pawn) true))
+    (set `self.BallSeen` _on)
+    (set `self.BallAt` _at)
+    (bind (_top _on2) (`WidgetLayoutLibrary.ProjectWorldLocationToWidgetPosition` PC (+ (`Actor.K2_GetActorLocation` _pawn) (`@KM.MakeVector` 0.0 0.0 (`self.MarkerLift`))) true))
+    (bind (_floor _centre) (`self.TopFloor`))
+    ; never up under the clock, the meter or an alert. Negative lift: the pill hangs under the ball, without its tip
+    (bind (_mx _my) (`@KM.BreakVector2D` _top))
+    (set `self.MarkerAt` (`@KM.MakeVector2D` _mx (`@KM.SelectFloat` (+ _my 54.0) (`@KM.FMax` _my _floor) (< (`self.MarkerLift`) 0.0)))))
+  (`self.ShowPart` (`self.YouTip`) (>= (`self.MarkerLift`) 0.0))
+  (set `self.MarkerOn` (and (`self.BallSeen`) (`self.InPlay`) (not (`self.InFinale`)) (or (`@KM.InRange_FloatFloat` (- (`self.Now`) (`self.PhaseAt`)) (`self.MarkerDelay`) (+ (`self.MarkerDelay`) (`self.MarkerSeconds`)) true false) (< (`self.Now`) (`self.MarkerUntil`)))))
+  (`self.ShowPart` (`self.YouMarker`) (`self.MarkerOn`))
+  (`CanvasPanelSlot.SetPosition` (`WidgetLayoutLibrary.SlotAsCanvasSlot` (`self.YouMarker`)) (`self.MarkerAt`))
+  (set `self.ValueAge` (- (`self.Now`) (`self.ValueFrom`)))
+  (`self.ShowPart` (`self.ValueText`) (and (`self.BallSeen`) (`self.InPlay`) (not (`self.InFinale`)) (< (`self.ValueAge`) (`self.ValueSeconds`))))
+  (`self.SetRenderOpacity` (`self.ValueText`) (`@KM.FClamp` (/ (- (`self.ValueSeconds`) (`self.ValueAge`)) 0.3) 0.0 1.0))
+  (`CanvasPanelSlot.SetPosition` (`WidgetLayoutLibrary.SlotAsCanvasSlot` (`self.ValueText`)) (+ (`self.BallAt`) (`@KM.MakeVector2D` 85.0 (- -10.0 (* (`self.ValueAge`) 55.0))))))
+
+(fn `TopFloor`
+  (returns (LowestY :type "Float (double-precision)") (CentreX :type "Float (double-precision)"))
+  ; how far down the top zone reaches with an alert under it, and its middle: labels in the world stay below that. Read from
+  ; where the zone really is, so it follows a move in the Designer; a zone in the lower half pushes nothing
+  (bind (_x _y) (`@KM.BreakVector2D` (`SlateBlueprintLibrary.AbsoluteToLocal` (`self.GetCachedGeometry` (`self.Root`)) (`SlateBlueprintLibrary.LocalToAbsolute` (`self.GetCachedGeometry` (`self.ZoneTop`)) (`@KM.MakeVector2D` 0.0 0.0)))))
+  (bind (_w _h) (`@KM.BreakVector2D` (`self.GetDesiredSize` (`self.ZoneTop`))))
+  (bind (_rw _rh) (`@KM.BreakVector2D` (`SlateBlueprintLibrary.GetLocalSize` (`self.GetCachedGeometry` (`self.Root`)))))
+  (return (`@KM.SelectFloat` 0.0 (+ _y (`@KM.FMax` (`self.AlertReserve`) (+ _h 46.0))) (and (> _rh 0.0) (> _y (* 0.5 _rh)))) (+ _x (* 0.5 _w))))
+
+(fn `KeepClear`
+  (params (X :type "Float (double-precision)") (Y :type "Float (double-precision)"))
+  (returns (OutX :type "Float (double-precision)") (OutY :type "Float (double-precision)"))
+  ; world labels ask here before they draw: the local ball and its YOU marker keep their place, others step aside
+  (bind (_bx _by) (`@KM.BreakVector2D` (`self.BallAt`)))
+  (bind (_w _h) (`@KM.BreakVector2D` (/ (`WidgetLayoutLibrary.GetViewportSize`) (`WidgetLayoutLibrary.GetViewportScale`))))
+  (bind (_floor _centre) (`self.TopFloor`))
+  ; under the clock, the meter and the alert's place: Y is a label's lower edge, so its own height comes on top
+  (set `self.LabelY` (`@KM.SelectFloat` (`@KM.FMax` Y (+ _floor (`self.LabelHeight`))) Y (and (> _floor 0.0) (< (`@KM.Abs` (- X _centre)) (`self.AlertHalfWidth`)))))
+  ; and a wide label stays inside the 5% margin
+  (if (and (`self.BallSeen`) (< (`@KM.Abs` (- X _bx)) (`self.BallClear`)) (> (`self.LabelY`) (- _by (`self.BallClear`))) (< (`self.LabelY`) (+ _by 110.0)))
+    (return (`@KM.FClamp` (+ _bx (`@KM.SelectFloat` (`self.BallClear`) (- 0.0 (`self.BallClear`)) (>= X _bx))) (+ (* 0.05 _w) 140.0) (- (* 0.95 _w) 140.0)) (`self.LabelY`))
+    (else
+      (return (`@KM.FClamp` X (+ (* 0.05 _w) 140.0) (- (* 0.95 _w) 140.0)) (`self.LabelY`)))))
+
+(fn `BallColour`
+  (params (Ball :type Integer))
+  (returns (Col :type "LinearColor Structure"))
+  (return (`|GetArrayItem` (`self.Colours`) (mod (`@KM.Max` Ball 0) 12))))
+
+(event `SetTitle`
+  (params (Msg :type String))
+  (set `self.TitleOverride` Msg))
+
+(event `SetWinRule`
+  (params (Msg :type String))
+  (set `self.WinOverride` Msg))
+
+(event `SetMeter`
+  (params (Pct :type "Float (double-precision)") (Col :type "LinearColor Structure") (Count :type Integer) (UrgentFrom :type "Float (double-precision)") (bLocked :type Boolean))
+  ; the game's one progress meter, under the clock: it fills towards Count icons (0: a plain bar, such as time in a phase), pulses from UrgentFrom (0 to 1; 2 is
+  ; never), holds bright while bLocked, then flashes and drains when Pct drops after reaching 1
+  (set `self.MeterOn` true)
+  (set `@METER.UrgentFrom` (`self.Meter`) UrgentFrom)
+  (`@METER.SetCount` (`self.Meter`) (`@KM.SelectInt` (`self.DevBolts`) Count (> (`self.DevBolts`) 0)))
+  (`@METER.SetBar` (`self.Meter`) Pct Col bLocked))
+
+(event `SetMeterIcon`
+  (params (Icon :type "Texture2D Object Reference"))
+  ; what stands at the end of the meter; nothing for a plain bar. Cheap to call every frame
+  (`@METER.SetIcon` (`self.Meter`) Icon))
+
+(event `SetMeterTag`
+  (params (Msg :type String))
+  ; a short word beside the meter, such as x2 when what it sets off counts double
+  (`@METER.SetTag` (`self.Meter`) Msg))
+
+(event `HideMeter`
+  (set `self.MeterOn` false))
+
+(event `SetBoardMode`
+  (params (Mode :type Integer))
+  ; -1 follows the game state (alive count: who is still in; bRankByPlace: live places; otherwise points), 0 points,
+  ; 1 who is still in, 2 live places, 3 no card and no place pill, 4 a plain list of players in a fixed order, for row notes
+  (set `self.BoardMode` Mode))
+
+(event `SetRowNote`
+  (params (Ball :type Integer) (Note :type String) (Col :type "LinearColor Structure"))
+  ; words of the game's own at the end of a player's row instead of the points; "" clears them. Cheap to call every frame
+  (set `self.NoteAt` (`@KA.Array_Find` (`self.NoteBalls`) Ball))
+  (if (== (`@KS.Len` Note) 0)
+    (if (>= (`self.NoteAt`) 0)
+      (`@KA.Array_Remove` (`self.NoteBalls`) (`self.NoteAt`))
+      (`@KA.Array_Remove` (`self.Notes`) (`self.NoteAt`))
+      (`@KA.Array_Remove` (`self.NoteCols`) (`self.NoteAt`)))
+    (else
+      (if (< (`self.NoteAt`) 0)
+        (set `self.NoteAt` (`@KA.Array_Length` (`self.NoteBalls`)))
+        (`@KA.Array_Add` (`self.NoteBalls`) Ball)
+        (`@KA.Array_Add` (`self.Notes`) "")
+        (`@KA.Array_Add` (`self.NoteCols`) Col))
+      (`@KA.Array_Set` (`self.NoteCols`) (`self.NoteAt`) Col false)
+      (if (not (`@KS.EqualEqual_StrStr` (`|GetArrayItem` (`self.Notes`) (`self.NoteAt`)) Note))
+        (`@KA.Array_Set` (`self.Notes`) (`self.NoteAt`) Note false)
+        (`self.WidenNotes` Note)))))
+
+(event `WidenNotes`
+  (params (Note :type String))
+  ; the longest note so far, every digit a nought, holds the column open so that changing notes move nothing
+  (if (> (`@KS.Len` Note) (`@KS.Len` (`self.NoteWide`)))
+    (set `self.NoteWide` Note)
+    (for _index (range 9)
+      (set `self.NoteWide` (`@KS.Replace` (`self.NoteWide`) (`@KS.Conv_IntToString` (+ _index 1)) "0")))))
+
+(event `SetLeftCount`
+  (params (N :type Integer))
+  ; the number in "N LEFT", for a game where being out isn't the same as not being alive. -1 counts who is alive again
+  (set `self.bOwnLeft` (>= N 0))
+  (set `self.LeftCount` N))
+
+(event `SetOutWords`
+  (params (Msg :type String))
+  ; what the feed says after a player's name when they go out ("IS OUT"); "-" says nothing and leaves it to the game
+  (set `self.OutWords` Msg))
+
+(event `SetOutAlert`
+  (params (bOn :type Boolean))
+  ; false: no YOU'RE OUT! for this player, because the game says it in its own words. The feed line stays. On again each round
+  (set `self.bNoOutAlert` (not bOn)))
+
+(event `SetBoost`
+  (params (Pct :type "Float (double-precision)") (bLocked :type Boolean) (bHidden :type Boolean))
+  ; for a boost that isn't the shared one: 1 is ready. A game that never calls it gets the shared cooldown and the ball's
+  ; own state (refused, renamed, squashed). A negative Pct goes back to that
+  (set `self.bOwnBoost` (>= Pct 0.0))
+  (set `self.OwnBoostPct` Pct)
+  (set `self.OwnBoostLocked` bLocked)
+  (set `self.OwnBoostHidden` bHidden))
+
+(event `SetControls`
+  (params (Move :type String) (Jump :type String) (Boost :type String))
+  ; a game whose actions change in play names them here: "" keeps the definition's word, "-" hides the action
+  (set `self.MoveWord` Move)
+  (set `self.JumpWord` Jump)
+  (set `self.BoostWord` Boost))
+
+(event `SetStatus`
+  (params (Msg :type String) (Col :type "LinearColor Structure"))
+  ; the player's own state, bottom right; an empty text hides it. Cheap to call every frame
+  (if (not (`@KS.EqualEqual_StrStr` Msg (`self.StatusShown`)))
+    (set `self.StatusShown` Msg)
+    (`TextBlock.SetText` (`self.StatusText`) (`@TXT.Conv_StringToText` Msg))
+    ; the same words with every digit a nought, unseen, so a countdown doesn't make the pill jitter
+    (set `self.StatusWide0` Msg)
+    (for _index (range 9)
+      (set `self.StatusWide0` (`@KS.Replace` (`self.StatusWide0`) (`@KS.Conv_IntToString` (+ _index 1)) "0")))
+    (`TextBlock.SetText` (`self.StatusWide`) (`@TXT.Conv_StringToText` (`self.StatusWide0`)))
+    (`@PILL.SetColour` (`self.ZoneStatus`) Col)))
+
+(event `PushAlert`
+  (params (Msg :type String) (Col :type "LinearColor Structure") (Priority :type Integer) (Seconds :type "Float (double-precision)"))
+  ; one alert at a time: a higher priority takes over at once, the rest wait their turn (three at most, stale news is
+  ; dropped). While GO! stands everything waits and nothing is dropped
+  (`self.CatchUp`)
+  (if (and (not (`self.GoHold`)) (or (>= (`self.Now`) (`self.AlertUntil`)) (> Priority (`self.AlertPri`))))
+    (`self.StartAlert` Msg Col Priority Seconds)
+    (elif (or (`self.GoHold`) (< (`@KA.Array_Length` (`self.QText`)) 3))
+      (`@KA.Array_Add` (`self.QText`) Msg)
+      (`@KA.Array_Add` (`self.QCol`) Col)
+      (`@KA.Array_Add` (`self.QPri`) Priority)
+      (`@KA.Array_Add` (`self.QSecs`) Seconds))))
+
+(event `SetHeldAlert`
+  (params (Msg :type String) (Col :type "LinearColor Structure"))
+  ; a warning that stays while it is true ("" clears it); queued alerts show over it
+  (set `self.HeldText` Msg)
+  (set `self.HeldCol` Col))
+
+(event `SetHeldUrgent`
+  (params (bUrgent :type Boolean))
+  ; while true the held warning (SetHeldAlert) shows over alerts and shouts instead of under them
+  (set `self.HeldUrgent` bUrgent))
+
+(event `PushFeed`
+  (params (Msg :type String) (Col :type "LinearColor Structure"))
+  (`self.CatchUp`)
+  (if (>= (`@KA.Array_Length` (`self.FText`)) (`@KM.Clamp` (`self.FeedLines`) 1 (`PanelWidget.GetChildrenCount` (`self.ZoneFeed`))))
+    (`self.DropFeed`))
+  (`@KA.Array_Add` (`self.FText`) Msg)
+  (`@KA.Array_Add` (`self.FCol`) Col)
+  (`@KA.Array_Add` (`self.FAt`) (`self.Now`)))
+
+(event `PushValue`
+  (params (Msg :type String) (Col :type "LinearColor Structure"))
+  ; a small number beside the player's own ball
+  (set `self.ValueFrom` (`self.Now`))
+  (`TextBlock.SetText` (`self.ValueText`) (`@TXT.Conv_StringToText` Msg))
+  (`TextBlock.SetColorAndOpacity` (`self.ValueText`) (make `SlateColor` Col)))
+
+(event `ShowMarker`
+  (params (Seconds :type "Float (double-precision)"))
+  (set `self.MarkerUntil` (+ (`GameplayStatics.GetTimeSeconds`) Seconds)))
+
+(event `SetMarkerLift`
+  (params (Height :type "Float (double-precision)"))
+  ; how far over the ball the YOU marker floats. A game with its own marker up there passes a negative height: under the ball
+  (set `self.MarkerLift` Height))
+
+(event `DevFill`
+  (params (Count :type Integer))
+  (set `self.DevRows` Count))
+
+(event `DevStress`
+  (params (Bolts :type Integer) (Extra :type Integer) (Hold :type "Float (double-precision)"))
+  ; tests only: so many end icons on the meter (0 is the game's own), so much on every score, and the board left alone for Hold seconds
+  (set `self.DevBolts` Bolts)
+  (set `self.DevExtra` Extra)
+  (set `self.NextBoard` (+ (`self.Now`) Hold)))
+
+(event `self.PreConstruct`
+  (params (IsDesignTime :type Boolean))
+  ; the Designer shows a believable round in every zone. Nothing here runs in play, and nothing here moves a zone
+  (if IsDesignTime
+    (for _index (range (`PanelWidget.GetChildrenCount` (`self.Rows`)))
+      (`self.PreviewRow` _index))
+    (for _index (range (`PanelWidget.GetChildrenCount` (`self.ZoneFeed`)))
+      (`self.PreviewFeed` _index))
+    (`self.SetMeter` 0.6 (`self.Gold`) 2 2.0 false)
+    (`@RING.SetRing` (`self.BoostRing`) 0.7)
+    (`@RING.SetRing` (`self.DraftRing`) 0.4)
+    (`self.PreviewPrompt` (`self.MovePrompt`) "/Game/BallMania/UI/Prompts/Keyboard/T_Key_WASD.T_Key_WASD" "MOVE")
+    (`self.PreviewPrompt` (`self.JumpPrompt`) "/Game/BallMania/UI/Prompts/Keyboard/T_Key_Space.T_Key_Space" "JUMP")
+    (`self.PreviewPrompt` (`self.BoostPrompt`) "/Game/BallMania/UI/Prompts/Keyboard/T_Key_Shift.T_Key_Shift" "BOOST")
+    (`self.PreviewPrompt` (`self.SpectateHint`) "/Game/BallMania/UI/Prompts/Keyboard/T_Key_Mouse_Look.T_Key_Mouse_Look" "LOOK")
+    ; the Designer draws hidden widgets too: the unseen words that hold a width open, and the zones that take turns
+    (`self.SetRenderOpacity` (`self.ClockWide`) 0.0)
+    (`self.SetRenderOpacity` (`self.StatusWide`) 0.0)
+    (`self.ShowPart` (`self.ZoneTop`) (!= (`self.PreviewMoment`) 1))
+    (`self.ShowPart` (`self.ZoneScores`) (!= (`self.PreviewMoment`) 1))
+    (`self.ShowPart` (`self.ZoneGoal`) (!= (`self.PreviewMoment`) 1))
+    (`self.ShowPart` (`self.TitleBox`) (== (`self.PreviewMoment`) 1))
+    (`self.ShowPart` (`self.ZoneRole`) (== (`self.PreviewMoment`) 1))
+    (`self.ShowPart` (`self.ZoneControls`) (!= (`self.PreviewMoment`) 2))
+    (`self.ShowPart` (`self.ZoneStatus`) (== (`self.PreviewMoment`) 0))
+    (`self.ShowPart` (`self.ZoneSpectate`) (== (`self.PreviewMoment`) 2))
+    ; these two follow the ball in play, so where they stand here means nothing
+    (`CanvasPanelSlot.SetPosition` (`WidgetLayoutLibrary.SlotAsCanvasSlot` (`self.YouMarker`)) (`@KM.MakeVector2D` 960.0 560.0))
+    (`CanvasPanelSlot.SetPosition` (`WidgetLayoutLibrary.SlotAsCanvasSlot` (`self.ValueText`)) (`@KM.MakeVector2D` 1045.0 620.0))))
+
+(event `PreviewPrompt`
+  (params (Prompt :type "@PROMPT Object Reference") (Icon :type "Texture2D Object Reference") (Words :type String))
+  ; a prompt line needs a player to find its key icons, and the Designer has none
+  (`PanelWidget.ClearChildren` (`@PROMPT.Row` Prompt))
+  (for _index (range 2)
+    (bind _made (`|CreateWidget` "/Game/BallMania/UI/WBP_PromptSeg.WBP_PromptSeg_C" (`self.GetOwningPlayer` self)))
+    (bind (_seg _ok) (cast `@SEG` _made :!pure true))
+    (if _ok
+      (set `@SEG.bReserveIcon` _seg true)
+      (`PanelWidget.AddChild` (`@PROMPT.Row` Prompt) _seg)
+      (if (== _index 0)
+        (`@SEG.Setup` _seg Words Icon (`@PROMPT.FontSize` Prompt) (`@PROMPT.Ink` Prompt) 0 (`@PROMPT.Ink` Prompt) 0.0 (* (`@KM.Conv_IntToDouble` (`@PROMPT.FontSize` Prompt)) (`@PROMPT.IconScale` Prompt)))
+        (else
+          (`@SEG.Setup` _seg Words null (`@PROMPT.FontSize` Prompt) (`@PROMPT.Ink` Prompt) 0 (`@PROMPT.Ink` Prompt) 0.0 (* (`@KM.Conv_IntToDouble` (`@PROMPT.FontSize` Prompt)) (`@PROMPT.IconScale` Prompt)))))
+      (`self.SetRenderOpacity` (`@SEG.Txt` _seg) (`@KM.Conv_IntToDouble` _index))
+      (`self.SetRenderOpacity` (`@SEG.IconBox` _seg) (`@KM.Conv_IntToDouble` (- 1 _index))))))
+
+(event `PreviewRow`
+  (params (At :type Integer))
+  (bind (_row _ok) (cast `@ROW` (`PanelWidget.GetChildAt` (`self.Rows`) At) :!pure true))
+  (if _ok
+    (`self.ShowPart` _row (< At (`self.MaxRows`)))
+    (set `@ROW.bPortrait` _row true)
+    (set `@ROW.SeenBall` _row -2)
+    (`@ROW.SetColumns` _row "4." "000")
+    (`@ROW.SetLook` _row (`self.NameMaxWidth`) true)
+    (bind _col (`self.BallColour` At))
+    (`@ROW.Preview` _row (+ At 1) At _col (`|GetArrayItem` (`|MakeArray` "BLUE" "BARTHOLOMEW THE GREAT" "GREEN" "YELLOW" "PURPLE" "TEAL" "PINK" "ORANGE" "LIME" "NAVY" "BROWN" "BLACK") (mod At 12)) (- 128 (* At 10)) (== At 2))))
+
+(event `PreviewFeed`
+  (params (At :type Integer))
+  (bind (_line _ok) (cast `@FEED` (`PanelWidget.GetChildAt` (`self.ZoneFeed`) At) :!pure true))
+  (if _ok
+    (`self.ShowPart` _line (< At (`self.FeedLines`)))
+    (bind _col (`self.BallColour` (+ At 1)))
+    (`@FEED.Fill` _line (`|GetArrayItem` (`|MakeArray` "RED IS OUT" "GREEN STRUCK" "YELLOW IS OUT") (mod At 3)) _col 1.0)))
+
+(event `ShowPart`
+  (params (Part :type "Widget Object Reference") (bShow :type Boolean))
+  (if bShow
+    (`self.SetVisibility` Part "HitTestInvisible")
+    (else
+      (`self.SetVisibility` Part "Collapsed"))))

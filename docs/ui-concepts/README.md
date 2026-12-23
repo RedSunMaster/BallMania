@@ -28,6 +28,8 @@ During play collapse the card. Keep time or survivors top centre, standings left
 
 ![Unified live gameplay HUD](hud-ue.png)
 
+Built as an optional shared frame with fixed zones, first in Lightning Rod (22 December 2026, tested by script only, awaiting review): zones, API and world label rules are in [HUD frame](../minigame-framework.md#hud-frame). It differs from the mockup in two places: the top right shows only your place instead of "You are TEAL", and your state sits bottom right.
+
 ## 3. Explain the outcome
 
 ![Board Race results](results-ue.png)
@@ -37,7 +39,7 @@ Use the existing results interval. Keep the same names, hats, colours and patter
 | Mode | Show alongside the round result |
 |---|---|
 | Board Race | Next turn order and who rolls first |
-| Board Cookie Jars | Shards earned, shard total, jars and next roller |
+| Cookie Grab (was Board Cookie Jars) | Shards earned, shard total, jars and next roller |
 | Showdown / First to Cookies | Cookie gain, running total and overall standing |
 | One Game | Final placement and return destination |
 

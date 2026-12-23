@@ -1,6 +1,8 @@
 """Generate Shade Parade's translucent canopy shadow in the open ShadeParade map.
 Run make_shadow() for the ground, make_shadow(ball=True) for ball and hat overlays.
 """
+import importlib
+import sys
 FOLDER = '/Game/BallMania/Minigames/ShadeParade'
 # The authored mesh clips every fragment to the actual scoring polygon.
 # CPD 0..4 = intense, fold pulse, outer radius, eye radius, canopy yaw in degrees.
@@ -41,7 +43,58 @@ float mask = 0.0;
         mask = max(mask,step(projected,r*0.99785892324));
     }
 }
-return float4(0.014,0.016,0.052,Strength*mask);
+float4 result = float4(0.014,0.016,0.052,Strength*mask);
+// The burning rim of a ball in the sun (BP_SP_Ball.FireLook, shade_parade_fire.py): the flame card's hottest band
+// carried on to the ball's own edge, uneven and moving, thin underneath. Custom primitive data 5 = fire, 6 = seed.
+// With a hat on, ball and hat share one rim: the hat's own overlay draws it along the hat's live outline in the stencil
+// buffer, and the ball's stops where the hat covers its edge. Only the ball is told the hat's up axis (data 8 to 10).
+bool hat = HatOn > 0.5;
+bool isHat = hat && dot(AxisUp,AxisUp) < 0.5;
+float3 toCam = Cam-Centre;
+float far = max(length(toCam),1.0);
+float3 v = toCam/far;
+float3 side = normalize(cross(float3(0,0,1),v)+float3(0,0.0001,0));
+float3 rise = cross(v,side);
+float3 eye = normalize(Surface-Cam);
+float3 flat = Cam+eye*(far/max(dot(eye,-v),0.05))-Centre;
+float2 p2 = float2(dot(flat,side),dot(flat,rise))/25.0;
+if (Fire > 0.01) {
+    float t = Time+Seed*17.0;
+    Outline o;
+    o.init(-toCam,side*25.0,rise*25.0,StencilId);
+    if (isHat) {
+        float wave = 0.5+0.25*sin(p2.x*5.0+p2.y*6.0+t*5.0)+0.25*sin(p2.y*11.0-p2.x*7.0+t*7.5);
+        float width = lerp(0.015,0.02+0.04*wave,smoothstep(-1.0,0.7,p2.y))*Fire;   // thinner than the ball's: hats have thin parts
+        // look just outside this pixel: off the hat and off the ball means the outline is that close
+        float z = dot(Surface-Cam,ResolvedView.ViewForward);
+        float rim = 0.0, hot = 0.0;
+        [unroll] for (int i=0;i<12;++i) {
+            float a = i*0.5235988;
+            float2 w = float2(sin(a),cos(a))*width;
+            [unroll] for (int k=1;k<=2;++k) {
+                float2 near = p2+w*0.2*k, wide = p2+w*0.5*k;
+                if (length(near) > 1.0 && o.clear(near,z)) hot = 1.0;
+                if (length(wide) > 1.0 && o.clear(wide,z)) rim = 1.0;
+            }
+        }
+        rim = max(rim,hot);
+        result = lerp(result,float4(lerp(Mid.rgb,Hot.rgb,hot),1.0),rim);
+    } else {
+        float3 n = normalize(Surface-Centre);
+        float facing = dot(n,normalize(Cam-Surface));
+        float r = sqrt(saturate(1.0-facing*facing));
+        float2 q = float2(dot(n,side),dot(n,rise));
+        float a = atan2(q.x,q.y);
+        float wave = 0.5+0.25*sin(abs(a)*6.0+t*5.0+q.x*3.0)+0.25*sin(abs(a)*11.0+t*7.5-q.x*4.0);
+        float width = lerp(0.02,0.03+0.09*wave,smoothstep(-1.0,0.7,q.y))*Fire;
+        float px = clamp(fwidth(r),0.0005,0.03);
+        if (hat && r > 0.85) width *= 1.0-smoothstep(0.0,0.4,o.cover(p2,0.13));
+        float rim = max(smoothstep(-0.5*px,0.5*px,r-(1.0-width)),step(1.0-0.6*width,r)*step(0.002,width));
+        float hot = smoothstep(-0.5*px,0.5*px,r-(1.0-0.4*width));
+        result = lerp(result,float4(lerp(Mid.rgb,Hot.rgb,hot),1.0),rim);
+    }
+}
+return result;
 """
 
 
@@ -92,6 +145,27 @@ def make_shadow(ball=False):
         for i,name in enumerate(names):
             sources[name]=node(u.MaterialExpressionCollectionParameter,-950,-60+170*i,collection=mpc,parameter_name=name)
         sources['Strength']=node(u.MaterialExpressionScalarParameter,-950,700,parameter_name='Strength',default_value=.45)
+        for i,(k,n) in enumerate((('Fire',5),('Seed',6),('HatOn',7),('StencilId',14))):
+            sources[k]=node(u.MaterialExpressionScalarParameter,-950,820+60*i,parameter_name=k,
+                            use_custom_primitive_data=True,primitive_data_index=n)
+        # the hat's up axis: only the ball is told it
+        parts=[node(u.MaterialExpressionScalarParameter,-1700,1900+110*j,parameter_name='AxisUp'+'XYZ'[j],
+                    use_custom_primitive_data=True,primitive_data_index=8+j) for j in range(3)]
+        xy=node(u.MaterialExpressionAppendVector,-1450,1900); wire(parts[0],xy,'A'); wire(parts[1],xy,'B')
+        sources['AxisUp']=node(u.MaterialExpressionAppendVector,-1250,1900); wire(xy,sources['AxisUp'],'A'); wire(parts[2],sources['AxisUp'],'B')
+        # wired in only so the buffers are bound (shade_parade_fire.OUTLINE reads them)
+        for i,(k,n) in enumerate((('PixelStencil',u.SceneTextureId.PPI_CUSTOM_STENCIL),('PixelCustomZ',u.SceneTextureId.PPI_CUSTOM_DEPTH))):
+            sources[k]=node(u.MaterialExpressionSceneTexture,-950,2000+150*i,scene_texture_id=n)
+        # same hot colours as shade_parade_fire.py
+        for i,(k,c) in enumerate((('Hot',(1.0,.62,.06)),('Mid',(1.0,.22,.012)))):
+            sources[k]=node(u.MaterialExpressionVectorParameter,-950,1060+220*i,parameter_name=k,default_value=u.LinearColor(*c,1))
+        origin=node(u.MaterialExpressionConstant3Vector,-1250,1500)
+        sources['Centre']=node(u.MaterialExpressionTransformPosition,-950,1500,
+                               transform_source_type=u.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL,
+                               transform_type=u.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD)
+        wire(origin,sources['Centre'],'')
+        sources['Cam']=node(u.MaterialExpressionCameraPositionWS,-950,1650)
+        sources['Time']=node(u.MaterialExpressionTime,-950,1780)
     else:
         offset=node(u.MaterialExpressionSubtract,-950,-330)
         wire(node(u.MaterialExpressionWorldPosition,-1330,-420),offset,'A')
@@ -103,12 +177,18 @@ def make_shadow(ball=False):
         sources['Density']=node(u.MaterialExpressionScalarParameter,-950,640,parameter_name='Density',default_value=.747)
         for j,(k,c) in enumerate([('ShadeTint',(.012,.019,.048)),('Amber',(1.8,.67,.03)),('Ember',(1.28,.012,.006))]):
             sources[k]=node(u.MaterialExpressionVectorParameter,-950,800+j*220,parameter_name=k,default_value=u.LinearColor(*c,1))
+    code=SHADOW
+    if ball:
+        folder=u.Paths.convert_relative_path_to_full(u.Paths.project_dir())+'Tools'
+        if folder not in sys.path: sys.path.insert(0,folder)
+        fire=importlib.import_module('shade_parade_fire')
+        code=importlib.reload(fire).OUTLINE+BALL
     inputs=[]
     for k in sources:
         arg=u.CustomInput()
         arg.set_editor_property('input_name',k)
         inputs.append(arg)
-    body=node(u.MaterialExpressionCustom,-570,0,inputs=inputs,code=BALL if ball else SHADOW,
+    body=node(u.MaterialExpressionCustom,-570,0,inputs=inputs,code=code,
               output_type=u.CustomMaterialOutputType.CMOT_FLOAT4,description='Cast on player' if ball else 'Eight canvas panels')
     for k,v in sources.items(): wire(v,body,k)
     for rgb,pin in [(True,u.MaterialProperty.MP_EMISSIVE_COLOR),(False,u.MaterialProperty.MP_OPACITY)]:

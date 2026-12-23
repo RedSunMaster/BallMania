@@ -197,7 +197,7 @@ Copy `assets/track_platform.py`, change the builder and slots, build, import, re
 
 ## Effects built from kit meshes
 
-`BP_BombBlast` is the example: a few low-poly meshes moved and scaled by a short Blueprint, spawned replicated by the host.
+`BP_BombBlast` used to be the example, with about 35 low-poly meshes. Since 22 December 2026 bursts are drawn live on one card; see [Minigame effects](implementation.md#minigame-effects-22-december-2026).
 
 - **Order the layers.** Fire first, smoke a beat later; together, the dark smoke hid the fire.
 - **Bright unlit colours clip.** An emissive with high red and green turns yellow or white. For orange keep green low (`M_Kit_BlastFire`: 2.2, 0.32, 0.01).
@@ -227,3 +227,33 @@ Uniform scaling of any platform keeps the proportions exactly. Non-uniform scali
 ### Foundry board pieces
 
 `Tools/blender/assets/magma.py` builds a plain `SM_Board_StartPad` and collision-free `SM_Magma_StartArch` at the same origin. The existing start actor supplies the arch at runtime. `SM_Board_Space_Blank` is unmarked, and `SM_Board_Space_Loss` is the negative cookie. Number and arrow strokes are geometry. Check the signs in Unreal after FBX axis conversion. `SM_Board_DieGold` and `SM_Board_DieSilver` reuse the standard die builder. Silver maps opposite faces to the same pip count from one to three.
+
+### Fjord • Polar Shuffle, 22 December 2026
+
+`Tools/blender/assets/fjord.py` builds 14 pieces with the frost mound and ice helpers. Run the locked kit build for `fjord`, then `await import_fjord()` from `Tools/polar_shuffle_import.py`. The snow, ice, side strip and floe have one flat box each. The separate paint has no collision. The wide floe and paint use a Y scale of 1.375. In Polar Shuffle the hidden floe collision stays fixed when switched off. A second copy with no collision sinks. The bank skirt overlaps by 17 cm. Use the local M_PSh_Sky material on the sky sphere. The kit importer creates eight Ice colours. Use `polar_shuffle_build.gallery()` with KitGallery open to refresh only Gallery/Fjord. Check the 2 and 5 from the snow after export.
+
+**Scenery, 23 December 2026.** `Tools/blender/assets/fjord_env.py` adds 15 `SM_FjordEnv_` pieces and 24 `Fjord` colours: snow and ice floors, paint for both sheets, two shores, bank end, ice foot, drift ice, skerry, headland, cabin and sea. None collide. Import with `await import_kit("fjord_env")` from `Tools/kit_import.py`. `polar_shuffle_scenery.gallery()` rebuilds `Gallery/FjordEnv` at X 268000; the largest pieces are scaled down there, and the paint is only the layer that lies over `SM_Fjord_BandsLong`. Lessons: a colour that suits a band can hide a ball, so measure all 12 on a client's screen before choosing; numbers read from far away once they have a dark edge; from the ball camera only about 2 degrees above the horizon show, so put landmarks low and near.
+
+### Sewing box, Button It, 22 December 2026
+
+`Tools/blender/assets/sewing_box.py` and `Tools/button_it_import.py` make twelve `SM_Sewing_` pieces. Court and Rim each have a Large version. Yarn uses Yarn and Strand slots, Button uses Tint and Trim. The loose end of the yarn is decorative. Spool, Thimble, Pin, Pincushion, Scissors and BoxWall dress the box outside the playable wooden rim. Keep these props free of collision. The game colours the two moving pieces at runtime. The `Gallery/Sewing` group in KitGallery is rebuilt by `sewing_gallery()` in the importer. See `Tools/button_it_build.py` for the two layouts and pawn barriers.
+
+**Scenery, 23 December 2026.** `Tools/blender/assets/sewing_env.py` adds 14 `SM_SewEnv_` pieces and 32 `SewEnv` colours: linen courts, planked rims, quilted wall, box floor, lid, room, fabric stack and rolls, tape coil, big button, button tin and needle. They replace the first Court, Rim and BoxWall in the game; the old ones stay in `Gallery/Sewing`. Only courts and rims have collision, with the same hulls as before. `import_env()` and `env_gallery()` in `Tools/button_it_import.py` import them and rebuild `Gallery/SewingEnv`. Props are placed by `Tools/button_it_layout.py`, which checks itself when run. Lessons: a flat cloth drawn in large facets with one hem reads better under balls than a pattern all over; a room mesh round the map darkens a captured sky light, so raise it; use a lathe's skirt without a hidden top cap, which flickers through a flat sheet above it.
+
+### Rodeo, Red Rag Rodeo, 22 December 2026
+
+Build the rodeo module with the kit lock. Run await import_rodeo() from Tools/red_rag_rodeo_import.py. The 17 SM_Rodeo_ pieces use ten new colour instances. Only the floor, bales and posts have collision. The bull faces +X. Its body origin sits 75 cm above the floor, its head and tail turn about their sockets and one leg mesh serves all four hips. The server clock drives the pose. The second pass reuses RagPennant for the rails, ClayTop on the ring, Bazaar_Star for immunity and crashes and Blast_Puff for dust and the merge. Refresh Gallery/Rodeo at X 205000 with Saved/new_games/red-rag-rodeo/gallery.py.
+
+**Scenery, 23 December 2026.** `Tools/blender/assets/rodeo_env.py` adds 13 `SM_RodeoEnv_` pieces and 18 `RodeoEnv` colours: floor, desert, bale, hay scatter, two bull bodies, bunting, two rows of seated fans, valance, ranch arch, wagon wheel and cliff. Only the floor and bale collide, with the same hulls as the first set. Fence, gate, post, stand and clouds are recoloured on the map with `RodeoEnvFence`, `RodeoEnvFenceDark` and `RodeoEnvCloud`; the shared `DockWood` materials are unchanged. `import_env()` and `env_gallery()` in `Tools/red_rag_rodeo_import.py` import them and rebuild `Gallery/RodeoEnv` at X 246000. The desert there is at a tenth of its size.
+
+### Castle, Gate Crashers, 22 December 2026
+
+Use the locked castle build and await import_castle() from Tools/gate_crashers_import.py. The 15 SM_GC_ meshes reuse helpers from props_castle. Only BridgeDeck and Parapet have box collision. Five Castle instances colour stone, trim, slate and water. The second build rounds the arch above the straight jambs and darkens the stone behind the numbers. The first import warned about tower tangents. Refresh Gallery/Castle in KitGallery at X 190000 with Saved/new_games/gate-crashers/gallery.py.
+
+23 December 2026: the moving gate is dark timber with iron straps and an orange edge, so it stands out from the stone towers, and the towers reach the ground. The gate pieces use `MI_GC_Timber`, `MI_GC_Trim`, `MI_GC_Rim`, `MI_GC_Iron` and `MI_GC_Gold` in `Minigames/GateCrashers`, copies of kit materials on `M_Kit_SeeThrough` so the [see-through window](minigame-framework.md#see-through-window) can open in them.
+
+**Scenery, 23 December 2026.** `Tools/blender/assets/gate_crashers_env.py` adds 11 `SM_GCE_` pieces: castle, land, water, two bank walls, pier, gate post, threshold, chain ring and two foam pieces. None collide. There are 10 new `Castle` colours, and `CastleStone` and `CastleStoneDark` are now sandier. `import_env()` and `env_gallery()` in `Tools/gate_crashers_import.py` import them and rebuild `Gallery/CastleEnv` at X 256000. Placements are in `Tools/gate_crashers_layout.py`. Don't rerun the import while another editor has the kit open: the saves are refused.
+
+### Theatre, Hey Presto, 23 December 2026
+
+`Tools/blender/assets/presto_stage.py` and `presto_house.py` make 27 `SM_Presto_` pieces. Build both with the kit lock, then `await import_set()` from `Tools/hey_presto_set_import.py`, which also checks that no other kit material changed. Only the floor collides, as drawn: it is one flat surface cut into planks, runners and gold lines, so no layers can flicker. `Tools/hey_presto_set.py` says where each piece stands, for both the Blender mock-up (`preview_presto.py`) and the map script, so the set could be judged against the concept before the editor was free. Refresh `Gallery/Presto` at X 236000 with `gallery()` from the import script. The house shell is left out there because it would hide the rest.

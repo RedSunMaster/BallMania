@@ -6,11 +6,12 @@
     python Tools/board/mcp.py look out.png ex ey ez tx ty tz [fov]               # capture the editor world
 """
 import json
+import os
 import sys
 
 import requests
 
-URL = "http://127.0.0.1:8000/mcp"
+URL = os.environ.get("UE_MCP_URL", "http://127.0.0.1:8000/mcp")    # a second editor: UE_MCP_URL=http://127.0.0.1:8001/mcp
 HEAD = {"Accept": "application/json, text/event-stream"}
 
 
@@ -50,9 +51,9 @@ def write(path, text):
     else:
         out = json.dumps(r)[:4000]
     if path.split("/")[-1].startswith("WBP"):
-        c = call("UMGEditor.WidgetBlueprintEditorSubsystem", "CompileWidgetBlueprint", widgetBlueprint={"refPath": path})
+        c = call("UMGEditor.WidgetBlueprintEditorSubsystem", "CompileWidgetBlueprint", widgetBlueprint={"refPath": path + "." + path.split("/")[-1]})
     else:
-        c = call("BlueprintToolsets.BlueprintToolset", "CompileBlueprint", blueprint={"refPath": path})
+        c = call("BlueprintToolsets.BlueprintToolset", "CompileBlueprint", blueprint={"refPath": path + "." + path.split("/")[-1]})
     return out + "\nCOMPILE " + json.dumps(c)[:3000]
 
 

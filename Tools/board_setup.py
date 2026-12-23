@@ -13,8 +13,9 @@ Classes (all in Board/Core):
   BP_BoardDie     the dice over the turn player's ball (the number die and the player die); every machine spawns its own
   BP_BoardJar     the cookie jar and its beam of light over the jar's space (cookie jar mode); local, like the die
   BP_BoardCart    the mine cart under a piece riding the track (cookie jar mode); local, like the die
-  BP_BoardForkArrows  the two arrows standing on the board at a fork, the chosen one bouncing and yellow; local
+  BP_BoardForkArrows  the two arrows lying on the ground at a fork, the chosen one sliding and yellow; local
   BP_BoardRoute   the gold glints along the turn player's shortest route to the jar (or the temple); local
+  BP_BoardShardBurst  shards flying into a piece's ball (gained) or thrown out of it (lost); local, one per change
   BP_Board_PS     child of BP_Minigame_PS: Space, Tokens, Piece (the player's ball, unpossessed)
   BP_Board_GS     child of BP_Minigame_GS: turn order, turn player, stage, dice, moves left, board round
   BP_Board_GM     child of BP_Minigame_GM: turns, dice, hopping along spaces, forks, space effects, the winner
@@ -40,9 +41,9 @@ JAR = CORE + "/BP_BoardJar"
 CART = CORE + "/BP_BoardCart"
 FORKARROWS = CORE + "/BP_BoardForkArrows"
 ROUTE = CORE + "/BP_BoardRoute"
+SHARDS = CORE + "/BP_BoardShardBurst"
 RULES = MG + "/BP_MatchRules"
 HUD = UI + "/WBP_BoardHUD"
-FORKTAG = UI + "/WBP_ForkTag"                       # built by board_hud.build_fork_tag()
 CRATER = "/Game/BallMania/Board/DA_Board_MagmaLoop"
 DEFINITION = "/Game/BallMania/Board/DA_Board_MagmaFoundry"
 
@@ -54,6 +55,7 @@ CLASSES = [
     (CART, "/Script/Engine.Actor"),
     (FORKARROWS, "/Script/Engine.Actor"),
     (ROUTE, "/Script/Engine.Actor"),
+    (SHARDS, "/Script/Engine.Actor"),
     (PS, MG + "/BP_Minigame_PS.BP_Minigame_PS_C"),
     (GS, MG + "/BP_Minigame_GS.BP_Minigame_GS_C"),
     (GM, MG + "/BP_Minigame_GM.BP_Minigame_GM_C"),
@@ -119,13 +121,7 @@ VARIABLES = {
     ],
     FORKARROWS: [
         ("Grow", "Float", False, False, "0"),
-        ("TagNum", "Integer", False, False, "-1"),        # PlaceTag/TagCount: spaces to go that way, -1 unknown
         ("ShownPick", "Integer", False, False, "-1"),     # the highlighted way as this machine shows it
-        ("TagLabel0", "String", False, False, None),      # the pills' words, drawn by each player's WBP_BoardHUD
-        ("TagLabel1", "String", False, False, None),
-        ("TagNumber0", "String", False, False, None),
-        ("TagNumber1", "String", False, False, None),
-        ("TagJar", "Boolean", False, False, None),             # eased 0..1: the arrows pop up out of the puck and sink back
         ("ShownFork", SPACE_REF, False, False, None),
         ("LocalFork", SPACE_REF, False, False, None),     # the fork this machine's chooser is hovering on (BP_Board_PC)
         ("LocalPick", "Integer", False, False, "-1"),     # and their highlight, shown with no network delay
@@ -153,6 +149,18 @@ VARIABLES = {
         ("Way", "Integer", False, False, "0"),
         ("At", "Float", False, False, "0"),
     ],
+    SHARDS: [
+        ("Piece", "/Game/BallMania/Core/Characters/BP_Character Object Reference", False, False, None),
+        ("Count", "Integer", False, False, "0"),          # shards shown, 1 to 10
+        ("Gain", "Boolean", False, False, None),          # in to the ball; else out of it
+        ("Born", "Float", False, False, "0"),
+        ("Seed", "Float", False, False, "0"),             # a random turn for the golden-angle spread
+        ("Origin", "Vector", False, False, None),         # the ball's middle when it began (a loss throws from here)
+        ("Floor", "Float", False, False, "0"),            # ground height under the ball (a loss's shards lie here)
+        ("Played", "Boolean", False, False, None),
+        ("GainCue", "SoundBase Object Reference", False, False, None),
+        ("LossCue", "SoundBase Object Reference", False, False, None),
+    ],
     RULES: [
         ("RankedCount", "Integer", False, False, "0"),    # ApplyBoardResults: players the minigame ranked
     ],
@@ -176,6 +184,11 @@ VARIABLES = {
         ("Space", SPACE_REF, True, False, None),
         ("Tokens", "Integer", True, False, "10"),         # unused since 20 Dec 2026: cookie shards are MatchPoints
         ("Jars", "Integer", True, False, "0"),            # cookie jars opened
+        # shard bursts (BP_Board_GS.WatchShards): the minigame's payout on arrival (server), and per machine what was
+        # last shown and when the player was first seen (-1 not yet)
+        ("ShardPayout", "Integer", True, False, "0"),
+        ("ShardSeen", "Integer", False, False, "0"),
+        ("ShardSince", "Float", False, False, "-1"),
         ("Piece", "/Game/BallMania/Core/Characters/BP_Character Object Reference", True, False, None),
     ],
     GS: [
@@ -337,6 +350,7 @@ VARIABLES = {
         ("ForkSent", "Integer", False, False, "-1"),
         ("StickHeld", "Boolean", False, False, None),
         ("LastMouse", "Vector2D", False, False, None),
+        ("bMouseMoved", "Boolean", False, False, None),   # ForkMouse: the mouse moved this frame (delta or position)
         ("bForkMouse", "Boolean", False, False, None),
         ("MouseOver", "Integer", False, False, "-1"),
     ],
@@ -387,7 +401,7 @@ FUNCTIONS = {GM: ["SpotFor", "RouteAngle", "LaneSlot", "ToGoalOf", "RankOf", "Sh
 # Run on Server events: (blueprint, event name)
 SERVER_EVENTS = [(PC, "Server_Tour"), (PC, "Server_Roll"), (PC, "Server_Fork"), (PC, "Server_ForkHover"), (PC, "Server_Jar")]
 # graph files, in the order they can be written (a graph may only name classes that exist)
-GRAPHS = [SPACE, DIE, JAR, CART, FORKTAG, FORKARROWS, ROUTE, GS, GM, HUD, PC]
+GRAPHS = [SPACE, DIE, JAR, CART, FORKARROWS, ROUTE, SHARDS, GS, GM, HUD, PC]
 
 
 def _ref(path):
@@ -538,6 +552,8 @@ async def assets():
     log += _components(CART, [("Mesh", unreal.StaticMeshComponent)])
     log += _components(FORKARROWS, [("Arrow0", unreal.StaticMeshComponent), ("Arrow1", unreal.StaticMeshComponent)])
     log += _components(ROUTE, [("Glints", unreal.InstancedStaticMeshComponent)])
+    log += _components(SHARDS, [("Shard%d" % i, unreal.StaticMeshComponent) for i in range(10)]
+                       + [("Crumb%d" % i, unreal.StaticMeshComponent) for i in range(4)])
     for path in VARIABLES:
         log += await _variables(path)
     for path, names in FUNCTIONS.items():
@@ -671,6 +687,32 @@ def wayfinding():
         unreal.EditorAssetLibrary.save_asset(path, False)
 
 
+def shard_burst():
+    """BP_BoardShardBurst's ten flying crumbs (the player-facing name for shards since 22 December 2026): mostly
+    SM_Board_CookieShard_Crumb, with every fourth a small chipped wedge (A/B/C, drawn at 0.4 of a crumb's size by the
+    graph) so the pile reads as cookie, plus four smaller crumbs for a loss's debris. Their own MI_Kit_CookieShard_*
+    slot materials (any saved override cleared), no collision, no shadows, hidden until flown; the burst itself isn't
+    replicated (each machine spawns its own from MatchPoints)."""
+    kit = "/Game/BallMania/Art/Stylised/Kit/"
+    names = [("Shard%d" % i, "SM_Board_CookieShard_" + ("ABC"[(i // 4) % 3] if i % 4 == 3 else "Crumb"))
+             for i in range(10)]
+    names += [("Crumb%d" % i, "SM_Board_CookieShard_Crumb") for i in range(4)]
+    for name, mesh in names:
+        c = _template(SHARDS, name)
+        c.set_static_mesh(unreal.load_asset(kit + mesh))
+        c.set_editor_property("override_materials", [])
+        c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+        c.set_editor_property("generate_overlap_events", False)
+        c.set_editor_property("cast_shadow", False)
+        c.set_editor_property("visible", False)
+        c.set_absolute(True, True, True)
+    d = unreal.get_default_object(_cls(SHARDS))
+    d.set_editor_property("replicates", False)
+    d.set_editor_property("GainCue", unreal.load_asset("/Game/BallMania/Audio/S_Garden_Gold"))
+    d.set_editor_property("LossCue", unreal.load_asset("/Game/BallMania/Audio/S_CookieCrack_01"))
+    unreal.EditorAssetLibrary.save_asset(SHARDS, False)
+
+
 def defaults():
     cookie_meshes()
     dress_faces()
@@ -694,6 +736,7 @@ def defaults():
     for path in (JAR, CART, FORKARROWS, ROUTE):
         unreal.get_default_object(_cls(path)).set_editor_property("replicates", False)
     wayfinding()
+    shard_burst()
     d = unreal.get_default_object(_cls(DIE))
     d.set_editor_property("replicates", False)
     # value N's face to +X (die faces in Unreal axes: +X 1, -Y 2, +Z 3, -Z 4, +Y 5, -X 6)
@@ -750,7 +793,7 @@ def definition():
         unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, folder, cls, f)
     da = unreal.load_asset(DEFINITION)
     for key, value in [("DisplayName", "MAGMA FOUNDRY"), ("Tagline", "Climb the volcano"),
-                       ("HowToPlay", "Race to the temple, or open the most cookie jars!"),
+                       ("HowToPlay", "Race to the temple, or collect the most cookies!"),
                        ("MapPath", "/Game/BallMania/Board/Maps/Board_MagmaFoundry"),
                        ("MinPlayers", 1), ("MaxPlayers", 12), ("Enabled", True),
                        ("AccentColour", unreal.LinearColor(1.0, 0.35, 0.05, 1.0))]:
@@ -765,7 +808,7 @@ def crater_definition():
         assert lib.duplicate_asset(DEFINITION, CRATER)
     da = unreal.load_asset(CRATER)
     for key,value in [("DisplayName","THE CRATER"),("Tagline","Chase the jar"),
-                      ("HowToPlay","Win minigames and land on blue to earn shards. A cookie jar costs 15 shards."),
+                      ("HowToPlay","Win minigames and land on blue to earn crumbs. Spend 15 crumbs at the cookie jar for a cookie."),
                       ("MapPath","/Game/BallMania/Board/Maps/Board_MagmaLoop")]:
         da.set_editor_property(key,value)
     lib.save_asset(CRATER,False)
@@ -823,7 +866,7 @@ async def write_graphs(only=None):
         if only and path.rsplit("/", 1)[1] not in only:
             continue
         done.append(await write_graph(path))
-        if path in (HUD, FORKTAG):
+        if path == HUD:
             await call_tool("UMGEditor.WidgetBlueprintEditorSubsystem.CompileWidgetBlueprint",
                             widgetBlueprint=_ref(path))
         else:

@@ -47,15 +47,20 @@
   (bind _def (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.Definition` GS))
   (bind _timeleft (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.TimeLeft` GS))
   (`TextBlock.SetText` (`self.Title`) (`KismetTextLibrary.Conv_StringToText` (`KismetStringLibrary.ToUpper` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.DisplayName` _def))))
-  (`TextBlock.SetText` (`self.HowText`) (`KismetTextLibrary.Conv_StringToText` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.HowToPlay` _def)))
-  (`TextBlock.SetText` (`self.TagText`) (`KismetTextLibrary.Conv_StringToText` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.Tagline` _def)))
+  ; the rules only: the tagline is for the countdown and the host menu
+  (set `self.RuleLines` (`KismetStringLibrary.ParseIntoArray` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.HowToPlay` _def) "
+" true))
+  (`self.DrawRule` (`self.Rule0`) 0)
+  (`self.DrawRule` (`self.Rule1`) 1)
+  (`self.DrawRule` (`self.Rule2`) 2)
+  (`self.ShowPart` (`self.WinPill`) (> (`KismetStringLibrary.Len` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.WinRule` _def)) 0))
+  (`TextBlock.SetText` (`self.WinText`) (`KismetTextLibrary.Conv_StringToText` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.WinRule` _def)))
   (`TextBlock.SetText` (`self.ModeText`) (`KismetTextLibrary.Conv_StringToText` (`|GetArrayItem` (`|MakeArray` "ONE GAME" "SHOWDOWN" "FIRST TO COOKIES" "BOARD" "BOARD MINIGAME") (`KismetMathLibrary.Clamp` (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.MatchType` GS) 0 4))))
   (`self.ShowPart` (`self.TimePill`) (> _timeleft 0))
   (`TextBlock.SetText` (`self.TimeText`) (`KismetTextLibrary.Conv_StringToText` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` _timeleft) " SEC")))
   (if (`/Game/BallMania/Core/Engine/BP_PlayerController_Base.bCanBoost` PC)
     (set `self.bHasBoost` true))
-  (`self.ShowPart` (`self.CtlJump`) (`/Game/BallMania/Core/Engine/BP_PlayerController_Base.bCanJump` PC))
-  (`self.ShowPart` (`self.CtlBoost`) (`self.bHasBoost`))
+  (`self.DrawControls` _def (`/Game/BallMania/Core/Engine/BP_PlayerController_Base.bCanJump` PC))
   (if (!= _def (`self.ShownDef`))
     (set `self.ShownDef` _def)
     (if (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.CatalogueArt` _def))
@@ -98,4 +103,39 @@
     (else
       (`/Game/BallMania/UI/WBP_PromptLine.SetLine` (`self.ReadyLine`) "{start}   Hold to start"))))
 
-(event `DrawReady` :!delete)
+(event `DrawRule`
+  (params (Block :type "TextBlock Object Reference") (Idx :type Integer))
+  (if (< Idx (`KismetArrayLibrary.Array_Length` (`self.RuleLines`)))
+    (`TextBlock.SetText` Block (`KismetTextLibrary.Conv_StringToText` (`|GetArrayItem` (`self.RuleLines`) Idx)))
+    (`self.ShowPart` Block true)
+    (else
+      (`self.ShowPart` Block false))))
+
+(event `DrawControls`
+  (params (Def :type "/Game/BallMania/Minigames/Core/BP_MinigameDefinition Object Reference") (bJump :type Boolean))
+  ; what this player's controller allows, then what the definition's Controls map says: empty shows them all under their
+  ; usual names, otherwise only the listed actions show, under the names it gives them
+  (`KismetArrayLibrary.Array_Clear` (`self.CtlLines`))
+  (`self.AddControl` Def "Move" true)
+  (`self.AddControl` Def "Look" true)
+  (`self.AddControl` Def "Jump" bJump)
+  (`self.AddControl` Def "Boost" (`self.bHasBoost`))
+  (`self.DrawControl` (`self.Ctl0`) 0)
+  (`self.DrawControl` (`self.Ctl1`) 1)
+  (`self.DrawControl` (`self.Ctl2`) 2)
+  (`self.DrawControl` (`self.Ctl3`) 3))
+
+(event `AddControl`
+  (params (Def :type "/Game/BallMania/Minigames/Core/BP_MinigameDefinition Object Reference") (Action :type String) (bAllowed :type Boolean))
+  (bind (_label _listed) (`BlueprintMapLibrary.Map_Find` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.Controls` Def) Action))
+  (if (and bAllowed (or _listed (== (`BlueprintMapLibrary.Map_Length` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.Controls` Def)) 0)))
+    (`KismetArrayLibrary.Array_Add` (`self.CtlLines`) (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` "{" (`KismetStringLibrary.ToLower` Action)) (`KismetStringLibrary.Concat_StrStr` "}   " (`KismetMathLibrary.SelectString` _label Action _listed))))))
+
+(event `DrawControl`
+  (params (Cell :type "/Game/BallMania/UI/WBP_PromptLine Object Reference") (Idx :type Integer))
+  (if (< Idx (`KismetArrayLibrary.Array_Length` (`self.CtlLines`)))
+    (`/Game/BallMania/UI/WBP_PromptLine.SetLine` Cell (`|GetArrayItem` (`self.CtlLines`) Idx))
+    (`self.ShowPart` Cell true)
+    (else
+      (`self.ShowPart` Cell false))))
+

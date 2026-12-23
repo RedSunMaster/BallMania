@@ -261,8 +261,15 @@ async def rail():
     panel=await box('Profile',u.CanvasPanel,-46,-40,354,105,ws['Root'],(1,1),(1,1))
     prop(panel,visibility=u.SlateVisibility.HIT_TEST_INVISIBLE)
     await art('ProfilePaper',0,0,354,105,colour=PAPER)
-    await art('Portrait',15,19,72,72,'UI/Customise/M_UI_PatternBall')
-    await art('PortraitHat',19,3,64,45,'UI/Customise/Hats/T_Hat_Crown',z=3)
+    # 22 Dec 2026: the portrait is BP_BallStudio's photo of the saved look (M_UI_BallPortrait, a 120 x 150 card scaled
+    # to 86 x 108 so the ball matches the old 72 disc); the hat breaks out above the card. The old flat pattern disc with
+    # a hat icon on top (PortraitHat) showed each hat on the customise tiles' grey dummy ball.
+    o=await art('Portrait',8,-16,86,108,z=3)
+    brush=u.SlateBrush()
+    prop(brush,image_size=u.Vector2D(86,108))
+    prop(o,brush=brush)
+    if 'PortraitHat' in ws:
+        await call_tool(WSUB+'RemoveWidget',widgetBlueprint=b,widget=ws.pop('PortraitHat'))
     await label('ProfileHeading','YOUR BALL',106,15,225,37,20,blue)
     await label('ProfileText','READY TO ROLL',106,46,241,49,24,INK)
     B.compile_blueprint(b)
@@ -282,25 +289,41 @@ async def behaviour(b):
         (`self.SetVisibility` (`self.Rail`) "SelfHitTestInvisible")
         (set `self.LitRow` -2)''').replace('self.SoloButton','self.TempRow').replace('self.HostButton','self.SoloButton').replace('self.TempRow','self.HostButton').replace('self.SettingsButton','self.OptionsRow')
     construct=next(e for e in events if e.startswith('(event `self.Construct`'))
-    if 'self.Portrait' not in construct:
+    # 22 Dec 2026: the card's ball is the shared studio portrait (TickPortrait), not a pattern disc with a hat icon
+    if '(set `self.PortraitIdx` -1)' not in construct:
         construct=construct.rstrip()[:-1]+'''
   (bind gi (cast `/Game/BallMania/Minigames/Core/BP_BallMania_GI` (`GameplayStatics.GetGameInstance`)))
   (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.EnsureSettings` gi)
-  (bind save (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Settings` gi))
-  (bind looks (`/Game/BallMania/Customise/BFL_Look.Catalog`))
-  (bind palette (`/Game/BallMania/Customise/BP_LookCatalog.Colours` looks))
-  (bind mid (`Image.GetDynamicMaterial` (`self.Portrait`)))
-  (`MaterialInstanceDynamic.SetVectorParameterValue` mid "Color" (`|GetArrayItem` palette (`KismetMathLibrary.Clamp` (`/Game/BallMania/Minigames/Core/BP_SettingsSave.LookColour` save) 0 15)))
-  (`MaterialInstanceDynamic.SetVectorParameterValue` mid "Secondary" (`|GetArrayItem` palette (`KismetMathLibrary.Clamp` (`/Game/BallMania/Minigames/Core/BP_SettingsSave.LookSecondary` save) 0 15)))
-  (`MaterialInstanceDynamic.SetTextureParameterValue` mid "Pattern" (`|GetArrayItem` (`/Game/BallMania/Customise/BP_LookCatalog.Patterns` looks) (`KismetMathLibrary.Clamp` (`/Game/BallMania/Minigames/Core/BP_SettingsSave.LookPattern` save) 0 11))))'''
-    if 'self.PortraitHat' not in construct:
-        construct=construct.rstrip()[:-1]+'''
-  (bind savedGI (cast `/Game/BallMania/Minigames/Core/BP_BallMania_GI` (`GameplayStatics.GetGameInstance`)))
-  (bind hatIndex (`/Game/BallMania/Minigames/Core/BP_SettingsSave.LookHat` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Settings` savedGI)))
-  (bind hats (`/Game/BallMania/Customise/BP_LookCatalog.HatIcons` (`/Game/BallMania/Customise/BFL_Look.Catalog`)))
-  (if (and (> hatIndex 0) (`KismetArrayLibrary.Array_IsValidIndex` hats hatIndex))
-    (`Image.SetBrushFromTexture` (`self.PortraitHat`) (`|GetArrayItem` hats hatIndex) false)
-    (else (`self.SetVisibility` (`self.PortraitHat`) "Collapsed"))))'''
+  ; the YOUR BALL card shows BP_BallStudio's photograph of the saved look, as the lobby, briefing and results do (TickPortrait)
+  (set `self.PortraitIdx` -1)
+  (`self.SetVisibility` (`self.Portrait`) "Hidden"))'''
+    for name,cls in [('StudioRef',u.load_class(None,'/Game/BallMania/Lobby/BP_BallStudio.BP_BallStudio_C'))]:
+        variable(b,name,B.get_object_reference_type(cls))
+    variable(b,'PortraitIdx',B.get_basic_type_by_name('int'))
+    B.compile_blueprint(b)
+    if '(fn `TickPortrait`' not in (await read(menu))['dsl']:
+        await call_tool('BlueprintToolsets.BlueprintToolset.AddFunctionGraph',blueprint=b,graphName='TickPortrait')
+    portrait='''(fn `TickPortrait`
+  ; 22 December 2026: this card used to lay a hat icon (a customise tile: the hat on a grey dummy ball) over a flat
+  ; pattern disc, so the hat came out tiny on a grey dome. It now uses the shared portrait studio; Make redraws the
+  ; photo for its first frames until the hat's materials have loaded, and is cheap once it has
+  (if (not (`KismetSystemLibrary.IsValid` (`self.StudioRef`)))
+    (bind _found (`GameplayStatics.GetActorOfClass` "/Game/BallMania/Lobby/BP_BallStudio.BP_BallStudio_C"))
+    (set `self.StudioRef` (cast `/Game/BallMania/Lobby/BP_BallStudio` _found :!pure true)))
+  (if (not (`KismetSystemLibrary.IsValid` (`self.StudioRef`)))
+    (bind _spawned (`|SpawnActorFromClass` "/Game/BallMania/Lobby/BP_BallStudio.BP_BallStudio_C" (`KismetMathLibrary.MakeTransform` (`KismetMathLibrary.MakeVector` 0.0 0.0 -30000.0)) "AlwaysSpawn" "MultiplyWithRoot" null null))
+    (set `self.StudioRef` (cast `/Game/BallMania/Lobby/BP_BallStudio` _spawned :!pure true)))
+  (bind _gi (cast `/Game/BallMania/Minigames/Core/BP_BallMania_GI` (`GameplayStatics.GetGameInstance`) :!pure true))
+  (if (and (`KismetSystemLibrary.IsValid` (`self.StudioRef`)) (`KismetSystemLibrary.IsValid` _gi))
+    (bind _save (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Settings` _gi))
+    (if (`KismetSystemLibrary.IsValid` _save)
+      ; the studio keeps one photo per ball colour; the saved main colour is one of the 12 ball colours
+      (bind _idx (`KismetMathLibrary.Clamp` (`/Game/BallMania/Minigames/Core/BP_SettingsSave.LookColour` _save) 0 11))
+      (`/Game/BallMania/Lobby/BP_BallStudio.Make` (`self.StudioRef`) _idx (`/Game/BallMania/Minigames/Core/BP_SettingsSave.LookSecondary` _save) (`/Game/BallMania/Minigames/Core/BP_SettingsSave.LookPattern` _save) (`/Game/BallMania/Minigames/Core/BP_SettingsSave.LookHat` _save))
+      (if (!= _idx (`self.PortraitIdx`))
+        (`Image.SetBrushFromMaterial` (`self.Portrait`) (`|GetArrayItem` (`/Game/BallMania/Lobby/BP_BallStudio.Portraits` (`self.StudioRef`)) _idx))
+        (`self.SetVisibility` (`self.Portrait`) "HitTestInvisible")
+        (set `self.PortraitIdx` _idx)))))'''
     tick='''(event `self.OptionsRow.OnClicked`
   (`self.ShowPage` 1))
 
@@ -308,6 +331,7 @@ async def behaviour(b):
   (params (MyGeometry :type "Geometry Structure") (InDeltaTime :type "Float (single-precision)"))
   (if (`KismetSystemLibrary.IsValid` (subsystem `BallSessionSubsystem`))
     (`TextBlock.SetText` (`self.JoinStatus`) (`KismetTextLibrary.Conv_StringToText` (`BallSessionSubsystem.GetStatus` (subsystem `BallSessionSubsystem`)))))
+  (`self.TickPortrait`)
   (`self.NavTick`)
   (if (`self.IsVisible` (`self.Rail`))
 
@@ -335,6 +359,6 @@ async def behaviour(b):
         for key in ['ArrowUp','ArrowDown','AcceptKey','PadMove','PadAccept']:
             visibility='HitTestInvisible' if key.startswith('Pad')==mode else 'Collapsed'
             pad+=f'    (`self.SetVisibility` (`self.{key}`) "{visibility}")\n'
-    await write(menu,'\n\n'.join([show,construct,tick+')))',pad+')))']))
+    await write(menu,'\n\n'.join([show,construct,tick+')))',pad+')))',portrait]))
     save(b)
 

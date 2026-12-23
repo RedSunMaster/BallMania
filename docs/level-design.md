@@ -111,6 +111,10 @@ From reviewing Hot Bomb's arena with Richard, 16 December 2026.
 - **The border is part of the set.** A ring of boulders read as brown blobs. Use things that belong there and have a clear shape: a log palisade and a grass bank.
 - **Give it height.** A flat floor felt empty. Lookouts with ramps, reachable by jumping (about 2.5 m at most) or driving up, add choices.
 - **Size for the player count.** Build the large arena, then close part of it for small games (`BP_ArenaExtension`: actors tagged `Extension` open at `MinPlayers`).
+- **Where height is the game, flat ground is dead ground (Lightning Rod, 22 December 2026).** One platform in a flat floor sent everyone to the platform and left the floor pointless. Use slopes, several hills of different heights and pay bands painted as contours, so every spot has its own height. See the [peaks rework](minigames/lightning-rod.md#peaks-rework-22-december-2026-as-built).
+- **Heights need depth both ways (Lightning Rod, 22 December 2026).** A game about height needs several distinct tiers, and lows that are clearly low: bowls sunk 2 m into the floor read as refuges, a flat floor does not. Give more than one refuge so 12 players don't queue for one.
+- **A bowl spreads players, a hill gathers them (Lightning Rod, 22 December 2026).** High ground all round the rim gives no single spot to crowd and keeps everyone in view. Moving the highest spot (towers rising in turn) stops one place being best. See [Clockwork Square](minigames/lightning-rod.md#clockwork-square-22-december-2026-as-built).
+- **Moving platforms: telegraph, cycle, out of step.** Lifts on a fixed cycle with a pulse and a sound before each move are readable; two run half a cycle apart so one is always low. Use the shared `BP_MovingPlatform` (posed from the server clock on every machine).
 
 ## Tension and payoff
 
@@ -118,6 +122,9 @@ From reviewing Hot Bomb's arena with Richard, 16 December 2026.
 - **Show the danger on the thing itself and in the sound.** The bomb rattles, reddens and ticks higher; no timer on screen.
 - **Don't let the camera miss the deciding moment.** The winner shot cut away from the last explosion. Give it a finale (see [minigame-framework.md](minigame-framework.md#finale)), and only for the moment that decides the game, so play isn't interrupted.
 - **Judge effects from the closest camera that will see them.** A ring that looked fine in play filled the screen in the close-up.
+- **A bar that counts down to something must end at it (Lightning Rod, 22 December 2026).** A random hold at a full bar read as a broken bar, not as tension. Put the randomness in the bar's length, finish the bar exactly as the hit lands, and draw both from the same replicated times on every machine.
+- **Never punish everyone at once.** With two players both were struck and nobody gained. Cap a hazard so at least half the players are safe, and say who was hit on every screen.
+- **A hit needs a moment.** Flash, mark on the ground, a short stun with something circling the ball, a camera punch and a sound for the victim, and a pop over the ball for everyone else. The leader bolt shown for 0.3 s before the strike says who it will be.
 
 ## Before you call a level done
 

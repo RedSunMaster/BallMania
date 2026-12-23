@@ -87,36 +87,10 @@
     (else
       (`self.SetVisibility` (`self.JarRows`) "Collapsed")
       (`self.DrawOrder` State)))
-  (`self.Accents` State (`/Game/BallMania/Board/Core/BP_Board_GS.Stage` State) _mine (`/Game/BallMania/Board/Core/BP_Board_GS.MovesLeft` State))
-  (`self.ForkTags` State))
+  (`self.Accents` State (`/Game/BallMania/Board/Core/BP_Board_GS.Stage` State) _mine (`/Game/BallMania/Board/Core/BP_Board_GS.MovesLeft` State)))
 
-(event `ForkTags`
-  (params (State :type "/Game/BallMania/Board/Core/BP_Board_GS Object Reference"))
-  ; the name-and-distance pill by each fork arrow, drawn in this player's own view (so every split-screen seat has
-  ; them) at the arrow heads; the words come from BP_BoardForkArrows
-  (`self.SetVisibility` (`self.ForkTag0`) "Collapsed")
-  (`self.SetVisibility` (`self.ForkTag1`) "Collapsed")
-  (bind _fork (`/Game/BallMania/Board/Core/BP_Board_GS.ForkSpace` State))
-  (bind _arrows (`/Game/BallMania/Board/Core/BP_Board_GS.ForkArrows` State))
-  (if (and (== (`/Game/BallMania/Board/Core/BP_Board_GS.Stage` State) 4) (`KismetSystemLibrary.IsValid` _fork))
-    (if (`KismetSystemLibrary.IsValid` _arrows)
-      (if (> (`/Game/BallMania/Board/Core/BP_BoardForkArrows.Grow` _arrows) 0.6)
-        (`self.ShowTag` _arrows _fork 0 (`self.ForkTag0`))
-        (`self.ShowTag` _arrows _fork 1 (`self.ForkTag1`))))))
-
-(event `ShowTag`
-  (params (Arrows :type "/Game/BallMania/Board/Core/BP_BoardForkArrows Object Reference") (Fork :type "/Game/BallMania/Board/Core/BP_BoardSpace Object Reference") (K :type Integer) (Tag :type "/Game/BallMania/Board/UI/WBP_ForkTag Object Reference"))
-  ; the pill sits just past the arrow head, pushed outward along the arrow's on-screen direction by half its own size
-  ; so it never covers either arrow, whichever way the camera looks
-  (bind _at (+ (+ (`Actor.K2_GetActorLocation` Fork) (* (`/Game/BallMania/Board/Core/BP_BoardSpace.ArrowDir` Fork K) 280.0)) (0.0 0.0 40.0)))
-  (bind (_screen _ok) (`WidgetLayoutLibrary.ProjectWorldLocationToWidgetPosition` (`self.GetOwningPlayer` self) _at true))
-  (bind (_centre _ok2) (`WidgetLayoutLibrary.ProjectWorldLocationToWidgetPosition` (`self.GetOwningPlayer` self) (+ (`Actor.K2_GetActorLocation` Fork) (0.0 0.0 40.0)) true))
-  (bind (_dx _dy) (`KismetMathLibrary.BreakVector2D` (`KismetMathLibrary.Normal2D` (`KismetMathLibrary.Subtract_Vector2DVector2D` _screen _centre))))
-  (bind (_w _h) (`KismetMathLibrary.BreakVector2D` (`Widget.GetDesiredSize` Tag)))
-  (if _ok
-    (`Widget.SetRenderTranslation` Tag (`KismetMathLibrary.Add_Vector2DVector2D` _screen (`KismetMathLibrary.MakeVector2D` (* _dx (+ (* _w 0.5) 6.0)) (+ (* _dy (+ (* _h 0.5) 6.0)) (* _h 0.5)))))
-    (`self.SetVisibility` Tag "HitTestInvisible")
-    (`/Game/BallMania/Board/UI/WBP_ForkTag.SetTag` Tag (`KismetMathLibrary.SelectString` (`/Game/BallMania/Board/Core/BP_BoardForkArrows.TagLabel1` Arrows) (`/Game/BallMania/Board/Core/BP_BoardForkArrows.TagLabel0` Arrows) (== K 1)) (`KismetMathLibrary.SelectString` (`/Game/BallMania/Board/Core/BP_BoardForkArrows.TagNumber1` Arrows) (`/Game/BallMania/Board/Core/BP_BoardForkArrows.TagNumber0` Arrows) (== K 1)) (== K (`/Game/BallMania/Board/Core/BP_BoardForkArrows.ShownPick` Arrows)) (`/Game/BallMania/Board/Core/BP_BoardForkArrows.TagJar` Arrows))))
+(event `ForkTags` :!delete)
+(event `ShowTag` :!delete)
 
 (fn `RoundLine`
   (params (State :type "/Game/BallMania/Board/Core/BP_Board_GS Object Reference"))
@@ -124,7 +98,7 @@
   ; ROUND n / max, or ROUND n with no round limit; with cookie jars, the jars to win
   (bind _round (`KismetStringLibrary.Concat_StrStr` "ROUND " (`KismetStringLibrary.Conv_IntToString` (`KismetMathLibrary.Max` (`/Game/BallMania/Board/Core/BP_Board_GS.BoardRound` State) 1))))
   (bind _of (`KismetMathLibrary.SelectString` (`KismetStringLibrary.Concat_StrStr` " / " (`KismetStringLibrary.Conv_IntToString` (`/Game/BallMania/Board/Core/BP_Board_GS.MaxRounds` State))) "" (> (`/Game/BallMania/Board/Core/BP_Board_GS.MaxRounds` State) 0)))
-  (bind _jars (`KismetMathLibrary.SelectString` (`KismetMathLibrary.SelectString` "     MOST JARS WINS" (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` "     FIRST TO " (`KismetStringLibrary.Conv_IntToString` (`/Game/BallMania/Board/Core/BP_Board_GS.JarTarget` State))) (`KismetMathLibrary.SelectString` " JAR" " JARS" (== (`/Game/BallMania/Board/Core/BP_Board_GS.JarTarget` State) 1))) (== (`/Game/BallMania/Board/Core/BP_Board_GS.JarTarget` State) 0)) "" (== (`/Game/BallMania/Board/Core/BP_Board_GS.Mode` State) 1)))
+  (bind _jars (`KismetMathLibrary.SelectString` (`KismetMathLibrary.SelectString` "     MOST COOKIES WINS" (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` "     FIRST TO " (`KismetStringLibrary.Conv_IntToString` (`/Game/BallMania/Board/Core/BP_Board_GS.JarTarget` State))) (`KismetMathLibrary.SelectString` " COOKIE" " COOKIES" (== (`/Game/BallMania/Board/Core/BP_Board_GS.JarTarget` State) 1))) (== (`/Game/BallMania/Board/Core/BP_Board_GS.JarTarget` State) 0)) "" (== (`/Game/BallMania/Board/Core/BP_Board_GS.Mode` State) 1)))
   (return (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` _round _of) _jars)))
 
 (event `TurnName`
@@ -201,7 +175,7 @@
 
 (event `JarPrompt`
   (params (State :type "/Game/BallMania/Board/Core/BP_Board_GS Object Reference") (Mine :type Boolean))
-  (set `self.Line` (`KismetMathLibrary.SelectString` "" (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` (`self.Who`) " IS AT THE COOKIE JAR  ") (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`/Game/BallMania/Board/Core/BP_Board_GS.Price` State)) " SHARDS")) Mine))
+  (set `self.Line` (`KismetMathLibrary.SelectString` "" (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` (`self.Who`) " IS AT THE COOKIE JAR  ") (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`/Game/BallMania/Board/Core/BP_Board_GS.Price` State)) " CRUMBS")) Mine))
   (if Mine
     (bind _pc (cast `/Game/BallMania/Board/Core/BP_Board_PC` (`self.GetOwningPlayer` self)))
     (bind _ps (cast `/Game/BallMania/Minigames/Core/BP_Minigame_PS` (`/Game/BallMania/Board/Core/BP_Board_GS.TurnPlayer` State)))
@@ -210,8 +184,8 @@
     (bind _skip (or (not _able) (`/Game/BallMania/Board/Core/BP_Board_PC.SkipJar` _pc)))
     (`self.SetVisibility` (`self.JarCard`) "HitTestInvisible")
     (`Widget.SetRenderOpacity` (`self.OpenChoice`) (`KismetMathLibrary.SelectFloat` 1.0 0.35 _able))
-    ; the price against what the player holds: "14 SHARDS   HAVE 20", or "14 SHARDS   NEED 3 MORE"
-    (bind _cost (`KismetStringLibrary.Concat_StrStr` " " (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`/Game/BallMania/Board/Core/BP_Board_GS.Price` State)) " SHARDS   ")))
+    ; the price against what the player holds: "14 CRUMBS   HAVE 20", or "14 CRUMBS   NEED 3 MORE"
+    (bind _cost (`KismetStringLibrary.Concat_StrStr` " " (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`/Game/BallMania/Board/Core/BP_Board_GS.Price` State)) " CRUMBS   ")))
     (bind _have (`KismetStringLibrary.Concat_StrStr` "HAVE " (`KismetStringLibrary.Conv_IntToString` (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.MatchPoints` _ps))))
     (bind _short (`KismetStringLibrary.Concat_StrStr` "NEED " (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` _need) " MORE")))
     (`TextBlock.SetText` (`self.PriceText`) (`KismetTextLibrary.Conv_StringToText` (`KismetStringLibrary.Concat_StrStr` _cost (`KismetMathLibrary.SelectString` _have _short _able))))
@@ -264,7 +238,7 @@
   (`Widget.SetRenderOpacity` (`/Game/BallMania/Board/UI/WBP_JarRow.Highlight` Row) (`KismetMathLibrary.SelectFloat` 1.0 0.0 (== Player (`/Game/BallMania/Board/Core/BP_Board_GS.TurnPlayer` State))))
   (`Image.SetColorAndOpacity` (`/Game/BallMania/Board/UI/WBP_JarRow.Dot` Row) (`|GetArrayItem` _palette (`KismetMathLibrary.Clamp` _id 0 (- (`KismetArrayLibrary.Array_Length` _palette) 1))))
   (`TextBlock.SetText` (`/Game/BallMania/Board/UI/WBP_JarRow.Label` Row) (`KismetTextLibrary.Conv_StringToText` (`KismetStringLibrary.Left` (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.BallName` State _id) 12)))
-  ; shards held (the price is on the jar card: "15 SHARDS   NEED 3 MORE"; "held/price" here did not fit the column)
+  ; crumbs held (shards internally; the price is on the jar card: "15 CRUMBS   NEED 3 MORE"; "held/price" here did not fit the column)
   (`TextBlock.SetText` (`/Game/BallMania/Board/UI/WBP_JarRow.Balance` Row) (`KismetTextLibrary.Conv_StringToText` (`KismetStringLibrary.Conv_IntToString` (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.MatchPoints` Player))))
   (`TextBlock.SetText` (`/Game/BallMania/Board/UI/WBP_JarRow.Total` Row) (`KismetTextLibrary.Conv_StringToText` (`KismetStringLibrary.Conv_IntToString` (`/Game/BallMania/Board/Core/BP_Board_PS.Jars` Player)))))
 

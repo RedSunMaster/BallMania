@@ -34,7 +34,7 @@ Arrow keys move and change, Enter runs the row, F6 closes. The ball keeps rollin
 | SHOWDOWN OF 3 GAMES | Starts a real showdown of three random games, then returns to the lobby |
 | FIRST TO 20 COOKIES | Starts a first-to-20 match, then returns to the lobby |
 | BOARD RACE OF 3 ROUNDS | Starts a Magma Foundry board race (first to the temple) of three rounds, with a minigame between rounds, then returns to the lobby |
-| COOKIE JAR BOARD OF 3 ROUNDS | The same in the cookie jar mode (`BoardMode` 1): The Crater, 15 starting shards, 15 per jar. See [board-game.md](board-game.md#two-modes) |
+| COOKIE GRAB OF 3 ROUNDS | The same in the cookie jar mode (`BoardMode` 1): The Crater, 15 starting shards, 15 per jar. See [board-game.md](board-game.md#two-modes) |
 | BACK TO THE LOBBY | Ends any match and takes everyone to the lobby |
 | HOLD THE START | ON: no game leaves its waiting phase until you pick SKIP THE WAIT, so there is time to set a test up. It applies to every round and to the lobby, and is remembered between Play sessions (saved with the volume settings). The host sees "START HELD" on the right while it waits |
 | SKIP THE WAIT | Skips the wait for players, then the countdown (press it twice). In the lobby it starts the match the host menu has set up |
@@ -111,3 +111,7 @@ On 21 December 2026 the board scripts `board_minigame.py` and the split-screen `
 By script on 17 December 2026 in Play In Editor, host plus two test players: every row; test players roaming Zombie Tag, Sumo (dashing, staying on the ring) and the lobby; lag and game speed reaching all three machines; BIG ARENA opening Zombie Tag's large plot with three players; PLAY A GAME to Sumo, Cookie Crumble, Hot Bomb and Pins vs Balls with the settings kept; a first-to-20 match that ended and returned to the lobby (the first-to rules had never been run before); a showdown starting; BACK TO THE LOBBY mid-match; a client's short menu. HOLD THE START: a game held from the first frame of a new Play session, released by SKIP THE WAIT, and the next round held again (one player).
 
 Not tested: by hand; the sounds from SOUND TEST by ear; `-dev` in a packaged build; four or more windows; FREE CAMERA.
+
+## Rejoining with two editors open
+
+The first editor to press Play listens on port 17777 and the next on 17778. A test that rejoins with a fixed `open 127.0.0.1:17777` can join the other editor's game. Read the port from your own log ("IpNetDriver listening on port"), as the `joins` test in `Tools/hud/games/party_checks.py` does. `board_leave.py` and `crater_cookie_join.py` still use the fixed port.

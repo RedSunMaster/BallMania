@@ -196,18 +196,19 @@ The shared pieces this game needs (see the [playbook](README.md#shared-pieces)):
 
 - `DisplayName` MOLE IN ONE.
 - `Tagline` "Sink the molehill".
-- `HowToPlay` "Slow putts drop in. Ripe holes pay more. Bump the hard hat to steal!" (since 21 December 2026; was "Roll in slowly to score!").
-- `ControlHints`: move, boost (shown as PUTT).
+- `HowToPlay` "Putt gently to drop into a hole." / "First ball in gets the most." / "Putt into the hard hat to steal 3." (22 December 2026, [format](../minigame-framework.md#help-text)). `WinRule` "Most points wins".
+- `Controls`: Move "Move", Boost "Putt".
 - `AccentColour` lawn green (0.3, 0.75, 0.2).
 - `Icon`: a mole in a hard hat popping out of a molehill.
 
-**How-to card:** the shared card, with the boost row labelled PUTT, and a per-player `HowCardText` line under it: "Hold {move} back to brake" (a `WBP_PromptLine`).
+**How-to card:** the shared card, with the boost row labelled Putt (from the definition's `Controls`), and a per-player `HowCardText` line under it: "Hold {move} back to brake" (a `WBP_PromptLine`).
 
-**HUD (`WBP_MO_HUD`, over the shared HUD):**
+**HUD:** Built on the [shared HUD frame](../minigame-framework.md) on 23 December 2026 (`Tools/hud/games/MoleInOne.py`), tested by script only. `WBP_MO_HUD` still draws the cup signs and their edge pointers, which now keep clear of the score card and the alert zone. The brake prompt is gone. The golden mole's bar ends in a mole icon (`UI/T_UI_MoleGlyph`, drawn by `Tools/hud/games/party_glyphs.py`). Cup signs stay just under an alert and in line with their cup (`SignAside`); they don't use the frame's `KeepClear`, which moves a sign beside your ball, where it no longer points at a cup.
 
-- **Cup pointers:** at the screen edge, a `WBP_Badge` per open cup that is off screen, pointing at it, showing the pay it would give you now ("5", "3"), green for a normal mole and gold for the golden one. Hidden for cups on screen. At a crawl, knowing where the cups are matters more than anything else on screen.
-- **Putt meter:** the shared boost meter, relabelled PUTT.
-- **Scoreboard:** the shared `WBP_ScoreHUD` with the Score module.
+- **Bar under the clock:** the last ten seconds before the golden mole. **Held warning:** "GOLDEN MOLE IN 3". Both use `GoldLeft` (20) on `BP_MO_PC`: change it with `GoldAt` or the round length.
+- **Alerts:** "YOU GOT THE HAT!", "HAT STOLEN!", "TOO FAST!". **Feed:** "TEAL TAKES THE HAT".
+- **Putt ring:** the shared boost ring, labelled PUTT. No status: you can see the hat you wear.
+- Your own plain +N is the frame's; the pop over the cup is for everyone else.
 
 **In the world:**
 
@@ -497,7 +498,7 @@ What changed:
   - The old `GulpFX` (the cookie crumb system, a chime and `BP_BombShake`) and the owner-only "+N FIRST IN!" pop are gone.
 - **Steal moment** (`BP_MO_Ball.StealFX(Victim, Amount)`, reliable multicast from the GM's `Steal`): the victim's hard hat flies off in a 0.7 s arc. A red "-3" appears over the victim, and a "+3 STEAL!" in the thief's colour arcs from the victim to the thief over 0.5 s. It plays `S_Garden_Pop` at the victim and `S_Beach_Star` at the thief, and gives both cameras a small kick. The owner-only "+3 HAT STEAL!" and "-3 HAT BUMPED!" pops are gone.
 - **Ripening shows on the cup**: the new ripe ring and the orange pay sign (see UI).
-- **`WBP_MO_SinkPop`** is a child of `UI/WBP_Pop`, so it keeps that pill, rise and fade. It is pinned to a world point or follows a ball, it is made for every local player on each machine, and it stays inside a safe box (8–92% across; from 20% of the height, lower for low pops, to 86%). The box keeps it clear of the timer and score strip.
+- **`WBP_MO_SinkPop`** is a child of `UI/WBP_Pop`, so it keeps that pill, rise and fade. It is pinned to a world point or follows a ball, it is made for every local player on each machine, and it stays inside a safe box (8–92% across; from 20% of the height, lower for low pops, to 86%). The box keeps it clear of the timer and score strip. Since 23 December 2026 it also asks the HUD frame (`StepAside`), so it keeps below the alert and beside your own ball.
 
 Sounds used (existing only, none imported, none heard): `S_Garden_Sink`, `S_Beach_Star` (High and Dry's starfish sparkle), `S_Garden_Pop`.
 
@@ -543,7 +544,7 @@ Not done: hand play, listening to the sounds, Richard's look at the burst size (
 - The hard hat (`HatTo`, `Steal`, `KeepCredit`): new replicated `bHat`, `StealSerial`, `StealDelta` and a `HardHat` mesh (`SM_Garden_MoleHat`, under `HatPivot`) on `BP_MO_Ball`; the ball's own hat hides while it wears the hard hat. `BP_MO_GS` replicates `HatSerial` and `HatColour` for the "TAKES THE HAT!" pop in `BP_MO_PC.GardenHUD`. Steals run from `OnBump`, after the shared referee.
 - Long shot: `BP_MO_Ball.PuttFrom`/`PuttAt` are stored on the host when a putt starts and cleared on a spit.
 - Sink juice (`BP_MO_Ball.GulpFX`, every machine): a pooled no-collision crumb burst (the cookie crumb system recoloured in dirt and the ball colour), the putt chime pitched by place (1.3 for first down to 0.9), a light camera kick for the sinker (`BP_BombShake` at 0.25). The mole now hops 40 cm after it gulps a ball and shakes its head on a "TOO FAST!" (replicated `ShakeAt`). The TOO FAST pop plays a low pop. The cup's sign scales up for 0.35 s when its value rises.
-- `DA_MG_MoleInOne`: `HowToPlay` "Slow putts drop in. Ripe holes pay more. Bump the hard hat to steal!", `ControlHints` "{move} Crawl, {boost} Putt".
+- `DA_MG_MoleInOne`: `HowToPlay` "Slow putts drop in. Ripe holes pay more. Bump the hard hat to steal!", `ControlHints` "{move} Crawl, {boost} Putt". Both replaced on 22 December 2026 (see Rules text above).
 
 `Tools/mp_test/mio_fixes.py` (host and client, 150 ms one way) passed every check, with no runtime errors:
 

@@ -6,7 +6,8 @@ In the Output Log, switch the command box to Python and enter:
     from new_minigame import new_minigame
     new_minigame("BallRace", "BALL RACE", modules=["Timer"])
 
-It makes the game mode, the map (a copy of the template) and the definition asset.
+It makes the game mode, the controller, the map (a copy of the template) and the definition asset. The controller has the
+shared HUD frame switched on: put the game's own numbers in its FeedHud event (docs/minigame-framework.md, "HUD frame").
 The game is left disabled; tick Enabled on its definition when it is ready to play.
 See docs/minigame-framework.md.
 """
@@ -15,6 +16,7 @@ import unreal
 ROOT = "/Game/BallMania/Minigames"
 CORE = ROOT + "/Core"
 TEMPLATE_MAP = ROOT + "/Template/Template"
+TEMPLATE_PC = ROOT + "/Template/BP_MG_Template_PC"
 MODULES = ("Elimination", "Score", "Timer")
 
 
@@ -54,6 +56,15 @@ def _add_to_cook(map_path):
             f.write(text.replace(section, section + line))
 
 
+def _make_controller(folder, name):
+    """A copy of the template's controller: child of BP_Minigame_PC, bUseHudFrame on, with an empty FeedHud to fill in."""
+    path = "%s/BP_%s_PC" % (folder, name)
+    controller = unreal.EditorAssetLibrary.duplicate_asset(TEMPLATE_PC, path)
+    unreal.BlueprintEditorLibrary.compile_blueprint(controller)
+    unreal.EditorAssetLibrary.save_loaded_asset(controller)
+    return controller
+
+
 def new_minigame(name, display_name, modules=("Elimination",), source_map=TEMPLATE_MAP):
     unknown = [m for m in modules if m not in MODULES]
     if unknown:
@@ -68,7 +79,7 @@ def new_minigame(name, display_name, modules=("Elimination",), source_map=TEMPLA
     map_path = "%s/%s" % (folder, name)
     definition_name = "DA_MG_%s" % name
     definition_folder = ROOT + "/Definitions"
-    for path in (folder + "/" + mode_name, map_path, definition_folder + "/" + definition_name):
+    for path in (folder + "/" + mode_name, "%s/BP_%s_PC" % (folder, name), map_path, definition_folder + "/" + definition_name):
         if assets.does_asset_exist(path):
             raise RuntimeError(path + " already exists")
 
@@ -77,6 +88,8 @@ def new_minigame(name, display_name, modules=("Elimination",), source_map=TEMPLA
     factory.set_editor_property("data_asset_class", definition_class)
     definition = tools.create_asset(definition_name, definition_folder, definition_class, factory)
     for key, value in [("DisplayName", display_name), ("Tagline", ""), ("MapPath", map_path),
+                       # help text: docs/minigame-framework.md#help-text. Fill these in before ticking Enabled
+                       ("WinRule", ""), ("HowToPlay", ""), ("Controls", {}),
                        ("MinPlayers", 1), ("MaxPlayers", 12), ("Enabled", False),
                        ("AccentColour", unreal.LinearColor(0.1, 0.5, 1.0, 1.0))]:
         definition.set_editor_property(key, value)
@@ -89,6 +102,7 @@ def new_minigame(name, display_name, modules=("Elimination",), source_map=TEMPLA
     unreal.BlueprintEditorLibrary.compile_blueprint(mode)
     defaults = unreal.get_default_object(mode.generated_class())
     defaults.set_editor_property("Definition", definition)
+    defaults.set_editor_property("player_controller_class", _make_controller(folder, name).generated_class())
     # games without elimination put a fallen ball back instead of knocking it out
     defaults.set_editor_property("bRespawnOnFall", "Elimination" not in modules)
     assets.save_loaded_asset(mode)
@@ -100,5 +114,5 @@ def new_minigame(name, display_name, modules=("Elimination",), source_map=TEMPLA
     levels.save_current_level()
     _add_to_cook(map_path)
 
-    unreal.log("Created %s. Edit %s and %s, then tick Enabled." % (name, map_path, definition_name))
+    unreal.log("Created %s. Edit %s and %s (WinRule, HowToPlay, Tagline), then tick Enabled." % (name, map_path, definition_name))
     return mode, definition

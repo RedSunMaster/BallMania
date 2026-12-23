@@ -1,0 +1,20 @@
+(event `TellStruck`
+  (params (Player :type "@PC Object Reference"))
+  ; the struck player's own news: the top alert, which jumps the queue, and the YOU marker while they are thrown about
+  (bind (_frame _ok) (cast `@FR` (`@PC.HudFrame` Player) :!pure true))
+  (if _ok
+    (`@FR.PushAlert` _frame (`KismetMathLibrary.SelectString` (`KismetStringLibrary.Concat_StrStr` "STRUCK! -" (`KismetStringLibrary.Conv_IntToString` (`self.Loss`))) "STRUCK!" (> (`self.Loss`) 0)) (`KismetMathLibrary.MakeColor` 1.0 0.043 0.216) 2 1.6)
+    (`@FR.ShowMarker` _frame 2.0)))
+
+(event `TellFeed`
+  (params (Player :type "PlayerController Object Reference"))
+  ; everyone else reads it in the feed, in the struck ball's colour
+  (bind (_pc _ok) (cast `@PC` Player :!pure true))
+  (bind (_pawn _ok2) (cast `Pawn` (`self.Target`) :!pure true))
+  (bind (_gs _ok3) (cast `@GS` (`GameplayStatics.GetGameState`) :!pure true))
+  (if (and _ok _ok2 _ok3)
+    (bind (_ps _ok4) (cast `@PS` (`Pawn.PlayerState` _pawn) :!pure true))
+    (bind (_frame _ok5) (cast `@FR` (`@PC.HudFrame` _pc) :!pure true))
+    (if (and _ok4 _ok5)
+      (bind _col (`@FR.BallColour` _frame (`@PS.BallIndex` _ps)))
+      (`@FR.PushFeed` _frame (`KismetStringLibrary.Concat_StrStr` (`@GS.BallName` _gs (`@PS.BallIndex` _ps)) (`KismetMathLibrary.SelectString` (`KismetStringLibrary.Concat_StrStr` " STRUCK  -" (`KismetStringLibrary.Conv_IntToString` (`self.Loss`))) " STRUCK" (> (`self.Loss`) 0))) _col))))

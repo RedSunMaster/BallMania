@@ -16,18 +16,28 @@
 
 (event `PreIntro`
   ; Where the opening camera waits before the match starts: over the island, from the south-west on a new board, or
-  ; already facing the cookie jar (the temple when racing) after a minigame. StartIntro starts from this same pose
+  ; after a minigame already facing the first roller's space (FirstRollerSpot; it faced the cookie jar until
+  ; 22 December 2026, which made every return pan to the jar). StartIntro starts from this same pose
   $GIB
   $GSB
   (`@GS.MeasureMap` _gs)
   (set `@GS.IntroStartYaw` _gs 147.0)
   (if (and (`@GI.BoardActive` _gi) (> (`@GI.BoardRound` _gi) 0))
     (set `self.IntroTarget` (`self.GoalSpot`))
-    (bind _j (- (`@GI.BoardJarSpace` _gi) 1))
-    (if (and (>= _j 0) (< _j (`KismetArrayLibrary.Array_Length` (`self.SpaceList`))))
-      (if (`KismetSystemLibrary.IsValid` (`|GetArrayItem` (`self.SpaceList`) _j))
-        (set `self.IntroTarget` (`Actor.K2_GetActorLocation` (`|GetArrayItem` (`self.SpaceList`) _j)))))
+    (`self.FirstRollerSpot`)
     (set `@GS.IntroStartYaw` _gs (.yaw (`KismetMathLibrary.FindLookAtRotation` (`@GS.MapCentre` _gs) (`self.IntroTarget`))))))
+
+(event `FirstRollerSpot`
+  ; back from a minigame, before the order is set: the space of the first ball colour in the saved finishing order
+  ; (GI BoardOrder, BoardSpaces hold Index + 1). Leaves IntroTarget alone when there is none
+  $GIB
+  (if (> (`KismetArrayLibrary.Array_Length` (`@GI.BoardOrder` _gi)) 0)
+    (bind _ball (`|GetArrayItem` (`@GI.BoardOrder` _gi) 0))
+    (if (and (>= _ball 0) (< _ball (`KismetArrayLibrary.Array_Length` (`@GI.BoardSpaces` _gi))))
+      (bind _j (- (`|GetArrayItem` (`@GI.BoardSpaces` _gi) _ball) 1))
+      (if (and (>= _j 0) (< _j (`KismetArrayLibrary.Array_Length` (`self.SpaceList`))))
+        (if (`KismetSystemLibrary.IsValid` (`|GetArrayItem` (`self.SpaceList`) _j))
+          (set `self.IntroTarget` (`Actor.K2_GetActorLocation` (`|GetArrayItem` (`self.SpaceList`) _j))))))))
 
 (fn `JarPrice`
   (params (Player :type "@PS Object Reference"))
@@ -48,20 +58,28 @@
 
 (event `StartIntro`
   ; The opening fly-through, timed by the server and played by every machine's own camera from these replicated
-  ; values (BP_Board_PC.IntroPose): circle the island, glide in to the jar (or temple), hold, glide down to the players.
-  ; A new board circles 180 to 360 degrees; back from a minigame it only turns from where it waits (PreIntro)
+  ; values (BP_Board_PC.IntroPose): circle the island, glide in to the focus, hold, glide down to the players.
+  ; A new board circles 180 to 360 degrees and its focus is the jar (or the temple). Back from a minigame it only turns
+  ; from where it waits (PreIntro) and its focus is the first roller's space, not the jar (22 December 2026: the jar
+  ; hadn't moved, so a pan to it after every minigame told nobody anything); it is shorter too
   $GSB
   (`@GS.MeasureMap` _gs)
   (set `self.IntroTarget` (`self.GoalSpot`))
   (if (`KismetSystemLibrary.IsValid` (`@GS.JarSpace` _gs))
     (set `self.IntroTarget` (`Actor.K2_GetActorLocation` (`@GS.JarSpace` _gs))))
+  (if (`self.bResume`)
+    (`self.FirstRollerSpot`)
+    (bind (_first _okf) (cast `@PS` (`@GS.TurnPlayer` _gs) :!pure true))
+    (if _okf
+      (if (`KismetSystemLibrary.IsValid` (`@PS.Space` _first))
+        (set `self.IntroTarget` (`Actor.K2_GetActorLocation` (`@PS.Space` _first))))))
   (set `@GS.IntroFocus` _gs (`self.IntroTarget`))
   (set `self.IntroTurn` (`KismetMathLibrary.NormalizeAxis` (- (.yaw (`KismetMathLibrary.FindLookAtRotation` (`@GS.MapCentre` _gs) (`self.IntroTarget`))) (`@GS.IntroStartYaw` _gs))))
   (set `@GS.IntroSweep` _gs (`KismetMathLibrary.SelectFloat` (`self.IntroTurn`) (`KismetMathLibrary.SelectFloat` (- (`self.IntroTurn`) 360.0) (+ (`self.IntroTurn`) 360.0) (>= (`self.IntroTurn`) 0.0)) (`self.bResume`)))
   ; about 22 degrees a second on average (34 at the fastest): 8.5 s for half a turn, 16 s for a whole one
   (set `@GS.IntroOrbit` _gs (+ 0.8 (/ (`KismetMathLibrary.Abs` (`@GS.IntroSweep` _gs)) 22.0)))
-  (set `@GS.IntroGlide` _gs (`KismetMathLibrary.SelectFloat` 3.0 3.5 (`self.bResume`)))
-  (set `@GS.IntroHold` _gs (`KismetMathLibrary.SelectFloat` 1.5 2.5 (`self.bResume`)))
+  (set `@GS.IntroGlide` _gs (`KismetMathLibrary.SelectFloat` 2.5 3.5 (`self.bResume`)))
+  (set `@GS.IntroHold` _gs (`KismetMathLibrary.SelectFloat` 0.6 2.5 (`self.bResume`)))
   (set `@GS.IntroAt` _gs (`GameStateBase.GetServerWorldTimeSeconds` _gs))
   (set `@GS.IntroEnd` _gs (+ (`@GS.IntroAt` _gs) (+ (`@GS.IntroOrbit` _gs) (+ (`@GS.IntroHold` _gs) (* 2.0 (`@GS.IntroGlide` _gs))))))
   (if (not (`self.bResume`))
@@ -76,7 +94,7 @@
 (event `IntroJar`
   $GSB
   (if (== (`@GS.Stage` _gs) 12)
-    (`self.Shout` (`KismetMathLibrary.SelectString` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` (`KismetMathLibrary.SelectString` "THE COOKIE JAR!  FROM " "THE COOKIE JAR!  " (> (`self.JarStep`) 0)) (`KismetStringLibrary.Conv_IntToString` (`self.JarCost`))) " SHARDS") "THE TEMPLE!  FIRST THERE WINS" (== (`@GS.Mode` _gs) 1)))))
+    (`self.Shout` (`KismetMathLibrary.SelectString` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` (`KismetMathLibrary.SelectString` "THE COOKIE JAR!  FROM " "THE COOKIE JAR!  " (> (`self.JarStep`) 0)) (`KismetStringLibrary.Conv_IntToString` (`self.JarCost`))) " CRUMBS A COOKIE") "THE TEMPLE!  FIRST THERE WINS" (== (`@GS.Mode` _gs) 1)))))
 
 (event `CheckReady`
   ; a new board waits, with no time limit, until the fly-through is over, no tour is running and every player has
@@ -391,6 +409,10 @@
           (`KismetArrayLibrary.Array_Add` (`@PS.Trail` Player) (/ _entry 16))))
       (set `@PS.Space` Player _sp)
       (`self.RefreshDistances`)
+      ; the minigame's payout, for every machine's shard burst (BP_Board_GS.WatchShards) once the opening camera is
+      ; down. Only on arrival (the fly-through not started yet): a rejoining player gets theirs back silently
+      $GSB
+      (set `@PS.ShardPayout` Player (`KismetMathLibrary.SelectInt` (`KismetMathLibrary.Max` (- (`@MPS.MatchPoints` Player) Shards) 0) 0 (< (`@GS.IntroEnd` _gs) 0.01)))
       (set `@MPS.MatchPoints` Player (`KismetMathLibrary.Max` (`@MPS.MatchPoints` Player) Shards)))))
 
 (event `BeginBoard`
@@ -461,12 +483,12 @@
             (set `@GS.TourSpot` _gs _s))))
       (if (== _kind 11)
         (set `@GS.TourSpot` _gs (`@GS.JarSpace` _gs)))
-      (bind _gain (`KismetMathLibrary.SelectString` "Collect 3 cookie shards" "Blank stone - rest here safely" _jars))
-      (bind _loss (`KismetMathLibrary.SelectString` "Lose up to 3 cookie shards" "Roll back 3 spaces" _jars))
-      (bind _chance (`KismetMathLibrary.SelectString` "Chance - win or lose 2 to 5 shards" "Chance - roll forward or back 2 to 5" _jars))
-      (bind _hit (`KismetMathLibrary.SelectString` "Eruption - a rival loses 5 shards" "Eruption - a rival rolls back 3 to 5" _jars))
+      (bind _gain (`KismetMathLibrary.SelectString` "Collect 3 crumbs" "Blank stone - rest here safely" _jars))
+      (bind _loss (`KismetMathLibrary.SelectString` "Lose up to 3 crumbs" "Roll back 3 spaces" _jars))
+      (bind _chance (`KismetMathLibrary.SelectString` "Chance - win or lose 2 to 5 crumbs" "Chance - roll forward or back 2 to 5" _jars))
+      (bind _hit (`KismetMathLibrary.SelectString` "Eruption - a rival loses 5 crumbs" "Eruption - a rival rolls back 3 to 5" _jars))
       (bind _goal (`KismetMathLibrary.SelectString` "Ride the mine cart back to the start" "Reach the temple or finish closest to win" _jars))
-      (set `@GS.EventText` _gs (`|GetArrayItem` (`|MakeArray` "" _gain _loss "Boost forward 3 spaces" _chance "Choose your route as you pass" _goal "Swap places with a random rival" _hit "Geyser - jump ahead 8 spaces" "Lava chute - go back 8 spaces" "Spend 15 shards to open the jar") _kind))
+      (set `@GS.EventText` _gs (`|GetArrayItem` (`|MakeArray` "" _gain _loss "Boost forward 3 spaces" _chance "Choose your route as you pass" _goal "Swap places with a random rival" _hit "Geyser - jump ahead 8 spaces" "Lava chute - go back 8 spaces" "Spend 15 crumbs at the jar for a cookie") _kind))
       (`KismetSystemLibrary.K2_SetTimer` self "TourNext" 3.65 false))))
 
 
@@ -996,7 +1018,7 @@
   $GSB
   (if (== (`@GS.Mode` _gs) 1)
     (set `@MPS.MatchPoints` Player (+ (`@MPS.MatchPoints` Player) 3))
-    (`self.Shout` (`KismetStringLibrary.Concat_StrStr` Name "  +3 COOKIE SHARDS"))
+    (`self.Shout` (`KismetStringLibrary.Concat_StrStr` Name "  +3 CRUMBS"))
     (else
       (set `self.EndWait` 0.9))))
 
@@ -1005,7 +1027,7 @@
   $GSB
   (if (== (`@GS.Mode` _gs) 1)
     (set `@MPS.MatchPoints` Player (`KismetMathLibrary.Max` (- (`@MPS.MatchPoints` Player) 3) 0))
-    (`self.Shout` (`KismetStringLibrary.Concat_StrStr` Name "  -3 COOKIE SHARDS"))
+    (`self.Shout` (`KismetStringLibrary.Concat_StrStr` Name "  -3 CRUMBS"))
     (else
       (`self.Shout` (`KismetStringLibrary.Concat_StrStr` Name "  BACK 3"))
       (`self.BackMove` Player 3))))
@@ -1160,10 +1182,10 @@
   (set `@GS.Stage` _gs 5)
   (if (`self.bFwd`)
     (set `@MPS.MatchPoints` (`self.PickPS`) (+ (`@MPS.MatchPoints` (`self.PickPS`)) (`self.Amount`)))
-    (`self.Shout` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` Name "  +") (`KismetStringLibrary.Concat_StrStr` N " COOKIE SHARDS")))
+    (`self.Shout` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` Name "  +") (`KismetStringLibrary.Concat_StrStr` N " CRUMBS")))
     (else
       (set `@MPS.MatchPoints` (`self.PickPS`) (`KismetMathLibrary.Max` (- (`@MPS.MatchPoints` (`self.PickPS`)) (`self.Amount`)) 0))
-      (`self.Shout` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` Name "  -") (`KismetStringLibrary.Concat_StrStr` N " COOKIE SHARDS")))))
+      (`self.Shout` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` Name "  -") (`KismetStringLibrary.Concat_StrStr` N " CRUMBS")))))
   (`self.EventDone` 1.8))
 
 (event `StartPick`
@@ -1251,7 +1273,7 @@
   (if (== (`@GS.Mode` _gs) 1)
     (set `@GS.Stage` _gs 5)
     (set `@MPS.MatchPoints` (`self.PickPS`) (`KismetMathLibrary.Max` (- (`@MPS.MatchPoints` (`self.PickPS`)) 5) 0))
-    (`self.Shout` (`KismetStringLibrary.Concat_StrStr` (`@MGS.BallName` _gs (`@MPS.BallIndex` (`self.PickPS`))) "  DROPPED 5 COOKIE SHARDS"))
+    (`self.Shout` (`KismetStringLibrary.Concat_StrStr` (`@MGS.BallName` _gs (`@MPS.BallIndex` (`self.PickPS`))) "  DROPPED 5 CRUMBS"))
     (`self.EventDone` 1.8)
     (else
       (set `self.Amount` (`KismetMathLibrary.RandomIntegerInRange` 3 5 :!pure false))
@@ -1352,10 +1374,10 @@
   (if (and (> (`@GS.JarTarget` _gs) 0) (>= (`@PS.Jars` Player) (`@GS.JarTarget` _gs)))
     (set `@GS.Destination` _gs null)
   (set `@GS.Stage` _gs 6)
-    (`self.Shout` (`KismetStringLibrary.Concat_StrStr` _name " OPENED THE LAST JAR!"))
+    (`self.Shout` (`KismetStringLibrary.Concat_StrStr` _name " GOT THE LAST COOKIE!"))
     (`KismetSystemLibrary.K2_SetTimer` self "FinishMinigame" 2.5 false)
     (else
-      (`self.Shout` (`KismetStringLibrary.Concat_StrStr` _name "  OPENED A COOKIE JAR!"))
+      (`self.Shout` (`KismetStringLibrary.Concat_StrStr` _name "  GOT A COOKIE!"))
       (`KismetSystemLibrary.K2_SetTimer` self "RevealPurchase" 1.0 false))))
 
 (event `RevealPurchase`
@@ -1518,7 +1540,7 @@
 (fn `JarLine`
   (params (Player :type "@PS Object Reference"))
   (returns (Line :type String))
-  (return (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`@PS.Jars` Player)) (`KismetMathLibrary.SelectString` " jar, " " jars, " (== (`@PS.Jars` Player) 1))) (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`@MPS.MatchPoints` Player)) " shards"))))
+  (return (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`@PS.Jars` Player)) (`KismetMathLibrary.SelectString` " cookie, " " cookies, " (== (`@PS.Jars` Player) 1))) (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`@MPS.MatchPoints` Player)) " crumbs"))))
 
 (event `self.DeclareWinner`
   ; the winner camera orbits the winner's piece where it stands

@@ -1,8 +1,26 @@
 # Hey Presto
 
-**Status:** spec only, 20 December 2026. Not built, grey-boxed or played. Every number is a starting point to tune by playing. From [minigame-ideas.md](../minigame-ideas.md#10-hey-presto); build with the [playbook](README.md).
+**Status, 23 December 2026:** built in full, enabled 24 December 2026, tested by script only. The rules, scoring, HUD, effects and sound calls are in; sounds are unheard. Watched balls still jump after some swaps, and rarely your own ball does when it lands against another: see [Playtest notes](#playtest-notes). What was built is in [Rules as built](#rules-as-built-23-december-2026), which replaces the numbers further down. From [minigame-ideas.md](../minigame-ideas.md#10-hey-presto); [playbook](README.md).
 
-**The swap is the risk.** Inheriting another ball's place and velocity on a predicted character is unproven under lag. Stage 1 starts with a test of the swap alone at 150 ms, on the template map, before any stage is built. If it fails, stop and report.
+**The swap is the risk.** Inheriting another ball's place and speed on a predicted character works, but not cleanly under lag.
+
+## Rules as built, 23 December 2026
+
+Sources, checks and the install script are in `Saved/new_games/hey-presto/offline/`. All numbers are variables on `BP_MG_HeyPresto_GM`, category `Tune`.
+
+- **Groups.** Random pairs, with one trio if the count is odd. In a trio, A takes B's place, B takes C's, C takes A's. Partners last two swaps (`DealEvery`), then every swap from 45 s (`QuickFrom`).
+- **Swaps** at 8, 16, 24, 30, 36, 42, 48, 52 and 56 s (`ZapTimes`).
+- **Spotlight:** 2 points for being inside the ring at the zap, judged where you were before the swap (`MarkPay`, `MarkRadius` 120). One light for every three players.
+- **Splash:** 2 points when the ball that took your place falls within 2 s (`PitPay`, `PitCredit`). That ball loses nothing (`bVictimPays` off).
+- **Falling in alone** costs 1 (`FallCost`). Scores stop at 0 (`bAllowNegative` off). You come back after 2 s, at the return spot furthest from the other balls.
+- **Partner missing** (fell too early): you stay where you are. If you were within 4 m of the water and rolling at it at 500 or more, you get your 2 points and are put on their last safe spot.
+- **Joining:** you see the coming swap and are dealt in at the next deal. **Leaving:** the rest of the group swaps without you, then everyone is dealt again.
+- **Camera:** fixed. The player can't turn it; up is always up the stage.
+- **Timer:** `GateTick` is the only one. It stops when the round ends, and stops itself if the stage or game state has gone (leaving mid-round).
+- **End:** Score module, "N points", shared places settled by the usual dice.
+- **Screen:** the shared HUD frame through `FeedHud`; what it says is in [HUD as built](#hud-as-built-23-december-2026).
+- **Drawn live** (`Tools/hey_presto_fx.py`): the ring of light, the teal to violet line between partners, the smoke puff. `BP_HP_Stage` holds every size and draws all of it on each machine; nothing of it replicates.
+- **Tests:** `Tools/mp_test/hey_presto.py` has a case for each rule and for four lazy ways to play; `hey_presto_trip.py` does the showdown and the board trip; `hey_presto_set.py` rolls round the walls.
 
 ## At a glance
 
@@ -105,6 +123,15 @@ The Score module ranks by total. Ties share a place. `ResultText` is "`N` points
 
 ## Arena
 
+**As built, 23 December 2026, tested by script only (one and two players, no lag).** This replaces the 36 m design below.
+
+- The stage is 20 x 13 m for every player count, with a bowed front, cut back corners, a water pit 1 m down and two octagonal trapdoors.
+- Every size is in `Tools/hey_presto_layout.json`. Rebuild the map with `Tools/hey_presto_build.py`; it leaves the outliner folder `Stage/Game` to the rules.
+- Names, tags and sizes for the rules are in `Saved/new_games/hey-presto/environment/handover.md`. The comparison with the concept is `compare-engine.png` beside it.
+- Wings to 28 m exist as an option, seen only in Blender.
+
+### First design, not built
+
 Units are cm, relative to the stage top (`FloorZ`; put it at z 2000 like the template). `ArenaCentre` is the stage centre. The audience is at -Y. No `ViewScale` change: the game uses its own camera.
 
 ```
@@ -190,6 +217,26 @@ Other shared pieces used here (see the [playbook](README.md#shared-pieces)):
 If corrections aren't 0, or the delay is over 0.5 s at 150 ms, stop and report. Fallbacks to try, in order: freeze both balls for `SwapHide` and apply the velocity on reappearing; swap places only and keep each ball's own velocity (this loses inheriting the plunge, which is half the game).
 
 ## UI
+
+### HUD as built, 23 December 2026
+
+Tested by script only. This replaces the design further down. `BP_HP_PC` feeds the shared [HUD frame](../minigame-framework.md#hud-frame); there is no `WBP_HP_HUD`. The source is `Tools/hud/games/hey_presto.py`.
+
+| What | Where |
+|---|---|
+| When | The meter fills towards the wand. In the last 3 s its number counts 3, 2, 1. No alert: the camera is fixed and the back row stands right under the alert's place |
+| Who | One pill, bottom right, in their colour: "PARTNER TEAL", "TEAL GETS YOUR PLACE" (a trio), "NO PARTNER YET". The line on the stage shows where they are |
+| A spotlight score | The frame's "+2" beside your ball, and applause |
+| A splash | "SPLASH!" to the one who did it, "TEAL GOT YOU!" to the one who fell, "TEAL DUNKED BLUE" in the feed for everyone else |
+| Falling in | "YOU FELL IN!" to that player, "BLUE FELL IN" in the feed for the rest |
+| Partner missing at the zap | "NO PARTNER", or "SPLASH! SAVED!" when the plunge still counts |
+| From the game mode | "FASTER ZAPS!", "LAST ZAP!" |
+
+- **Back row checked** at 16:9, 16:10 and 21:9, with four players too: balls along the back edge are clear of the meter and its number. An alert still stands over the back of the stage for about 1.3 s.
+- **Briefing:** approved text and picture (`T_Card_HeyPresto`, made by `Tools/catalogue_renders.py`).
+- **Tests:** `Tools/hud/games/presto_checks.py`. Captures: `Saved/HUD/games/HeyPresto/sheet.jpg`.
+
+### Design before the build
 
 **Definition:**
 
@@ -433,7 +480,7 @@ docs/minigame-framework.md and docs/unreal/networking.md. Tick the checklist.
 - [ ] Created with `new_minigame`; definition registered and enabled
 - [ ] Grey-box playable; owner-applied swap built as a shared piece
 - [ ] Fun gate passed (numbers recorded below)
-- [ ] Returns a finishing order; works in free play, showdown and board game
+- [x] Returns a finishing order; works in free play, showdown and board game (by script, no lag, race board only)
 - [ ] Network test with clients at 150 ms, no corrections from swaps
 - [ ] HUD mock-up picked; HUD, ring, ribbon and pops built
 - [ ] Art reviewed in the gallery; map rebuilt on real pieces
@@ -451,4 +498,57 @@ docs/minigame-framework.md and docs/unreal/networking.md. Tick the checklist.
 
 ## Playtest notes
 
-None yet.
+**Full build, 23 December 2026, tested by script only.** Three windows on one computer, simulated lag one way. All but one timed case ran while the computer was busy. Raw results: `Saved/new_games/hey-presto/tests/`. The causes and what could be done: [jump-options.md](../../Saved/new_games/hey-presto/jump-options.md).
+
+- **No swap was lost, half done or misplaced.** In the three-pair cases every machine agreed at the end.
+- **The jump limit (30 cm) failed in all six rows:**
+
+| Case | Swaps that jumped | Largest | Before the build |
+|---|---|---|---|
+| 50 ms clean, one pair | 3 of 150 | 64 cm | 0 of 70 |
+| 50 ms, 20 ms jitter, 2% loss, one pair | 1 of 20 | 59 cm | 1 of 10 |
+| The same, three pairs at once | 10 of 20 rounds | 155 cm | not run |
+| 150 ms clean, one pair | 55 of 183 | 129 cm | 12 of 90 |
+| 150 ms, 30 ms jitter, 2% loss, one pair | 15 of 20 | 215 cm | 7 of 10 |
+| 150 ms clean, three pairs at once | 20 of 20 rounds | 191 cm | not run |
+
+- **Three pairs at 50 ms clean** jumped in 8 of 30 rounds, 115 cm at worst.
+- **A player's own ball jumped** 56 cm, twice, at 150 ms, when a swapped ball met a parked one. Each machine makes the ball solid again at a different moment. The old version did it too.
+- **Late reveals are lag, not a fault.** The wait for the other player's confirmation ends at 0.57 s, plus one frame.
+- **Rules:** every scoring rule passed at 0, 50 and 150 ms, three players too. Deals of 1 to 12 players passed with no lag.
+- **Lazy play never won:** 28 rounds of sitting still, wandering, boosting about or hugging the back, at 0, 50 and 150 ms. The best lazy score was 7 against 12. But the active ball led nearly every round from start to finish, so these rounds say nothing about close games.
+- **"ZAP IN 1" covered balls at the back of the stage** in a 16:9 window. Fixed the same day: the meter counts instead ([HUD as built](#hud-as-built-23-december-2026)).
+- **Walls:** one ball pushed at 17 places never stuck or got out. It fell and came back at the pit and both trapdoors. This was after the four template blocking volumes were removed.
+- **Leaving mid-round** (before the round, during it, in the puff, waiting to return, and in the results) gave no script errors at 0 or 150 ms, and the next round's first swap worked.
+- **Showdown and board trip** worked with two windows and no lag: chosen from the lobby menu, one real swap, then the round was ended early. The showdown gave 10 and 7. On the race board a tie went to the dice, one player was paid 6 and round 2 began. No script errors.
+- **At 150 ms a fallen ball goes on falling under the water** on the clients for up to 0.44 s before the host's news arrives. An earlier run saw one ball 12 m down, which I couldn't repeat.
+- **Not checked:** feel, sounds, a real connection, 12 players with lag, the cookie-jar board, a showdown past its first game, hand play.
+
+**Third swap repair, 23 December 2026, tested by script only.** Tables: `Saved/new_games/hey-presto/opus-review/step0/results.md`.
+
+- 20 cases of 10 swaps with three machines. No swap was lost, half done or put in the wrong place. A third ball never touched a hidden one.
+- **50 ms with 20 ms jitter and 2% loss: failed.** 1 swap in 10 had a visible jump (111 cm).
+- 50 ms clean: no visible jumps.
+- **150 ms clean: failed by the strict measure.** 12 of 90 swaps had a visible jump, 71 cm at worst. Your own ball never jumped.
+- 150 ms with 30 ms jitter and 2% loss: 7 of 10 swaps jumped, 222 cm at worst.
+- Balls caught mid-fall or already too low: 24 of 24 swaps ended correctly.
+- Richard saw the first 15 cases, the failed jitter line included, and chose to go on. The swap stays as it is.
+
+**Second swap repair and retest, 23 December 2026, tested by script only.** Full table: `Saved/new_games/hey-presto/opus-review/results.md`. What's left to build: `Saved/new_games/hey-presto/finish-plan.md`.
+
+- Built: `BP_HP_Ball` (its `Ball` mesh doesn't replicate), `BP_HP_PC` (snapshot, move, drawing, puff timing) and `BP_MG_HeyPresto_GM` (test swaps every 4 s).
+- On a clean connection, 133 of 140 swaps ended in the right place. The other 7 were knocked aside by a third ball. Names and hats always stayed with their ball.
+- Still failing:
+  - Other players sometimes see the host's ball slide back, then jump 2 to 5 m.
+  - A third ball can hit a swapped ball's old, invisible place and knock it aside: 7 of 20 swaps with a ball in the way.
+  - With 2% packet loss and 30 ms jitter at 150 ms, one swap in ten was undone and one never happened.
+  - At 150 ms some balls reappear after more than 0.4 s. One round trip is already 0.3 s.
+- The Networking section's claim that every machine knows the zap to the frame is wrong: a client's clock runs one trip late, so clients add half their ping.
+- Defaults for the full build, for Richard to check: a splash pays 2, falling in costs 1, and the stage is 20 x 13 m.
+
+**Theatre, 23 December 2026, tested by script only.** The set matches the concept closely; the water, trapdoors and side ropes are additions.
+
+- One ball pushed at 17 places round the walls and corners never stuck or got out. It fell and came back at the pit and both trapdoors.
+- With two windows and no lag, five of five swaps landed in the right places. The three-window test hasn't been run on this map.
+- All 12 lobby ball colours read on the boards and the runner. Brown on the boards is the weakest.
+- **Tune lighting in the play window, not from editor captures:** `SceneCaptureToolset.Capture` came out brighter and bluer than what players see.

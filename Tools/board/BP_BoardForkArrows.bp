@@ -8,8 +8,8 @@
 
 (event `self.ReceiveTick`
   (params (DeltaSeconds :type "Float (single-precision)"))
-  ; Two arrows stand on the board while the turn player chooses a way (stage 4): they pop up out of the puck, the
-  ; chosen one bigger, bouncing and yellow. Everyone sees them; only the turn player's input counts (BP_Board_PC)
+  ; Two arrows lie on the ground while the turn player chooses a way (stage 4): they grow out of the puck, the
+  ; chosen one bigger, sliding and yellow. Everyone sees them; only the turn player's input counts (BP_Board_PC)
   (bind _state (`GameplayStatics.GetGameState`))
   (if (`KismetSystemLibrary.IsValid` _state)
     (bind (_gs _ok) (cast `/Game/BallMania/Board/Core/BP_Board_GS` _state :!pure true))
@@ -38,7 +38,8 @@
 (event `Paint`
   (params (State :type "/Game/BallMania/Board/Core/BP_Board_GS Object Reference") (Fork :type "/Game/BallMania/Board/Core/BP_BoardSpace Object Reference") (Delta :type "Float (single-precision)"))
   ; The highlight: this machine's chooser's own (LocalPick, set by their controller, no network delay), else the
-  ; server's (ForkPick, which starts on the way to the jar)
+  ; server's (ForkPick, which starts on the way to the jar). No words at the fork (22 December 2026): the arrows, their
+  ; highlight and the gold notch on the way to the jar are the whole choice
   (bind _best (`/Game/BallMania/Board/Core/BP_BoardSpace.BestExit` Fork (`/Game/BallMania/Board/Core/BP_Board_GS.Distances` State)))
   (bind _server (`KismetMathLibrary.SelectInt` (`/Game/BallMania/Board/Core/BP_Board_GS.ForkPick` State) _best (>= (`/Game/BallMania/Board/Core/BP_Board_GS.ForkPick` State) 0)))
   (bind _pick (`KismetMathLibrary.SelectInt` (`self.LocalPick`) _server (and (== (`self.LocalFork`) Fork) (>= (`self.LocalPick`) 0))))
@@ -46,20 +47,25 @@
   (set `self.Size1` (`KismetMathLibrary.FInterpTo` (`self.Size1`) (`KismetMathLibrary.SelectFloat` 1.5 1.1 (== _pick 1)) Delta 14.0))
   (`self.PlaceArrow` Fork 0 (`self.Arrow0`) (`self.Body0`) (`self.Spark0`) (* (`self.Size0`) (`self.Grow`)) (== _pick 0) (== _best 0))
   (`self.PlaceArrow` Fork 1 (`self.Arrow1`) (`self.Body1`) (`self.Spark1`) (* (`self.Size1`) (`self.Grow`)) (== _pick 1) (== _best 1))
-  (set `self.ShownPick` _pick)
-  (`self.PlaceTag` State Fork 0)
-  (`self.PlaceTag` State Fork 1))
+  (set `self.ShownPick` _pick))
 
 (event `PlaceArrow`
   (params (Fork :type "/Game/BallMania/Board/Core/BP_BoardSpace Object Reference") (K :type Integer) (Arrow :type "StaticMeshComponent Object Reference") (Body :type "MaterialInstanceDynamic Object Reference") (Spark :type "MaterialInstanceDynamic Object Reference") (Size :type "Float (double-precision)") (Chosen :type Boolean) (Best :type Boolean))
-  ; 2.05 m out from the fork's middle along its way (clear of the 1.1 m puck and the piece, which hid an arrow
-  ; pointing away from the camera at 1.75 m), nose up 16 degrees.
-  ; The chosen arrow bobs 20 cm at 2.2 Hz in the menus' focus yellow; the other is cream and still
+  ; Lying flat on the ground 2.45 m out from the fork's middle along its way, pointing along it (22 December 2026;
+  ; they used to stand nose up). The ground is a camera-channel trace (the terrain blocks it, props don't); the arrow
+  ; lies on its slope unless that is steeper than about 50 degrees (a stair riser), then level. Flattened to 60%.
+  ; The chosen arrow slides 14 cm out along its way and back (1.1 Hz) in the menus' focus yellow; the other is cream
+  ; and still. BP_Board_PC.MouseArrow hit-tests these components, so keep their transforms the arrows' true ones
   (bind _dir (`/Game/BallMania/Board/Core/BP_BoardSpace.ArrowDir` Fork K))
-  (bind _bob (`KismetMathLibrary.SelectFloat` (* 20.0 (`KismetMathLibrary.Abs` (`KismetMathLibrary.DegSin` (* (`GameplayStatics.GetTimeSeconds`) 400.0)))) 0.0 Chosen))
-  (bind _at (+ (+ (`Actor.K2_GetActorLocation` Fork) (* _dir 205.0)) (`KismetMathLibrary.MakeVector` 0.0 0.0 (+ 45.0 _bob))))
-  (`SceneComponent.K2_SetWorldLocationAndRotation` Arrow _at (`KismetMathLibrary.MakeRotator` 0.0 16.0 (`KismetMathLibrary.DegAtan2` (.y _dir) (.x _dir))) false false)
-  (`SceneComponent.SetWorldScale3D` Arrow (`KismetMathLibrary.MakeVector` (`KismetMathLibrary.FMax` Size 0.01) (`KismetMathLibrary.FMax` Size 0.01) (`KismetMathLibrary.FMax` Size 0.01)))
+  (bind _slide (`KismetMathLibrary.SelectFloat` (* 14.0 (`KismetMathLibrary.Abs` (`KismetMathLibrary.DegSin` (* (`GameplayStatics.GetTimeSeconds`) 200.0)))) 0.0 Chosen))
+  (bind _mid (+ (`Actor.K2_GetActorLocation` Fork) (* _dir (+ 245.0 _slide))))
+  (bind (_hit _blocked) (`KismetSystemLibrary.LineTraceSingle` (+ _mid (0.0 0.0 250.0)) (- _mid (0.0 0.0 400.0)) "TraceTypeQuery2" false))
+  (bind (_block _inside _time _distance _location _impact _normal) (`GameplayStatics.BreakHitResult` _hit))
+  (bind _flat (and _blocked (> (.z _normal) 0.65)))
+  (bind _up (`KismetMathLibrary.SelectVector` _normal (0.0 0.0 1.0) _flat))
+  (bind _at (`KismetMathLibrary.SelectVector` (+ _impact (0.0 0.0 3.0)) (+ _mid (0.0 0.0 8.0)) _blocked))
+  (`SceneComponent.K2_SetWorldLocationAndRotation` Arrow _at (`KismetMathLibrary.MakeRotFromXZ` _dir _up) false false)
+  (`SceneComponent.SetWorldScale3D` Arrow (`KismetMathLibrary.MakeVector` (`KismetMathLibrary.FMax` Size 0.01) (`KismetMathLibrary.FMax` Size 0.01) (`KismetMathLibrary.FMax` (* Size 0.6) 0.01)))
   (`SceneComponent.SetVisibility` Arrow true false)
   (if (`KismetSystemLibrary.IsValid` Body)
     (bind _tint (`KismetMathLibrary.SelectColor` (make `LinearColor` 1.0 0.64 0.03 1.0) (make `LinearColor` 0.62 0.58 0.5 1.0) Chosen))
@@ -69,32 +75,5 @@
   (if (`KismetSystemLibrary.IsValid` Spark)
     (`MaterialInstanceDynamic.SetScalarParameterValue` Spark "EmissiveStrength" (`KismetMathLibrary.SelectFloat` 1.2 0.0 Best))))
 
-(event `PlaceTag`
-  (params (State :type "/Game/BallMania/Board/Core/BP_Board_GS Object Reference") (Fork :type "/Game/BallMania/Board/Core/BP_BoardSpace Object Reference") (K :type Integer))
-  ; the words for the small pill by each arrow: where the way goes and how far the jar is that way ("VENTS [cookie]
-  ; 14"; racing: "12 TO THE TEMPLE"). Each player's own board HUD draws the pills (WBP_BoardHUD ForkTags, WBP_ForkTag)
-  ; at the arrow heads in its own view, so every split-screen seat sees them; the highlighted one (ShownPick) gets the
-  ; yellow rim
-  (bind _jars (== (`/Game/BallMania/Board/Core/BP_Board_GS.Mode` State) 1))
-  (set `self.TagNum` -1)
-  (`self.TagCount` State (`KismetMathLibrary.SelectInt` (`/Game/BallMania/Board/Core/BP_BoardSpace.Index` (`/Game/BallMania/Board/Core/BP_BoardSpace.AltNext` Fork)) (`/Game/BallMania/Board/Core/BP_BoardSpace.Index` (`/Game/BallMania/Board/Core/BP_BoardSpace.Next` Fork)) (== K 1)) (`KismetMathLibrary.SelectInt` (`/Game/BallMania/Board/Core/BP_BoardSpace.ToGoal` (`/Game/BallMania/Board/Core/BP_BoardSpace.AltNext` Fork)) (`/Game/BallMania/Board/Core/BP_BoardSpace.ToGoal` (`/Game/BallMania/Board/Core/BP_BoardSpace.Next` Fork)) (== K 1)))
-  (bind _n (`KismetStringLibrary.Conv_IntToString` (`self.TagNum`)))
-  (bind _number (`KismetMathLibrary.SelectString` (`KismetMathLibrary.SelectString` _n (`KismetStringLibrary.Concat_StrStr` _n " TO THE TEMPLE") _jars) "" (>= (`self.TagNum`) 0)))
-  (bind _label (`KismetMathLibrary.SelectString` (`/Game/BallMania/Board/Core/BP_BoardSpace.AltLabel` Fork) (`/Game/BallMania/Board/Core/BP_BoardSpace.NextLabel` Fork) (== K 1)))
-  (set `self.TagJar` (and _jars (>= (`self.TagNum`) 0)))
-  (if (== K 1)
-    (set `self.TagLabel1` _label)
-    (set `self.TagNumber1` _number)
-    (else
-      (set `self.TagLabel0` _label)
-      (set `self.TagNumber0` _number))))
-
-(event `TagCount`
-  (params (State :type "/Game/BallMania/Board/Core/BP_Board_GS Object Reference") (Index :type Integer) (ToGoal :type Integer))
-  ; spaces to go that way, counting the step onto it: the jar's distance table (it may not have arrived yet on a
-  ; client just joined), or the race's ToGoal
-  (if (== (`/Game/BallMania/Board/Core/BP_Board_GS.Mode` State) 1)
-    (if (< Index (`KismetArrayLibrary.Array_Length` (`/Game/BallMania/Board/Core/BP_Board_GS.Distances` State)))
-      (set `self.TagNum` (+ 1 (`|GetArrayItem` (`/Game/BallMania/Board/Core/BP_Board_GS.Distances` State) Index))))
-    (else
-      (set `self.TagNum` (+ 1 ToGoal)))))
+(event `PlaceTag` :!delete)
+(event `TagCount` :!delete)

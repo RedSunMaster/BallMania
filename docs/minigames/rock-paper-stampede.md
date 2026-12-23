@@ -195,9 +195,9 @@ The shared pieces needed here (see the [playbook](README.md#shared-pieces)):
 **Definition:**
 
 - `DisplayName` ROCK PAPER STAMPEDE.
-- `Tagline` "Chase, flee, convert".
-- `HowToPlay` "Chase prey, flee hunters! Balls pass through each other." (since 21 December 2026; was "Chase prey, flee hunters!").
-- `ControlHints`: move, jump, boost.
+- `Tagline` "Chase, flee, switch".
+- `HowToPlay` "Rock beats scissors beats paper beats rock." / "Catch the type you beat to score." / "Caught? You switch type." (22 December 2026, [format](../minigame-framework.md#help-text)). `WinRule` "Most points wins".
+- `Controls`: empty (every action the controller allows).
 - `AccentColour` pencil yellow (1.0, 0.72, 0.1).
 - `Icon`: the three type glyphs in a triangle of arrows.
 
@@ -219,17 +219,12 @@ The shared pieces needed here (see the [playbook](README.md#shared-pieces)):
 | Paper | Sky blue (0.25, 0.55, 1.0) | `T_UI_PaperGlyph`: a sheet with a folded corner | A folded paper hat |
 | Scissors | Violet (0.6, 0.3, 0.9) | `T_UI_ScissorsGlyph`: open blades | A crest of two open blades |
 
-**HUD (`WBP_RPS_HUD`, over the shared HUD):**
+**HUD:** Built on the [shared HUD frame](../minigame-framework.md) on 23 December 2026 (`Tools/hud/games/RockPaperStampede.py`), tested by script only. `WBP_RPS_HUD` still draws what sits on the balls: prey and hunter rings, edge arrows, the shield bar and rivals' +N. Its type strip and type counts are gone.
 
-- **Type line**, top centre under the clock, never hidden: a `WBP_Pill` in your type's colour holding "YOU ARE" + your badge + "CHASE" + the prey badge + "RUN FROM" + the hunter badge. It pops 8% and flashes white when your type changes.
-- **Type counts**, beside it: three small badges with the number of balls of each type, counted on each machine from the replicated `Kind`s.
-- **Prey and hunter markers** (screen space, drawn by each player's HUD from its own player's type, so split screen works):
-  - each ball you can catch: a green solid ring round it on screen;
-  - each ball that can catch you: a red ring of five triangles pointing in;
-  - shielded balls: no marker;
-  - only balls within 2500, and an edge arrow (green chevron or red triangle) for the nearest of each when off screen.
-- **Shield bar** under your ball while shielded: a short white `WBP_Pill` bar that empties.
-- **Scoreboard:** the shared `WBP_ScoreHUD` with the Score module.
+- **Status, bottom right:** "YOU ARE ROCK" in your type's colour.
+- **Alert** when your type changes in play: "NOW SCISSORS!" in the new colour, for a catch or a swap alike.
+- **Bar under the clock:** the last ten seconds before the rulers move, with a ruler (`Tools/hud/games/party_glyphs.py`), then full and locked while they slide. **Held warning:** "RULERS IN 3".
+- **Card** in the countdown: "YOU'RE ROCK!" (below).
 
 **In the world:**
 
@@ -502,6 +497,30 @@ docs/implementation.md and docs/minigame-framework.md. Tick the checklist.
 
 ## Playtest notes
 
+### 22 December 2026 — steady camera at the fence (tested by script only)
+
+Richard's two-player hand playtest: bumped against the book fence, the camera climbed up and over it, which threw him off.
+
+**Cause.** `BP_RPS_Ball.FenceCamera` (local pawn tick) shortened the 400 cm arm toward 0 near the fence, raised the pivot to 412 cm and tilted the lens to -90°. Measured before: 150 cm from the fence the arm was 99 cm, pivot 335, pitch -75.6°; at the fence the arm was 0 and the camera looked straight down. The fence book rows have no collision; the walls behind them already ignored cameras, so the climb was only this graph.
+
+**Change.**
+
+- `FenceCamera` no longer touches the arm. It keeps the class settings everywhere: 400 cm, pivot 100 up, lag on.
+- Instead, a fence row between this machine's camera and its own ball dithers out and comes back when the view clears. The row is found with a slab test (`FenceSlab`) on the segment from the ball to `FollowCamera`, against the row's bounds padded by 30 cm. It eases at speed 5 to 85% faded.
+- The rows are the `SM_Desk_BookRow` actors tagged `Extension` or `NoExtension`. `FenceSetup` gives them this machine's fading copies of their three materials, once.
+- New assets: `M_RPS_FenceFade` (copy of `M_Kit_Master`, masked; scalar `FenceFade` from custom primitive data 0 → `DitherTemporalAA` → opacity mask), and `MI_RPS_FenceCover`, `MI_RPS_FencePaper`, `MI_RPS_FenceRed`.
+- New `BP_RPS_Ball` variables: `FenceRows`, `FenceNow`, `FenceReady`, `FenceI`, `FenceGoal`, `FenceVal`. Local only, nothing replicated.
+
+**Results** (host, 2 players). Arm 400 / pivot 100 / pitch -35° at the middle of the desk, 150 cm from the fence, at the fence, along it, in the corner, and with the stick pitched to -55°. Client at the fence and in the corner: the same arm, and 1 or 2 rows faded. No Blueprint runtime errors. Captures are in `Saved/Playtest22/`: `rps_before_*.png` and `rps_after_*.png` (`mid`, `near`, `wall`, `wall_side`, `corner`, `wall_steep`), and `rps_client_wall.png` and `rps_client_corner.png`.
+
+**Open:**
+
+- In the corner, the moving ruler's red clip (`BP_RPS_Ruler`, unchanged) can hide the ball; the outline fallback still shows it.
+- In the middle of the desk, the giant book stack can do the same. It is not a fence row, so it doesn't fade.
+- In split screen the fade would be shared by both seats. Split screen is on hold.
+
+**Shared fix found on the way** (all third-person minigames). Hidden engine-cube walls placed with default collision block the Camera channel, so the spring arm collapses against them. `BP_Minigame_PC` now sets every hidden `/Engine/BasicShapes/` static mesh actor to ignore the camera, once per map (`WallsIgnoreCamera`, rerun when the game state changes). Maps affected: High and Dry (7 walls), Lightning Rod (24), Zombie Tag (8; its overhead camera doesn't use an arm). See [the framework](../minigame-framework.md).
+
 ### 21 December 2026 — pass-through cue after hand play, scripted PIE only
 
 Richard asked why balls pass through each other. The pass-through is deliberate: a catch is a host distance check, and blocking would launch prey before the catch and let herds wall off a hunter. It stays, and now reads as intended:
@@ -509,7 +528,7 @@ Richard asked why balls pass through each other. The pass-through is deliberate:
 - New `M_RPS_Ball`: a copy of `M_Ball`, masked, with a `Fade` scalar through `DitherTemporalAA` into opacity mask. `ApplyColour` builds the type material from it instead of `M_Ball`, so other games' balls are untouched.
 - `BP_RPS_Ball.GhostLook(Now, Dt)` runs each tick on every machine. It handles the ghost range and the shielded 0.7 described in [Controls](#controls), easing at speed 12. Variables: `FadeNow`, `FadeSet`, `GhostNow`, `GhostWas`, `WhooshAt`, `GhostRange` 80.
 - New `S_RPS_Pass` (0.38 s soft band-passed whoosh, `Tools/audio/make_rps_pass.py`, `SCL_Effects`). Nobody has heard it.
-- `DA_MG_RockPaperStampede.HowToPlay` "Chase prey, flee hunters! Balls pass through each other."
+- `DA_MG_RockPaperStampede.HowToPlay` "Chase prey, flee hunters! Balls pass through each other." (replaced on 22 December 2026)
 
 `Tools/mp_test/rps_ghost.py` (host and client, 150 ms one way, no runtime errors):
 

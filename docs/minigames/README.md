@@ -15,11 +15,11 @@ Read [minigame-framework.md](../minigame-framework.md) before starting any of th
 | Up and Away | [up-and-away.md](up-and-away.md) | S | Playable and enabled, tested by script only. [Fairness, networking and fun gates remain open](up-and-away.md#playtest-notes) |
 | Shade Parade | [shade-parade.md](shade-parade.md) | S | Playable with common-time scoring, tested by script only. Network and fun gates open |
 | Meltdown | [meltdown.md](meltdown.md) | S | Playable and enabled, tested by script only. [Movement and two chase comparisons failed](meltdown.md#playtest-notes). Hand play due. |
-| Gate Crashers | [gate-crashers.md](gate-crashers.md) | M | Build first |
-| Red Rag Rodeo | [red-rag-rodeo.md](red-rag-rodeo.md) | M | Strong |
+| Gate Crashers | [gate-crashers.md](gate-crashers.md) | M | Built. Enabled 24 December 2026. Tested by script only. Reviewed and fixed 23 December 2026: crashed balls come back on the next gate's side, and you can see your ball through the gate. Scenery redone the same day. The gate-seven leader still usually wins. |
+| Red Rag Rodeo | [red-rag-rodeo.md](red-rag-rodeo.md) | M | Built. Enabled 24 December 2026. Tested by script only. Check crowded contacts under lag and late comebacks. |
 | Hey Presto | [hey-presto.md](hey-presto.md) | S | Strong |
-| Polar Shuffle | [polar-shuffle.md](polar-shuffle.md) | M | Strong |
-| Button It | [button-it.md](button-it.md) | M | Strong |
+| Polar Shuffle | [polar-shuffle.md](polar-shuffle.md) | M | Built, reviewed and fixed 23 December 2026, with stones. Enabled 24 December 2026, tested by script only. Corrections after long frames remain. |
+| Button It | [button-it.md](button-it.md) | M | Built, reviewed 23 December 2026, enabled 24 December 2026, tested by script only. Rams now count at the touch. Check pace, lead changes and crowded jumps under lag. |
 | Shunt! | [shunt.md](shunt.md) | M | Strong |
 | Scrap Heap | [scrap-heap.md](scrap-heap.md) | M | Strong |
 | Ducks in a Row | [ducks-in-a-row.md](ducks-in-a-row.md) | M | Strong |
@@ -101,9 +101,9 @@ From [UI style](../unreal/conventions-and-resources.md#ui-style). Every spec's U
 
 - **Definition text:**
   - `DisplayName` in capitals.
-  - `HowToPlay` is a tagline of about 28 characters ("Don't be highest!").
-  - `Tagline` is the three-word pitch.
-  - `ControlHints` lists only the actions the game uses.
+  - `HowToPlay` is up to three plain rule lines and `WinRule` the badge ([format](../minigame-framework.md#help-text), 22 December 2026). The unbuilt specs here still quote the old one-line `HowToPlay` and `ControlHints`: rewrite them when a game is built.
+  - `Tagline` is the short pitch, shown on the countdown and host menu only.
+  - `Controls` renames or hides actions; leave it empty for the usual ones.
 - **How-to card:** the shared `HowCard` in `WBP_ScoreHUD`. Jump and boost rows show only when the game has them. Per-player text goes in `HowCardTitle` / `HowCardText` on the controller, with `bHowCardShow` to show it during play.
 - **Keys** are icons, never text. Use `WBP_PromptLine` with `{boost}`, `{jump}` and so on.
 - **Strips and chips** are `WBP_Pill`; badges are `WBP_Badge`; buttons are `WBP_Button`. Never a new texture per colour or size.
@@ -178,10 +178,10 @@ Several games need the same pieces. Build each one the first time a game needs i
 | Telegraph kit (ground shadow with a shrinking ring, horn, countdown) | High and Dry | [high-and-dry.md](high-and-dry.md) | `Minigames/Core/BP_Telegraph` and `Telegraph(...)` on `BP_Minigame_GM` |
 | Pull as owner input. The owner records stick input before adding `GetPull` and uses it for boost aim. Shared steering is unchanged. | Meltdown | [meltdown.md](meltdown.md) | Local to `BP_MD_PC` and `BP_MD_GS` |
 | `BrakingFriction` movement property, so a coast or slide doesn't stop within a metre | Mole in One | [mole-in-one.md](mole-in-one.md) | Built on `BP_PlayerController_Base`, default -1 leaves braking unchanged |
-| Per-ball speed scale and boost mode (`SetSpeedScale`, `SetBoostMode`: normal, refused, replaced by a game action), lifted from Zombie Tag's ball | Red Rag Rodeo | [red-rag-rodeo.md](red-rag-rodeo.md) | `BP_Character` and the shared boost path on `BP_PlayerController_Base` |
-| Steal helper (a swept distance check inside the boost window, not a hit event; launch the thief clear, immunity, callout) | Red Rag Rodeo | [red-rag-rodeo.md](red-rag-rodeo.md) | A module, `BP_MGModule_Steal` |
-| Flattened state with immunity (`Flatten(Seconds, ImmuneAfter)`) | Button It | [button-it.md](button-it.md) | `BP_Character` |
-| Host-driven puck (overlap-only, position plus velocity, extrapolated on clients; a one-axis mode for Shunt!) | Button It | [button-it.md](button-it.md) | `Minigames/Core/BP_Puck` |
+| Per-ball speed scale and boost mode (`SetSpeedScale`, `SetBoostMode`: normal, refused, replaced by a game action), lifted from Zombie Tag's ball | Red Rag Rodeo | [red-rag-rodeo.md](red-rag-rodeo.md) | Built in `BP_Character` and `BP_PlayerController_Base`. Opt in with `bUseBallSpeed`. |
+| Steal helper (a swept distance check inside the boost window, not a hit event; launch the thief clear, immunity, callout) | Red Rag Rodeo | [red-rag-rodeo.md](red-rag-rodeo.md) | Built in `BP_MGModule_Steal`. The game mode supplies the targets and pays the winner. |
+| Built, flattened state with immunity (`Flatten(Seconds, ImmuneAfter)`) | Button It | [button-it.md](button-it.md) | `BP_Character` |
+| Built, host-driven puck (swept contacts for Button It, position plus velocity, extrapolated on clients; a one-axis mode for Shunt!) | Button It | [button-it.md](button-it.md) | `Minigames/Core/BP_Puck` |
 | Team support (split in `StageBall`, `TeamIndex`, a ring per team that differs in shape, team totals for two to six sides, personal points plus a win bonus, AI filler, a playlist rule against back-to-back team games) | Shunt! | [shunt.md](shunt.md) | A module, `BP_MGModule_Teams` (a child of Score), so the bases still don't assume teams |
 | Owner-judged result (`ReportResult` from the client, `JudgeResult` sanity check on the host) | Roll Up, Roll Up | [roll-up-roll-up.md](roll-up-roll-up.md) | `BP_Minigame_PC`, `BP_Minigame_GM` |
 | Owner-applied move (`ReportSnap`, `ClientMoveTo`): the host tells the owner where its ball now is, the owner moves it, with `TrustUntil` | Hey Presto | [hey-presto.md](hey-presto.md) | `BP_Minigame_PC`. Overlaps the owner-judged result: build them together if both are near |
@@ -191,7 +191,7 @@ Build order matters where specs depend on each other:
 - Lightning Rod's stage 1 builds the fun log, the per-player pop, the zone pay helper's Height mode and `PlayersAtStart`.
 - Bale Out and Glow Net come after Shunt!.
 - Order Up comes after Red Rag Rodeo.
-- Demolition Day and Scrap Heap come after Button It, or build the flattened state with whichever comes first.
+- Demolition Day and Scrap Heap can use the flattened state from Button It.
 
 ### Rules that apply to several specs
 

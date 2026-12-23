@@ -34,7 +34,7 @@ try:
         await press(button)
         assert gp(gi, 'BoardRounds') or gp(gi, 'BoardJarTarget')
     assert gp(gi, 'BoardJarTarget') == 0 and gp(gi, 'BoardRounds') == 12
-    assert 'THE CRATER' in gsv('Summary') and 'MOST COOKIE JARS' in gsv('Summary')
+    assert 'THE CRATER' in gsv('Summary') and 'MOST COOKIES' in gsv('Summary')
     pc.call_method('ToggleHostMenu')
     gm().call_method('StartMatch')
     await until(lambda: len(worlds()) == 2 and all('Board_MagmaLoop' in w.get_name() for w in worlds()))

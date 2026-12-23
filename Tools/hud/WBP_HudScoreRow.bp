@@ -1,0 +1,97 @@
+(event `self.PreConstruct`
+  (params (IsDesignTime :type Boolean))
+  ; the Designer draws hidden widgets too; in play these are hidden anyway
+  (`self.SetRenderOpacity` (`self.RankWide`) 0.0)
+  (`self.SetRenderOpacity` (`self.ScoreWide`) 0.0)
+  (`Image.SetBrush` (`self.Highlight`) (`@UI.MakePillLayer` (`self.HighlightColour`) 1.0 14.0))
+  ; the portrait is 4 by 5. It keeps its place even while the colour dot stands in
+  (`Image.SetDesiredSizeOverride` (`self.Portrait`) (`@KM.MakeVector2D` (* 0.8 (* (`self.TextSize`) (`self.PicEms`))) (* (`self.TextSize`) (`self.PicEms`)))))
+
+(event `SetColumns`
+  (params (Rank :type String) (Score :type String))
+  ; the widest rank and score on the whole board, unseen: every row holds the same two columns and changing digits move nothing
+  (`TextBlock.SetText` (`self.RankWide`) (`@TXT.Conv_StringToText` Rank))
+  (`TextBlock.SetText` (`self.ScoreWide`) (`@TXT.Conv_StringToText` Score)))
+
+(event `SetLook`
+  (params (NameCap :type "Float (double-precision)") (bRank :type Boolean))
+  ; a longer name than NameCap ends in dots, on one line; the card never grows past it. bRank: places mean something here
+  (if (!= NameCap (`self.NameCap`))
+    (set `self.NameCap` NameCap)
+    (set `self.SeenName` ""))
+  (`self.ShowPart` (`self.RankCell`) bRank))
+
+(event `SetCell`
+  (params (Words :type String) (Col :type "LinearColor Structure") (bOut :type Boolean))
+  ; the end of the row: points, OUT or a note of the game's own. A player who is out is greyed
+  (`TextBlock.SetText` (`self.ScoreText`) (`@TXT.Conv_StringToText` Words))
+  (`TextBlock.SetColorAndOpacity` (`self.ScoreText`) (make `SlateColor` Col))
+  (`self.SetRenderOpacity` (`self.Line`) (`@KM.SelectFloat` 0.4 1.0 bOut)))
+
+(event `Preview`
+  (params (Rank :type Integer) (Ball :type Integer) (BallCol :type "LinearColor Structure") (PlayerName :type String) (Score :type Integer) (bYou :type Boolean))
+  ; the Designer only: a filled row without the portrait studio
+  (set `self.bPortrait` true)
+  (set `self.SeenBall` Ball)
+  (`self.Fill` Rank Ball BallCol PlayerName Score bYou false)
+  (`Image.SetBrush` (`self.Dot`) (`@UI.MakePillLayer` BallCol 1.0))
+  (`Image.SetDesiredSizeOverride` (`self.Dot`) (`@KM.MakeVector2D` (* (`self.TextSize`) (`self.DotEms`)) (* (`self.TextSize`) (`self.DotEms`))))
+  (`self.SetRenderOpacity` (`self.Portrait`) 0.0)
+  (`self.ShowPart` (`self.Dot`) true))
+
+(event `Fill`
+  (params (Rank :type Integer) (Ball :type Integer) (BallCol :type "LinearColor Structure") (PlayerName :type String) (Score :type Integer) (bYou :type Boolean) (bGap :type Boolean))
+  ; one scoreboard row. bGap shows the dots that stand for the players left out above it
+  (`TextBlock.SetText` (`self.RankText`) (`@TXT.Conv_StringToText` (`@KS.Concat_StrStr` (`@KS.Conv_IntToString` Rank) ".")))
+  (`self.ShowPart` (`self.YouTag`) bYou)
+  (if (or (not (`@KS.EqualEqual_StrStr` PlayerName (`self.SeenName`))) (!= bYou (`self.SeenMine`)))
+    (set `self.SeenName` PlayerName)
+    (set `self.SeenMine` bYou)
+    (`self.FitName`))
+  (`TextBlock.SetText` (`self.ScoreText`) (`@TXT.Conv_StringToText` (`@KS.Conv_IntToString` Score)))
+  (`self.ShowPart` (`self.Highlight`) bYou)
+  (`self.ShowPart` (`self.GapText`) bGap)
+  (if (!= Ball (`self.SeenBall`))
+    (set `self.bPortrait` false)
+    (set `self.SeenBall` Ball)
+    (`Image.SetBrush` (`self.Dot`) (`@UI.MakePillLayer` BallCol 1.0))
+    (`Image.SetDesiredSizeOverride` (`self.Dot`) (`@KM.MakeVector2D` (* (`self.TextSize`) (`self.DotEms`)) (* (`self.TextSize`) (`self.DotEms`)))))
+  (if (not (`self.bPortrait`))
+    (`self.FindPortrait` Ball))
+  (`self.SetRenderOpacity` (`self.Portrait`) (`@KM.SelectFloat` 1.0 0.0 (`self.bPortrait`)))
+  (`self.ShowPart` (`self.Dot`) (not (`self.bPortrait`))))
+
+(event `FitName`
+  ; the name, cut until it is no wider than NameCap with its dots, and with (YOU) on the player's own row. Measured once per name, so any letters and any font size work
+  (`TextBlock.SetText` (`self.NameText`) (`@TXT.Conv_StringToText` (`self.SeenName`)))
+  (`self.ForceLayoutPrepass` (`self.NameText`))
+  (set `self.NameLen` (`@KS.Len` (`self.SeenName`)))
+  (`self.ForceLayoutPrepass` (`self.YouTag`))
+  (bind (_tag _taghigh) (`@KM.BreakVector2D` (`self.GetDesiredSize` (`self.YouTag`))))
+  (set `self.NameRoom` (- (`self.NameCap`) (`@KM.SelectFloat` _tag 0.0 (`self.SeenMine`))))
+  (if (> (`self.NameCap`) 0.0)
+    ; a fixed count: the loop reads its limit again every time round, and NameLen shrinks
+    (for _cut (range 64)
+      (bind (_wide _high) (`@KM.BreakVector2D` (`self.GetDesiredSize` (`self.NameText`))))
+      (if (> _wide (`self.NameRoom`))
+        (set `self.NameLen` (- (`self.NameLen`) 1))
+        (`TextBlock.SetText` (`self.NameText`) (`@TXT.Conv_StringToText` (`@KS.Concat_StrStr` (`@KS.TrimTrailing` (`@KS.GetSubstring` (`self.SeenName`) 0 (`self.NameLen`))) "...")))
+        (`self.ForceLayoutPrepass` (`self.NameText`))))))
+
+(event `FindPortrait`
+  (params (Ball :type Integer))
+  ; the ready check's portrait studio already has every player's ball, hat included; until it does, a colour dot stands in
+  (bind _actor (`GameplayStatics.GetActorOfClass` "/Game/BallMania/Lobby/BP_BallStudio.BP_BallStudio_C"))
+  (bind _studio (cast `@STUDIO` _actor :!pure true))
+  (if (`@SYS.IsValid` _studio)
+    (if (`@KA.Array_IsValidIndex` (`@STUDIO.Portraits` _studio) Ball)
+      (if (`@SYS.IsValid` (`|GetArrayItem` (`@STUDIO.Portraits` _studio) Ball))
+        (`Image.SetBrushFromMaterial` (`self.Portrait`) (`|GetArrayItem` (`@STUDIO.Portraits` _studio) Ball))
+        (set `self.bPortrait` true)))))
+
+(event `ShowPart`
+  (params (Part :type "Widget Object Reference") (bShow :type Boolean))
+  (if bShow
+    (`self.SetVisibility` Part "HitTestInvisible")
+    (else
+      (`self.SetVisibility` Part "Collapsed"))))

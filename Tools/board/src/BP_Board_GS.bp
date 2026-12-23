@@ -47,7 +47,34 @@
   (for _array_element (`GameStateBase.PlayerArray` self)
     (bind (_ps _ok) (cast `@PS` _array_element :!pure true))
     (if _ok
-      (`self.SyncLook` _ps))))
+      (`self.SyncLook` _ps)
+      (`self.WatchShards` _ps))))
+
+(event `WatchShards`
+  (params (Player :type "@PS Object Reference"))
+  ; Shards gained or lost show on the piece on every machine (BP_BoardShardBurst, local and cosmetic), from the
+  ; replicated MatchPoints alone: whatever changed them (blue, red, chance, eruption, a swap, the jar, a minigame).
+  ; ShardSeen is what this machine last showed. Nothing shows in the first second it sees a player (a join, a
+  ; rejoin restoring its purse) or before the opening fly-through is over; then the minigame's payout (ShardPayout,
+  ; set by the server on arrival) is left unseen, so it flies in as the camera comes down on the first roller
+  (bind _now (`GameplayStatics.GetTimeSeconds`))
+  (if (< (`@PS.ShardSince` Player) 0.0)
+    (set `@PS.ShardSince` Player _now))
+  (bind _intro (or (< (`self.IntroEnd`) 0.01) (< (`GameStateBase.GetServerWorldTimeSeconds` self) (`self.IntroEnd`))))
+  (if (or _intro (< _now (+ (`@PS.ShardSince` Player) 1.0)))
+    (set `@PS.ShardSeen` Player (- (`@MPS.MatchPoints` Player) (`@PS.ShardPayout` Player)))
+    (else
+      (if (!= (`@MPS.MatchPoints` Player) (`@PS.ShardSeen` Player))
+        (`self.ShardBurst` Player (- (`@MPS.MatchPoints` Player) (`@PS.ShardSeen` Player)))
+        (set `@PS.ShardSeen` Player (`@MPS.MatchPoints` Player))))))
+
+(event `ShardBurst`
+  (params (Player :type "@PS Object Reference") (Delta :type Integer))
+  ; one shard a shard, ten at most: in to the ball for a gain, out of it for a loss
+  (bind _piece (`@PS.Piece` Player))
+  (if (`KismetSystemLibrary.IsValid` _piece)
+    (bind _burst (`|SpawnActorFromClass` "@SHARDSC" (`KismetMathLibrary.MakeTransform` (`Actor.K2_GetActorLocation` _piece)) "AlwaysSpawn" "MultiplyWithRoot" null null))
+    (`@SHARDS.Begin` _burst _piece (`KismetMathLibrary.Clamp` (`KismetMathLibrary.Abs_Int` Delta) 1 10) (> Delta 0))))
 
 (event `FacePucks`
   ; Every puck's numeral reads upright from this machine's view. One mesh can face one camera, so it is the turn

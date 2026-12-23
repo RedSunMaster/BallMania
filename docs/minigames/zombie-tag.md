@@ -4,6 +4,65 @@ Built 17 December 2026; rules, Blueprints and the original tests are in [impleme
 
 ## Playtest notes
 
+### HUD frame, 23 December 2026
+
+On the shared [HUD frame](../minigame-framework.md#hud-frame). Tested by script only: host and three clients, also at 150 ms, leaving mid-round, and on a Cookie Grab board trip (`Tools/hud/games/elim_checks.py`). Captures in `Saved/HUD/games/ZombieTag/`.
+
+- Meter with a zombie face, labelled NEXT ZOMBIE: fills until the next AI zombie rises (`HordeFrom`, `HordeAt` on `BP_ZT_GS`), gone when no more will come.
+- Status, bottom right: SURVIVOR or ZOMBIE. Bitten players have ZOMBIE on their row, and "n LEFT" counts the living.
+- Your own bite is an alert, YOU'RE A ZOMBIE!; other bites are one feed line each. The "WAS INFECTED!" shout is gone.
+- **Camera (Richard, 23 December 2026):** the shot is as close as before the frame, and the view is slid instead, into the slack at the bottom of the screen. A ball against the top fence is just clear of the bar, hat included; its name tag may sit behind the bar. Before GO the top 27% stays clear for the title. Ball size at the widest spread, at 1080 high, with 2 and 4 players: 18.5 → 19.8 px at the far fence, 24.6 → 26.9 px at the near one.
+- In windows narrower than 16:9 a ball in the bottom right corner would be behind the role pill, so the pill hides while one is there (`FeelCorner`).
+- MORE ZOMBIES! replaces the old shout. The round is 120 s and zombies rise every 30 s, so the third is the last: the bar goes after it, and the fourth, due just as time runs out, no longer comes.
+- A bite that ends the round shows "X SURVIVES!" and not YOU'RE A ZOMBIE!, which used to hide it from the player bitten last (`FeedBite`).
+- **Checked again 24 December 2026** (script only, host and one client, 16:10 client window, no lag) in a showdown and on a Cookie Grab trip: NEXT ZOMBIE, MORE ZOMBIES!, "X SURVIVES!" on both screens, the role pill hiding over a ball, results and the way back. No errors. Not repeated at 150 ms since these changes. Open: at 16:10 a ball in the top left corner has part of its YOU tag behind the players card, with two players listed.
+- `BP_ZT_PC` no longer reads the game state every tick to make `WBP_ZT_HUD`, which logged errors when travel was forced away.
+
+### 22 December 2026 · follow camera from the start, smarter horde (tested by script only)
+
+Richard's two-player hand playtest found two problems:
+
+- At the start the camera zoomed in on his ball, then cut to the full-map shot at GO.
+- The AI zombies locked onto one survivor and ignored a nearer one.
+
+**Camera.** The intro zoom-in came from the shared framework view: the overhead follow camera (view mode 6) started only at Phase 1.
+
+- `BP_ZT_PC.ChooseView` now uses mode 6 for any phase up to and including 1. That covers the ready check, the briefing and the countdown, as long as the player's ball exists and the finale hasn't started.
+- On the first frame in mode 6, the camera is placed directly on its goal (`bFollowSnap`), so it doesn't swoop in.
+- Before GO, the shared HUD's left title card covered a ball standing at the end of the west path. During Phase 0, `CardRoom` (eased at `FollowSpeed`) fits the box into 73% of the width instead of 95%, and moves it right of the card. After GO it eases back.
+
+Camera results (2 players, countdown held because HOLD THE START is on):
+
+- Only mode 6 was seen in the lobby, the briefing, the countdown and play.
+- The largest camera move per 0.1 s was 78 to 103 cm while the framing settled. There were no cuts.
+- Own ball on screen during the countdown: host (0.46, 0.82), client (0.64, 0.19) of the screen. Both are clear of the card.
+- Captures: `Saved/Playtest22/zt_lobby_host.png`, `zt_countdown_0/1.png` (before `CardRoom`; the client's ball is under the card), `zt_countdown2_0/1.png` and `zt_play2_0/1.png` (after).
+
+**AI.** The old pick added 600 cm to any survivor another bot was chasing, and it reran every frame. `BP_ZT_Ball.Chase` now calls the new `PickTarget` every `RetargetEvery` (0.25 s) plus up to 0.08 s of random delay, or at once if the target is gone or bitten. A candidate's score is:
+
+- its flat distance;
+- plus `SightPenalty` (250) when a gravestone or wall blocks the straight line (there's no nav mesh, so a blocked line stands in for "harder to reach");
+- times 1 + `SpreadShare` (0.15) for each other AI zombie already after it, faded in from 250 to 650 cm so a close zombie never turns away from a catch.
+
+The current target is scored 15% (`TargetHysteresis`) and 40 cm nearer. `ChasedBy` is no longer written.
+
+AI results with 2 bots, from `zt_test.py` in the scratch folder:
+
+- The nearest survivor is picked.
+- A clearly nearer survivor takes over within 0.05 to 0.25 s.
+- Two survivors at equal distance cause 0 switches in 3 s.
+- Two zombies between two survivors split 1 and 1.
+- When one survivor is much nearer, both bots take it.
+
+No Blueprint runtime errors.
+
+**Not tested:** a real countdown ticking down (the hold was on), lag, 3 or more players, showdowns and the board.
+
+**For Richard:**
+
+- `SpreadShare`, `SightPenalty` and the retarget rate are first guesses.
+- The briefing lists a Look control, but this game ignores look input.
+
 ### 21 December 2026 · last one standing, the horde, the follow camera (tested by script only)
 
 Richard hand-played a two-player lobby and asked for four changes: end at one survivor, a camera that shows the whole map with controls that follow the screen, both players starting alive against AI, and a horde so the game always ends. After trying the first fixed camera he added: "the camera for the zombie tag is good, but the players look too small, it's kinda hard to see them."
@@ -14,16 +73,16 @@ Richard hand-played a two-player lobby and asked for four changes: end at one su
 |---|---|---|
 | Round ends when one survivor is left (two or more players at the start), or when nobody is left alive. A solo round still ends only at 0. | `BP_MG_ZombieTag_GM.TagTick`, `StartFinale` | ended at 0 survivors or the timer |
 | Finale shout names the last survivor (`TEAL SURVIVES!`) or `NOBODY SURVIVED!`; `LastStanding` holds the ball | `StartFinale` | no shout |
-| Horde: every `HordeEvery` (30 s) one more AI zombie rises from a random grave, up to `HordeMax` (4) extra, with the shout `THE DEAD MULTIPLY!` | new `HordeStep`, `RaiseBot` | fixed 2 or 3 bots |
+| Horde: every `HordeEvery` (30 s) one more AI zombie rises from a random grave, up to `HordeMax` (4) extra (3 in a 120 s round), with the shout `MORE ZOMBIES!` | new `HordeStep`, `RaiseBot` | fixed 2 or 3 bots |
 | AI zombies reach top speed sooner | `BotRampSeconds` | 100 → 90 |
-| Briefing line | `DA_MG_ZombieTag.HowToPlay` | "Don't get infected!" → "Last one alive wins!" |
+| Briefing line | `DA_MG_ZombieTag.HowToPlay` | "Don't get infected!" → "Last one alive wins!" → since 22 December 2026 "Zombies infect you with a touch." / "Bitten? You're a zombie. Catch the living.", with `WinRule` "Last survivor wins" and only Move in the controls |
 | Overhead camera (view mode 6) for every player during play; yaw held at 0 and look input ignored, so up on the stick is always up the screen | `BP_ZT_PC.ChooseView`, `FixLook` | the usual chase camera |
 | Follow framing: the camera frames the box round every ball (players and zombies) plus `FollowPad` (250), at least `FollowMinHalf` (450) each way, at most the whole plot (`PlotHalf` + 1 m), eased at `FollowSpeed` (1.2) | `BP_ZT_PC.FitCamera`, `FitBox`, `FitAim` | first version: fixed whole-map shot |
 | Split screen: each seat frames its own ball and every ball within `SplitReach` (700) of it | `FitCamera` | — |
 | Ground rings: cream under survivors, green under zombies, larger yellow under your own ball (the UI focus colour) | `BP_ZT_Ball.Marker` (`SM_Telegraph_Ring`, its own dynamic `MI_Kit_TelegraphRing`), `MarkerLook` | none |
 | Replicated plot size for the camera | new `BP_ZT_GS` (`PlotHalf`); the game mode's game state class | `BP_Minigame_GS` |
 
-The fit (`FitAim`): 60° pitch, look point slightly toward the near side, box kept between 12.5% from the top (under the HUD title) and 4% from the bottom, sides inside 95% of the seat's width. The camera keeps its vertical field of view (half-height tangent 0.3571 whatever the window shape), so only the width depends on the seat's aspect. Two-player split screen is top and bottom, so a seat is twice as wide. Nothing new is replicated: every machine works out its own camera from the ball positions it already has.
+The fit (`FitAim`): 60° pitch, look point slightly toward the near side, a ball at the far fence kept about 18% from the top (27% before GO) and one at the near fence about 5% from the bottom, sides inside 95% of the seat's width. The camera keeps its vertical field of view (half-height tangent 0.3571 whatever the window shape), so only the width depends on the seat's aspect. Two-player split screen is top and bottom, so a seat is twice as wide. Nothing new is replicated: every machine works out its own camera from the ball positions it already has.
 
 **Apparent ball size** (ball diameter 50 cm, in pixels for a 1080-high window, measured by projecting each ball on each machine with `Tools/mp_test/zt_round.py`):
 

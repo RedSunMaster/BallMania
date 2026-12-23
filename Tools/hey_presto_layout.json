@@ -1,0 +1,83 @@
+{
+  "about": "Hey Presto stage. Single source for the Blender modules, the mock-up and the map-dressing script. Unreal axes and centimetres. x across, y negative toward the audience, z from the stage top. Add floor_world_z to z for the world position. Screen right is -x because the camera looks along +y. Written 23 December 2026; the stage size and camera await Richard.",
+  "floor_world_z": 2000,
+  "use_wings": false,
+  "bp_hp_stage": {
+    "note": "The numbers finish-plan.md names for BP_HP_Stage, read off this file.",
+    "HalfWidth": 1000, "HalfDepth": 650, "TankDepth": 275, "WaterDrop": 100, "FloorZ": 2000,
+    "agrees": "20 x 13 m, one size for every player count (use_wings false).",
+    "differs": [
+      "WaterDrop is 100, not 200. The camera looks down over the pit's railing: water 200 down would be mostly hidden behind it, and Richard needs clearly visible water. The rules only need fall_z under the water.",
+      "The stage isn't a plain box. The front edge bows (y -650 in the middle, -548 at the sides) and the two back corners are cut off, as in the concept, so props stand there and nobody can hide in a corner. Judge falls from tank.front_edge and the trapdoor octagons, not from HalfDepth alone.",
+      "TankDepth 275 is measured in the middle. The rail front is at y -925 and an invisible wall stands on it.",
+      "The camera is about 38 m away with a 46 degree view instead of 28 m. The ball is about the same size on screen, with less distortion and the whole set in view.",
+      "Wings to 28 m for 9 or more players are worked out here and in the scripts but switched off. Set use_wings to true to get them."
+    ]
+  },
+  "playing_area": {
+    "note": "Corners in order. Edges along the pit are open: that is where balls fall. Every other edge has an invisible wall.",
+    "normal": {"players": "2 to 8", "width": 2000, "depth": 1300,
+      "outline": [[1000,-548],[950,-570],[350,-650],[-350,-650],[-950,-570],[-1000,-548],[-1000,260],[-610,650],[610,650],[1000,260]]},
+    "wings": {"players": "9 to 12", "min_players": 9, "width": 2800, "depth": 1300,
+      "outline": [[1400,-418],[950,-570],[350,-650],[-350,-650],[-950,-570],[-1400,-418],[-1400,320],[-1070,650],[1070,650],[1400,320]]}
+  },
+  "stage": {
+    "front_edge": [[1440,-400],[950,-570],[350,-650],[-350,-650],[-950,-570],[-1440,-400]],
+    "half_width": 1850, "back": 960, "nosing": 35, "apron_height": 55, "plank": 62
+  },
+  "tank": {
+    "note": "The pit in front of the stage. A ball is out once its centre is under fall_z.",
+    "water_z": -100, "fall_z": -190,
+    "rail_inner": [[1440,-400],[1440,-700],[1190,-925],[-1190,-925],[-1440,-700],[-1440,-400]],
+    "rail_width": 45, "rail_top_z": -28, "house_floor_z": -220,
+    "bounds": {"min": [-1440,-925], "max": [1440,-400]}
+  },
+  "trapdoors": {
+    "note": "Regular octagons with flat sides facing x and y. radius is centre to flat side; corner is centre to corner.",
+    "centres": [[560,90],[-560,90]], "radius": 110, "corner": 119, "water_z": -100, "fall_z": -190
+  },
+  "spotlights": {
+    "note": "Ellipses: x = cx + rx cos(a), y = cy + ry sin(a), a = phase + dir * 2 pi * distance / length. Use the first MarkCount. None can cover a trapdoor or leave the boards at this disc radius.",
+    "disc_radius": 120, "suggested_speed": 75,
+    "loops": [
+      {"cx": -260, "cy": -330, "rx": 340, "ry": 150, "phase_deg": 200, "dir": 1,  "length": 1605, "near": "tank"},
+      {"cx": 560,  "cy": 90,   "rx": 290, "ry": 245, "phase_deg": 60,  "dir": 1,  "length": 1684, "near": "trapdoor"},
+      {"cx": 260,  "cy": -330, "rx": 340, "ry": 150, "phase_deg": 340, "dir": -1, "length": 1605, "near": "tank"},
+      {"cx": -560, "cy": 90,   "rx": 290, "ry": 245, "phase_deg": 120, "dir": -1, "length": 1684, "near": "trapdoor"}
+    ]
+  },
+  "spawn_height": 27, "spawn_note": "Height of the ball's centre at rest. Start markers stand 65 higher, at 92, by the framework's rule.",
+  "spawns": [[130,470],[-130,470],[420,430],[-420,430],[140,60],[-140,60],[130,-330],[-130,-330],[400,-330],[-400,-330],[740,-300],[-740,-300]],
+  "respawns": [[55,560],[-55,560],[165,560],[-165,560],[275,560],[-275,560],[385,560],[-385,560],[495,560],[-495,560],[80,350],[-80,350]],
+  "walls": {
+    "note": "Hidden, block Pawn only, ignore the camera. The line is the face a ball touches; put the thickness on the far side.",
+    "height": 1000, "bottom": -220, "thickness": 40,
+    "lines": [
+      {"name": "Back",        "from": [610,650],    "to": [-610,650],   "tag": ""},
+      {"name": "PitFront",    "from": [-1190,-925], "to": [1190,-925],  "tag": ""},
+      {"name": "PitCornerR",  "from": [1190,-925],  "to": [1440,-700],  "tag": ""},
+      {"name": "PitCornerL",  "from": [-1440,-700], "to": [-1190,-925], "tag": ""},
+      {"name": "SideR",       "from": [1000,-925],  "to": [1000,260],   "tag": "NoExtensionWall"},
+      {"name": "CornerR",     "from": [1000,260],   "to": [610,650],    "tag": "NoExtensionWall"},
+      {"name": "SideL",       "from": [-1000,260],  "to": [-1000,-925], "tag": "NoExtensionWall"},
+      {"name": "CornerL",     "from": [-610,650],   "to": [-1000,260],  "tag": "NoExtensionWall"},
+      {"name": "WingSideR",   "from": [1400,-735],  "to": [1400,320],   "tag": "ExtensionWall"},
+      {"name": "WingCornerR", "from": [1400,320],   "to": [1070,650],   "tag": "ExtensionWall"},
+      {"name": "WingBackR",   "from": [1070,650],   "to": [610,650],    "tag": "ExtensionWall"},
+      {"name": "WingSideL",   "from": [-1400,320],  "to": [-1400,-735], "tag": "ExtensionWall"},
+      {"name": "WingCornerL", "from": [-1070,650],  "to": [-1400,320],  "tag": "ExtensionWall"},
+      {"name": "WingBackL",   "from": [-610,650],   "to": [-1070,650],  "tag": "ExtensionWall"}
+    ]
+  },
+  "camera": {
+    "note": "Fixed. Horizontal field of view at 16:9.",
+    "normal": {"location": [0,-3270,2270], "look_at": [0,-155,75], "fov": 46},
+    "wings":  {"location": [0,-4150,2880], "look_at": [0,-155,75], "fov": 46},
+    "concept_angle": {"location": [1010,-2700,2380], "look_at": [40,-170,60], "fov": 48}
+  },
+  "clear_height": {
+    "note": "Nothing of the set hangs lower than this over the playing area, and nothing stands between either camera and the stage. The swags hang to 470 just behind the back wall. The house ceiling leaves room for the shared intro sweep.",
+    "over_stage": 460, "swag_hem_z": 470, "house_ceiling_z": 3800
+  },
+  "giant_wand": {"note": "Suggested spot for the game's own wand: in front of the swags, below the header.", "location": [0,600,480]}
+}

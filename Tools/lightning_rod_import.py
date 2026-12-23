@@ -4,7 +4,8 @@ Python, like magma_import.py) after building the meshes:
     blender --background --python Tools/blender/build_kit.py -- storm
     exec(open("G:/Documents/Projects/BallMania/Tools/lightning_rod_import.py").read()); await import_storm()
 
-The Olympus look (Tools/blender/assets/olympus.py) is imported the same way with `await import_olympus()`.
+The Olympus look (Tools/blender/assets/olympus.py) is imported the same way with `await import_olympus()`, and the
+height rework's pits, lifts and scorch mark (Tools/blender/assets/olympus_pits.py) with `await import_pits()`.
 
 Safe to run again: materials are updated and meshes reimported. See docs/minigames/lightning-rod.md (Art).
 """
@@ -35,16 +36,36 @@ COLOURS = {
     "OlympusFlameCore": ((1.0, 0.85, 0.3), 0.0, 6.0, 1.0, (1.0, 0.8, 0.25)),
     "OlympusEmber": ((0.5, 0.12, 0.03), 0.1, 1.5, 1.0, (1.0, 0.3, 0.05)),
     "OlympusRoof": ((0.62, 0.2, 0.1), 0.12, 0.0, 1.0),
+    # height rework (Tools/blender/assets/olympus_pits.py)
+    "StormScorch": ((0.035, 0.03, 0.045), 0.08, 0.0, 1.0),
+    # peaks rework (Tools/blender/assets/olympus_peaks.py): one colour pair per pay band
+    "OlympusBand1": ((0.42, 0.64, 0.95), 0.06, 0.06, 0.8),
+    "OlympusBand1Lite": ((0.56, 0.74, 0.97), 0.06, 0.06, 0.8),
+    "OlympusBand2": ((0.6, 0.48, 0.93), 0.06, 0.06, 0.8),
+    "OlympusBand2Lite": ((0.72, 0.62, 0.96), 0.06, 0.06, 0.8),
+    "OlympusBand3": ((0.95, 0.47, 0.62), 0.06, 0.06, 0.8),
+    "OlympusBand3Lite": ((0.98, 0.63, 0.74), 0.06, 0.06, 0.8),
+    # Clockwork Square (Tools/blender/assets/clockwork_square.py)
+    "SquareCobble": ((0.13, 0.17, 0.28), 0.14, 0.0, 1.0),
+    "SquareCobbleLite": ((0.19, 0.24, 0.37), 0.14, 0.0, 1.0),
+    "SquarePay1": ((0.1, 0.42, 0.62), 0.1, 0.03, 1.0),
+    "SquarePay2": ((0.42, 0.24, 0.68), 0.1, 0.03, 1.0),
+    "SquarePay3": ((0.72, 0.13, 0.12), 0.1, 0.03, 1.0),
+    "SquareWall": ((0.42, 0.38, 0.42), 0.18, 0.0, 1.0),
+    "SquareWallDark": ((0.22, 0.2, 0.26), 0.18, 0.0, 1.0),
+    "SquareKerb": ((0.7, 0.64, 0.56), 0.1, 0.0, 1.0),
+    "SquareHill": ((0.07, 0.17, 0.13), 0.18, 0.0, 1.0),
 }
 # Visual only: the game uses its own invisible walls, and these never block a ball.
 NO_COLLISION = ["SM_Storm_Thunderhead", "SM_Storm_Bolt", "SM_Storm_RodMarker", "SM_Storm_Spark", "SM_Storm_Pylon",
                 "SM_Olympus_Meander", "SM_Olympus_Flame", "SM_Olympus_CloudBankA", "SM_Olympus_CloudBankB",
-                "SM_Olympus_CloudTower", "SM_Olympus_Islet", "SM_Olympus_Temple", "SM_Olympus_Cypress"]
+                "SM_Olympus_CloudTower", "SM_Olympus_Islet", "SM_Olympus_Temple", "SM_Olympus_Cypress",
+                "SM_Olympus_MeanderPits", "SM_Storm_Scorch"]
 # Richard's rule (20 December 2026): everything a ball can touch collides with its visual mesh, not a hull.
 COMPLEX = ["SM_Storm_Base", "SM_Storm_Terrace", "SM_Storm_Ramp", "SM_Storm_Step", "SM_Storm_Dome", "SM_Storm_DomeLarge",
            "SM_Olympus_Base", "SM_Olympus_Terrace", "SM_Olympus_Ramp", "SM_Olympus_Step", "SM_Olympus_Dome",
            "SM_Olympus_DomeLarge", "SM_Olympus_Column", "SM_Olympus_ColumnBroken", "SM_Olympus_Arch",
-           "SM_Olympus_Brazier"]
+           "SM_Olympus_Brazier", "SM_Olympus_BasePits", "SM_Olympus_Lift", "SM_Olympus_Peaks", "SM_Square_Arena", "SM_Square_Tower"]
 
 
 def storm_meshes(prefix="SM_Storm_"):
@@ -116,3 +137,40 @@ async def import_storm(names=None):
 
 async def import_olympus(names=None):
     return await import_storm(names or storm_meshes("SM_Olympus_"))
+
+
+PITS = ["SM_Olympus_BasePits", "SM_Olympus_MeanderPits", "SM_Olympus_Lift", "SM_Storm_Scorch"]
+
+
+async def import_pits():
+    """The 22 December 2026 height rework. Refuses during PIE (an import then can give a mesh with no sections)."""
+    if unreal.EditorLevelLibrary.get_pie_worlds(False):
+        raise RuntimeError("Stop PIE before importing")
+    done = await import_storm(PITS)
+    for name in done:
+        mesh = unreal.load_asset("%s/%s" % (KIT, name))
+        if mesh.get_num_sections(0) == 0:
+            raise RuntimeError("%s imported with no sections: import it again outside PIE" % name)
+    return done
+
+
+async def import_peaks():
+    """The 22 December 2026 peaks rework (Tools/blender/assets/olympus_peaks.py). Refuses during PIE."""
+    if unreal.EditorLevelLibrary.get_pie_worlds(False):
+        raise RuntimeError("Stop PIE before importing")
+    done = await import_storm(["SM_Olympus_Peaks"])
+    mesh = unreal.load_asset(KIT + "/SM_Olympus_Peaks")
+    if mesh.get_num_sections(0) == 0:
+        raise RuntimeError("SM_Olympus_Peaks imported with no sections: import it again outside PIE")
+    return done
+
+
+async def import_square():
+    """The Clockwork Square map's meshes (Tools/blender/assets/clockwork_square.py). Refuses during PIE."""
+    if unreal.EditorLevelLibrary.get_pie_worlds(False):
+        raise RuntimeError("Stop PIE before importing")
+    done = await import_storm(["SM_Square_Arena", "SM_Square_Tower"])
+    for name in done:
+        if unreal.load_asset("%s/%s" % (KIT, name)).get_num_sections(0) == 0:
+            raise RuntimeError("%s imported with no sections: import it again outside PIE" % name)
+    return done

@@ -4,8 +4,7 @@
 # client. Checks, on every machine:
 #  - the highlight starts on the way to the jar (race: toward the temple): GS ForkPick == the lower ExitCost;
 #  - both arrows show, the highlighted one larger; watchers see the same highlight;
-#  - a pill by each arrow (WBP_ForkTag in every local player's board HUD, split seat included) names the way and
-#    gives the spaces to the jar (racing: "n TO THE TEMPLE"), the highlighted one with the yellow rim;
+#  - no text at the fork: no pills in any HUD (removed 22 December 2026; they named the way and its distance);
 #  - the HUD shows only "{jump} GO" to the turn player and nothing to anyone else (no key bar, no labels);
 #  - no time limit: the fork waits 6 s untouched;
 #  - real input from the client window: a d-pad push toward the other arrow on screen moves the highlight (at once on
@@ -15,6 +14,7 @@
 # Writes Saved/MpTest/fork_arrows<MODE>.json and fork_*.png.
 import json, math
 MODE = 1
+SPLIT = False
 PREFIX = 'fork_arrows%d' % MODE
 config = u.get_default_object(u.LevelEditorPlaySettings)
 dims = {k: gp(config, k) for k in ('client_window_width', 'client_window_height')}
@@ -81,8 +81,10 @@ try:
     await roll_for_order()
     host = srv()
     client = next(w for w in worlds() if w != host)
-    u.GameplayStatics.create_player(client, -1, True)
-    assert await until(lambda: len(gsv('Order')) == 3, 100)
+    # split screen is on hold (21 December 2026): no split-screen seat; set SPLIT True to add one again
+    if SPLIT:
+        u.GameplayStatics.create_player(client, -1, True)
+    assert await until(lambda: len(gsv('Order')) == 2 + SPLIT, 100)
     set_lag(75, False)
     spaces = list(gp(g, 'SpaceList'))
     if MODE:
@@ -93,7 +95,7 @@ try:
     else:
         fork = next(s for s in spaces if gp(s, 'Kind') == 5)
         before = gp(fork, 'Prev')
-    seats = [(client, 0, 'client'), (client, 1, 'split')]
+    seats = [(client, 0, 'client')] + ([(client, 1, 'split')] if SPLIT else [])
     for w, seat, tag in seats:
         ps = server_ps(w, seat)
         await take_turn(ps)
@@ -113,18 +115,10 @@ try:
             big = a1 if best else a0
             small = a0 if best else a1
             assert big.get_world_scale().x > small.get_world_scale().x, (tag, peer.get_name())
-        # the pills: drawn by each local player's own board HUD, so every seat (split screen included) has them
+        # no words at the fork since 22 December 2026: no pills in any seat's board HUD
         for w2, s2, t2 in [(host, 0, 'host')] + seats:
             hud = gp(pc_of(w2, s2), 'BoardHUD')
-            for k in (0, 1):
-                wid = gp(hud, 'ForkTag%d' % k)
-                succ = gp(fork, 'AltNext' if k else 'Next')
-                n = 1 + (list(gsv('Distances'))[gp(succ, 'Index')] if MODE else gp(succ, 'ToGoal'))
-                want = (str(n) if MODE else '%d TO THE TEMPLE' % n)
-                assert wid.is_visible(), (t2, k, 'pill hidden')
-                assert str(gp(gp(wid, 'Name'), 'text')) == str(gp(fork, 'AltLabel' if k else 'NextLabel')), (t2, k, str(gp(gp(wid, 'Name'), 'text')))
-                assert str(gp(gp(wid, 'Number'), 'text')) == want, (t2, k, str(gp(gp(wid, 'Number'), 'text')), want)
-                assert (gp(wid, 'Highlight').get_render_opacity() > .5) == (k == best), (t2, k, best)
+            assert all(gp(hud, 'ForkTag%d' % k) in ('ERR', None) for k in (0, 1)), (t2, 'fork pill still there')
         lines = {}
         for w2, s2, t2 in [(host, 0, 'host')] + seats:
             lines[t2] = gp(gp(pc_of(w2, s2), 'BoardHUD'), 'Line')

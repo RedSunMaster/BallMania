@@ -1,6 +1,6 @@
 # Button It
 
-**Status:** spec only, 20 December 2026. Not built, grey-boxed or played. Every number is a starting point to tune by playing. From [minigame-ideas.md](../minigame-ideas.md#12-button-it); build with the [playbook](README.md).
+**Status** Built 22 December 2026, enabled 24 December 2026, tested by script only. See [playtest notes](#playtest-notes) for actual tuning and limitations. The [review of 23 December 2026](#review-23-december-2026) is the latest and wins where they differ. The original plan follows. The second editor turn in the playtest notes supersedes the original tuning and the first build. From [minigame-ideas.md](../minigame-ideas.md#12-button-it); build with the [playbook](README.md).
 
 ## At a glance
 
@@ -149,10 +149,10 @@ Units are cm, relative to the court floor (`FloorZ`; put the floor at z 2000 lik
 |---|---|---|
 | `BP_MG_ButtonIt_GM` | `BP_Minigame_GM` (from `new_minigame`, modules Score and Timer) | Tune variables; `SpawnYarn` (at `StartRound`, count from `PlayersAtStart`), `OnYarnHit`, `OnYarnOverrun`, `GoldenWarn` (53.5 s), `DropGolden` (55 s), `ResetArena` (destroys the yarn and clears flats); game-state class `BP_BI_GS`, controller `BP_BI_PC`, pawn `BP_BI_Ball` |
 | `BP_BI_GS` | `BP_Minigame_GS` | Replicated `GoldenAt` (server time, for the HUD countdown and bell) |
-| `BP_BI_PC` | `BP_Minigame_PC` | Movement defaults; creates `WBP_BI_HUD` when play starts (`AddToPlayerScreen`) |
+| `BP_BI_PC` | `BP_Minigame_PC` | Movement defaults; `bUseHudFrame` on, feeds the frame in `FeedHud` |
 | `BP_BI_Ball` | `BP_Character` | Shows `SM_Sewing_Button` in the player's colours while flat (`OnFlatChanged`) |
 | `BP_BI_Yarn` | `BP_Puck` | Replicated `Owner` (player state), `Charge`, `bGolden`. Tints its dynamic material from the owner's main colour, glow strength from `Charge / HitMaxImpulse`; spins the mesh from its displayed velocity (spin rate = speed / 200 radians a second); `WBP_BI_YarnTag` widget component over it |
-| `WBP_BI_HUD` | UserWidget | See UI |
+| `WBP_BI_HUD` | UserWidget | No longer created (23 December 2026), kept for rollback |
 | `WBP_BI_YarnTag` | UserWidget | Owner name on a `WBP_Pill` in their colour; "YOURS" for the local owner |
 | `DA_MG_ButtonIt` | `BP_MinigameDefinition` | See UI; `MinPlayers` 2, `MaxPlayers` 12, `TeamSetup` 0 |
 
@@ -249,14 +249,23 @@ A replicated actor (Replicates on, Replicate Movement **off**). Its mesh has no 
 
 - `DisplayName` BUTTON IT.
 - `Tagline` "Flatten your friends".
-- `HowToPlay` "Ram the yarn, squash a pal!" (27 characters).
+- `HowToPlay`: "Boost into the yarn to claim it." / "Score when your yarn flattens a rival." / "Touch it slowly and it flattens you."
 - `ControlHints`: move, boost.
 - `AccentColour` thread pink (0.95, 0.35, 0.6).
 - `Icon`: a yarn ball rolling over a four-hole button.
 
 **How-to card:** the shared card, with the boost row and no jump row.
 
-**HUD (`WBP_BI_HUD`, over the shared HUD):**
+**HUD as built (23 December 2026):** on the shared [HUD frame](../minigame-framework.md#hud-frame). Tested by script only, 24 December 2026: host and one client, no lag and 150 ms, a showdown, a Cookie Grab trip, back to the lobby in mid round, and a third player leaving in mid round. No errors. BUTTON! on a client at 150 ms was not seen: the test's real yarn flattened the host first. Captures in `Saved/HUD/games/ButtonIt/`, sheet `Saved/HUD/games/elimination/sheet_new_three.jpg`.
+
+Open: GOLD BUTTON! is pale yellow on pale felt, so it reads weakly. A stolen glow is told up to about 2 s late when FLATTENED! is already showing, because alerts take turns.
+
+- Meter with a yarn icon: fills to the golden yarn, urgent in its last 5 s, gone once it is live.
+- Status, bottom right: "YOUR YARN n%" in your colour while a yarn glows for you, "BACK IN n.n" while flattened.
+- Alerts, yours only: FLATTENED!, FLATTENED BY X, GLOW STOLEN!, BUTTON!, GOLD BUTTON!
+- YOU marker when yarn hides your ball. The boost prompt hides while you are flat.
+
+**First HUD design (`WBP_BI_HUD`, replaced by the above):**
 
 - **Your glow chip**, beside your score: while a yarn glows your colour, a `WBP_Pill` in your colour reads "YOUR YARN" with a bar draining with `Charge`. It pops 6% when you take or lose the glow.
 - **Gold countdown:** from 50 s, a gold `WBP_Pill` under the clock, "GOLDEN YARN IN 5".
@@ -276,13 +285,15 @@ A replicated actor (Replicates on, Replicate Movement **off**). Its mesh has no 
 
 **Shouts** (global only): "GOLDEN YARN!" at 55 s.
 
-**Camera:** the default follow camera. Check the 4 m yarn passing between the camera and your ball: it ignores the camera channel, so the boom won't snap in. If it hides your ball for long, add a dither fade on the yarn when it is between the camera and the local ball (open question).
+**Camera:** the follow camera with a 600 arm (`ViewArm`). When a yarn hides your ball, the shared [see-through window](../minigame-framework.md#see-through-window) opens over it.
 
 **Results:** "`N` points".
 
 ## Art
 
-Script `Tools/blender/assets/sewing.py` (`-- sewing`); import with `Tools/button_it_import.py`; map with `Tools/button_it_build.py`.
+**The court, rim, walls and props were replaced on 23 December 2026: see [the scenery](#the-scenery-23-december-2026).** The table below is the first set. Yarn, button, reel, thimble, pincushion, pin and scissors are still used.
+
+Script `Tools/blender/assets/sewing_box.py` (`-- sewing_box`); import with `Tools/button_it_import.py`; map with `Tools/button_it_build.py`.
 
 | Mesh | Size and origin | Slots and materials | Collision |
 |---|---|---|---|
@@ -318,10 +329,29 @@ Script `Tools/blender/assets/sewing.py` (`-- sewing`); import with `Tools/button
 
 - court and rim, large court and rim tagged `Extension` / `NoExtension`, a `BP_ArenaExtension` with `MinPlayers` 9;
 - invisible walls (a ring of 24 boxes for each rim, Pawn only, 800 high, tagged `NoExtensionWall` / `ExtensionWall`), 12 spawn markers per size;
-- 8 spools, the thimble, the pincushion with 5 pins, the scissors and the 12 box-wall panels;
-- a warm lamp light from above one side, a soft fill, and a dim warm sky beyond the box.
+- the scissors, the 12 box-wall panels and 88 pieces placed by `Tools/button_it_layout.py`;
+- a warm lamp light from above one side, a soft fill, and a sky light.
 
-Add a `Gallery/Sewing` group to `KitGallery`.
+`KitGallery` has `Gallery/Sewing` and `Gallery/SewingEnv`.
+
+### The scenery (23 December 2026)
+
+Pink quilted sewing box in a sewing room, matched to [the concept](../../MinigameConcepts/12-button-it.jpg). Looks only: rules, tuning and collision are unchanged. Tested by script only.
+
+- **Court:** pale linen in large quiet facets, a scalloped hem, stitched rings and wheat sprigs. Everything is flat to the eye, 1.6 cm at most, so nothing trips a ball. Neutral yarn stands out more than on the old checks.
+- **Rim:** planked wood with the tape measure along the inside top. Its hulls match the old rim.
+- **Behind the rim:** big reels, the pincushion, a button tin, thimble, fabric, tape and wooden buttons, in uneven clusters. There is one set per rim size, tagged `NoExtension` and `Extension`, so `BP_ArenaExtension` shows the right one. Both overlap in the editor.
+- **Beyond:** quilted walls, open lid, wallpaper, shelves and a window on the side the light comes from.
+- **Light:** sun 3.2, fill 1.9 without shadows, sky 2.8. The sky light captures the room, so it needs more strength than in an open map.
+
+**Rules for changing it**
+
+- The rim must block the camera channel. The arm stops there, 298 long at 16 m out and 128 at 17.6 m. The other props have no collision.
+- Keep props over 292 cm tall at least 240 cm beyond the rim's inner face: the camera can look over by 200.
+- Nothing stands inside the rim, and props between 190 and 290 degrees stay low for the results camera.
+- After moving a prop run `python Tools/button_it_layout.py`. It checks overlaps, both cameras, shadows and heights. Then run `build()` in the open map.
+
+Meshes: `Tools/blender/assets/sewing_env.py` (`-- sewing_env`), 14 `SM_SewEnv_` pieces with 32 `MI_Kit_SewEnv` colours. Import with `import_env()` and refresh the gallery with `env_gallery()`, both in `Tools/button_it_import.py`.
 
 ## Sound
 
@@ -471,25 +501,157 @@ docs/minigame-framework.md (especially about the puck's feel and the flattened s
 ## Checklist
 
 - [ ] Ticket on the board
-- [ ] Created with `new_minigame`; definition registered and enabled
-- [ ] Shared `BP_Puck` and `Flatten` built and documented in the framework
-- [ ] Grey-box playable
+- [x] Created with `new_minigame` and registered. Enabled 24 December 2026.
+- [x] Shared `BP_Puck` and `Flatten` built and documented in the framework
+- [x] Playable with finished meshes
 - [ ] Fun gate passed (numbers recorded below)
-- [ ] Returns a finishing order; works in free play, showdown and board game
+- [x] Returns a finishing order; works in free play, showdown and board game
 - [ ] Network test with clients at 150 ms, no corrections from rams or flattens; yarn gap measured
-- [ ] HUD mock-up picked; HUD, yarn tag and pops built
-- [ ] Art reviewed in the gallery; map rebuilt on real pieces
+- [x] HUD mock-up picked; HUD, yarn tag and pops built
+- [x] Art reviewed in the gallery; map rebuilt on real pieces
 - [ ] Sounds made and heard by Richard
 - [ ] Played by hand with real players
-- [ ] Lessons added to the docs
+- [x] Lessons added to the docs
 
 ## Open questions
 
-- Does the yarn hide the player's ball from the follow camera too often? If so, a dither fade on the yarn between camera and local ball.
+- Settled 23 December 2026: when the yarn hides your ball, the see-through window opens. Awaiting a hand play.
 - Should a flattened player lose a point, or is 2 s of lost time enough? Start with no loss; revisit if players stop dodging.
-- Is the contact range fair to clients at 150 ms, or does it need widening by ping?
-- Does the Score module share places on a tie?
+- One yarn for every four players, or for every three? See the review's yarn trial. Richard's choice.
+- The score module initially shares places on a tie. The shared roll-off then settles the order.
 
 ## Playtest notes
 
-None yet.
+22 December 2026, tested by script only. The definition is disabled. Run `python Tools/mp_test/run.py Tools/mp_test/button_it.py` with ButtonIt open and PIE stopped. The script writes the input mode, host events, per-machine samples and results to `Saved/new_games/button-it/`. The production prompts above describe the initial plan.
+
+### First build, superseded by the second editor turn
+
+- The first four-ball rounds had 48 and 35 rams but only five and three buttons. Moving the approach threshold from 300 to 475 cm/s, raising transfer to 0.72 and lowering drag to 70 still made only five buttons. The second pass raised the threshold to 610 cm/s. The centre pull is 250 with a small inward turn on a glancing bounce. A slow touch now risks a press. Tune no further until someone has played.
+- The court follows the tin and sage felt in the written plan. The concept has a wooden rim. There are 17 larger spools and extra loose buttons outside the rim. The buttons have real holes and a coloured edge. The yarn tail is decorative. Yarn swells on a hit, buttons squash on landing and recovering balls stretch and flash. Sound and charge indicate ownership. The HUD shows the strongest of your glows. A local YOU marker appears when the yarn covers your ball. The yarn stayed opaque in this build.
+- One yarn per four players, rounded up, plus gold at 55 s. A late join is set up to use a free start, zero points and brief immunity. Court size and yarn count are fixed until a rematch. The deadline closes contacts even if the timer callback is late. A departing owner loses the glow.
+- The puck sends three sequence-tagged vectors and extrapolates on clients. The host samples the yarn path at the age of the remote ball and checks both possible paths briefly after an impulse. Clients can still see a snap. The generic one-axis mode has only offline coverage.
+
+### Multiplayer
+
+- At 150 ms each way, four active balls in three windows made 35 rams, 18 steals and 11 buttons, eight of which scored. All machines ended on 6, 6, 4, 0 with equal first places. The countdown differed by at most one second. On 630 samples compared with linearly interpolated host positions at the reported server time, the median yarn gap was 1.7 cm, the 95th percentile 39.2 cm and the peak 84.2 cm. This paired yarns by array order. Sampling every quarter second misses some turns and cannot certify a maximum error or recovery time.
+- In that round the host logged 348 movement corrections. Matching the same ball within 600 ms gave zero after rams, 66 after presses and 47 after recovery. Four came near the start and 231 outside those windows. Those windows were based on log times and an assumed two-second release. The logs do not identify the causes of the other corrections. The largest press correction was 289 cm. No new trust window was added. **The zero-correction target failed.**
+- Twelve balls in three windows with nine extra local controllers had distinct starts and three yarns. Taking four local players out across several machines removed just one on the host. A separate nine-player run with one local departure correctly rematched on the small court with eight balls and two yarns.
+- High and Dry and Zombie Tag passed their scripts before and after the shared character edit. A forced press with speed scale 1.12 and replacement boost mode retained both settings after recovery.
+
+- By calling the hit and overrun events directly in a separate two-player fixture, the client kept a stronger glow, resisted its own yarn, lost it to a harder hit and was pressed. Repeat contact during immunity did nothing. The remote player then scored four with gold. Both machines read 4-2. This fixture included a 210 push below the live threshold and called the gold rule after stopping the court. It checked the callbacks only. At 150 ms the isolated kick had one acknowledgement, no legacy launch, zero corrections and 28 log entries for ignored checks during the existing hand-off. The press and recovery each had 17 corrections and no ignored checks in 600 ms. The separate zero-lag capture run did not count corrections.
+- Three-window showdown used forced map selection, release, scores and finish. Placements 1, 2 and 3 paid 10, 7 and 5 match points, then Hot Cookie loaded.
+- Three-window board travel used a forced round end, map choice, release, scores and finish. The first return exposed a HUD tick reading the outgoing game state. After adding a validity check, all three machines returned to Magma Loop and the host resumed round two. The forced switch out of Zombie Tag logged a separate pending-kill error in `BP_ZT_PC`.
+- A full two-window capture round finished 2-2 and showed the shared roll-off. The four-player tests used two or three windows and extra local controllers because four windows exhaust graphics memory. The test drivers were scripted. There was no human host.
+
+### Original fun checks before review
+
+| Driver | Points | Host points | Buttons in round | Steals | Top share |
+|---|---|---|---|---|---|
+| All aiming, 150 ms | 6 on one client | 4 | 11 | 18 | 38% |
+| Stand still | 0 | 4 | 12 | 16 | 50% |
+| Wander | 0 | 0 | 1 | 26 | 100% |
+| Hold boost on cooldown | 0 | 2 | 5 | 24 | 75% |
+| Hide at the rim | 0 | 2 | 2 | 28 | 50% |
+
+**Fun gate failed.** The stationary player was pressed seven times and came last. The wanderer tied the host instead of losing. Holding boost and hiding did not win. The hider escaped every press. Across the five rounds there were 159 rams and 31 buttons, 23 of them scoring. Only two rounds had a player above 55% of all points. These were one active and four mixed rounds. They did not establish a competitive pass. No numerical kill criterion fired in that sample, but 67-82% of yarn samples were beyond radius 1200, there were at most two changes of leader, and two rounds had repeated presses within five seconds of recovery.
+
+### Second editor turn, 22 December 2026
+
+Tested by script only. The review found that the earlier 29.7% near the rim came from random impulses. The earlier pursuit model already gave 65%. With the real speed threshold and nearer rivals the offline pursuit reached 72.5%, close to the observed 72.4%. Damping the normal part of a glancing bounce left most of the sideways movement intact. Button It now keeps the speed after the bounce and turns glancing returns inwards. The minimum inward fraction is about 0.94, with three percentage points of variation. The comparison by area is 43.75% beyond 1200 on the small court and 70.25% on the large one.
+
+The shared stop and speed change use the same owner acknowledgement. The host reserves the press, blocks new launches, then clears outstanding launches when the stop commits. Both sides change collision and movement together. The shared freeze remains independent. Button It resets the movement role on leaving the court. Immunity now lasts 5.02 seconds after the scheduled two-second press. An acknowledged release can arrive later than that schedule.
+
+The host checks the gap between each ball and the historical yarn position at the ball's estimated time. A line segment between successive relative positions catches fast crossings. Every yarn offers entries to one queue. The host waited 290 ms (now adaptive, see the review), takes the earliest, breaks exact ties at random and measures the remaining glow at that entry time. A pressed player cannot be pressed again by another yarn at the same time. A new approach requires leaving contact. At 70 seconds the host rejects later entries and allows 340 ms to finish earlier ones. Each pair of yarns is checked once per pass in spawn order. This is an estimate. The host applied the resulting push on resolution (now at the touch). It does not rewind the entire court or reconstruct turns within a frame. A disconnect clears the owner's glow immediately.
+
+High and Dry repeated four waves, four sweeps, the doubled post and tower and results on both machines. Zombie Tag repeated TEAL SURVIVES. On Red Rag Rodeo, rolling, speed changes, pressing, overlapping speed and press, launch then press and boost then press all logged zero corrections at 0, 50 and 150 ms. One zero-lag respawn correction measured 0.475 cm. The former isolated Button It fixture had 17 on entry and 17 on release at 150 ms. The new isolated test uses another map. Crowded play is reported separately.
+
+A two-player test cut the clock with both scores on zero, sent the throw requests and waited for the settled order at 150 ms. Both machines showed dice 4 and 1, ranks 1 and 2, and payouts 10 and 7.
+
+#### Contact and balance results
+
+All six rounds below used four active balls in three windows. The fourth was a local controller. The scripts aimed at rivals and tried to reach the centre before gold. Each lag is one way. The first three rounds used a threshold of 655 cm/s, the last three 665. An earlier smoke round before swept entries made 14 buttons and is excluded. The original five-round rate of 4.38 included four lazy drivers, so it is a different mix.
+
+| Threshold | Lag in ms | Buttons | Scoring | Steals | Beyond 1200 | Lead changes | Top share | Corrections |
+|---|---|---|---|---|---|---|---|---|
+| 655 | 0 | 9 | 7 | 48 | 45% | 1 | 43% | 21 |
+| 655 | 50 | 11 | 9 | 49 | 40% | 1 | 64% | 191 |
+| 655 | 150 | 11 | 7 | 34 | 44% | 0 | 43% | 91 |
+| 665 | 0 | 15 | 14 | 42 | 41% | 2 | 41% | 23 |
+| 665 | 50 | 12 | 11 | 41 | 36% | 1 | 50% | 136 |
+| 665 | 150 | 10 | 8 | 33 | 37% | 0 | 75% | 161 |
+
+Keep 665. The active rate rose from 7.29 to 8.71 buttons per yarn-minute, allowing for 15 seconds with a second yarn. At 665, 33 of 37 presses scored. The average top share was 55% and the sole leader at 52.5 seconds remained first in two of three rounds. The average was one change of leader. No repeat presses within seven seconds appeared. **The competition targets still fail.** Three rounds per setting do not establish how real players will fare.
+
+All three machines agreed on results and the clock spread was at most one second. The 0 and 50 ms traces included 11 weaker hits that left the charge timestamp unchanged while the old glow was alive. No contact timestamps went backwards across those samples. The client reached within 26 cm of centre at gold in each final run. Natural gold scores included the client. These are sampled observations. Exact expiry and reversed arrival tests were offline only.
+
+The 150 ms run had 161 corrections, including 17 around the end. Zero were in the same ball's 600 ms windows after a measured stop, release or ram. The 50 ms run still had 12 near a stop and 17 near a ram. The 196 cm burst at 50 ms followed two launch requests 160 ms apart. The traces recorded no launch timeouts. Correlation does not identify every cause. Existing launch hand-offs still have their normal ignored checks. The shared stop adds none. See `Saved/new_games/button-it/fixes/trace.py` and `stats.py`. The maximum-error and recovery requirements for the visible yarn remain unverified.
+
+#### Other checks
+
+With the same final settings, the wandering, stationary, hiding and boost-on-cooldown players all came last on zero. The host scored 2, 4, 4 and 2 respectively. The stationary player was pressed twice. The hider escaped every press. Those rounds made 9, 7, 10 and 6 buttons. Together with the three active rounds this gives 69 presses in 595 yarn-seconds, or 6.96 per minute. **The mixed sample still misses eight.**
+
+A fifth player joined during play with zero points, claimed the yarn and left. The host returned to four players and a neutral yarn. Rematching after one local departure changed five to four with one yarn and nine to eight with two. Twelve players across three windows had twelve distinct starts and three yarns. These were short roster checks. Two complete rounds in a single session and every retained-pawn possession case remain unverified. At zero lag the timed tie fixture settled on 5 and 2 and both machines agreed on ranks and payouts.
+
+The court now uses cream cloth, wooden rims, channelled lining and warmer fill. The yarn faded locally when it passed between the camera and a player (replaced by the see-through window on 23 December). A two-window capture shows the marked local ball through the yarn with a rival beside it. The effect has not been checked in every camera angle or a four-yarn crowd. The boost label hides during recovery. The gold announcement takes priority over simultaneous personal notices.
+
+The travel retest forced selection and distinct scores. Showdown paid 10, 7 and 5 and continued to Cookie Crumble. Magma Loop resumed round two. The forced departure from Zombie Tag again logged an invalid outgoing game state in its controller. No Button It runtime error was logged in these rounds. New captures sit beside `MinigameConcepts/12-button-it.jpg`. The editor overview shows both alternative court sizes at once.
+
+### Try by hand
+
+Aim a boost across the yarn at another player, then try stealing a fading glow. Check whether the yarn feels heavy, whether the see-through window shows your ball in time, whether a slow touch feels fair, and whether a press at 150 ms feels late. Check whether a ram feels solid at the touch and whether the leader can be caught. Listen for the rumble behind you and the bell before gold. Check recovery in a crowd. Keep the definition off pending review.
+
+### Review, 23 December 2026
+
+Tested by script only. Nobody has played it by hand. The definition stays off.
+
+**What changed**
+
+- **Rams count at the touch.** The push, the kick back and the thump now happen as the ball reaches the yarn (`BP_Puck.TouchContact`). Glow and presses are still settled later in time order (`JudgeContact`). Before, everything waited about 310 ms, so host balls sank to 43 to 68 cm from the yarn's centre. They now stop at about 150 cm; touching is about 166.
+- **The wait adapts.** `MeasureWait` uses the age of the oldest ball near a yarn (`LateReach` 700). The median is about 35 ms with no lag, instead of 310. In no round did the glow order go backwards.
+- **Boosts are predicted** (`bConfirmBoost` off, `BoostCarry` still 1.1). A client's boost answers in about 0.04 s.
+- **Camera** arm 600, was 400. **See-through window** over your own ball, replacing the fade. The boost ring hides while you are flattened.
+- **Models:** the yarn has six clean strand groups and a curling tail, the thimble has flat dents, the pincushion a leaf cap and the box thicker piping.
+- The three help lines say what a slow touch does.
+
+**Four balls in three windows, two on the host and one on each client**
+
+| Build | Lag in ms | Rounds | Host points | Client points | Buttons a round | Lead changes | Top share | Corrections |
+|---|---|---|---|---|---|---|---|---|
+| Before | 0 / 50 / 150 | 2 / 2 / 2 | 20 / 18 / 36 | 32 / 20 / 6 | 14 / 12.5 / 11.5 | 0.5 / 1.5 / 0.5 | 36 / 48 / 53% | 17 / 143 / 228 |
+| New rams, boost waits for the host | 0 / 50 / 150 | 2 / 4 / 4 | 24 / 28 / 58 | 16 / 24 / 14 | 9.5 / 6.5 / 8.5 | 0.5 / 0.2 / 0.5 | 57 / 54 / 46% | 9 / 114 / 180 |
+| **New rams, boost at once (kept)** | 0 / 50 / 150 | 4 / 5 / 5 | 34 / 26 / 58 | 16 / 48 / 34 | 6.2 / 7.2 / 9.4 | 0.8 / 0.8 / 1.4 | 54 / 54 / 45% | 7 / 121 / 261 |
+
+- **Host against client:** 118 to 98 over 14 rounds, so clients take 45%. At 150 ms alone they take 37% (5 rounds). At 50 and 150 ms together it is 49%, against 31% while the boost waited (8 rounds). A shuffle test puts the chance of that gap by luck at about 4%, and frame rates differed between runs, so treat it as likely, not certain.
+- **`BoostCarry` 0** halved the correction lines but clients scored worse (100 to 28 over six rounds with the boost waiting) and the boost lost about half its fast time. Not kept.
+- **Corrections remain in crowds:** more at 150 ms than while the boost waited. In many of the longer runs a client's ball had stopped against a rival drawn where it was a moment ago, while on the host it rolled on. Likely cause, not proven. The fix would be in the shared ball.
+- **Fewer presses than before**, about 7.7 a round instead of 12.7. Lead changes and top share still miss their targets.
+
+**Yarn trial, not kept.** One yarn for every three players (so two yarns for four balls), set in memory only, two rounds each at 0, 50 and 150 ms:
+
+| Yarn | Rounds | Buttons a round | Scoring | Lead changes | Top share | Host to client points |
+|---|---|---|---|---|---|---|
+| One per four (kept) | 14 | 7.7 | 6.6 | 1.0 | 51% | 118 to 98 |
+| One per three | 6 | 12.7 | 9.5 | 0 | 46% | 80 to 38 |
+
+More presses and scoring, but the lead never changed hands in those six rounds. The choice is Richard's (`PlayersPerYarn`).
+
+**Other checks, all passed:** a full two-player round at 0 and 150 ms with agreed results; a 0-0 tie settled by dice at 150 ms; 12 balls with separate starts and three yarns; nine down to eight after one left; a late join and leave; a slow touch presses; the results title is blank only on the card's first frame. The window was checked on host and client in two screen shapes, with plain, owned, gold and overlapping yarns and a plain cube.
+
+**Not run:** showdown and board travel, the lazy players and hand play, since these changes. Sounds are unheard.
+
+### Leaving mid-round, 23 December 2026, tested by script only
+
+Leaving a round with two or more yarns logged about 35 Blueprint errors, because `Drain` kept running after the yarns had gone. `CheckCourt` now stops `Drain` and `DropGolden` when no yarn is left. Host and one client, five ways of leaving: 0 errors after. Counts and scripts: `Saved/new_games/red-rag-rodeo/opus-review/leave-map-fix.md`.
+
+### Scenery check, 23 December 2026
+
+Tested by script only. See [the scenery](#the-scenery-23-december-2026).
+
+- **Camera:** looking three ways from each spot, arm lengths match the old map at five spots, and only the rim ever stopped it at 18 spots on the small court and 12 on the large one.
+- **Full round, host and one client, no lag:** results agreed, no Blueprint errors, no corrections.
+- **Same scenery on both machines:** every placed mesh and light compared, with no difference on the small or the large court.
+- **See-through window:** opens on both machines for plain, owned and gold yarn, and stays shut for an untagged cube.
+- **Colours:** all 12 ball colours seen on the cloth and the hem.
+- **Rebuild:** `build()` followed by a reload gives the same map.
+
+**Not run:** nine or more real players (the large court was forced from the dev menu with two), lag, showdowns, the board and hand play. The editor showed its "video memory exhausted" message in some captures while a second editor was open on the same card.

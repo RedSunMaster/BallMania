@@ -39,7 +39,7 @@ def setup():
     integer=B.get_basic_type_by_name('int')
     variable(d,'CatalogueGroup',integer)
     save(d)
-    groups={'CookieCrumble':2,'HotCookie':2,'Sumo':2,'ZombieTag':2,'HighAndDry':2,'LightningRod':3,'PinsVsBalls':3}
+    groups={'CookieCrumble':2,'HotCookie':2,'Sumo':2,'ZombieTag':2,'HighAndDry':2,'LightningRod':3,'ButtonIt':3,'PinsVsBalls':3}
     for key,group in groups.items():
         g=u.load_asset(base+'Minigames/Definitions/DA_MG_'+key)
         prop(g,CatalogueGroup=group)
@@ -382,7 +382,7 @@ def previews():
     d=u.load_asset(DEF)
     variable(d,'CatalogueArt',B.get_member_variable_type(d,'Icon'))
     save(d)
-    for key in 'ZombieTag PinsVsBalls LightningRod HighAndDry Sumo CookieCrumble HotCookie'.split():
+    for key in 'ZombieTag PinsVsBalls LightningRod HighAndDry Sumo CookieCrumble HotCookie ButtonIt RedRagRodeo RockPaperStampede GateCrashers PolarShuffle HeyPresto'.split():
         name='T_Card_'+key
         folder=base+'UI/Previews'
         if os.path.isfile(root+'Imports/UI/Catalogue/'+name+'.png'):

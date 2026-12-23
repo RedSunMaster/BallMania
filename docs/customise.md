@@ -86,12 +86,12 @@ While the stage exists, `BP_Lobby_PC.UpdateKeys` skips pause, ready-up and stati
 ## Assets and tools
 
 - Hats: `Tools/blender/assets/hats.py` (11 hats and the station's `SM_Station_Palette`), built with `blender --background --python Tools/blender/build_kit.py -- hats`. Each hat's origin is the ball's centre (a 0.25 m ball), facing +X, and its slot named `Tint` takes the trim colour.
-- Hat icons: `Tools/blender/hat_icons.py` renders each hat on a white ball into `Imports/UI/Hats`.
+- Hat icons: `Tools/blender/hat_icons.py` renders each hat on a white ball into `Imports/UI/Hats`. They are customise tiles only: each shows the hat on a grey dummy ball, so never lay one over a ball as its hat. The main menu's YOUR BALL card did until 22 December 2026 (a tiny hat on a grey dome); it now uses the studio portrait like the lobby ([lobby](lobby.md#pieces)). The icons have mips and trilinear filtering since then, so the 256 px renders stay smooth on 70 px tiles.
 - Patterns: `Tools/ball_patterns.py` draws the 12 textures into `Imports/Textures/Patterns`, computed on the sphere so nothing stretches at the poles.
 - Pedestal: `Tools/blender/assets/pedestal.py` (`SM_Customise_Pedestal`: top slab, key-pattern band in the `Trim` slot, 12-flute shaft, rings and a base; `Stone` slot uses `MI_Kit_Sugar`, `Trim` uses `MI_Kit_China`), built with `-- pedestal` and imported by `customise_import.py`. `BP_CustomiseStage.Plinth` uses it at scale 1, 25 below the ball's origin.
 - `Tools/customise_import.py` imports them all. `Tools/customise_widgets.py` built the first layouts and is **out of date**: the shared widgets, the fixed card and the scroll box above were made by hand in the editor and with `Tools/ui_button.py`. Rebuilding with it would undo them.
 
-To add a hat: add a builder to `HATS` in `hats.py`, build, render its icon, import, then add its mesh, name and icon to the end of `DA_Looks`' lists. Add a pattern the same way through `ball_patterns.py`. Keep list order: saved looks store indexes.
+To add a hat: add a builder to `HATS` in `hats.py`, build, render its icon, import, then add its mesh, name and icon to the end of `DA_Looks`' lists. Shade Parade's fire goes round any hat by itself (22 December 2026). Add a pattern the same way through `ball_patterns.py`. Keep list order: saved looks store indexes.
 
 ## Not done
 

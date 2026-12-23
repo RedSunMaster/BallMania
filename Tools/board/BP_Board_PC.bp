@@ -30,11 +30,14 @@
 
 (event `ForkDone`
   (params (State :type "/Game/BallMania/Board/Core/BP_Board_GS Object Reference"))
-  ; after a fork (or someone else's): the mouse cursor the arrows showed goes away again
+  ; after a fork (or someone else's): the mouse cursor the arrows showed goes away again, and the mouse is the
+  ; game's again (captured, as DefaultInput sets it), unless the pause menu has it
   (if (and (`self.bForkMouse`) (!= (`/Game/BallMania/Board/Core/BP_Board_GS.Stage` State) 4))
     (set `self.bForkMouse` false)
-    (set `PlayerController.bShowMouseCursor` self false)
-    (set `self.ForkSeen` null)))
+    (set `self.ForkSeen` null)
+    (if (not (`self.PauseOpen`))
+      (`WidgetBlueprintLibrary.SetInputMode_GameOnly` self)
+      (set `PlayerController.bShowMouseCursor` self false))))
 
 (event `DevBoard`
   (params (State :type "/Game/BallMania/Board/Core/BP_Board_GS Object Reference"))
@@ -109,9 +112,9 @@
   (`/Game/BallMania/Board/Core/BP_Board_GM.RequestForkHover` _gm (`Controller.PlayerState` self) Choice))
 
 (event `ForkInput`
-  ; At a fork two arrows stand on the board (BP_BoardForkArrows). Point at one with the stick, d-pad, WASD or the
-  ; arrow keys (the arrow whose on-screen direction is nearest the push), or hover it with the mouse; LB/RB or Q/E
-  ; swap; {jump}, Enter or a click goes. The highlight starts on the way to the jar. No time limit. Only the turn
+  ; At a fork two arrows lie on the board (BP_BoardForkArrows). Point at one with the stick, d-pad, WASD or the
+  ; arrow keys (the arrow whose on-screen direction is nearest the push), or hover it with the mouse (MouseHover);
+  ; LB/RB or Q/E swap; {jump}, Enter or a click on an arrow goes. The highlight starts on the way to the jar. No time limit. Only the turn
   ; player's controller gets here (UpdateKeys), and keyboard and mouse only reach seat 0
   (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
   (bind _fork (`/Game/BallMania/Board/Core/BP_Board_GS.ForkSpace` _gs))
@@ -126,10 +129,6 @@
       (`self.ForkKeys` _fork)
       (else
         (`self.ForkKeys` _fork)))))
-
-(event `MouseStart`
-  (bind (_mx _my _okm) (`PlayerController.GetMousePosition` self))
-  (set `self.LastMouse` (`KismetMathLibrary.MakeVector2D` _mx _my)))
 
 (event `ForkKeys`
   (params (Fork :type "/Game/BallMania/Board/Core/BP_BoardSpace Object Reference"))
@@ -184,31 +183,51 @@
 
 (event `ForkMouse`
   (params (Fork :type "/Game/BallMania/Board/Core/BP_BoardSpace Object Reference"))
-  ; seat 0 only: a mouse that moves shows the cursor; an arrow within about 110 px (at 1080 lines) of it is hovered
+  ; Seat 0 only. In play the mouse is captured with its cursor hidden (DefaultInput: CapturePermanently), so the
+  ; cursor's position never changes when the mouse moves: that is why hovering and clicking an arrow did nothing
+  ; (found 22 December 2026). While captured a move shows in the raw mouse delta; once the cursor is free the
+  ; viewport sends no delta (FSceneViewport counts it only under capture), so a move is either. The first one shows
+  ; the cursor and frees it (game and UI input, as the pause menu does) until the fork is over (ForkDone)
   (if (== (`GameplayStatics.GetPlayerController` 0) self)
+    (bind (_dx _dy) (`PlayerController.GetInputMouseDelta` self))
     (bind (_mx _my _okm) (`PlayerController.GetMousePosition` self))
     (bind _mouse (`KismetMathLibrary.MakeVector2D` _mx _my))
-    (if (> (`KismetMathLibrary.Distance2D` _mouse (`self.LastMouse`)) 2.0)
-      (set `self.LastMouse` _mouse)
+    (set `self.bMouseMoved` (or (> (+ (`KismetMathLibrary.Abs` _dx) (`KismetMathLibrary.Abs` _dy)) 0.0) (and _okm (> (`KismetMathLibrary.Distance2D` _mouse (`self.LastMouse`)) 1.0))))
+    (set `self.LastMouse` _mouse)
+    (if (`self.bMouseMoved`)
       (set `self.bForkMouse` true)
-      (set `PlayerController.bShowMouseCursor` self true)
-      (`self.MouseHover` Fork _mouse true)
-      (else
-        (`self.MouseHover` Fork _mouse false)))))
+      (if (not (`PlayerController.bShowMouseCursor` self))
+        (`WidgetBlueprintLibrary.SetInputMode_GameAndUIEx` self)
+        (set `PlayerController.bShowMouseCursor` self true)))
+    (`self.MouseHover` Fork (`self.bMouseMoved`))))
+
+(event `MouseStart`
+  (bind (_mx _my _okm) (`PlayerController.GetMousePosition` self))
+  (set `self.LastMouse` (`KismetMathLibrary.MakeVector2D` _mx _my)))
 
 (event `MouseHover`
-  (params (Fork :type "/Game/BallMania/Board/Core/BP_BoardSpace Object Reference") (Mouse :type "Vector2D Structure") (Moved :type Boolean))
-  ; a still mouse over an arrow keeps it clickable but doesn't take the highlight back from the stick or keys
+  (params (Fork :type "/Game/BallMania/Board/Core/BP_BoardSpace Object Reference") (Moved :type Boolean))
+  ; The arrow under the cursor: the mouse's ray meets each arrow's own plane (they lie on the ground, BP_BoardForkArrows),
+  ; and the point must fall on the arrow, give or take about 20 cm. A still mouse over an arrow keeps it clickable but
+  ; doesn't take the highlight back from the stick or keys
   (set `self.MouseOver` -1)
   (if (`self.bForkMouse`)
-    (bind (_sx _sy) (`PlayerController.GetViewportSize` self))
-    (bind _reach (* 110.0 (/ (`KismetMathLibrary.Conv_IntToDouble` _sy) 1080.0)))
-    (bind (_a _oka) (`GameplayStatics.ProjectWorldToScreen` self (+ (+ (`Actor.K2_GetActorLocation` Fork) (* (`/Game/BallMania/Board/Core/BP_BoardSpace.ArrowDir` Fork 0) 205.0)) (0.0 0.0 40.0)) false))
-    (bind (_b _okb) (`GameplayStatics.ProjectWorldToScreen` self (+ (+ (`Actor.K2_GetActorLocation` Fork) (* (`/Game/BallMania/Board/Core/BP_BoardSpace.ArrowDir` Fork 1) 205.0)) (0.0 0.0 40.0)) false))
-    (bind _ta (`KismetMathLibrary.Distance2D` Mouse _a))
-    (bind _tb (`KismetMathLibrary.Distance2D` Mouse _b))
-    (set `self.MouseOver` (`KismetMathLibrary.SelectInt` (`KismetMathLibrary.SelectInt` 0 1 (<= _ta _tb)) -1 (< (`KismetMathLibrary.FMin` _ta _tb) _reach)))
-    (set `self.ForkHover` (`KismetMathLibrary.SelectInt` (`self.MouseOver`) (`self.ForkHover`) (and Moved (>= (`self.MouseOver`) 0))))))
+    (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+    (bind (_o _d _ok) (`PlayerController.DeprojectMousePositionToWorld` self))
+    (bind _arrows (`/Game/BallMania/Board/Core/BP_Board_GS.ForkArrows` _gs))
+    (if (and _ok (`KismetSystemLibrary.IsValid` _arrows))
+      (`self.MouseArrow` _o _d (`/Game/BallMania/Board/Core/BP_BoardForkArrows.Arrow1` _arrows) 1)
+      (`self.MouseArrow` _o _d (`/Game/BallMania/Board/Core/BP_BoardForkArrows.Arrow0` _arrows) 0)))
+  (set `self.ForkHover` (`KismetMathLibrary.SelectInt` (`self.MouseOver`) (`self.ForkHover`) (and Moved (>= (`self.MouseOver`) 0)))))
+
+(event `MouseArrow`
+  (params (From :type "Vector Structure") (Dir :type "Vector Structure") (Arrow :type "StaticMeshComponent Object Reference") (K :type Integer))
+  ; In the arrow mesh's own units (SM_Board_ForkArrow: 120 cm along X, 100 cm wide at the head, origin under its middle)
+  (if (`SceneComponent.IsVisible` Arrow)
+    (bind (_t _hit _ok) (`KismetMathLibrary.LinePlaneIntersection_OriginNormal` From (+ From (* Dir 100000.0)) (`SceneComponent.K2_GetComponentLocation` Arrow) (`SceneComponent.GetUpVector` Arrow)))
+    (bind _local (`KismetMathLibrary.InverseTransformLocation` (`SceneComponent.K2_GetComponentToWorld` Arrow) _hit))
+    (if (and _ok (and (< (`KismetMathLibrary.Abs` (.x _local)) 82.0) (< (`KismetMathLibrary.Abs` (.y _local)) 68.0)))
+      (set `self.MouseOver` K))))
 
 (event `Server_Jar`
   (params (Choice :type Integer))

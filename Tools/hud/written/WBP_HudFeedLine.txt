@@ -1,0 +1,7 @@
+(event `Fill`
+  (params (Msg :type String) (Col :type "LinearColor Structure") (Alpha :type "Float (double-precision)"))
+  ; one short line of the event feed: a coloured dot (whose news it is) and a few words
+  (`TextBlock.SetText` (`self.LineText`) (`KismetTextLibrary.Conv_StringToText` Msg))
+  (`Image.SetBrush` (`self.Dot`) (`/Game/BallMania/UI/Widgets/BFL_UI.MakePillLayer` Col 1.0))
+  (`Image.SetDesiredSizeOverride` (`self.Dot`) (`KismetMathLibrary.MakeVector2D` (* (`self.TextSize`) (`self.DotEms`)) (* (`self.TextSize`) (`self.DotEms`))))
+  (`self.SetRenderOpacity` self Alpha))

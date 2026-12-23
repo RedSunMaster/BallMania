@@ -29,7 +29,7 @@ The game modes use `BP_Character` as Default Pawn Class, so the engine spawns a 
 
 ## Character and controls
 
-- `BP_Character`: capsule radius and half height 25, camera boom 400, Character Movement (max speed 1000, jump 700, air control 1.0, walkable floor angle 55, step height 45). Tick rotates the ball mesh, adds a downhill push on slopes and drives the rolling dust effect.
+- `BP_Character`: capsule radius and half height 25, camera boom 400, Character Movement (max speed 1000, jump 700, air control 1.0, walkable floor angle 55, step height 45). Tick rotates the ball mesh, adds a downhill push on slopes and runs the [ball effects](#ball-effects-22-december-2026).
 - Bounce (rewritten 15 December 2026): on capsule **Hit**, the server alone resolves each pair once (0.2 s cooldown). It uses both balls' velocity from before the collision (`LastVelocity`), pushes them apart along the line between centres and keeps sideways speed, then multicasts the launch. Balls can't step up onto each other.
   - `bounceRestitution` 1.6: bounciness
   - `bounceBackPower` 300: minimum kick for gentle touches
@@ -38,8 +38,8 @@ The game modes use `BP_Character` as Default Pawn Class, so the engine spawns a 
   - Aggressor advantage: whoever is driving harder into the other is pushed back less, so players can bully each other. It scales in proportion to the difference in closing speed; an equal clash stays even. `initiatorKnockback` 0.3 and `victimKnockback` 1.35 are the multipliers when only one ball is driving in (1.0 and 1.0 turns it off)
   - Character Movement `Air Control` (1.0) sets how much a player can steer against a bounce
   - Impact feedback, deliberately subtle, no sound yet:
-    - One `Effects/Bounce/BP_ImpactBurst` per collision, spawned by the server at the contact point and replicated: a single camera-facing quad with a procedural material (`M_ImpactSprite`) drawing a thin ten-sided force arc.
-    - `Force` (0 to 1, from closing speed 150 to 1150) sets size, thickness, opacity, duration (0.14 to 0.24 s) and tint (white to amber).
+    - One `Effects/Bounce/BP_ImpactBurst` per collision, spawned by the server at the contact point and replicated: a single camera-facing quad with a procedural material (`M_ImpactSprite`) drawing one thin force arc with tapered ends.
+    - `Force` (0 to 1, from closing speed 150 to 1150) sets size, thickness, opacity, duration (0.14 to 0.24 s) and tint (gold to orange with a white core).
     - The arc sits on the side the victim is knocked toward (both sides for an even clash, `OneSided` 0). Seen from directly behind the hit it reads as a full ring.
     - Each ball also pops slightly in size (`bouncePop` 0.18), more for the one launched harder.
   - The ball mesh has no collision; only the capsule collides.
@@ -48,13 +48,42 @@ The game modes use `BP_Character` as Default Pawn Class, so the engine spawns a 
 - **Speed feel** (16 December 2026), all in `BP_Character.UpdateSpeedFeel`, run from Tick on every machine:
   - `SpeedFeel` (0 to 1) follows speed from `SpeedFeelStart` 400 to `SpeedFeelFull` 1300, counting half the vertical speed so falls count too. At 750 it is about 0.4.
   - Field of view is `BaseFOV` 90 + `SpeedFOV` 10 x `SpeedFeel` + `BoostFOV` 12 x `BoostFX`.
-  - Speed lines: `Effects/Speed/M_SpeedLines`, a post-process material (after tonemapping, one Custom node) added to `FollowCamera` as a blendable at BeginPlay, so each split-screen view has its own. `Intensity` = `SpeedFeel` + 0.9 x `BoostFX`: a few faint streaks at the edges at cruising speed, a full burst on boost. `LineCount`, `MaxOpacity` and `Tint` are parameters.
+  - Speed lines: `Effects/Speed/M_SpeedLines`, a post-process material (after tonemapping, one Custom node) added to `FollowCamera` as a blendable at BeginPlay, so each split-screen view has its own. `Intensity` = `SpeedFeel` + 0.9 x `BoostFX`: a few faint streaks at the edges at cruising speed, a full burst on boost. Since 22 December 2026 the lines run outward from the point the ball is heading for (`Flow`, from `FxFlow`). `LineCount`, `MaxOpacity` and `Tint` are parameters.
   - Camera boom lag is on (speed 10, at most 150), so the ball surges ahead of the camera when it speeds up.
-  - Boost (`PlayBoostFX`): `BoostFX` jumps to 1 and fades (rate 2.5), the ball pops in size (`BounceSquash` 0.7), `S_Boost` whooshes, and for 0.45 s a `BP_BoostGhost` is dropped every 35 ms. A ghost is a copy of the ball in its colour, see-through with a bright rim (`M_BoostGhost`), fading over 0.28 s. It exists on that machine only.
+  - Boost (`PlayBoostFX`): `BoostFX` jumps to 1 and fades (rate 2.5), the ball pops in size (`BounceSquash` 0.7), `S_Boost` whooshes, and wind streaks trail behind it (see [Ball effects](#ball-effects-22-december-2026)). The ghost copies are gone; `BP_BoostGhost` is unused.
   - Networking: `Server_Boost` calls `Boost_Multicast` (reliable) so everyone sees and hears a boost; the joining player's machine already played it from `DoBoost` and skips the multicast.
   - Sumo's dash used to override `DoBoost` with its own `DashFx`; since 17 December 2026 it uses the shared boost and gets the same burst and sound.
   - `S_Boost` is synthesised by `Tools/audio/make_boost_whoosh.py` (filtered noise sweep with a low thump).
   - Tested by script in `Race_Gumdrop` (screenshots at cruise and boost). **Not played by hand**, not tested online or in split screen, and the sound is unjudged.
+
+### Ball effects (22 December 2026)
+
+Tested by script only: host and one client, no lag, in all eleven enabled games (Up and Away with three players). Not hand-played. Captures in `Saved/BallFX/shots`. Every ball in every game inherits these from `BP_Character`. Nothing goes over the network: each machine works them out from the ball it sees. Built by `Tools/ball_fx.py` (materials, `Effects/Ball/`), then `Tools/ball_fx_wire.py` (`BP_Character`); both can be run again.
+
+- **Dust** (`FxDust`): toon puffs above 420 cm/s, bigger with speed and closer together on a boost. They break up instead of fading. `M_BallPuff` takes its colour from the lit floor on screen, read 38 cm nearer the camera than the puff so the ball can't be sampled.
+- **Jump and landing** (`FxRing`): six puffs pushed outward; a landing counts from 420 cm/s of fall and grows up to 1,400.
+- **Puff pool** (`BP_BallFX`): one actor per machine with 160 instanced cards, spawned by the first ball. `Puff(Where, Drift, Size, Life)` reuses the oldest; the material moves and draws it. Any game can call it.
+- **Wind streaks** (`FxStreaks`, `StreakCard`, `M_BoostStreaks`): nine lines in the ball's colour along its own velocity, on a boost or when knocked past about `SpeedFeel` 0.78. The card ignores depth and the shader tests each line against the scene's depth, so ball, hat and floor cover it properly.
+- **Confetti** (`M_Confetti`): strips flutter, fall slower when flat, and have a light and a dark side.
+- **Cost:** about 0.6 to 0.7 ms a frame more in two-window PIE with roughly 12 boosting balls' worth of puffs, script calls included.
+- **Switched off, not deleted:** `NS_Rolling` and the `RollingDirt` component (`BP_Lobby_PC` refers to it).
+- **Lesson:** mixing a floor colour toward white washes out dark floors; multiply it instead.
+
+### Minigame effects (22 December 2026)
+
+Tested by script only: host and one or two clients, no lag. Not hand-played, not in showdowns or on the board. Captures in `Saved/GameFX`. Built by `Tools/game_fx.py` (materials and `BP_Splash`, in `Effects/Burst/`), then `Tools/game_fx_wire.py` (the games); photographed by `Tools/mp_test/game_fx.py`. Each effect is one camera-facing card drawn live in the shader; bursts and the dust devil are tested against the scene's depth per pixel, so floors and balls cover them.
+
+- **Explosion** (`M_ToonBlast`): Hot Bomb's `BP_BombBlast`. Fire that cools into smoke, sparks, a star flash and a ground shockwave. Still the host's replicated actor.
+- **Splash** (`M_ToonSplash`): a liquid crown with drops, a jet and ripples. **Only for real liquid** (Richard, 22 December 2026, after slime, paint and lava versions didn't fit their games). Spawn `BP_Splash` on each machine and call `Go(Tint, Size, Glow)`. Used for the Cookie Crumble finale (`BP_MilkSplash`), balls falling in the sea or milk (`BP_Character.SplashTint`, in `ReceiveEndPlay`), Sumo's falling ring pieces and High and Dry's swept balls.
+- **One-game bursts:** the same `BP_Splash` actor with another material set on its `Card` before `Go`.
+  - Zombie Tag's bite: `M_ZombieBite`, jaws that snap shut on the bitten ball, then thin mist. Size is the ball's radius; primitive data 7 is the floor below it.
+  - Rock Paper Stampede's type change: `M_PaperScraps`, torn paper in the new type's colour.
+  - Meltdown's sink: `M_FireJet`, fire coughed up out of the hole. The returning coal kicks up a ring of the balls' own dust (`BP_BallFX.Puff`) where it lands.
+- **Flame** (`M_ToonFlame`): Up and Away's burner and the trail behind Meltdown's coal. Points along the component's Z axis.
+- **Dust devil** (`M_ToonTwister`): Shade Parade. Reads its size and spin from the component, which `BP_SP_Devil` already animates.
+- **Left as they were** because they looked good: Cookie Crumble's cracks and crumbs, Shade Parade's fire, Mole in One's burst and ring, Sumo's warning blink.
+- **Cost:** Sumo frames in the editor took 9.7 ms idle and 10.0 ms with six splashes (three windows).
+- **Lessons:** the parasols' shade patches are translucent and drew over the twister until it had a higher translucency sort priority. `half` is a type name in HLSL, so it can't name a variable.
 
 | Action | Keyboard and mouse | Gamepad |
 |---|---|---|
@@ -67,6 +96,10 @@ Camera zoom from the design document is not implemented.
 
 ## Hot Bomb
 
+**HUD frame (23 December 2026, tested by script only):** the game has its own controller, `BP_HotCookie_PC`. The meter shows how hot the bomb looks (replicated `Intensity`) and stays full for the last, random part of the fuse, so the time it blows is never given away. BOMB on the holder's row, PASS THE BOMB! held while you have it, WASHED UP! for a swim, "X BLEW UP" and then the new holder in the feed (0.4 s later, so they read in order).
+
+The HUD checks for Hot Bomb, Sumo, Cookie Crumble and Zombie Tag are in `Tools/hud/games/elim_checks.py`: every event once, two Sumo rounds, 150 ms lag, leaving, a showdown and the board.
+
 Added 15 December 2026 as Hot Cookie, renamed and rethemed on 16 December. One ball carries a bomb. Bump another ball to pass it on; whoever holds it when it blows is out. Last ball standing wins. Everything is in `Minigames/HotCookie`; the definition is `DA_MG_HotCookie`. Made with `new_minigame` (Elimination module) on the template map, and is being rethemed as a pirate dock bomb. Stage one (16 December 2026) is the arena: a 14 x 24 m sand beach with a T-shaped plank pier running out from it, crates, barrels, two masts and rope rails, sharing Sumo's sea and sky. Both beach and pier are play area; the sea is just below the planks (z 1880), so `BP_BreakawayEliminationZone` is raised in this map (actor z 1415). A log fence and grass bank close the back of the beach. Solid lookouts with ramps (`SM_Dock_Block`, `SM_Dock_Ramp`) give height. The wide end of the pier only exists with `MinPlayers` (5) or more: its actors are tagged `Extension` and `Minigames/Core/BP_ArenaExtension` hides them otherwise. The host decides between rounds and replicates it (`bOpen`); the Blueprint works in any minigame map.  `HotCookie.umap` was overwritten by a Race course by mistake on 15 December 2026 and re-copied from `Minigames/Template/Template`; its game mode is set to `BP_MG_HotCookie_GM` and it is in `MapsToCook`. Re-tested in Play In Editor after the restore: lit a ball, popped it, reset the fuse to 9 s.
 
 - **Rules (host only, `BP_MG_HotCookie_GM`):** `StartRound` lights a random live ball (`PickHot`). `FuseTick` (0.1 s timer) counts `FuseLeft` down and calls `Explode` at zero. `Explode` calls `EliminatePlayer`; the override notes whether the ball was hot, runs the parent, then lights someone else.
@@ -74,7 +107,7 @@ Added 15 December 2026 as Hot Cookie, renamed and rethemed on 16 December. One b
 - **Passing:** `BP_HotCookie_Ball.ModifyLaunch` (called on both balls of every bump) calls `TryPass`. A hot ball bumping a cold one hands over the fuse; the fuse time carries on rather than resetting. `PassCooldown` (0.8 s) stops it passing straight back, since the bump calls both balls.
 - **Fuse:** two parts. The ticking ramps up over `RampTime` (0.7 times a base that starts at `FuseStart`, 10 s, and drops by `FuseStep`, 1 s, per explosion down to `FuseMin`, 5 s), then stays flat out for a random 1 to 7 s before the bomb goes off. The ramp is readable; the last stretch is not. Passing the bomb does not reset it.
 - **Ticking:** the host counts beats (`Beat`, replicated on the holder), from one a second to five a second. Each beat plays `Audio/S_Bomb_Tick` (tick and tock by pitch, quieter for other players), swells the bomb, and flashes it and the holder red. Flat out (`Panic`, replicated on the holder) the ticks go higher, the bomb rattles and stays red, and the spark grows.
-- **Explosion:** the host spawns `BP_BombBlast` (replicated, gone after 1.6 s): orange fire, then dark smoke, flying shards, a shockwave ring, a light flash, a camera shake (`BP_BombShake`) and `S_Bomb_Boom`. It is visual only; nobody is knocked back.
+- **Explosion:** the host spawns `BP_BombBlast` (replicated, gone after 1.6 s): fire, smoke, sparks and a shockwave ring drawn live on one card (see [Minigame effects](#minigame-effects-22-december-2026)), a light flash, a camera shake (`BP_BombShake`) and `S_Bomb_Boom`. It is visual only; nobody is knocked back.
 - **Finale:** when two or fewer are alive, the blast decides the game and `StartFinale` runs instead: balls freeze, the ticking stops, and every screen swoops in on the holder with widescreen bars. After 1.4 s it blows in slow motion (`BP_BombBlast.Slow`) while the camera pulls back; 2.4 s later the holder is eliminated and the winner shot starts.
 - **Look:** the holder *is* the bomb: while `Hot`, the ball mesh hides and `BombMesh` (scale 1.1, dark, tinted 30% toward the ball's colour) and `SparkMesh` (`Tools/blender/assets/bomb.py`) take its place. Everyone else is `ColdScale` (1.3x) bigger, so the holder has bigger targets; the size eases over in `HotVisual`. The holder moves 1.2x faster. Callouts: "RED HAS THE BOMB!", "BLUE BLEW UP!". The folder, Blueprints and definition asset keep the old Hot Cookie name.
 - **Bomb motion** (v1.5 fixes): a bomb has a top, so it can't spin like a ball, and it used to slide along upright and facing one way. `HotVisual` now turns it to face its heading, leans it up to 24 degrees into the run and rocks it up to 13 degrees side to side, faster with speed (`BombRot`, `RockPhase`; all scaled by speed over 700 and eased). Each machine works it out from the ball's velocity, so nothing is replicated. Seen in one capture only; whether it reads well in motion needs a look by hand.
@@ -158,6 +191,8 @@ Added 16 December 2026, replacing Bowling in the menu. Half the players are bowl
   - **Left for Richard:** when every pin goes down, the last one knocked (`LastDown`) still gets the 1 for last pin standing (`EndRun`), so a lone pin scores even when it's flattened. A pin that falls off by itself no longer gets it.
 
 ## Cookie Crumble
+
+**HUD frame (23 December 2026, tested by script only):** on, with nothing of its own. No meter for sudden death.
 
 The round logic is in the minigame bases; `BP_CookieCrumble_GM` rebuilds the floors and runs sudden death and the finale, and the Elimination module decides who is out and who wins. The host runs the whole round (tested with a listen server, two clients and 60 ms simulated lag).
 
@@ -247,7 +282,7 @@ Added 15 December 2026. Knock the other balls off a raised duel arena; the last 
 - **Heat:** each knock makes a ball fly further (+0.1, +0.22 for a smash, up to +1.0). Shown as "KNOCKBACK %" and an orange pulse.
 - **Shrinking:** the outer ring blinks at 21 s and drops at 25 s, the inner ring at 41 s and 45 s, and the gold centre ring (ring 3) at 61 s and 65 s, leaving only the red dot. Sudden death at 60 s (knockback x1.5). Times are on `BP_Sumo_GM`.
 - **Feel:** Sumo is slippier than other games (ground friction 3, air control 0.45, acceleration 1400, braking 400). These are now set on `BP_Sumo_PC`, not on the ball. `BP_Sumo_Ball` keeps its own bounce values (`bounceRestitution` 1.0, `maxBounceSpeed` 700, `bounceLift` 150). The camera shakes on a hard knock.
-- **Callouts:** `Callout` and `CalloutId` on the game state ("SMASH!", "BLUE knocked out RED!"), drawn by `UI/WBP_SumoHUD`.
+- **HUD frame (23 December 2026, tested by script only):** meter to the next ring drop (`DropFrom`, `DropAt`, `DropStage` on `BP_Sumo_GS`), with OUTER RING!, IT'S SHRINKING! or LAST STAND! held for the last 3 s. Your knockback is bottom right, everyone else's on their row. SMASH! goes only to the two balls in it; YOU KNOCKED OUT X! and KNOCKED OUT BY X! only to those two players (`BP_Sumo_PC.Note`). Being knocked out never also says YOU'RE OUT!; rolling off alone does (`FeedOut`). `UI/WBP_SumoHUD` is no longer created.
 
 `BP_Character` gained one hook for this: `ModifyLaunch(Attacker, Velocity)` writes `LaunchOut`, which the bounce then uses. By default it passes the velocity through.
 
@@ -310,6 +345,8 @@ A Windows Development build, with the editor's own build of `BallSession` alread
 "G:\Programs\Epic Games\UE_5.9\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun -project="G:\Documents\Projects\BallMania\BallMania.uproject" -platform=Win64 -clientconfig=Development -unrealexe="G:\Programs\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" -build -cook -stage -pak -prereqs -archive -archivedirectory="G:\Documents\Projects\BallMania-Builds" -nocompileeditor -nop4 -unattended -utf8output
 ```
 
+Run it from PowerShell with `&` in front. From Git Bash the space in the engine path stops it at once and it still returns 0, so check that the log ends with `BUILD SUCCESSFUL` (24 December 2026). The open editor can stay open: the build reads the saved files.
+
 `-unrealexe` is needed because the project has no editor target of its own. Travel names maps as text, so **every map must be listed under `MapsToCook` in `Config/DefaultGame.ini`** or it is left out of the build (`new_minigame` adds it). The editor-only plugins are limited to the editor in `BallMania.uproject`.
 
 **Controllers in the packaged game.** The packaged game starts Steam as app 480 (Spacewar), so Steam Input takes over the pad and applies Spacewar's own controller layout. The game reads pads through XInput, so it gets no input. The editor isn't a Steam app, which is why the same pad works in Play In Editor. Richard's DualSense runs through DSX (a virtual Xbox 360 pad with HidHide), which Steam can also take over. Fix for testing: Steam Library, Spacewar, Properties, Controller, **Disable Steam Input**. Running the exe with Steam closed confirms the cause (the pad should then work, without Steam lobbies). For release, on the game's own app ID, set the Steam Input default in Steamworks to off, or to a layout that sends a gamepad. Diagnosed from the log and Steam settings on 17 December 2026; not yet confirmed with the pad.
@@ -329,6 +366,7 @@ Still open. Fixed problems and the dated fix logs (15 to 20 December 2026) were 
 - **Boost:** with no key held a ball brakes to a stop after a boost (about 1.6 s from 2100), as after any roll. Sumo's base boost (1470 with a 1.1 s carry) may be too strong for the ring; `BoostPower` on `BP_Sumo_PC` is the dial. The Sumo smash is untested since the boost change.
 - **Sumo:** once seen, not reproduced: a ball 55 below its spot on the deck in walking mode. If a ball sinks into the dohyo again, that is this.
 - **Runtime-error guards** (17 December 2026) are unproven in Hot Bomb, the main menu with clients leaving and a showdown map change. Read `Saved/Logs` for `Blueprint Runtime Error` after a session.
+- **Briefing and ready check at a map change:** each logs one "pending kill" error reading `bReady`; players see nothing. Both draw once more after the player's state is destroyed, and a destroyed state still passes their cast. The fix is one `IsValid` node each, postponed (24 December 2026) because both are shared and need every other editor closed. In `WBP_Briefing`'s `DrawFoot`, the branch asks `IsValid` on the cast's result instead of the cast's `bSuccess`. In `WBP_Ready`'s Tick, an `IsValid` macro goes between the cast and `SetLine`. `Tools/hud/games/briefing_isvalid.py` does both by links and compares every node; it has never been run, not even its `--rehearse`.
 - **Board:** the results card's COOKIES column shows 0 in a race and the shards total in the jar mode; the old `LavaLuck` event and `Tokens` variable are still in the board Blueprints, unused.
 
 ## Rules learned in play
@@ -338,7 +376,7 @@ Things a new map, ball, material or widget must follow, from the December playte
 - **Camera:** every ball's capsule and mesh, and all scenery (trees, rocks, posts, barrels, lamps), ignore the camera channel, so the boom never zooms in on them. `Tools/scenery_camera.py` applies it to scenery by name; a new ball class needs it set too.
 - **Walkable floor angle** is 55 on every ball (90 let balls climb tree trunks).
 - **Collision:** rocks and cliffs get convex hulls, trees 8 hulls over the whole mesh, placed scenery `BlockAll`. Clouds, grass and decals don't collide.
-- **Rolling dust** takes the material of the floor under the ball, so every floor material needs *Used with Niagara Mesh Particles*.
+- **Dust** reads the lit floor colour off the screen, so a floor material needs nothing special for it.
 - **Start spots:** place 12 `BP_MinigameSpawn` markers on the ground (see [minigame-framework.md](minigame-framework.md)); `StageBall` puts a ball 65 below its marker, so check marker heights.
 - **Intro camera** sweeps from high and wide to 850 above your ball; scaled by `ViewScale`.
 - **Long names:** big callouts and results titles sit in a `ScaleBox` inside a capped `SizeBox`.

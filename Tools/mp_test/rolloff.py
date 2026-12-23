@@ -376,7 +376,7 @@ async def test_modes():
         finally:
             await _stop_owned(orig, owned)
 
-    # B. Board Race (mode 0) and Board Cookie Jars (mode 1) at 0 ms and 150 ms lag
+    # B. Board Race (mode 0) and Cookie Grab (mode 1) at 0 ms and 150 ms lag
     for mode, lag in [(0, 0), (1, 150)]:
         _check_clean_editor()
         settings = u.get_default_object(u.LevelEditorPlaySettings)

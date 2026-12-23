@@ -163,6 +163,173 @@ For the moment that decides a game, set `FinalePoint` and then `bFinale` on the 
 ## Optional pieces
 
 - `BP_ArenaExtension` (in `Core`): place it in a map and tag actors `Extension`; they open only when there are `MinPlayers` or more. The opposite tag is `NoExtension`: actors shown and solid only while the extension is closed (Zombie Tag's inner fence). `ExtensionWall` and `NoExtensionWall` do the same for invisible walls, switching collision only.
+- `BP_MovingPlatform` (in `Core`, 22 December 2026, tested by script only; first used by Lightning Rod's lifts): a platform that rises and sinks on a fixed cycle. Place it in the map and set `LowZ`, `HighZ`, `HoldLow`, `Rise`, `HoldHigh`, `Sink`, `Phase` (seconds into the cycle at time 0, to put two out of step), `Ease`, `WarnSeconds`, `WarnSound`, and optionally `TintHeights`/`TintColours`/`TintSlot` to colour the top by height band. Swap the `Platform` mesh for another walkable one (complex collision). It is **not replicated**: every machine poses it from `GetServerWorldTimeSeconds`, so lifts agree without network traffic, and it makes every character tick after it (`AddTickPrerequisiteActor`), so riders are carried smoothly on the owner and the host. A ring on the platform top pulses before each move (gold up, blue down); its size (2.05, set in `Telegraph`) fits a top of about 2.4 m radius, so change it for a smaller platform.
+- `WBP_WorldPop` (in `UI/Widgets`, a copy of Mole in One's sink pop): a pill that starts over a world point and flies to a screen point, for news everyone should see ("ZAP! -3" over a struck ball). `Launch(Msg, Col, From, To, FromP, ToP, LiftZ, TravelS, SizeS, LifeS)`. It steps aside for the local ball in a game with the [HUD frame](#hud-frame). Create it on each machine for its local player; `BP_Minigame_PC.Pop` is for the player's own news and only shows where it runs. Mole in One still uses its own copy, `WBP_MO_SinkPop`, which keeps clear in the same way.
+
+## Pictures
+
+Set `CatalogueArt` (1920 x 1080) on the definition: the briefing and the catalogue use it, and the briefing crops it to about 3:2, so keep the subject central. Stage and render it with `render_cards()` in `Tools/catalogue_renders.py`. With none, the briefing shows a plain panel in `AccentColour`. The host menu's small picture is `Icon`, else `CatalogueArt`, else hidden.
+
+## HUD frame
+
+`UI/Widgets/WBP_HudFrame` is the one in-round HUD. Richard approved it on Lightning Rod and wants every game on it (23 December 2026, parent tested by script only).
+
+### Moving something in every game
+
+1. Open `UI/Widgets/WBP_HudFrame` and drag, resize, recolour or re-anchor the zone in the Designer.
+2. Compile and save. Every game with the frame has the change.
+
+- Each zone is one named widget: `ZoneScores`, `ZoneTop`, `TitleBox`, `ZoneGoal`, `ZoneFeed`, `ZoneRole`, `ZoneControls`, `ZoneSpectate`, `ZoneStatus`.
+- Zones that take turns: set `PreviewMoment` in Class Defaults (0 in play, 1 the countdown, 2 out and watching) and compile to see them.
+- Times, row and line counts, the name width, the words and the colours are in Class Defaults, categories "HUD ...". Each has a tooltip.
+- Where an alert, a feed line or the player's card wraps is "Wrap Text At" on `AlertText`, `RoleText` and `LineText` (in `WBP_HudFeedLine`).
+- A row, the meter, the ring and a feed line are their own widgets (`WBP_HudScoreRow`, `WBP_HudMeter`, `WBP_HudRing`, `WBP_HudFeedLine`).
+- `YouMarker` and `ValueText` follow the ball, so their place in the Designer means nothing.
+
+### Zones
+
+| Zone | Shows | Filled by |
+|---|---|---|
+| Top left, `ZoneScores` | From GO: name, ball portrait and points, your row highlighted. Up to 6 players in full; above that the leader, a gap, and you with your nearest rivals. A long name ends in dots | Itself. `SetBoardMode`, `SetRowNote` |
+| Top centre, `ZoneTop` | Small title for 4 s, the clock if the game has a time limit (elimination games too), one meter, and one alert at a time under them. `TitleBox` is the big title in the countdown | Title and clock itself. `SetTitle`, `SetMeter`, `SetMeterIcon`, `SetMeterTag`, `HideMeter`, `PushAlert`, `SetHeldAlert`, `SetHeldUrgent` |
+| Top right, `ZoneGoal` | "1ST" once somebody has scored, "2ND OF 8" with live places, "5 LEFT" while balls go out (spectators too) | Itself. `SetLeftCount`; `SetWinRule` adds a pill under it |
+| Left middle, `ZoneFeed` | 3 lines, 4.5 s each. "RED IS OUT" comes by itself | `PushFeed`, `SetOutWords` |
+| Right middle, `ZoneRole` | The player's own card, such as "YOU'RE ROCK!" | `HowCardTitle` and `HowCardText` on the controller: in the countdown, and in play while `bHowCardShow` is on |
+| Bottom centre, `ZoneControls` | Move, jump and boost with their key icons and the boost ring; the slipstream ring with `bCanDraft`. Move and jump fade after 6.5 s and return when an action or the device changes | The definition's `Controls`, `SetControls`, `SetBoost` |
+| Bottom centre, `ZoneSpectate` | Whose ball you watch and the keys for it, once you are out or have had no ball for `WatchAfter` seconds (6). A ball that is coming back (crashed, tossed, flattened) doesn't show it | Itself |
+| Bottom right, `ZoneStatus` | Your own state | `SetStatus` |
+| Bottom left, `ZoneSpare` | Kept empty | |
+| Beside your ball | "+N" when your points rise, "UP TO 2ND" with live places, YOU at the start | `PushValue`, `ShowMarker`, `SetMarkerLift` |
+
+A zone with nothing to show collapses.
+
+### Putting a game on it
+
+`Tools/new_minigame.py` makes a game that is already on it. For an existing one:
+
+1. In the Class Defaults of the game's controller (a child of `BP_Minigame_PC`), turn on `bUseHudFrame`.
+2. Override `FeedHud(Frame)` and call the frame's events with the game's replicated numbers. It runs every tick on the player's own machine, from the countdown to the end of play. A game with nothing to add needs no override.
+3. Remove what the game's own widgets showed in these zones. They keep drawing until you do.
+
+The base controller makes the frame, keeps it on screen and removes it (`TickFrame`, `EnsureFrame`). `HudFrameClass` can point at a child of `WBP_HudFrame`. `BP_LR_PC` is the worked example.
+
+### API
+
+`Set...` events are cheap: call them every tick. `Push...` events are news: call them once.
+
+| Event | |
+|---|---|
+| `SetTitle(Msg)`, `SetWinRule(Msg)` | Instead of the definition's name; a win rule pill, for a game that wants one |
+| `SetMeter(Pct, Col, Count, UrgentFrom, bLocked)`, `HideMeter()` | `Count` end icons; 0 is a plain bar, such as time in a phase. Pulses from `UrgentFrom` (2 is never), `bLocked` holds it bright |
+| `SetMeterIcon(Icon)`, `SetMeterTag(Msg)` | The end icon (a bolt unless set) and a short word such as "x2" |
+| `SetBoardMode(Mode)` | -1 by the game state (default): survivors with `ShowAliveCount`, live places with `bRankByPlace`, otherwise points. 0 points, 1 survivors, 2 live places, 3 no card and no pill, 4 players in a fixed order without ranks or pill |
+| `SetRowNote(Ball, Note, Col)` | "120%", "ZOMBIE" or "x2" at the end of that ball's row; "" clears it. The column stays as wide as the longest note so far |
+| `SetLeftCount(N)` | The number in "N LEFT" where out isn't the same as not alive (Zombie Tag); -1 counts who is alive |
+| `SetOutWords(Msg)` | Instead of "IS OUT"; "-" turns off that line and the player's own "YOU'RE OUT!" |
+| `SetOutAlert(bOn)` | Off drops only the player's own "YOU'RE OUT!" and keeps the "RED IS OUT" lines, for a game that says it better (Sumo's "KNOCKED OUT BY TEAL!"). On again each round, so call it every tick from `FeedHud` |
+| `SetBoost(Pct, bLocked, bHidden)` | A boost that isn't the shared one. A negative `Pct` goes back to the shared one. Without it the ring follows the shared cooldown and the ball: `BoostMode` 1 is a grey locked ring, 2 uses `BoostLabel`, and a squashed ball has none |
+| `SetControls(Move, Jump, Boost)` | "" keeps the definition's word, "-" hides the action |
+| `SetStatus(Msg, Col)` | "" hides it |
+| `PushAlert(Msg, Col, Priority, Seconds)` | The highest priority goes first, then the oldest; a higher priority takes over. In play three wait at most, and later ones are dropped. Alerts wrap at about 16 letters, so keep them shorter (a name included). The game mode's `Shout` joins at 1, YOU'RE OUT! at 3 |
+| `SetHeldAlert(Msg, Col)`, `SetHeldUrgent(bUrgent)` | A warning that stays while it is true; urgent puts it over queued alerts |
+| `PushFeed(Msg, Col)`, `PushValue(Msg, Col)` | A feed line; a small word beside the player's ball |
+| `ShowMarker(Seconds)`, `SetMarkerLift(Height)` | YOU again; a negative height puts it under the ball |
+| `KeepClear(X, Y)`, `BallColour(Ball)` | For labels in the world, and for feed colours |
+
+Alerts pushed in the first moments of play wait until GO! has gone (`GoSeconds`, 1.3) and then show in turn; none is dropped.
+
+The held alert, the queue and the feed clear whenever the phase changes; row notes and the left count clear when a round starts.
+
+### What the old widgets still draw
+
+| Piece | With a frame |
+|---|---|
+| `WBP_MinigameHUD`: title, clock, WAITING TO START card, "YOU ARE", "N BALLS LEFT", "X is out!", spectating | Hidden, in the frame instead ("YOU ARE" is the highlighted row) |
+| `WBP_MinigameHUD`: countdown numbers, GO!, results, roll-off, standings, champion | Stay there |
+| `WBP_ScoreHUD`: score card, shouts, boost bar, live place, slipstream | Hidden, in the frame instead |
+| `WBP_ScoreHUD`: how-to card | Hidden. The rules are on the briefing; a player's own card is `ZoneRole` |
+| `WBP_ScoreHUD`: `BP_Minigame_PC.Pop` text over the screen | Hidden. Use `PushValue` or `PushAlert` |
+| `WBP_WorldPop`, name labels, `WBP_Ready`, `WBP_Briefing`, pause and dev menus | Stay. A world pop keeps out of the top zone, alert included |
+| A game's own widgets (`WBP_RPS_HUD`, `WBP_BI_HUD`, Sumo's knockback) | Stay until the game is moved over |
+
+**The two gauges look different on purpose** (22 December 2026, second pass after Richard's review):
+
+- `WBP_HudMeter`, a bar, is for something that is going to happen. It fills towards `EndIcon` at its right-hand end, with one icon per thing about to happen; above `MaxEnds` (4, also the most it has room for) it is one icon and the number. From `UrgentFrom` the bar and icons pulse (`UrgentBeats`, `UrgentColour`, `EndUrgentColour`), `bLocked` holds them bright, reaching 1 flashes (`FlashColour`), and a drop drains over `DrainSeconds`. The beat runs on the bar's own value, so machines that share a clock pulse together.
+- `WBP_HudRing`, a ring, is for an action with a cooldown. Variables `Fraction`, `TextSize` and `Ems` (its size), `Colour`, `ChargingColour`, `TrackColour`; call `SetRing(Pct)`. Pale part ring: recharging. Solid ring with an empty middle: ready, with one jump as it gets there (the dot in the middle was removed on 22 December 2026). The material `M_UI_Ring` draws it, so it needs no texture.
+
+**No fixed sizes** (Richard, 22 December 2026). Size from content and padding:
+
+- Pills, rows and cards are as big as what they hold. No `SizeBox` and no fixed canvas slot sizes; anchors and the 5% margin are positions, so they stay.
+- Things with no size of their own (bar, ring, dots, portraits, bolts) are measured from the text beside them: `TextSize` times an `...Ems` variable on the widget.
+- Numbers that tick sit on hidden text with the widest digits ("0:00", every digit of "STUNNED 0.8" as 0), so nothing jitters and longer text still grows the pill. Scoreboard rows all hold the widest rank and score on the board (`SetColumns`).
+- Padding is the same above and below (`pad` in `Tools/hud_frame_editor.py`): the font's capitals sit in the middle of its line and the pill's shadow takes no room. The font's one correction, 1 px from size 30 up, is in `pad` too.
+- Exceptions: a feed line, an alert and the player's card wrap at a width ("Wrap Text At" in the Designer), and a name is cut to `NameMaxWidth`, (YOU) included, so the card can't grow into the feed or the clock.
+- The prompts set `WBP_PromptLine.bReserveIcon`. Without it a line keeps its height and the WASD cluster hangs over it, which is what nearly clipped the W.
+
+**World label rules:**
+
+- The local ball and its YOU marker keep their place. Any other label asks `KeepClear(X, Y)` and steps aside; it also stays inside the 5% margin. `WBP_WorldPop` does this in any game with a frame.
+- Two pops close together stack instead of overlapping.
+- A label for something off to the side or behind is hidden, not pinned to the edge: put that news in the feed. One thrown up off the top keeps its label.
+- YOU never goes up under the clock or an alert.
+
+### Changing its graph
+
+The graphs are kept as text in `Tools/hud/*.bp`. With the editor open and not playing:
+
+    UE_MCP_URL=http://127.0.0.1:8000/mcp python Tools/hud_frame.py graphs frame
+
+It writes the graph and adds variables or parts that are missing. It never moves anything in the layout, and it stops if the graph was changed in the editor since it was last written. `rebuild --force` throws the layout away, hand edits included.
+
+### Captures
+
+    UE_MCP_URL=http://127.0.0.1:8000/mcp python Tools/mp_test/hud_shots.py Sumo --players 3 --at 1.2,9 --hook my_hook.py
+
+The game is its definition name (`DA_MG_<name>`); captures go to `Saved/HUD/games/<game>/`. It prints which zones showed and any new Blueprint error. `--results`, `--lag 150`, `--mode showdown` and the hook's helpers are in its docstring. Travel to the board and back: `Tools/mp_test/hud_regression.py`. `DevFill(12)` pads the card with made-up players.
+
+**Learned:**
+
+- Windows cuts a test window down to the desktop, and the capture is then stretched to 1920 wide (23 December 2026: 1434 × 1082 looked like a HUD a third too wide). The shot tool now asks for the biggest 16:9 window that fits and prints its size.
+- Slate's own ellipsis only appears on a clipped text, and clipping inside the tilted card blanked the rows after it. `WBP_HudScoreRow.FitName` measures the text and cuts it instead.
+- Put things under the top stack in the stack itself, not at a screen fraction or an offset: they then follow its height, and the letterboxed finale and wide windows squeeze fractions together.
+- A widget shows its Designer look until its first draw. `WBP_MinigameHUD` flashed WAITING TO START over the controls in the countdown (23 December 2026), so it now hides its panels in `Construct`.
+- A Blueprint `and` works out both sides. Reading a value off a failed cast inside one still logs "Accessed None": nest the branches.
+- **A cast to a player state still succeeds while that state is being destroyed.** At a map change the client's controller keeps it for a few frames. `RollOffKeys`, `UpdatePhase2Text` and `DrawOneRow` now ask `IsValid` (23 December 2026). Prove such a fix with `Tools/hud/games/polar_checks.py stale`: it destroys the state while the results are up. An ordinary showdown can pass with the fault still in, and did.
+- **Never write a whole event back into a shared parent.** Add nodes and move single links, as in `Tools/hud/games/shared_isvalid.py`, then compare the file before and after with `Tools/hud/games/rawlinks.py` (every node and pin). For an event written afresh, `wiring.py` compares what leads to what. `Write` makes every node in the asset again, even for one event, so compare the whole asset. The reason is in [editor scripting](unreal/editor-scripting.md).
+- **An alert stands over the middle of the picture's upper third.** With a fixed camera whose back row sits there, count down on the meter (`SetMeterTag` with 3, 2, 1) instead of a held alert.
+- **A scene capture leaves out materials drawn after depth of field** (most live effects) until its `SeparateTranslucency` and `DepthOfField` show flags are on. Without them a card shows no glowing line, ring or footlight.
+- A marker's height in world units turns into a very different screen height under a steep camera. Clamp it on screen.
+- Points are read 5 times a second, so a "+N" that lands with a loss shows the net change.
+
+## See-through window
+
+Added 23 December 2026, tested by script only. A round opening with a flat white and dark rim, drawn in anything that hides this screen's own ball. The object stays solid outside it. Button It's yarn is the first user, Gate Crashers' moving gates the second. It is shared and neutral: nothing in it belongs to one game.
+
+| Piece in `Effects/SeeThrough/` | Does |
+|---|---|
+| `BP_SeeThroughView` | The driver. One per map, local to each machine. Finds the ball, decides whether something tagged is in the way, opens and shuts the window |
+| `M_Kit_SeeThrough` | `M_Kit_Master` with the window in it. Same settings, plus `WindowHollow` |
+| `MF_SeeThrough` | The look, for any other material |
+| `MPC_SeeThrough` | What the shaders read. Each running world has its own copy, so screens stay separate |
+
+To opt in:
+
+1. **Driver:** place one `BP_SeeThroughView` in the map (add it to the map's build script too). It does nothing on its own and changes no other game.
+2. **Material:** give the object see-through copies of its kit materials. In the editor's Python, with no PIE: exec `Tools/see_through.py`, then `st_kit_copy('/Game/.../MI_Kit_Wood', '/Game/.../MyGame/MI_MG_Wood')`. Use the copies on that object only. For a material that isn't from the kit, call `st_wire(material)` on your own copy of it.
+3. **Tag:** add the actor tag `SeeThrough` to the object. Use `SeeThroughRound` for a ball or egg shape. Spawned actors can add it in BeginPlay; the driver looks four times a second. Give a mesh the component tag `SeeThroughIgnore` to leave it out.
+4. **Holes you can see through (23 December 2026, first used by Gate Crashers' gates):** without this the window also opens when the ball is already in plain sight through a doorway. Under the mesh component add a `BoxComponent` with no collision and the component tag `SeeThroughOpening`. Make it as wide and tall as the hole less about a ball's radius, and deeper than the mesh (Gate Crashers uses 160 for a gate 64 thick). The window then stays shut while the ball and its hat are both seen cleanly through it. Bars that can shut the hole must be a separate mesh, so they still count. An object without such a box works as before.
+5. **Closed round shapes:** pass `hollow=True` to `st_kit_copy`, so their inside never shows. It needs the mesh's origin in the middle. Don't use it on gates, frames or walls.
+
+Good to know:
+
+- The window opens when the line from the camera to the ball, or to just above it, crosses the object's own box (or the egg inside it). A frame's box includes its opening: add an opening box (step 4), or the window opens over a ball you can already see. Only the parts really in front of the ball are cut.
+- **Moving objects work** (23 December 2026, a gate at 730 cm a second, host and client): the window stays on the ball. Labels drawn on the screen (`WidgetComponent`) aren't cut, so hide them yourself once the object is between camera and ball.
+- Only static mesh components count, and instanced meshes are treated as one mesh. Rivals behind the object but outside the window stay hidden.
+- Settings on the driver: `WindowRadius` 115 cm, `RimWidth` 9, `InkWidth` 3.5, `Lift` 14, `OpenSeconds` 0.14, `RimColour`. Sizes are measured at the ball, so the window keeps its size against the ball at any camera distance or screen shape.
+- It follows the player's own ball while the camera does. In the results it follows the winner, so an object can't cover the camera's shot. `bShowWinner` turns that off.
+- `Hidden` on the driver says whether something is in the way, for example to show a YOU tag.
+- It changes the picture only: no collision, no judging, nothing networked. Shadows stay whole. The camera arm must ignore the object, or it will jump in front of it.
+- Masked materials cost a little more to draw than solid ones, so use the copies only on things that can hide a ball.
 
 ## Turn-based games and custom pieces
 
@@ -177,6 +344,9 @@ Learned from Bowling (16 December 2026; since deleted, in git).
 - Avoid scanning all score widgets during travel. A detached previous score can still resolve to the new controller through the same LocalPlayer. Shade Parade, Meltdown, Up and Away and Rock Paper Stampede still have their own shared-layer moves. The score widget now removes a stale copy when a different `OwnedScore` is present. Keep game-specific layout and gameplay when retiring those moves. The ready strips share one portrait studio per world. The primary strip fills missing results portraits for seats that missed ready-up.
 - **The playing piece needn't be the pawn.** Leave the character frozen and spawn your own actor. Colour it from `BallIndex` and name it with `BallName`.
 - **Own camera:** override `ChooseView` on a child of `BP_Minigame_PC`, call `SetViewMode` with a number of your own and set `CamGoal`, `CamLook` and `CamSpeed`. Also call `SetViewTargetWithBlend` whenever the view target isn't `Cam`: a joining client gets reset to its pawn after the shared code has set it once.
+- **Invisible walls don't block the camera (22 December 2026, tested by script only).** `BP_Minigame_PC.WallsIgnoreCamera` sets every hidden static mesh actor using an `/Engine/BasicShapes/` mesh to ignore the Camera channel. It runs on each local controller once per map; the controller survives seamless travel, so it reruns whenever the game state changes. A placed shape with default collision reloads as BlockAll whatever the editor showed, and the chase camera's arm then collapsed against the wall. In High and Dry it fell from 461 to 148 cm. Visible scenery still blocks the camera as before. For a wall that should block the camera, use a visible mesh or your own mesh.
+- **Keep the chase camera's arm steady at the edge.** Rock Paper Stampede shortened and raised its arm near the fence, and the camera climbed over it. Players found that disorienting. Fade the scenery between the camera and the player's own ball instead: a masked dither material driven by custom primitive data, set per component and local only (`BP_RPS_Ball.FenceCamera`).
+- **An overhead game should use its own camera from the moment the ball is staged.** The ready check, the briefing and the countdown included. Zombie Tag starting its overhead camera at GO made the shared intro zoom in and then cut. Also leave room for the shared HUD's title card on the left during the countdown.
 - **The shared HUD:** set `bHideCount` on the game state to drop "balls left" in a game with no elimination. Set `bHideGo` for a game that freezes everyone after the countdown (a get-ready of its own), so the shared "GO!" isn't shown while nobody can move. A Score module with a `Unit` still gives the scoreboard and `Shout` callouts.
 - **Per-player history** goes on a child player state (call `ForceNetUpdate` after changing it, or it arrives late).
 - **Scenery meshes** imported without `UCX_` hulls get one hull round the whole thing. Set them to no collision and put anything solid in a mesh with its own hulls.
@@ -227,13 +397,13 @@ Actor components on the game mode (rules, host only). Each is a child of `BP_Min
 | `BP_MGModule_Elimination` | Marks players out, ranks by order out, ends on the last one standing | | Built |
 | `BP_MGModule_Score` | `AddScore(Controller, Amount)`, ranks by total | `Unit` | Built |
 | `BP_MGModule_Timer` | Clock, finishes the game at zero | `Duration` (60 s) | Built |
-| `BP_MGModule_ZonePay` | `PayForZ` for height or `RankDistances` for a sampled zone | `RankPay`, `DistBands`, `LagComp` | Distance is opt-in. See Shade Parade |
+| `BP_MGModule_ZonePay` | `PayForZ` for height (two bands, or any number with `BandZs` and `BandPays`, 22 December 2026) or `RankDistances` for a sampled zone | `RankPay`, `DistBands`, `LagComp` | Distance is opt-in. See Shade Parade |
 | `BP_MGModule_Course` (in `Minigames/Race`) | Checkpoints, finish order, 30 s closing countdown, ranks the rest by progress | `FinishWindow` | Built. Needs `BP_Race_PS` as the player state. Kept on disk for a later race rework after Cookie Dash's maps were deleted on 21 December 2026 |
 | Turns | One player active at a time | | Not built |
 | Rounds | Repeats play inside one minigame and totals it | | Not built |
 | Roles | Per-player role that can change mid-game | | Not built |
 
-Add a module when the first game needs it. Modules have no HUD of their own: the shared HUD shows the clock and the players left, and `WBP_ScoreHUD` shows a live scoreboard for any game with the Score module.
+Add a module when the first game needs it. Modules have no HUD of their own (a game can opt into the [HUD frame](#hud-frame)): the shared HUD shows the clock and the players left, and `WBP_ScoreHUD` shows a live scoreboard for any game with the Score module.
 
 ## Definition
 
@@ -241,7 +411,7 @@ Add a module when the first game needs it. Modules have no HUD of their own: the
 
 | Field | Use |
 |---|---|
-| `DisplayName`, `Tagline`, `HowToPlay`, `ControlHints` | Menu and intro card |
+| `DisplayName`, `WinRule`, `HowToPlay`, `Tagline`, `Controls` | What players read: see [Help text](#help-text) |
 | `Icon`, `AccentColour` | For menus and the intro card |
 | `MapPath` (text) | Travel target. The map's World Settings set the game mode |
 | `MinPlayers`, `MaxPlayers` | Filters the showdown playlist |
@@ -250,6 +420,22 @@ Add a module when the first game needs it. Modules have no HUD of their own: the
 | `Enabled` | Off keeps a half-built game out of the menu and playlist |
 
 `MapPath` is a plain string, so renaming or moving a map does not update it.
+
+### Help text
+
+One format for every game (Richard, 22 December 2026; tested by script only). `Tools/help_text.py` holds all the enabled games' text and writes it to the definitions.
+
+| Field | What to write | Where it shows |
+|---|---|---|
+| `WinRule` | How you win, three words: "Last ball wins", "Most points wins" | The pale yellow badge on the briefing (`WinPill`, a `WBP_Pill`). Empty hides it |
+| `HowToPlay` | Up to three rules, one per line. Plain words, to the player ("you"), one idea each, ending with a full stop. No pitch, no jargon. Aim for 47 characters or fewer: that fits one briefing line | Briefing, countdown card, host menu's catalogue. A fourth line is not drawn on the briefing |
+| `Tagline` | A few words, no full stop: "Beat the wave" | Countdown title and card, host menu's chosen game. **Never the briefing** |
+| `Controls` | A map of action (`Move`, `Look`, `Jump`, `Boost`) to label. Empty shows every action the player's controller allows under its usual name. Otherwise only the listed actions show, under the names given (Mole in One: Move "Move", Boost "Putt") | Briefing, and the jump and boost rows of the countdown card |
+
+- `Controls` only names and hides; what a ball can do is still `bCanJump` and `bCanBoost` on the controller, and an action the controller lacks never shows. It replaced `ControlHints`, which nothing read.
+- Name a thing the same way everywhere a player sees it: Shade Parade's hazard is a **twister**, Meltdown has a **hole** with an edge.
+- Each machine reads the definition itself, so none of this replicates.
+- To check new text on every screen: `python Tools/mp_test/run.py Tools/mp_test/help_text_shots.py` (captures in `Saved/HelpText`).
 
 ## Match layer
 
@@ -320,6 +506,9 @@ To test by hand alone, use the dev menu and test players: [testing.md](testing.m
 - **Don't give a game its own copy of a shared ability.** Sumo's dash was a separate `DoBoost` override with its own sound, cooldown timer and server event. It drifted: different sound, no burst, and the shared input handler still ran the meter before the round. If a game needs the ability to behave differently, add a property to the shared code and set it on the game's controller.
 - To measure rubber-banding, set `NetEmulation.PktLag 50` and `p.NetShowCorrections 1` on both worlds and count `Server: Error for` lines added to `Saved/Logs/BallMania.log` during the move. Zero is the pass mark.
 - A marker's height is part of the test. `StageBall` puts the ball 65 below the marker, so a marker must sit 92 above the floor; one Sumo marker sat on the floor and started its ball inside the deck. Check every marker's height above a trace, not only that it is over ground.
+- **A game's timers outlive its map.** When the host leaves mid-round, Unreal keeps the game mode and game state while the next map loads, but destroys the arena's actors. Looping timers go on firing, the server clock keeps counting, and the game mode gets no End Play yet, so `ReceiveEndPlay` can't stop them. A looping timer that reads cached actors should first check they still exist, and clear itself if not (`CheckRing`, `CheckCourt` and `CheckGate` in Red Rag Rodeo, Button It and Gate Crashers). Test it by leaving mid-round with `servertravel`.
+- **A test that sets things up just before a timed moment must check it was in time.** Under load a frame can pass 0.11 s, and the ball was placed after Hey Presto's swap: the rules looked broken, but the swap was right. `Tools/mp_test/hey_presto.py` now compares where each ball really was and marks the case INVALID, to be run again.
+- **Red and green wire balls are a test display, not the game.** Many test scripts turn on `p.NetShowCorrections`, and it stays on in that editor after play stops. Type `p.NetShowCorrections 0` in the console before playing by hand or taking captures.
 - **Guard every cached actor and every cast at a map change.** On 21 December 2026 the roll-off suite's board cases logged 10 `Accessed None` errors from the shared `WBP_MinigameHUD` (`UpdatePhase2Text` fed `Show` an `and` of the player-state cast's success and `bRollWaiting`: an `and` reads both, so a failed cast still read `bRollWaiting`), 1,386 from `BP_HD_GS` (its beach timer kept drawing actors it had cached at BeginPlay after they were destroyed for the travel back to the board) and one from `BP_LR_PC` (a pending-kill game state passed its cast). Each now checks first: the HUD sets `RollWaitShown` inside `if _bsuccess`, High and Dry draws each site, star and ring through its own event behind `IsValid`, and Lightning Rod's tick adds `IsValid` on the game state. Run the roll-off `modes` suite (`Tools/mp_test/rolloff.py`, `SUITE = "modes"`) after touching a results or travel path: it draws a random game for each board case, so run it more than once.
 - Check a saved map against the doc that describes it. Crumble's wider cookies were described in the docs but the map had never been saved with them, so the playtest ran on the old narrow ones.
 
@@ -376,3 +565,35 @@ Known limits:
 - `MinPlayers` and `MaxPlayers` filter every draw from 2 players up (21 December 2026): the lobby, the board and the dev menu set `GI.Expected` before picking, a lobby's chosen game that doesn't fit is swapped for a draw, and only the last fallback (no game fits) ignores the count. With 0 or 1 expected players nothing is filtered, for solo tests. The host menu still lists games that don't fit.
 - With Score, a late joiner is ranked along with everyone else.
 - The order of games in the menu can differ between sessions.
+
+### Polar Shuffle movement checks, 22 December 2026
+
+Both calls to the ball's `ModifyLaunch` use the referee's selected `CVA`, `CVB` and `CN`. The normal points from B to A. This preserves the incoming speed even when the referee has already launched the first ball. Check the full movement log as well as the final position. The owner and host agreed within a centimetre in isolated stops despite corrections earlier in the run. Keep breakable floors clear of the extension tags, as the extension repeatedly resets collision. Keep the floor stationary after disabling collision and animate a separate visual. An in-flight relative move can otherwise be resolved against the lowered floor. Spawn markers that move between rounds need movable roots on the map instances.
+
+### Button It, 22 December 2026, tested by script only
+
+- Spawn a child of `Minigames/Core/BP_Puck` on the host. Set `CentrePoint`, `SimPos`, `SimVel` and `RimRadius` (centre travel), then call `Publish`. Enable `ContactsLive` for play and give `ClosesAt` the absolute server deadline. Override `ComputePush`, `OnPuckHit`, `OnPuckOverrun` and `DrawPuck` for the game. Keep movement replication and mesh collision off. The host judges overlap, orders contacts by estimated entry time after shuffling and launches through `LaunchCharacter_Multicast`.
+- `Step` advances at most 1/60 s at a time. Only the host adds rim variation and exchanges normal velocity between pucks. Clients accept position, velocity and server time only when all three vector fields carry the same new sequence number. They advance from that sample for up to half a second. The host keeps 48 positions to compare an older ball with the yarn at its `BmpAge`. Button It sweeps consecutive relative positions and queues entries from all yarns. The game mode takes the oldest timestamp first, randomises exact ties and checks charge at entry. It drains for 340 ms at the buzzer. Set `Managed` only on children that implement `QueueContact` and handle pair swaps. A single segment can miss a turn between frames.
+- **Physics at the touch, scoring after the wait (23 December 2026).** Waiting to order contacts must not delay the kick, or the ball sinks into the puck first. `BP_Puck.TouchContact` gives the push and the kick back at once and stores the push. `JudgeContact` changes the glow or presses later, in time order, using that stored push. The wait is no longer a fixed 290 ms: `GM.MeasureWait` uses the age of the oldest ball near a yarn, and zero when no late ball is near.
+- For Shunt! use `bLockAxis`, a non-zero `Axis`, signed `AxisMin` and `AxisMax` about `CentrePoint`, `MinSpeed` zero and `bBox` with `HalfExtent`. The puck stops and calls `OnAxisEnd`. This mode has only had offline simulation.
+- Call `BP_Character.Flatten(Seconds, ImmuneAfter)` on the host. A frozen or immune ball refuses. It blocks new launches immediately, clears the outstanding launch queue when the stop commits, requests a stop independent of `Frozen` and leaves the current speed scale and boost mode alone. `OnFlatChanged` handles local art. `IsFlatImmune` covers the press and recovery. Call `ClearFlat` before the results freeze. No new movement trust interval. Check remote corrections separately from movement at spawn.
+
+### Red Rag Rodeo, 22 December 2026, tested by script only
+
+`BP_Character.SpeedScale` starts at 1. Set `bUseBallSpeed` on the controller for games without drafting or slope speed so a dropped prize also restores normal speed. `BotTopSpeed` starts at zero and only affects uncontrolled balls. Set speed and boost mode on the host. Mode 0 keeps the normal boost. Mode 1 refuses in `CanUseBoost` before either machine spends the meter. Mode 2 spends it and calls the controller's `BoostAction` on the host without a launch or hit window. Keep role changes separate from the cooldown flag. Call `SetSpeedScale` on the host. Speed and Flatten share one outstanding change per ball. The owner applies the speed and stop together, then acknowledges the sequence number. The host commits the sent values before requesting any newer combination. No speed or stop change extends `TrustUntil`.
+
+`Flatten` reserves the press immediately. `RequestMotionFlat(DesiredFlat, ServerEnd)` takes an absolute server time. Only the host requests release. `IsFlat` includes a pending press for gameplay gates. `ApplyFrozen` checks the committed stop and the independent freeze. `OnMotionFlat` applies the stop, collision and appearance together. `OnMotionReset` restores the mesh, clears the deadlines and releases the stop. `FlatTick` applies committed changes on simulated proxies. Call `ResetMotionRole` on the host before handing a retained pawn to another player and before leaving a round. Reapply any intended new role after possession. Fresh pawns start with scale 1 and no stop. The controller-change event clears an active role on loss of an existing controller. Rodeo enables `bConfirmBoost` on its controller to wait for approval before a remote boost. Other controllers retain prediction by default. On approval the host tells the owner, and both get the full carry and effects (`Client_BoostAccepted`, 23 December 2026, tested by script only; see [networking](unreal/networking.md#movement-and-bouncing)). Leave `FlatMeshHome` at zero unless a child ball moves its mesh in the Blueprint.
+
+`BP_MGModule_Steal` takes host samples from the game mode. BeginScan and AddTarget collect holders. ResetChoice and Offer compare the first contact of moving centres during the legal part of each boost. Commit records the pair, gives immunity and launches through the owner-first route. The game mode handles vetoes, rewards and pops. Run a second scan when a second prize remains. Reset the previous position after test teleports or the artificial path can take a free prize. **Balls bounce apart between two samples, so comparing positions misses real touches.** Rodeo no longer uses `Offer`: it takes the engine's hit (`ReceiveHit`) on the host and on the thief's own machine, and hands it to `Consider` ([how](minigames/red-rag-rodeo.md#boost-steals-count-at-the-touch-24-december-2026-tested-by-script-only)). With `bConfirmBoost`, count a boost window from the launch (`BoostEndTime - BoostCarry`), not from `BoostHitUntil`.
+
+### Gate Crashers, 22 December 2026, tested by script only
+
+Use the same server clock for drawing and judging a moving plane. Sample the pose before testing positions, interpolate lateral entry and contact, then process releases and contacts in time order. Randomise exact ties. Close bars only when both remaining places and reservations reach zero. The host also checks height. The first twelve-ball run stopped after three gates for an unknown reason. The second build finished nine at 150 ms. It uses twelve server samples per ball and judges 200 ms behind the display. Half the measured ping estimates move age. Check the owner’s view during a jump and measure ordinary rolling separately before attributing corrections to the gate.
+
+Review lessons, 23 December 2026:
+
+- **Bring a crashed ball back where the next chance comes from.** Returning at the far end made a crash cost two gates: 20% passed the next gate after a crash against 73% after a pass. Returning on the next gate's side made it 38% against 48%.
+- **Judge a moving plane as late as the slowest player needs, not a fixed delay.** Gate Crashers uses 0.05 s plus the slowest measured delay.
+- **Sinking a ball under lag:** set `Frozen` and `TrustUntil` and stop the owner's controller. `DisableMovement` is undone by `BP_Character` on its next tick, and the two machines then argue about where the ball is.
+- **An effect that marks an outcome needs a reliable multicast.** An unreliable one on the game state arrived late or not at all.
+- **Test drivers must push the stick every frame.** Pushing it on every other frame made balls roll slowly and gave false results. Cap test windows with `t.MaxFPS 30` for comparable runs, and put it back afterwards.

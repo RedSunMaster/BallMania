@@ -44,7 +44,10 @@ def import_textures():
     for tex in _import_pngs(ICON_SRC, ICON_DEST):
         tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_EDITOR_ICON)
         tex.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_UI)
-        tex.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)
+        # mips + trilinear: the 256 px icons are drawn at about 70 px (docs/unreal/conventions-and-resources.md#ui-style)
+        tex.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE)
+        tex.set_editor_property("filter", unreal.TextureFilter.TF_TRILINEAR)
+        tex.set_editor_property("never_stream", True)
         unreal.EditorAssetLibrary.save_loaded_asset(tex)
     for tex in _import_pngs(PATTERN_SRC, PATTERN_DEST):
         # one channel, linear: M_Ball reads it as a mask and sharpens the soft edge itself

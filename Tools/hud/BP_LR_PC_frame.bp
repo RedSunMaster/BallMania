@@ -1,0 +1,38 @@
+(event `EnsureFrame`
+  ; the shared HUD frame (UI/Widgets/WBP_HudFrame), under the briefing (4) and the ready strip (5). While HudFrame is
+  ; set, the shared HUD widgets leave their in-play parts to it
+  (if (not (`KismetSystemLibrary.IsValid` (`self.HudFrame`)))
+    (bind _new (`|CreateWidget` "/Game/BallMania/UI/Widgets/WBP_HudFrame.WBP_HudFrame_C" self))
+    (set `self.HudFrame` _new))
+  (if (`KismetSystemLibrary.IsValid` (`self.HudFrame`))
+    (if (not (`Widget.IsInViewport` (`self.HudFrame`)))
+      (`UserWidget.AddToPlayerScreen` (`self.HudFrame`) 2))))
+
+(event `FeedFrame`
+  (params (State :type "@LR/BP_LR_GS Object Reference"))
+  (bind (_frame _ok) (cast `@FR` (`self.HudFrame`) :!pure true))
+  (bind _storm (`@LR/BP_LR_GS.StormPhase` State))
+  (bind _hot (or (== _storm 2) (== _storm 3)))
+  (bind _rod (`KismetArrayLibrary.Array_Contains` (`@LR/BP_LR_GS.Rods` State) (`self.PlayerState`)))
+  (if _ok
+    ; the bar runs on this machine's server clock (LocalCharge), so it reaches the bolts as they land. It pulses for the
+    ; last 1.5 s and holds bright once the strike is locked
+    (`@FR.SetMeter` _frame (`@LR/BP_LR_GS.LocalCharge` State) (`KismetMathLibrary.MakeColor` 1.0 0.62 0.03) (`KismetMathLibrary.Max` (`@LR/BP_LR_GS.BoltCount` State) 1) (- 1.0 (/ 1.5 (`KismetMathLibrary.FMax` (- (`@LR/BP_LR_GS.StrikeAt` State) (`@LR/BP_LR_GS.ChargeStartAt` State)) 1.6))) _hot)
+    (`@FR.SetHeldAlert` _frame (`KismetMathLibrary.SelectString` (`KismetStringLibrary.Concat_StrStr` "YOU'RE HIT IN " (`KismetStringLibrary.Conv_IntToString` (`KismetMathLibrary.Max` (`KismetMathLibrary.FCeil` (- (`@LR/BP_LR_GS.StrikeAt` State) (`GameStateBase.GetServerWorldTimeSeconds` State))) 1))) "" (and _rod (or (== _storm 1) (== _storm 2)))) (`KismetMathLibrary.MakeColor` 1.0 0.043 0.216))
+    ; the rod marker spins 120 over the ball, so YOU goes under the ball then
+    (`@FR.SetMarkerLift` _frame (`KismetMathLibrary.SelectFloat` -45.0 70.0 _rod))
+    (`self.FeedStatus` State)))
+
+(event `FeedStatus`
+  (params (State :type "@LR/BP_LR_GS Object Reference"))
+  ; bottom right: how long the stun lasts, otherwise nothing (the "+N" by the ball says what a height pays)
+  (bind (_frame _ok) (cast `@FR` (`self.HudFrame`) :!pure true))
+  (bind (_ball _ok2) (cast `@LR/BP_LR_Ball` (`self.K2_GetPawn`) :!pure true))
+  (set `self.StunTenths` 0)
+  (if _ok2
+    (set `self.StunTenths` (`KismetMathLibrary.FCeil` (* 10.0 (- (`@LR/BP_LR_Ball.StunUntil` _ball) (`GameStateBase.GetServerWorldTimeSeconds` State))))))
+  (if _ok
+    (if (> (`self.StunTenths`) 0)
+      (`@FR.SetStatus` _frame (`KismetStringLibrary.Concat_StrStr` "STUNNED  " (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (/ (`self.StunTenths`) 10)) (`KismetStringLibrary.Concat_StrStr` "." (`KismetStringLibrary.Conv_IntToString` (mod (`self.StunTenths`) 10))))) (`KismetMathLibrary.MakeColor` 0.95 0.12 0.22))
+      (else
+        (`@FR.SetStatus` _frame "" (`KismetMathLibrary.MakeColor` 0.95 0.12 0.22))))))

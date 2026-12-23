@@ -1,6 +1,6 @@
 # Polar Shuffle
 
-**Status:** spec only, 20 December 2026. Not built, grey-boxed or played. Every number is a starting point to tune by playing. From [minigame-ideas.md](../minigame-ideas.md#11-polar-shuffle); build with the [playbook](README.md).
+**Built 22 December 2026.** Reviewed and fixed 23 December 2026, with [stones](#stones-23-december-2026) added. Enabled 24 December 2026, tested by script only. See [playtest notes](#playtest-notes). The original design follows.
 
 ## At a glance
 
@@ -35,9 +35,9 @@ Blueprint prefix `BP_PSh_` (`BP_PS_` reads as a player state).
    | Sea | past 3600 | | Over 1000 |
 
    Holding forward all the way reaches 1150: straight into the sea.
-5. **Stopping scores.** When a ball on the ice has a flat speed under `StillSpeed` (30) for `StillSeconds` (2), the host pays it its band (0 before band 1), and it respawns on a free start marker. A ring over the ball fills over the 2 s; if it moves faster than `StillSpeed` the ring resets.
+5. **Stopping scores.** When a ball on the ice has a flat speed under `StillSpeed` (30) for `StillSeconds` (2), the host pays it its band (0 before band 1), and it respawns on a random start marker at least 3 m from any ball on the snow. If it was paid, it leaves its [stone](#stones-23-december-2026) behind. A stop short of band 1 says "TOO SHORT". A ball resting up to 25 cm past the edge, still on the ice, counts as band 5. A ring over the ball fills over the 2 s; if it moves faster than `StillSpeed` the ring resets.
 6. **Take-outs.** When a sliding ball hits a slower ball squarely, it stops in that ball's place and sends it on:
-   - "Squarely" means the slider is moving at `TakeOutMinSpeed` (300) or more, the struck ball under 200, and the slider's direction within `SquareAngle` (30 degrees) of the line between centres.
+   - "Squarely" means the slider is moving at `TakeOutMinSpeed` (300) or more, the struck ball under 200, and the slider's direction within `SquareAngle` (45 degrees, 30 until 23 December 2026) of the line between centres.
    - The struck ball is launched along the slider's velocity at `TransferRatio` (0.9) of its speed; the slider keeps `KeepRatio` (0.05).
    - If the struck ball was in a band, the slider is paid that band at once, and still scores its own band when it stops.
 
@@ -53,7 +53,7 @@ Blueprint prefix `BP_PSh_` (`BP_PS_` reads as a player state).
    | 3 | 2300 | 2800 |
    | 5 | 2800 | 3200 |
 
-10. **Ends at 75 s.** A go counts only if its ring fills before the clock runs out.
+10. **Ends at 75 s.** Use elapsed host game time from round start. A stop is due at the first qualifying still sample plus two seconds. It must remain eligible and be due strictly before 75.000 s. Before ranking, settle any such unpaid ring once, even if the last regular poll missed it. A ring due at 74.99 counts. One due at 75.00 or 75.01 does not. A take-out pays only if the referee commits it before 75.000 s, using the host's current centres and the sheet in force at that moment. The break switches at 45.000 s. A hit at or after the buzzer pays nothing, even if the results screen has not appeared.
 
 **Changed from the ideas doc:**
 
@@ -61,6 +61,20 @@ Blueprint prefix `BP_PSh_` (`BP_PS_` reads as a player state).
 - Speed control is a slow run-up you can coast and brake, not a fixed charge. With a fixed speed, every ball would stop in the same place.
 - Jump and boost are off. A jump floats over the ice with no braking and a boost sets a speed the run-up was meant to choose.
 - Side banks stop the crosswind blowing balls off the side; only the end is open water.
+
+### Stones, 23 December 2026
+
+Agreed by Richard, because natural rounds had no take-outs. As built:
+
+- **Leaving one:** a paid stop leaves the owner's one stone there and removes their old one. A stop that pays 0 changes nothing. It stands at least 45 cm from the edge and 82 cm from any other stone.
+- **Square hit** (`TakeOutMinSpeed` 300 or more, within `SquareAngle` 45 degrees): pays the stone's band by the sheet in force and knocks it away. The slider stops where it touched, then scores that spot as usual.
+- **Any other hit:** the ball slides round the stone or stops against it. The stone stays and nobody is paid.
+- **Your own stone:** you roll over it. On your screen it lies flat.
+- **A knocked stone** slides at 0.9 of the slider's speed, touching nothing. It splashes into the sea or shrinks away after about 1.3 s.
+- **At 45 s** stones past x 3200 sink with the floe and pay nobody.
+- Points already paid stay. Wind doesn't move stones. A leaver's stone goes. From 75 s a hit pays nothing. Stones stay up for the results and a new round starts with none.
+
+`BP_PSh_Stone` is spawned by the host (`LeaveStone`, `StoneHit`, `EndStone`, `TidyStones` and `WipeStones` on the game mode). It has a `Block` capsule (radius 40, blocks Pawn only) and `SM_Fjord_Stone`, whose `Cap` slot takes the owner's ball colour. **How a hit stays in step:** the capsule's hit event fires inside the ball's own move, so the owner and the host each stop the ball on the same move, with no launch message. The angle comes from the hit result's `Location`; the ball's position is wrong there, because it may already have slid on round the stone. For each remote ball the host makes a stone appear and disappear one round trip late (`Ghost`), to match what that player saw. The owner sees the stone go at once; if the host never agrees it comes back after 0.8 s.
 
 ## Round timeline
 
@@ -82,7 +96,7 @@ All on `BP_MG_PolarShuffle_GM`, category `Tune`, except movement (on `BP_PSh_PC`
 |---|---|---|---|
 | Band edges (`BandsLong`, `BandsShort`, arrays of (`From`, `Pay`)) | as in Rules | Move the 5 further out (harder) | Nearer (easier) |
 | `StillSpeed`, `StillSeconds` | 30, 2 s | `StillSeconds`: more time to be taken out | Quicker goes |
-| `TakeOutMinSpeed`, `SquareAngle` | 300, 30 | `SquareAngle`: more take-outs | Fewer |
+| `TakeOutMinSpeed`, `SquareAngle` | 300, 45 | `SquareAngle`: more take-outs | Fewer. Both also apply to stones |
 | `TransferRatio`, `KeepRatio` | 0.9, 0.05 | Send struck balls further (into the sea) | Gentler |
 | `BumpScale` | 0.8 | | Calmer glancing hits |
 | `WindLevels`, `WindEvery`, `WindWarn` | ±0.15 / ±0.08 / 0, 15 s, 3 s | Bigger curve on the slide | Steadier |
@@ -162,6 +176,7 @@ Units are cm, relative to the floor (`FloorZ`; floor at z 2000 like the template
 | `BP_PSh_PC` | `BP_Minigame_PC` | Movement defaults; its own `IA_Move` handler (no stick on ice); creates `WBP_PSh_HUD` when play starts (`AddToPlayerScreen`) |
 | `BP_PSh_Ball` | `BP_Character` | Replicated `StillFrac` (0 to 1, set by the host, for the ring). `ModifyLaunch` override: the take-out (Rules 6). The ice sparkle trail while sliding, worked out on each machine from position and speed |
 | `BP_PSh_Sheet` | Actor, placed | The floe and both band overlays; reads `SheetStage` on every machine: flashes the floe at 1, turns its collision off and sinks its mesh at 2, swaps the overlays |
+| `BP_PSh_Stone` | Actor, spawned by the host | One player's stone: see [Stones](#stones-23-december-2026) |
 | `BP_PSh_Flag` | Actor, placed (6) | Turns its pennant toward `WindNext` from `WindChangeAt - WindWarn`, flaps harder with strength |
 | `WBP_PSh_HUD` | UserWidget | See UI |
 | `DA_MG_PolarShuffle` | `BP_MinigameDefinition` | See UI; `MinPlayers` 2, `MaxPlayers` 12 |
@@ -185,6 +200,21 @@ The shared pieces this game needs (see the [playbook](README.md#shared-pieces)):
 - **Corrections test at 150 ms:** a client running up and sliding to a stop in band 2 with no wind and with wind 0.15; a client struck by the host's take-out; a client bumped on snow. Count `Server: Error for` lines (the pass mark is 0). Count the break separately with a client on the floe (accepted: 2 or fewer).
 
 ## UI
+
+**On the shared [HUD frame](../minigame-framework.md#hud-frame) since 23 December 2026** (`Tools/hud/games/polar_shuffle.py`; the original design is under it). Only the controller, `WBP_PSh_HUD`, `WBP_PSh_Ring`, the definition and one icon changed.
+
+| Piece | Where it is now |
+|---|---|
+| Speed bar | `WBP_PSh_HUD`, standing on the controls pill (it reads the pill's real place and height) and gliding down to the pill's place once that fades. The needle marks the band you would stop in if you let go now, and that band lights up. Only on the run-up. Sizes are in Class Defaults: `TextSize`, `BarEms`, `BarHighEms`, `GapEms`. The marks move at the break |
+| Wind | One arrow at the bar's right end, bigger in a strong wind, nothing when calm. It turns with the flags 3 s early, and with the camera, so it points the way the ball will be pushed on screen |
+| The break | The frame's meter with a cracked-ice icon (`T_UI_IceCrackGlyph`), held "ICE BREAKS IN 3" for the last 3 s, then "ICE BROKEN!" and the meter goes. The controller drops the game mode's own shout, which said the same |
+| Points | The frame's own "+N" beside your ball. "TOO SHORT" shows there too |
+| Knock-outs | "YOU HIT TEAL!" or "YOU HIT A STONE!" to the hitter, "TEAL HIT YOU!" to the player hit. Losing a stone costs nothing, so its owner gets a feed line, "TEAL HIT YOUR STONE". Everybody else reads "TEAL HIT RED" in the feed. During the 3 s count your news goes to the feed instead of waiting |
+| Sea | "SPLASH!" |
+| Stop ring | Still over the ball. It keeps clear of your own ball |
+| Removed | "YOU ARE", the how-to card and the separate wind badge |
+
+**Who hit whom** isn't on the game state. The host's copy of each player's controller watches `HitCount` on the balls, works out the pair (the stone that was just knocked, else the referee's last pair) and replicates it to its own player in `Knocks`.
 
 **Definition:**
 
@@ -266,6 +296,8 @@ Band 5 uses `MI_Kit_Gold` (bright for the best score). Check in the lit gallery 
 - a cold clear sky, a low sun behind the cliffs so the ice catches the light.
 
 Add a `Gallery/Fjord` group to `KitGallery`.
+
+The look described above was replaced on the map on 23 December 2026: see [scenery](#scenery-23-december-2026-tested-by-script-only).
 
 ## Sound
 
@@ -436,4 +468,124 @@ docs/implementation.md and docs/minigame-framework.md. Tick the checklist.
 
 ## Playtest notes
 
-None yet.
+### First pass, 22 December 2026 • tested by script only
+
+Seven Blueprints compiled. The game uses the shared scoreboard, a white speed pill, a screen-facing stop bar and a local ring. One sheet actor handles the flags, flash, chunks, paint and floor switch. The wide sheet scales the floe and paint. The two side strips each have one box. The host checks falls at world Z 1700 and catches stationary overhangs. Band edges are in the game state and HUD graphs. Set movement on the controller. Wind gain is 0.35 after an offline estimate of 688 cm drift at full input. Only real snow stick input enables the inherited turn assist.
+
+Two complete 75-second rounds used forced starts and normal move input. Two windows without lag scored 15 and 14 with 14 goes, two falls and five lead events. Four windows at 150 ms one way scored 15, 15, 15 and 10 with 28 goes, five falls and one lead event. Lead events include the initial leader. The timer, wind, break, intense music flag, totals and shared ranks agreed in sampled checks. Neither straight-line run had a take-out. The four-window capture showed a video memory warning. The final dice order was not observed then.
+
+**Correction target failed.** Full session logs had 11 and 74 server warnings including staging and falls. The 47 non-negative client X warnings at 150 ms included the break and falling. A forced 800.07 entry stopped at 2290.18 without lag. At 150 ms an 817.73 entry stopped at 2376.21 and a 910.57 entry with strong wind stopped at 2944.33 with 199.62 cm lateral drift. The three owner and host endpoints agreed within 0.01 cm after reconciliation. This does not prove identical prediction. Fixture windows counted 2, 11 and 13 warnings across all pawns. Forced square hits in both directions paid 2 immediately and sent the victim on. The striker test had one warning before impact and the victim test zero. Exact transfer ratios and the later stop bonus were not measured. A forced full-speed run fell and respawned without points, with 13 warnings on early ice.
+
+Forced short tests with four windows scored 3 for deliberate host play, 0 holding forward, 1 aiming safe and 0 idle. After a local seat joined and left and the script forced a new round, deliberate play scored 2 and wandering, hiding and idling scored zero. The twelve-ball version added eight local seats. Its first score checks missed early falls. Moving the imported side strips outwards put all twelve on the snow at X -1800 and Z 2027.15. Showdown gave the winning client 10 match points. Both board players returned to round two in order 0, 5. These used menu handlers, a forced finish after a real client score and a board opening skip.
+
+### Second editor pass, 22 December 2026
+
+The floor stays at Z 2000 while a separate non-blocking visual sinks. Collision and scoring use the same 45-second server deadline. The first four-window run had two break warnings including a 248.629 cm error and 16 fall warnings. In the new dedicated 150 ms fixture two clients were placed at X 3220 and 3440 at 43.65 s. Both lost one go without points at 45.023 s. There were zero break and zero fall warnings. The fixture also had 24 spawn and eight placement warnings before the break. The overhang check can claim a stationary ball immediately when support disappears.
+
+The old reset used the previous player count. The game now reads the live roster and DevBig at reset and release. The first 6→7 test caught static marker capsules. Making this map's markers movable fixed the forced 6→7→6 sequence with outer starts at 1430, 1980 and 1430 cm. Both clients drove into opposite banks from forced clear lanes and stayed on snow. The bank skirt overlaps by 17 cm.
+
+The last poll previously risked skipping an eligible stop or accepting a late take-out. Three forced rings due at 74.99, 75.00 and 75.01 now scored 2, 0 and 0 on all four machines. The injected late take-out paid zero. Restarts wait until all balls are judged. The game shuffles the queue before earliest-time selection so true ties have no fixed actor priority. This prevents the judge from reading a destroyed pawn. The referee supplies selected velocities and a normal but no selected centre. The bonus uses the host position at commitment.
+
+A remote client disconnected during play. Host roster and pawn counts fell from three to two. A forced three-way tie ran through the shared dice and all windows agreed on final order 1, 5, 0.
+
+**Movement still fails the zero-correction check.** These are server warning lines across all pawns, including staging. The crossing and ice columns are separate. The new timed runs took no screenshots.
+
+| Run | Spawn | Snow | Crossing | Ice | Break | Fall | Peak cm |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Original four windows, 150 ms | 13 | 7 | 7 | 29 | 2 | 16 | 248.629 |
+| Snow only, four windows, 150 ms | 27 | 27 | 0 | 0 | 0 | 0 | 39.858 |
+| Revised before changing spawns, four windows, 150 ms | 30 | 30 | 6 | 6 | 0 | 0 | 684.465 |
+| Final four windows, 150 ms | 33 | 18 | 0 | 29 | 0 | 0 | 50.915 |
+| Snow only, two windows, no lag | 2 | 1 | 0 | 0 | 0 | 0 | 21.323 |
+| Two natural rounds, two windows, no lag | 2 | 1 | 0 | 4 | 0 | 0 | 2128.296 |
+| Twelve balls, four windows, no lag | 27 | 19 | 0 | 5 | 0 | 1 | 550.000 |
+
+The short snow checks drove for 1.25 s then coasted for 5 s. They are not equal-length controls. The server recorded a 0.208 s move against 0.125 s on the client on plain snow. Capture stalls alone cannot explain the warnings. Respawns now choose a free start before spawning instead of moving a newly spawned ball. One run per change cannot establish cause or prove fair starts.
+
+The final 150 ms round had 28 goes, 20 stops, four sea falls and scores of 16, 15, 15 and 15. Forced client starts gave a calm stop at 2368.22 cm with 0.001 cm disagreement and a windy stop at 2935.01 cm with 0.006 cm disagreement and 199.16 cm drift. Both pass the 100 cm endpoint limit after reconciliation. The calm, windy, striker and struck checks counted 1, 13, 1 and 0 warnings in their measured intervals. Only the struck check passed the zero-warning assertion. Both forced hits paid the bonus. No runtime Blueprint errors appeared in these runs.
+
+Releasing only the development hold gave two natural 75 s rounds with fresh wind sequences, seven attempts per player each time and scores of 15 and 14 both times. All twelve results agreed in a full round with four driven seats and eight idle local seats. Scores were 10, 8, 7 and nine zeros. There were 22 crossings, 12 stops and seven falls. One scheduled attempt stopped short on snow.
+
+The two-window capture and editor views are beside the concept in Saved/new_games/polar-shuffle/comparison.png. The 1s have stems and feet, the bank gap is covered, the ice has a deep faceted face and the pale blue sky and snow detail are visible. The cliff faces and tree spacing still repeat more than in the painting.
+
+### Review, fixes and stones, 23 December 2026
+
+Tested by script only. Every run used a host with one to three client windows on one computer.
+
+**Changed:** [stones](#stones-23-december-2026) were added, a hit now counts as square within 45 degrees (was 30), a ball resting on the lip is paid instead of falling, and the speed bar shows the bands. The repeating timer stops itself if its sheet has gone. The map was rebuilt with new cliffs, icebergs, floating ice and snowbanks.
+
+**Full rounds.** Every machine agreed on every score and stone.
+
+| Windows, one-way lag | Scores | Take-outs (of stones) | Correction lines after the spawn | Biggest | Longest stone difference |
+|---|---|---:|---:|---:|---:|
+| 2, none | 22, 14 | 1 (1) | 1 | 84 cm | 0 s |
+| 2, 50 ms | 21, 11 | 2 (1) | 33 | 119 cm | 0 s |
+| 2, 150 ms | 20, 13 | 1 (1) | 39 | 147 cm | 0.13 s |
+| 4, none | 24, 15, 12, 9 | 2 (2) | 73 | 140 cm | 0 s |
+| 4, 50 ms | 22, 14, 12, 8 | 5 (4) | 171 | 192 cm | 0.05 s |
+| 4, 150 ms | 24, 15, 8, 5 | 2 (0) | 48 | 94 cm | 0.36 s |
+
+Scripted players looked for a target on most goes. Four players averaged 3 take-outs a round, which was the target, but one round in each case is a small sample.
+
+**The corrections come from long frames.** A client moves for at most 0.125 s of a frame and the host for up to 0.219 s, so any longer frame leaves them apart. With the host's limit set to 1 for a test, the wind and sea rolls had no corrections after the start. The limit stays at the engine default, because 1 makes the ball roll less far. The zero-correction target still fails at the default on this computer.
+
+**Rules checked:** square, glancing and own-stone hits, two clients racing for one stone, floe stones at 45 s, late hits, stones when seats join and leave, the lip, both banks, the break, the wind, stops that finish after time, 6 to 7 to 6 players, 12 balls, a client leaving, the tie dice, the host leaving mid-round, in the last second and on the results, a clean second round, showdown and board travel. Travel used forced scores.
+
+**Still failing the zero-correction check:** the wind and sea rolls at the default limit, and `reset`, which logs one 4 cm line from the test's own push. Their scores were right.
+
+**Not checked:** a remote player joining mid-round, sounds, two real computers and hand play. The sea splash was counted (one on each machine) but not caught in a picture.
+
+**Learnt:**
+
+- A ball that meets something it can hit should judge the angle from the hit's own position. The ball's position afterwards has already moved on within a long move, and the host and owner can then disagree.
+- Let both machines find a hit inside the ball's own move and stop it there. No launch message is needed and the two stay within 0.01 cm.
+- For another player's ball, the host must show and remove an obstacle one round trip late, to match what that player saw.
+- The first roll of a session often has a long frame. Count correction incidents as well as lines, and look at the frame lengths before blaming the game.
+
+### Scenery, 23 December 2026, tested by script only
+
+The map is dressed by `Tools/polar_shuffle_scenery.py` from the placements in `Tools/polar_shuffle_layout.py`. `polar_shuffle_build.build()` runs it last. Rebuilding from an emptied map gave exactly the same 403 actors. `undo()` takes the scenery off again.
+
+- **What it adds:** 195 actors tagged `PShE_Env`, none with collision: faceted snow and ice floors, band facets, navy-edged numbers and stripes, snowy shores beside the run-up, an igloo, snowmen and a sled on one side, three red cabins and a rowboat on the other, 24 low wind flags, ice plates, far icebergs and headlands, and a lighthouse on the horizon.
+- **What it changes:** existing pieces get `Fjord` colours on the map only. The old sea and two icebergs that would stand in the new land are hidden (tag `PShE_Replaced`). The sun is warmer and the sky has a pale horizon (`M_PSh_SkyEnv`). The shared `Ice` materials are unchanged.
+- **Same as before:** band positions, sizes, friction and collision. The new paint is at most 2.2 cm thick.
+
+**Band colours were chosen so every ball and stone shows.** Colour distance from the floor beside it, measured on a client's screen for all 12 colours (under about 20 is hard to see):
+
+| Hardest pairs | Before, ball / stone | Now, ball / stone |
+|---|---:|---:|
+| Teal on band 2 | 13 / 14 | 32 / 29 |
+| Yellow on band 5 | 2 / 2 | 38 / 43 |
+| Teal on band 1 | 24 / 26 | 24 / 31 |
+
+Nothing scores under 24 now. Band 2 is green, not teal, and band 5 is a softer gold. Stronger blue and gold were tried and hid teal (21) and yellow (11). The stone itself needed no change.
+
+**Checked:** one full round with a host and one client (both showed the same scenery at ten moments, before and after the break), the lip, rolling over it, both banks, square and glancing stone hits, and the wide sheet with eight players. No log errors. Correction lines are still there on long frames, as before.
+
+**Not checked:** lag, 12 real players, showdowns, the board, hand play, and `setup_psh.py` from start to finish.
+
+### Shared HUD frame, 23 December 2026, tested by script only
+
+The table under [UI](#ui) says what is where. `Tools/hud/games/polar_shuffle.py` puts it back, and `Tools/hud/games/polar_checks.py` runs the checks below. Game mode, game state, ball, stone, sheet and map were not changed.
+
+| Check | Result |
+|---|---|
+| Countdown, run-up, slide, stop ring, score, sea, too short, results (host and one client) | Right on both. The bar stood on the controls pill and slid down when it faded |
+| Who hit whom: client and host each hitting the other's ball and stone | All four right on both machines with no lag and at 150 ms. All four also right with the frame rate capped at 1.6 around the stone hits |
+| Ice break | Count, "ICE BROKEN!", the meter goes and the marks move, on both |
+| Two full rounds by the stick, with a tie roll-off and a rematch between them | Points and hits the same on both; bar and hits start clean |
+| Four players, 16:10, 21:9 | Layout holds. The two players not involved read "BLUE HIT TEAL'S STONE" in the feed. With four windows a client hitting the host's ball never made contact, so that case was seen with two players only |
+| Briefing, on host and client | Approved text and the new picture (`T_Card_PolarShuffle`). Both are in the saved definition |
+| Showdown, board trip, host leaving mid-round | The frame shows again in each game and is gone on the board and in the lobby |
+
+**Movement was not judged.** Two editors and other work kept the processor at 80 to 100% and the graphics card about 0.9 GB over its memory, so most frames near a hit were longer than 0.125 s.
+
+**Seen in a showdown, not Polar Shuffle's own:** on the way to the next map the shared results screen and `BP_Minigame_PC` read a player state that is already being destroyed and logged about 75 Blueprint errors in a few long frames. Nothing showed. Fixed the same day with three `IsValid` checks ([how](../minigame-framework.md#hud-frame)).
+
+**A ball that stops short** no longer has "BAND 0" over it: "TOO SHORT" says it.
+
+**Learnt:** a client's hit on a stone is stamped with the time its move arrived, which can be one whole frame before the host's controllers look. A fixed window (0.3 s) failed on a single long frame and named the ball instead of the stone. Compare such times with a margin that grows with the frame length.
+
+### What Richard should try by hand
+
+Play five rounds with friends, including a remote player at 150 ms. Compare braking before the line with holding forward. Watch for jumps on respawn and on the ice. Try a square hit just before the two-second ring fills and see whether the reward feels fair. Check the warning at 42 s and the drop at 45 s from both sides of the crack. Leave a stone, then knock out someone else's, and see whether the 45 degree angle feels fair. Your own stone lies flat. Listen for the wind, splash and music change. Check the digits and gauge from the outside starts with seven or more players. Human play, listening and the five-round fun check are still outstanding.

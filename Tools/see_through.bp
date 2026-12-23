@@ -1,0 +1,128 @@
+; BP_SeeThroughView: put one in a map whose objects can hide the player's ball. Local to each machine, never networked.
+; Anything that can hide the ball has the actor tag SeeThrough, or SeeThroughRound if it is a ball or an egg. All its
+; meshes count except those with the component tag SeeThroughIgnore. Its material holds the hole (MF_SeeThrough). This only works out where the ball is and whether to open.
+(event `self.ReceiveBeginPlay`
+  ; after the camera has moved, so the window never trails the ball
+  (`Actor.SetTickGroup` self "TG_PostUpdateWork")
+  (`KismetMaterialLibrary.SetScalarParameterValue` "MPCPATH" "Open" 0.0)
+  (`KismetMaterialLibrary.SetScalarParameterValue` "MPCPATH" "Radius" @WindowRadius)
+  (`KismetMaterialLibrary.SetScalarParameterValue` "MPCPATH" "RimWidth" @RimWidth)
+  (`KismetMaterialLibrary.SetScalarParameterValue` "MPCPATH" "InkWidth" @InkWidth)
+  (`KismetMaterialLibrary.SetScalarParameterValue` "MPCPATH" "Lift" @Lift)
+  (`KismetMaterialLibrary.SetVectorParameterValue` "MPCPATH" "RimColour" @RimColour))
+
+(event `self.ReceiveTick`
+  (params (DeltaSeconds :type "Float (single-precision)"))
+  (`self.PickSubject`)
+  (if (>= (`GameplayStatics.GetTimeSeconds`) @NextLook)
+    (set `self.NextLook` (+ (`GameplayStatics.GetTimeSeconds`) 0.25))
+    (`self.FindBlockers`))
+  ; shuts a little later than it opens, so it never flickers at an edge
+  (set `self.Pad` (`M.SelectFloat` 18.0 -6.0 @Hidden))
+  (set `self.Hidden` false)
+  (if (`KismetSystemLibrary.IsValid` @Subject)
+    (set `self.At` (`self.K2_GetActorLocation` @Subject))
+    (`self.LookForBlock`)
+    (`KismetMaterialLibrary.SetVectorParameterValue` "MPCPATH" "BallAt" (`M.Conv_VectorToLinearColor` @At)))
+  (bind goal (`M.SelectFloat` 1.0 0.0 @Hidden))
+  (if (!= @OpenNow goal)
+    (set `self.OpenNow` (`M.FInterpTo_Constant` @OpenNow goal DeltaSeconds (/ 1.0 (`M.FMax` 0.01 @OpenSeconds))))
+    (`KismetMaterialLibrary.SetScalarParameterValue` "MPCPATH" "Open" @OpenNow)))
+
+; The player's own ball while the camera follows it. In the results, the winner the camera is circling.
+(event `PickSubject`
+  (set `self.Subject` null)
+  (bind cam (`GameplayStatics.GetPlayerCameraManager` 0))
+  (bind pc (`GameplayStatics.GetPlayerController` 0))
+  (if (and (`KismetSystemLibrary.IsValid` cam) (`KismetSystemLibrary.IsValid` pc))
+    (set `self.Eye` (`PlayerCameraManager.GetCameraLocation` cam))
+    (bind (game ok) (cast `MGCORE/BP_Minigame_PC` pc :!pure true))
+    (if ok
+      (if (== (`MGCORE/BP_Minigame_PC.ViewMode` game) 2)
+        (set `self.Subject` (`Controller.K2_GetPawn` pc))
+        (elif (and @bShowWinner (== (`MGCORE/BP_Minigame_PC.ViewMode` game) 4))
+          (bind (state live) (cast `MGCORE/BP_Minigame_GS` (`GameplayStatics.GetGameState`) :!pure true))
+          (if live (set `self.Subject` (`MGCORE/BP_Minigame_GS.WinnerBall` state))))))))
+
+; By tag, four times a second: objects may come and go during a round.
+(event `FindBlockers`
+  (`KismetArrayLibrary.Array_Clear` @Blockers)
+  (`self.AddTagged` "SeeThrough")
+  (`self.AddTagged` "SeeThroughRound"))
+
+(event `AddTagged`
+  (params (Label :type Name))
+  (bind actors (`GameplayStatics.GetAllActorsWithTag` Label))
+  (for a actors
+    (bind parts (`Actor.K2_GetComponentsByClass` a "/Script/Engine.StaticMeshComponent"))
+    (for p parts
+      (if (not (`ActorComponent.ComponentHasTag` p "SeeThroughIgnore"))
+        (`KismetArrayLibrary.Array_Add` @Blockers (cast `PrimitiveComponent` p))))))
+
+(event `LookForBlock`
+  (for b @Blockers
+    (if (`KismetSystemLibrary.IsValid` b)
+      (if (`SceneComponent.IsVisible` b)
+        (`self.TestBlocker` (cast `StaticMeshComponent` b))))))
+
+; The object's own box (or the egg in it), turned and scaled with it, give or take Pad. A box is looser than most shapes: the
+; material only opens where there is something to open.
+(event `TestBlocker`
+  (params (Part :type "StaticMeshComponent Object Reference"))
+  (bind (lo hi) (`StaticMeshComponent.GetLocalBounds` Part))
+  (bind where (`SceneComponent.K2_GetComponentToWorld` Part))
+  (bind size (`SceneComponent.K2_GetComponentScale` Part))
+  (bind mid (* (+ lo hi) 0.5))
+  (bind half (+ (* (- hi lo) 0.5) (/ (`M.MakeVector` @Pad @Pad @Pad) (`M.MakeVector` (`M.FMax` 0.01 (`M.Abs` (.x size))) (`M.FMax` 0.01 (`M.Abs` (.y size))) (`M.FMax` 0.01 (`M.Abs` (.z size)))))))
+  (bind round (`Actor.ActorHasTag` (`ActorComponent.GetOwner` Part) "SeeThroughRound"))
+  (set `self.From` (/ (- (`M.InverseTransformLocation` where @Eye) mid) half))
+  ; to just short of the ball, then to just above it, where the hat is
+  (set `self.Low` (/ (- (`M.InverseTransformLocation` where (- @At (* (`M.Normal` (- @At @Eye)) 20.0))) mid) half))
+  (set `self.High` (/ (- (`M.InverseTransformLocation` where (- (+ @At (0.0 0.0 42.0)) (* (`M.Normal` (- @At @Eye)) 20.0))) mid) half))
+  (bind a (`self.Crosses` @From @Low round))
+  (bind b (`self.Crosses` @From @High round))
+  (if (or a b)
+    ; an opening counts only if both lines go cleanly through it: the ball and its hat are then in plain sight
+    (bind hole (`self.FindOpening` Part))
+    (bind sees (`KismetSystemLibrary.IsValid` hole))
+    (if (not sees) (set `self.Hidden` true))
+    (if (and a sees) (`self.LookThrough` hole where mid half @Low))
+    (if (and b sees) (`self.LookThrough` hole where mid half @High))))
+
+; An object with a hole in it: a hidden box under the mesh, tagged SeeThroughOpening, deeper than the mesh and as big as the hole.
+(fn `FindOpening`
+  (params (Part :type "StaticMeshComponent Object Reference"))
+  (returns (Hole :type "BoxComponent Object Reference"))
+  (set `self.Opening` null)
+  (bind kids (`SceneComponent.GetChildrenComponents` Part false))
+  (for k kids
+    (if (`ActorComponent.ComponentHasTag` k "SeeThroughOpening")
+      (set `self.Opening` (cast `BoxComponent` k))))
+  (return @Opening))
+
+; Where the line enters and leaves the mesh's box. If both places are inside the hole, so is everything between them.
+(event `LookThrough`
+  (params (Hole :type "BoxComponent Object Reference") (Place :type "Transform Structure") (Mid :type "Vector Structure") (Half :type "Vector Structure") (End :type "Vector Structure"))
+  (bind again (`self.Crosses` @From End false))
+  (bind there (`SceneComponent.K2_GetComponentToWorld` Hole))
+  (bind room (- (`BoxComponent.GetUnscaledBoxExtent` Hole) (* (1.0 1.0 1.0) (* 0.5 (`M.FMax` 0.0 @Pad)))))
+  (bind first (`M.TransformLocation` Place (+ (* (+ @From (* (- End @From) @EnterAt)) Half) Mid)))
+  (bind last (`M.TransformLocation` Place (+ (* (+ @From (* (- End @From) @LeaveAt)) Half) Mid)))
+  (if (not (and again (and (`M.IsPointInBoxWithTransform` first there room) (`M.IsPointInBoxWithTransform` last there room))))
+    (set `self.Hidden` true)))
+
+; Does a line cross the box from -1 to 1, or the ball inside it?
+(fn `Crosses`
+  (params (Start :type "Vector Structure") (End :type "Vector Structure") (Round :type Boolean))
+  (returns (Hit :type Boolean))
+  (bind d (+ (- End Start) (0.00001 0.00001 0.00001)))
+  (bind near (`M.FClamp` (/ (- 0.0 (`M.Dot_VectorVector` Start d)) (`M.Dot_VectorVector` d d)) 0.0 1.0))
+  (if Round
+    (return (< (`M.VSize` (+ Start (* d near))) 1.0)))
+  (bind one (/ (- (-1.0 -1.0 -1.0) Start) d))
+  (bind two (/ (- (1.0 1.0 1.0) Start) d))
+  (bind enter (`M.FMax` 0.0 (`M.FMax` (`M.FMin` (.x one) (.x two)) (`M.FMax` (`M.FMin` (.y one) (.y two)) (`M.FMin` (.z one) (.z two))))))
+  (bind leave (`M.FMin` 1.0 (`M.FMin` (`M.FMax` (.x one) (.x two)) (`M.FMin` (`M.FMax` (.y one) (.y two)) (`M.FMax` (.z one) (.z two))))))
+  (set `self.EnterAt` enter)
+  (set `self.LeaveAt` leave)
+  (return (<= enter leave)))

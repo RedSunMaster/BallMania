@@ -1,0 +1,91 @@
+(event `self.PreConstruct`
+  (params (IsDesignTime :type Boolean))
+  ; a bar that fills towards what it sets off: one end icon per thing about to happen. Colours, sizes, icon, the pulse
+  ; near the end and the flash and drain after it are variables on the placed copy
+  (`Image.SetBrush` (`self.Track`) (`/Game/BallMania/UI/Widgets/BFL_UI.MakePillLayer` (`self.TrackColour`) 0.5))
+  ; nothing here has a size of its own, so it is measured in TextSize, the size of the words it sits among
+  (`Image.SetDesiredSizeOverride` (`self.Track`) (`KismetMathLibrary.MakeVector2D` (* (`self.TextSize`) (`self.BarEms`)) (* (`self.TextSize`) (`self.BarHighEms`))))
+  (for _index (range 4)
+    (bind _output (`|GetArrayItem` (`|MakeArray` (`self.End0`) (`self.End1`) (`self.End2`) (`self.End3`)) _index))
+    (set `/Game/BallMania/UI/Widgets/WBP_Badge.Size` _output (* (`self.TextSize`) (`self.EndEms`)))
+    (`self.DressEnd` _output))
+  (set `self.SeenCount` -1)
+  (`self.SetCount` 1)
+  (`self.SetBar` (`self.Percent`) (`self.FillColour`))
+  (if IsDesignTime
+    (`ProgressBar.SetPercent` (`self.Bar`) 0.6)
+    (`ProgressBar.SetFillColorAndOpacity` (`self.Bar`) (`self.FillColour`))))
+
+(event `DressEnd`
+  (params (End :type "/Game/BallMania/UI/Widgets/WBP_Badge Object Reference"))
+  (if (`KismetSystemLibrary.IsValid` (`self.EndIcon`))
+    (`Image.SetBrushFromTexture` (`/Game/BallMania/UI/Widgets/WBP_Badge.Glyph` End) (`self.EndIcon`) false)
+    (`/Game/BallMania/UI/Widgets/WBP_Badge.SetColour` End (`self.EndColour`))))
+
+(event `SetIcon`
+  (params (Icon :type "Texture2D Object Reference"))
+  ; what the bar fills towards; nothing leaves a plain bar
+  (if (!= Icon (`self.EndIcon`))
+    (set `self.EndIcon` Icon)
+    (for _index (range 4)
+      (`self.DressEnd` (`|GetArrayItem` (`|MakeArray` (`self.End0`) (`self.End1`) (`self.End2`) (`self.End3`)) _index)))
+    (`self.ShowEnds`)))
+
+(event `SetTag`
+  (params (Msg :type String))
+  ; a short word after the end icons ("x2"); empty puts the count rule back
+  (if (not (`KismetStringLibrary.EqualEqual_StrStr` Msg (`self.Tag`)))
+    (set `self.Tag` Msg)
+    (`self.ShowEnds`)))
+
+(event `SetBar`
+  (params (Pct :type "Float (double-precision)") (Col :type "LinearColor Structure") (bLocked :type Boolean))
+  ; bLocked holds the pulse at full: it can't be stopped any more
+  (if (and (>= Pct 1.0) (< (`self.Percent`) 1.0))
+    (set `self.FlashAt` (`GameplayStatics.GetTimeSeconds`)))
+  (set `self.Percent` Pct)
+  (set `self.FillColour` Col)
+  (set `self.Locked` bLocked))
+
+(event `SetCount`
+  (params (Count :type Integer))
+  ; as many end icons as things that will happen; more than MaxEnds is one icon and the number
+  (if (!= Count (`self.SeenCount`))
+    (set `self.SeenCount` Count)
+    (`self.ShowEnds`)))
+
+(event `ShowEnds`
+  (set `self.EndsShown` (`KismetMathLibrary.SelectInt` 1 (`KismetMathLibrary.Max` (`self.SeenCount`)) (> (`self.SeenCount`) (`self.MaxEnds`))))
+  (if (not (`KismetSystemLibrary.IsValid` (`self.EndIcon`)))
+    (set `self.EndsShown` 0))
+  ; the bar runs into the middle of the first icon; without one it ends where the pill's padding starts
+  (`OverlaySlot.SetPadding` (`WidgetLayoutLibrary.SlotAsOverlaySlot` (`self.BarStack`)) (make `Margin` 0.0 0.0 (`KismetMathLibrary.SelectFloat` (* 0.5 (* (`self.TextSize`) (`self.EndEms`))) 0.0 (> (`self.EndsShown`) 0))))
+  (for _index (range 4)
+    (`self.ShowPart` (`|GetArrayItem` (`|MakeArray` (`self.End0`) (`self.End1`) (`self.End2`) (`self.End3`)) _index) (< _index (`self.EndsShown`))))
+  (`TextBlock.SetText` (`self.CountText`) (`KismetTextLibrary.Conv_StringToText` (`KismetMathLibrary.SelectString` (`self.Tag`) (`KismetStringLibrary.Conv_IntToString` (`self.SeenCount`)) (> (`KismetStringLibrary.Len` (`self.Tag`)) 0))))
+  (`self.ShowPart` (`self.CountText`) (or (> (`KismetStringLibrary.Len` (`self.Tag`)) 0) (> (`self.SeenCount`) (`self.MaxEnds`)))))
+
+(event `self.Tick`
+  (params (MyGeometry :type "Geometry Structure") (InDeltaTime :type "Float (single-precision)"))
+  ; never falls at once: it drains, so the moment it went off can be seen
+  (set `self.Shown` (`KismetMathLibrary.SelectFloat` (`self.Percent`) (`KismetMathLibrary.FMax` (`self.Percent`) (- (`self.Shown`) (/ InDeltaTime (`KismetMathLibrary.FMax` (`self.DrainSeconds`) 0.05)))) (>= (`self.Percent`) (`self.Shown`))))
+  ; the beat runs on the bar itself, not on a clock, so every machine pulses together and the last beat peaks at the end
+  (set `self.Beat` (`KismetMathLibrary.FClamp` (/ (- (`self.Percent`) (`self.UrgentFrom`)) (`KismetMathLibrary.FMax` (- 1.0 (`self.UrgentFrom`)) 0.001))))
+  (set `self.Urge` (`KismetMathLibrary.SelectFloat` 1.0 (- 0.5 (* 0.5 (`KismetMathLibrary.Cos` (* 6.283185 (* (`self.Beat`) (`self.UrgentBeats`)))))) (and (`self.Locked`) (> (`self.Percent`) 0.0))))
+  (set `self.Flash` (`KismetMathLibrary.FClamp` (- 1.0 (/ (- (`GameplayStatics.GetTimeSeconds`) (`self.FlashAt`)) 0.4))))
+  (`ProgressBar.SetPercent` (`self.Bar`) (`self.Shown`))
+  (`ProgressBar.SetFillColorAndOpacity` (`self.Bar`) (`KismetMathLibrary.LinearColorLerp` (`KismetMathLibrary.LinearColorLerp` (`self.FillColour`) (`self.UrgentColour`) (`self.Urge`)) (`self.FlashColour`) (`self.Flash`)))
+  ; the icons rest at EndRest of their size and grow to all of it, which is as tall as the pill: never out of it
+  (set `self.EndScale` (+ (`self.EndRest`) (* (- 1.0 (`self.EndRest`)) (`KismetMathLibrary.FMax` (`self.Urge`) (`self.Flash`)))))
+  (if (`KismetSystemLibrary.IsValid` (`self.EndIcon`))
+    (for _index (range (`self.EndsShown`))
+      (bind _output (`|GetArrayItem` (`|MakeArray` (`self.End0`) (`self.End1`) (`self.End2`) (`self.End3`)) _index))
+      (`self.SetRenderScale` _output (`KismetMathLibrary.MakeVector2D` (`self.EndScale`) (`self.EndScale`)))
+      (`/Game/BallMania/UI/Widgets/WBP_Badge.SetColour` _output (`KismetMathLibrary.LinearColorLerp` (`self.EndColour`) (`self.EndUrgentColour`) (`KismetMathLibrary.FMax` (`self.Urge`) (`self.Flash`)))))))
+
+(event `ShowPart`
+  (params (Part :type "Widget Object Reference") (bShow :type Boolean))
+  (if bShow
+    (`self.SetVisibility` Part "HitTestInvisible")
+    (else
+      (`self.SetVisibility` Part "Collapsed"))))

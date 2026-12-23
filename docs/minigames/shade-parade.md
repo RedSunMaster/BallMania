@@ -25,7 +25,7 @@
 3. **Shade pays.** Every `PayEvery` (0.5 s) the host ranks, for each shadow, the balls whose centres are inside it by flat distance to its centre, and pays `RankPay` (6, 3, 1) to the nearest three. Everyone else in that shadow, and everyone in the sun, gets 0. A ball under two overlapping shadows is ranked in each.
    - The server breaks equal distances by drawing lots. It shuffles the entrants independently for each shadow on each pay tick. Only distances equal to the nearest millimetre use the shuffled order. Neither the host nor a lower ball index gets priority.
 4. **Rams.** The shared bounce, `BumpScale` 1.0. The aggressor advantage means a boosted ram knocks the sitter out of the middle and the rammer mostly keeps the spot. No extra code.
-5. **Dust devils.** From `DevilFirst` (10 s), every `DevilEvery` (9 s):
+5. **Twisters** (the name players see since 22 December 2026; assets, variables and the notes below still say dust devil). From `DevilFirst` (10 s), every `DevilEvery` (9 s):
    - The host picks a random active shadow and forecasts its centre `DevilLead` (2.5 s) ahead. If necessary it shifts the marked spot away from a planter to give 275 cm of centre clearance. The red ring and whistle count down the final two seconds.
    - The funnel grows in place for 0.25 s without hitting anyone. It then drifts at `DevilSpeed` 300 cm/s, under half of normal roll speed (650). Its first bearing points roughly towards its chosen ball with up to 16° of random deviation. A sinusoidal crosswind and a weak pull towards the chosen position steer subsequent steps. Players can leave it behind without boosting.
    - **It hunts the crown.** Every two seconds it takes a fresh aim: at the ball wearing the crown (`ShadeRank` 1 from the last payment; the nearer crown if there are two), even if that was its previous choice; otherwise at the nearest validated ball, excluding its previous choice when another is available. A server shuffle decides equal distances rounded to a millimetre. Only one devil can be active. At a planter it follows the forward tangent. At the curb it turns back into the square.
@@ -147,7 +147,7 @@ Units are cm, relative to the floor (`FloorZ`; floor at z 2000 like the template
 | `BP_SP_GS` | `BP_Minigame_GS` | Replicated: `RoundStartTime`, `bBullseyeOnly`; `ShadeCentre(Index, Time)` (pure, from the loops and the server clock) |
 | `BP_SP_Parasol` | Actor, placed (4) | A spline (the loop), `LoopIndex`, `Speed`, `Phase`; replicated `bActive`, `FoldAt`. Every machine places the canopy and the shadow disc from the server clock; folds by scaling the canopy on a timeline from `FoldAt` |
 | `BP_SP_Devil` | One placed replicated actor | `StormPoint` interpolates the route. `StormScale` drives the shrinking ring and hit radius. The host's `DevilHitTick` checks contacts. |
-| `BP_SP_PC` | `BP_Minigame_PC` | Movement defaults; creates `WBP_SP_HUD` when play starts (`AddToPlayerScreen`) |
+| `BP_SP_PC` | `BP_Minigame_PC` | Movement defaults; feeds the shared HUD frame (`FeedHud`) |
 | `WBP_SP_HUD` | UserWidget | See UI |
 | `DA_MG_ShadeParade` | `BP_MinigameDefinition` | See UI; `MinPlayers` 2, `MaxPlayers` 12 |
 
@@ -184,18 +184,19 @@ The shared pieces this game needs (see the [playbook](README.md#shared-pieces)):
 
 - `DisplayName` SHADE PARADE.
 - `Tagline` "Chase the shade".
-- `HowToPlay` is three lines, one per rule: "Stand in the shade to score." / "The crown leads a shadow: +6." / "Devils throw you. Dizzy: no points." (21 December 2026 follow-up; it was "Stay in the shade. Closest to the middle wears the crown: +6. Dust devils hunt the crown."). Every game's briefing rules come from this one field (`WBP_Briefing.HowText`, also the host menu's catalogue description); there is no separate rules field. Keep each line to about 33 characters: at 1920x1080 a longer line wraps and the Boost control row falls off the bottom of the card.
-- `ControlHints`: move, boost.
+- `HowToPlay` "Stand in the shade to score." / "Nearest the middle scores most." / "Twisters leave you dizzy. Dizzy balls score nothing." (22 December 2026, [format](../minigame-framework.md#help-text)). `WinRule` "Most points wins".
+- `Controls`: empty (every action the controller allows).
 - `AccentColour` saffron (1.0, 0.62, 0.1).
 - `Icon`: a striped parasol over a blue disc.
 
 **How-to card:** the shared card, with the boost row only.
 
-**HUD (`WBP_SP_HUD`, over the shared HUD):**
+**HUD:** Built on the [shared HUD frame](../minigame-framework.md) on 23 December 2026 (`Tools/hud/games/ShadeParade.py`), tested by script only. The old `WBP_SP_HUD` is kept but never created.
 
-- **Your shade chip**, beside your score: a `WBP_Pill` reading "+6", "+3" or "+1" on gold, pale blue or Slate, or "IN THE SUN" on hot orange when you aren't paid; a 6% pop on each change.
-- **Fold warning:** from 53 s, a small parasol badge row under the clock (`WBP_Badge` per active parasol, saffron), each greying out as its parasol folds.
-- **Scoreboard:** the shared `WBP_ScoreHUD` with the Score module.
+- **Bar under the clock:** the last ten seconds before only the bullseye pays, with a parasol. **Held warning:** "BULLSEYE IN 3". Timed on the server's clock from the new replicated `BP_SP_GS.BullseyeAfter`.
+- **Status, bottom right:** only "DIZZY 1.4", counting down.
+- **Alerts:** "CROWN!", "DIZZY! NO POINTS", both from `BP_SP_Ball.Notice`. **Feed:** "TEAL IS DIZZY".
+- A rival's +6 pops over their ball (`CreditPop`, a `WBP_WorldPop`). Nothing calls `BP_SP_Ball.Decorate`: don't add feedback there.
 
 **In the world:**
 
@@ -207,7 +208,7 @@ The shared pieces this game needs (see the [playbook](README.md#shared-pieces)):
 
 **Per-player pops:**
 
-- "+6 CROWN!" (gold) the first time you're ranked first under a shadow after being outside.
+- "CROWN!" (gold), with the frame's +6, the first time you're ranked first under a shadow after being outside.
 - "DIZZY! NO POINTS" (red) when a devil launches you.
 
 **Shouts** (one at a time, global moments only): "PARASOLS CLOSING!" at 55 s, "BULLSEYE ONLY!" at 61 s.
@@ -549,7 +550,7 @@ Richard felt nothing when a dust devil hit, and read the spinning star as a pick
 - `BP_MG_ShadeParade_GM`: new Tune `DizzySeconds` 2.5. `DevilRadius` 160 → 230, `DevilSpeed` 215 → 300, `DevilUp` 900 → 550, `DevilOut` 500 → 1000. `Toss` sets `DizzyUntil`. `OneShade` counts a ball as outside while `now − ThrownAt < DizzySeconds`. `PickDrift` adds 10,000,000 to the gap of any ball not ranked 1, so a crowned ball always wins (nearer crown first) and a crowned previous target may be picked again.
 - `BP_SP_Ball`: `Crown`, `CrownRing` and `Dizzy` components, `DizzyUntil` (replicated), `CrownLook` replacing the star spin, pops "DIZZY! NO POINTS" and "+6 CROWN!". `ShadeRank` is now instance-editable so the test can force ranks.
 - Blender: `build_crown` and `build_dizzy` in `Tools/blender/assets/bazaar.py`.
-- `DA_MG_ShadeParade.HowToPlay` as above. **Not done:** the three briefing rule lines ("Shade pays: crown 6, then 3, 1", "Dust devils throw you out: 2.5 s no points", "At the end only the gold bullseye pays"). The definition has no rules field and `WBP_Briefing`'s graphs were out of bounds for this pass.
+- `DA_MG_ShadeParade.HowToPlay` as above. Replaced on 22 December 2026 (see Rules text above). **Not done then:** the three briefing rule lines ("Shade pays: crown 6, then 3, 1", "Dust devils throw you out: 2.5 s no points", "At the end only the gold bullseye pays"). The definition has no rules field and `WBP_Briefing`'s graphs were out of bounds for this pass.
 
 **Measured** (`shade_parade.py` mode `fixes`, new; 2 players, host plus client):
 
@@ -585,8 +586,101 @@ Baseline (`Saved/sp/runs/collision2-devil`, 150 ms): 14 held lines and 2 correct
 
 ### 21 December 2026 — follow-up: briefing lines, dizzy stars, crown pop (tested by script only)
 
-- `DA_MG_ShadeParade.HowToPlay`: three single-line rules (see Rules text above). Captured at 1920x1080 in a client window (`Tools/mp_test/briefing_shot.py`): the first draft ("A crown marks each shadow's leader: worth +6." / "Dust devils throw you. No points while dizzy.") wrapped to five lines and pushed the Boost row off the card; the final text is three lines with the whole controls block inside the card. In the narrow in-editor viewport (924x887) any rules text wraps more; that was not judged.
+- `DA_MG_ShadeParade.HowToPlay`: three single-line rules (reworded again on 22 December 2026, see Rules text above). Captured at 1920x1080 in a client window (`Tools/mp_test/briefing_shot.py`): the first draft ("A crown marks each shadow's leader: worth +6." / "Dust devils throw you. No points while dizzy.") wrapped to five lines and pushed the Boost row off the card; the final text is three lines with the whole controls block inside the card. In the narrow in-editor viewport (924x887) any rules text wraps more; that was not judged.
 - `BP_SP_Ball.Dizzy`: scale, material, height and wobble as above. Before, the stars were two pale specks; after, three yellow stars clearly over the thrown ball (`Saved/Followup/ShadeParade/before_dizzyHost.png`, `after_dizzyHost.png`).
 - "+6 CROWN!" pop captured on both owners: host (`after_crownPopHost.png`) and client at 150 ms (`after_crownPopClient.png`). `shade_parade.py` `fixes` mode now shoots both as soon as the owner's `ShadeRank` turns 1, and re-places the ball after the capture (the capture stalls the parking loop; without `ResetTrail` the next sample failed the anti-teleport check and the ball lost the crown).
 - `SP_MODE=fixes`, 2 players, 150 ms: passed, 0 runtime errors, 0 PIE errors; pays after a throw 0, 0, 0, 0, 0 within 2.5 s, then 6; dizzy stars on both machines during the window and hidden after.
 - **Not done:** the host menu's catalogue description with the new line breaks was not captured; the dizzy stars weren't seen by a person.
+
+### 22 December 2026 — balls burn in the sun (tested by script only)
+
+Richard asked for low-poly cel fire on a ball while it's in the sun. The first version (three flame meshes on the shoulders and two embers) didn't look good. Richard then asked for fire along the edges of the ball, like a burning ring but more subtle. This is the second version; the first is gone.
+
+- **Two parts, one shape:**
+  - `M_SP_BallFire` on `FireCard`, one plane per ball on `BP_SP_Ball`. World position offset turns the card to the camera and stands it up in the world, so nothing rolls with the ball. A Custom node draws the licks and six small sparks: two layers of licks (9 and 15 round the ball) that climb the sides, tallest on top, almost nothing underneath.
+  - A thin burning rim on the ball itself, in the existing overlay `M_SP_BallShade`. It hugs the silhouette from any angle and joins the card's flames to the ball.
+- Three flat bands: deep orange-red, orange, yellow. The middle of the ball keeps the player's colour and pattern.
+- **Build:** `Tools/shade_parade_fire.py` (`build()`: card and its material) and `Tools/shade_parade_shadow.py` (`make_shadow(ball=True)`: the rim). Both need the `ShadeParade` map open and Play In Editor stopped.
+- **Driving it:** `FireLook` runs from `ReceiveTick` on every machine and writes `FireAmt` to custom primitive data 5 on the ball and the card, only when it changes. Data 6 is a random seed from `BeginPlay`, so balls don't flicker together. The card is hidden at 0. `FlameLook`, `EmberLook` and the old components are deleted.
+- **When (unchanged):** none of the four footprints in `MPC_SP_Shade` covers the ball (`ShadeTest`), Phase 1 only, never while dizzy. Cosmetic; nothing is replicated. `FireAmt` moves at a constant 4 per second, a 0.25 s fade.
+
+Results (2 players, host and client):
+
+- In the sun 1.0 on every copy; full about 0.26 s after leaving the shade on both machines; 0.0 at the end of a stay in the shade. The fade into shade was measured later the same day: 1.0 to 0.58 in 0.11 s, so also about 0.25 s.
+- Dizzy: 0.0 on both and the card hidden; back to 1.0 afterwards.
+- Looked at on teal, red, yellow, orange, black, pink and white balls, with party hat and crown, from -4° to -80°. The crown reads in front of the flames. The flames aren't cut by the floor.
+- Cost: one card (2 triangles) per ball; 515 pixel instructions for the card, 300 for the ball overlay. Measured with 12 balls in the hat section below.
+- No Blueprint runtime errors.
+
+Captures in `Saved/Playtest22/`: `sp_fire2_closeup_sheet.png`, `sp_fire2_closeup_teal/black/hat/crown.png`, `sp_fire2_play_client.png`, `sp_fire2_play_host.png`.
+
+Learned: a test that teleports a ball every frame must call `ResetTrail`. Otherwise the anti-teleport check snaps the ball back every few frames, and it flickers between shade and sun.
+
+**For Richard:**
+
+- On an orange or yellow ball the red outline does most of the work.
+- Whether fire should also show while dizzy.
+- Nobody has looked at it by hand. Not tested: lag, 3 or more players, showdowns and the board.
+
+### 22 December 2026 — the fire goes round hats too (tested by script only)
+
+The baked distance fields, the per-hat numbers and the counted licks described here were replaced later the same day: see the next section. The driving, the crown and the notes for Richard still hold.
+
+Richard, after seeing the captures: "can it also surround hats if people have them or not". Ball and hat now burn as one shape: up the hat's sides, tallest above its tip. With no hat the ring is unchanged (its own code path).
+
+- **How it finds a hat's edge:** `T_SP_HatFields` is a volume texture with each hat's distance field, 64 x 64 x 40 voxels a hat, about 2 MB for all. Each pixel of the card follows its own view ray past the hat and takes the closest approach as its distance from the hat's outline. That is right from any angle and at any lean, with no numbers tuned per hat. Ball and hat distances are blended, so the corner between them fills in.
+- **Licks** are counted along the outline (round the ball, up the hat, round its tip), so they stay the same size on a thin cone and a wide brim. Sparks rise from the hat's tip.
+- **The far side of a brim** is behind the card. The card reads scene depth and leaves out anything solid just behind it that is nearer than the ground.
+- **The rim** on the surface runs along the hat too (its overlay is the same `MI_SP_BallShade`), a little thinner than on the ball so it doesn't eat thin parts. The ball's own rim stops where the hat covers its edge.
+- **Following the hat:** `FireCard` now hangs on `HatPivot`, so it has the hat's transform. Custom primitive data 7 is the hat shown, compared every tick in `FireLook`, so a late, changed or removed hat and a new ball are picked up. The ball rolls, so it is told the hat's axes in 8 to 13 while a hat burns.
+- **The leader's crown** stays in front, with no fire of its own. The crown is gold and the hottest band is yellow, so a ring round it would hide its points. Over a hat, the fire wraps the hat and the crown covers the tallest licks.
+- **A new or changed hat:** `python Tools/shade_parade_hats.py` (about 3.5 minutes, see [customise](../customise.md)).
+
+Results (host and one client unless noted):
+
+- Every hat in `DA_Looks` and no hat, looked at from -30°, -3° and -78°, and four hats leaning 28° at speed. A hat changed, added and removed while burning, and a respawned ball, all correct on both machines. Dizzy still hides the fire.
+- **Cost, 12 burning balls with 12 hats, one PIE view (`csvprofile`, median GPU frame):** at 2207 x 632, 5.7 to 5.9 ms with no fire and 5.9 to 6.0 ms with it. At 200% screen percentage (about 5.6 megapixels, more than 1440p), roughly 16 to 17.5 ms without and 17.2 to 17.6 ms with. So at most about 1 ms, and going round hats costs no more than the plain ring. The spread between repeats is about as large as the cost. The added Blueprint work was not timed on its own.
+- No Blueprint runtime errors, apart from two runs whose test script was wrong (see below).
+
+Captures in `Saved/Playtest22/`: `sp_fire3_all_hats.png`, `sp_fire3_low_angle.png`, `sp_fire3_overhead.png`, `sp_fire3_leaning.png`, `sp_fire3_crown.png`, `sp_fire3_crown_play.png`, `sp_fire3_play_client.png`, `sp_fire3_twelve_balls.png`.
+
+Learned:
+
+- `set_editor_property('velocity', ...)` on a live ball's movement component rebuilds the ball each time (thousands of "Ball is not valid" errors). Use `launch_character`.
+- One PIE player can own many balls for a load test: `un_possess()`, then `restart_player(pc)`. The old ball keeps its look.
+
+**For Richard:** very thin parts seen edge-on (propeller blades, daisy petals) nearly vanish into the yellow. A gold party-hat bobble also blends in. Not tested: lag, showdowns, the board, or by hand.
+
+### 22 December 2026 — the fire is worked out live, nothing baked (tested by script only)
+
+Richard: "i dont want it 'hard coded' in, i want it to be dynamically generated". The look is the same; `T_SP_HatFields`, `Tools/shade_parade_hats.py` and its table of hat sizes are gone.
+
+- **The outline is read off the screen.** While a ball burns, its hat is also drawn into the custom stencil buffer with a number no other live ball has (`FireId`, set in `BeginPlay`). Every pixel of the card searches that buffer for the nearest point of its own hat, far below it and only a little way above, because flames climb. The ball's own edge is still plain maths. Needs `r.CustomDepth=3` in `DefaultEngine.ini`.
+- **The licks grow from moving noise** along whatever edge was found, instead of 9 and 15 counted round the ball. They keep one size on a ball, a brim or a horn, and points and horn tips get their own flames.
+- **The rim** on the hat's surface looks a few pixels outwards for the end of the outline. An edge that is only hidden by another ball's hat is not treated as an end.
+- **Custom primitive data:** 14 is `FireId`; 15 and 16 are the hat's height and half width from its mesh's own bounds, which only size the card and place the sparks. 11 to 13 are no longer used. 7 only says whether a hat shows.
+- **A new or changed hat needs nothing.**
+
+Results (host and one client):
+
+- All 11 hats, no hat, crown over a hat and over none, two balls overlapping, and views from -3°, -30° and -78°.
+- Six meshes that were never hats, put on a ball in play: cactus, mug, anchor, palm, trophy, pumpkin. The flames followed each outline.
+- Hat changed and removed while burning, dizzy, the 0.25 s fade and a respawned ball: correct on both machines.
+- **Cost, 12 burning balls with hats, one PIE view at 2207 x 632 (`csvprofile`, median GPU frame):** 17.6 to 17.8 ms without fire, 18.3 to 18.4 ms with, so about 0.7 ms. The packaged game was running on the same card, so don't compare these totals with the section above. The 200% screen percentage run was unusable for that reason.
+
+Captures in `Saved/Playtest22/`: `sp_live_rest.png`, `sp_live_odd.png`, `sp_live_play.png`.
+
+Learned: the nearest pixel of a flat edge jumps about, since many are all but equally near, and everything built on it turns ragged. Take the middle of the whole arc of nearly-as-near directions instead.
+
+Not tested: lag, showdowns, the board, a packaged build, or by hand. Close up, thin points (cherry, daisy petals) still have slightly rough flame edges.
+
+### 22 December 2026 — the fire reacts to movement (tested by script only)
+
+Richard: "can it react to the movement of the ball?"
+
+- `FireLook` keeps `FireWind`, a wind against the ball's velocity (1 at about rolling speed, at most 1.2), on a light spring (`FireGust`), and passes it to the card in custom primitive data 17 to 19. Each machine works it out from its own copy of the ball; nothing is replicated.
+- The shader adds it to the climb of the flames: they stream out behind, longer the faster the ball goes, nearly nothing in front, and the sparks drift with them. Sideways is made 1.7 times stronger, because it reads best.
+- Away from the camera the flames keep at least 0.8 of their climb. Players mostly see their own ball roll away, and the honest version shrank to stubs there.
+- **To tune:** in `Tools/shade_parade_fire.py`, `wind.x *= 1.7` (lean), the `wind.y` clamp and `stretch`; in `FireLook`, 130 and 13 (spring stiffness and damping).
+
+Results (host and one client): the same wind on both machines within 0.05, rolling at about 630 and boosting at about 970, in four directions, with no hat and with a cowboy hat leaning at speed. After a dead stop the flames swing past upright by about 9% and settle in about 0.5 s. Capture: `Saved/Playtest22/sp_live_move.png`. Not tested: jumps, real bumps, lag, or by hand.

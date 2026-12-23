@@ -9,7 +9,7 @@ top-level await, call_tool and the helpers. The value of its last line is printe
 import json, os, sys
 import requests
 
-URL = 'http://127.0.0.1:8000/mcp'
+URL = os.environ.get('UE_MCP_URL', 'http://127.0.0.1:8000/mcp')    # a second editor: UE_MCP_URL=http://127.0.0.1:8001/mcp
 HEAD = {'Accept': 'application/json, text/event-stream'}
 
 

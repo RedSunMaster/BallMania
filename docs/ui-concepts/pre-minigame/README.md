@@ -34,7 +34,7 @@ Board Game Island’s rules-first reading order gives the match context a dedica
 
 ## Shared behaviour and recommendation
 
-Host one WBP_MenuBase in the viewport Safe Zone before splitting for play. Use WBP_Pill for context, WBP_Badge for the loop, WBP_PromptLine per mapped action and WBP_Button for Ready. Bind the title and two lines to DisplayName, Tagline and HowToPlay. Add preview media and action metadata with CatalogueArt as fallback. Keep two or four portraits centred in one row, eight in two fours and twelve in two sixes. WBP_Ready supplies ticks and count. Associate local prompts with portrait colours and accept each controller independently. Only the host sees the 0.8 s hold action.
+Host one WBP_MenuBase in the viewport Safe Zone before splitting for play. Use WBP_Pill for context, WBP_Badge for the loop, WBP_PromptLine per mapped action and WBP_Button for Ready. Bind the title and rules to DisplayName and HowToPlay (the tagline left the briefing on 22 December 2026). Add preview media and action metadata with CatalogueArt as fallback. Keep two or four portraits centred in one row, eight in two fours and twelve in two sixes. WBP_Ready supplies ticks and count. Associate local prompts with portrait colours and accept each controller independently. Only the host sees the 0.8 s hold action.
 
 When checks are off, hide the entire roster and both actions. Use the existing intro time once everyone arrives. With checks on, advance on all ready, timeout or host hold. Stop the loop, fade the cards over 200 ms and move the time pill to the HUD clock position as the camera settles. No further confirmation.
 
@@ -52,6 +52,16 @@ Richard picked A. `UI/WBP_Briefing` is a first look, built by `Tools/briefing_bu
 - Layout is a 1920 × 1080 canvas inside a Scale Box, so it fits any window shape. Cards are `WBP_Pill` with `CornerRadius` 40; controls are `WBP_PromptLine`; portraits are `WBP_ReadyCard` in a Uniform Grid, six to a row, shrunk to fit.
 - The picture is the definition's `CatalogueArt`, a still. There is no recorded clip yet and no loop badge until there is one.
 - The time pill reads `TimeLeft`, which is -1 before the round in Up and Away, so it stayed hidden. A definition needs a duration for this.
-- Controls are fixed at move, look, jump and boost (jump and boost hide when the controller lacks them). `ControlHints` and the per-player `HowCardTitle` / `HowCardText` overrides aren't read yet, so Pins vs Balls would lose its per-side card.
+- The per-player `HowCardTitle` / `HowCardText` overrides aren't read, so Pins vs Balls would lose its per-side card.
 - A rebuild of the tree leaves the graph's widget nodes unconnected, so the widget only compiles again after the graph is rewritten: `build()` does tree, variables, then graph.
 - A client's player state arrives after its controller. Reading `bReady` from it on the first frames raised "Accessed None"; the graph now checks the cast first.
+
+## Rules, win badge and per-game controls • 22 December 2026
+
+Tested by script only: all 11 enabled games captured at 1920 × 1080 in a client window, and on the host in the editor's wide viewport (`Saved/HelpText`). Not tried with a pad, by hand or with 12 players.
+
+- **Rules only.** `Rule0` to `Rule2` show the lines of the definition's `HowToPlay`, size 25. Each is its own text block with a gap between, so a wrapped rule still reads as one. The tagline is gone from this screen.
+- **Win badge.** `WinPill` (a `WBP_Pill` in the results mockup's pale yellow, `#FFF3B0`) shows `WinRule` beside the mode pill. The pill row sits in a Scale Box and shrinks if mode, time and badge don't fit together.
+- **Controls per game.** `DrawControls` builds the list from what the controller allows and the definition's `Controls` map, and fills the four cells (`Ctl0` to `Ctl3`) in order, so hidden actions leave no holes.
+- **Room.** 47 characters fit on one line. Four text lines with four controls fit; five at size 29 pushed the bottom row off the card. Only Shade Parade's last rule wraps.
+- The text format is in the [minigame framework](../../minigame-framework.md#help-text).

@@ -55,7 +55,7 @@
    - A bump with closing speed over `StarKnockSpeed` (500) knocks it loose: it lands 150 away and can be taken by anyone.
    - Carried onto a perch and banked, it doubles that bank (`StarMultiplier` 2) and is used up. A swept ball loses it.
    - Starfish nobody banks vanish when the next low tide starts.
-10. **Bumps** are softened (`BumpScale` 0.6) so a perch can be held, but a boosted ram still clears one.
+10. **Bumps** are slightly softened (`BumpScale` 0.9, was 0.6 until 22 December 2026; `BP_HD_Ball.bounceLift` 170). A walking ram still clears a perch, and a boosted ram sends the victim about 860 cm. Perches are wider with fewer players (`BP_HD_GS.PerchScale`, 1.3 at two players to 1.0 at eight or more).
 11. **Nobody falls out.** Invisible Pawn-only walls (800 high) run along the waterline at low tide (x -2500), the cliff and the headlands. There is no fall zone: the only way to lose a wave is the water.
 12. **The end:** after wave 4 banks (61.5 s), the finale camera swoops to the tower (`FinalePoint`) while the scores pop, `bFinale` clears at 64 and the Timer ends the game at 65.
 
@@ -73,7 +73,7 @@ Changes from the ideas doc: the two AI crab balls for a two-player game are drop
 | 18 to 19 s | Old perches crumble, new ones rise. Fewer seats now |
 | 25, 40 s | Horns for waves 2 and 3 |
 | 46.5 s | Wave 3 banks |
-| 48 s | The tower's rope drops: "THE TOWER'S OPEN!"; the music switches to its intense version |
+| 48 s | The tower's rope drops: "TOWER OPEN!"; the music switches to its intense version |
 | 55 s | Horn for the last wave |
 | 59 to 61.5 s | Wave 4 rises and holds |
 | 61.5 to 64 s | Final bank; finale camera on the tower |
@@ -96,7 +96,7 @@ All on `BP_MG_HighAndDry_GM`, category `Tune`. Change the defaults, not the grap
 | `StarKnockSpeed` | 500 | Harder to knock a starfish loose | Easier steals |
 | `SweptSeconds` | 2 | | Quicker return |
 | `RiseLead` | 1.0 | More warning before a perch appears | |
-| `BumpScale` | 0.6 | Perches change hands more | Perches are easier to hold |
+| `BumpScale` | 0.9 (0.6 until 22 Dec 2026) | Perches change hands more | Perches are easier to hold |
 
 ## Player counts
 
@@ -125,7 +125,7 @@ The Score module ranks by total. Ties share a place. `ResultText` is "`N` points
 | `BoostPower` | 2.5 | A little gentler than default so a ram from the sand doesn't clear a whole keep |
 | `bCanDraft`, `bSlopeSpeed` | off | |
 
-`BumpScale` on the game mode: 0.6 (from the ideas doc).
+`BumpScale` on the game mode: 0.9 (0.6 from the ideas doc until the 22 December 2026 playtest).
 
 ## Arena
 
@@ -155,7 +155,7 @@ Units are cm, relative to the sand (`FloorZ`; put it at z 2000 like the template
 |---|---|---|
 | `BP_MG_HighAndDry_GM` | `BP_Minigame_GM` (from `new_minigame`, modules Score and Timer) | Tune variables; `WavePlan` (array per wave of perch sites), `WaveIndex`; `OnPlayersKnown` (plans the waves), `WaveTick` (0.1 s: phase changes, sweep checks), `StartWarning`, `Bank`, `Sweep(Ball)`, `ReturnBall(Ball)`, `ChangePerches`, `SpawnStarfish`, `StarTick` (0.1 s pickups), `OnBump` (knock a starfish loose), `StartFinale`, `FinaleEnd`, `ResetArena`; game-state class `BP_HD_GS`, controller `BP_HD_PC`, pawn `BP_HD_Ball` |
 | `BP_HD_GS` | `BP_Minigame_GS` | Replicated: `WaveIndex`, `WavePhase` (0 low tide, 1 warning, 2 rise, 3 hold, 4 drain), `HornAt`, `WaveAt` (server seconds), `SeatsThisWave`, `bTowerOpen` |
-| `BP_HD_PC` | `BP_Minigame_PC` | Movement defaults; creates `WBP_HD_HUD` when play starts (`AddToPlayerScreen`) |
+| `BP_HD_PC` | `BP_Minigame_PC` | Movement defaults; feeds the shared HUD frame (`FeedHud`) |
 | `BP_HD_Ball` | `BP_Character` | Replicated `bHasStar`, `bSwept`; `StarMesh` spinning over the ball; `LastPerch` (host only) |
 | `BP_HD_Perch` | Actor, replicated, placed | `Kind` (0 post, 1 mound, 2 castle, 3 tower); replicated `State` (0 gone, 1 rising, 2 standing, 3 doomed, 4 crumbling), `RiseAt`, `CrumbleAt`; `TopZ`, `TopRadius` per kind; `IsOnTop(Ball)` returns the pay (castle: step or keep). Every machine switches collision and look from `State` and the server clock |
 | `BP_HD_Starfish` | Actor, replicated | Sits on the sand, spins, glows. Host collects |
@@ -210,20 +210,19 @@ The shared pieces first needed here:
 
 - `DisplayName` HIGH AND DRY.
 - `Tagline` "Beat the wave".
-- `HowToPlay` "Get up high before the wave!" (28 characters).
-- `ControlHints`: move, jump, boost.
+- `HowToPlay` "Be on a numbered spot when the wave hits." / "The number is your score." / "Swept away? You score nothing this wave." (22 December 2026, [format](../minigame-framework.md#help-text)). `WinRule` "Most points wins".
+- `Controls`: empty (every action the controller allows).
 - `AccentColour` sea green (0.1, 0.7, 0.6).
 - `Icon`: a sandcastle with a "3" flag over a curling wave.
 
 **How-to card:** the shared card, with jump and boost rows.
 
-**HUD (`WBP_HD_HUD`, over the shared HUD):**
+**HUD:** Built on the [shared HUD frame](../minigame-framework.md) on 23 December 2026 (`Tools/hud/games/HighAndDry.py`), tested by script only. The old `WBP_HD_HUD` is kept but never created.
 
-- **Wave meter**, top centre under the clock: a `WBP_Pill` bar that fills over the low tide and flashes at the horn, with "WAVE 2 OF 4" on it. In the warning it is replaced by a big countdown (5 to 1) in white with a dark purple outline.
-  - A `WBP_Badge` beside it shows this wave's dry seats with a seat glyph, so "how many will be safe" is always on screen.
-  - The glyph is `T_UI_SeatGlyph`, a white glyph drawn by `Tools/action_icons.py` in the style of `T_UI_TickGlyph`. A wave glyph, `T_UI_WaveGlyph`, sits on the meter.
-- **Your perch chip**, beside your score, only during the warning and hold: "ON A 3" on gold, "ON A 1" on pale blue, "NOT ON A PERCH" on Slate; "x2" in a gold badge when you carry a starfish.
-- **Scoreboard:** the shared `WBP_ScoreHUD` with the Score module.
+- **Bar under the clock:** fills over the 15 s to the next wave, with the wave glyph and "2/4"; it pulses for the last five seconds and empties while the water is up.
+- **Held warning**, last three seconds, only while you are on the sand: "GET UP HIGH 3", or "TO THE TOWER 3" for the fourth wave.
+- **Status, bottom right:** only "STARFISH x2" while you carry one. The perch itself shows its number.
+- **Alerts:** "SWEPT!", "STARFISH x2!". **Feed:** "TEAL SWEPT". Your own +N is the frame's.
 
 **In the world:**
 
@@ -238,7 +237,7 @@ The shared pieces first needed here:
 - Swept: "SWEPT!" (blue).
 - "STARFISH!" (gold) on pickup, "LOST IT!" (red) when knocked loose.
 
-**Shouts** (one at a time, so only for global moments): "WAVE!" as each wave rises, "THE TOWER'S OPEN!" at 48 s, "LAST WAVE!" at the fourth horn.
+**Shouts** (one at a time, so only for global moments): "WAVE!" as each wave rises, "TOWER OPEN!" at 48 s, "LAST WAVE!" at the fourth horn.
 
 **Camera:** the default follow camera. Swept balls get a short splash shake.
 
@@ -484,6 +483,39 @@ Open `/Game/BallMania/Minigames/HighAndDry/HighAndDry`. To rebuild the geometry 
 - **Six players** saw the same castle and two starfish. The step read 1, the keep read 3 and the keep with a star banked 6. Wave two switched to a mound and post.
 - **Ten players** opened the wide arena with seven seats and four starfish, then five seats. Requesting twelve produced ten PIE worlds. The larger tests covered the first bank and transition only.
 - **Pending** — Hand play, checking movement corrections during rams and late arrivals, listening to the mix, 11–12 players, split screen, packaged builds and travel from the board and showdown.
+
+### 22 December 2026 — firmer bumps, wider perches for small games (tested by script only)
+
+Richard's two-player hand playtest found two problems: bumping "feels off" compared with Sumo, and two players found the perches hard to stay on.
+
+**Bumps: the cause.** `BumpScale` 0.6 knocked the victim away at about the rammer's own speed. Scripted rams on flat sand, with the host ball driven at full stick into a still client ball, measured on the client's own copy:
+
+| | Rammer in | Victim launch | Lift | Air | Travel in 1.5 s | Slows below 100 cm/s at |
+|---|---|---|---|---|---|---|
+| High and Dry before (`BumpScale` 0.6, `bounceLift` 200) | 650 | 684 (1.05× the rammer) | 120 | 0.22 s | 300 cm | 0.77 s |
+| High and Dry after (`BumpScale` 0.9, `bounceLift` 170) | 650 | 1027 (1.58×) | 153 | 0.30 s | 530 cm | 1.02 s |
+| Sumo, the reference (`BumpScale` 1.0) | 700 | 1134–1228 (1.6–1.75×) | 150 | 0.29 s | 650–720 cm | 1.2 s |
+| High and Dry boosted ram, before | 1130 | 987 | 120 | 0.23 s | 490 cm | 0.98 s |
+| High and Dry boosted ram, after | 1129 | 1485 | 153 | 0.28 s | 860 cm | 1.26 s |
+| Sumo boosted ram (boost smash) | 1457 | 1590–1840 | 240 | 1.2–1.35 s | 1100–1330 cm | — |
+
+A knock no faster than the rammer was moving reads as a shove, not a bump. The softening also didn't protect perch holders: a 300 cm knock already clears any perch (post radius 42 cm, keep 83). The game mode's `BumpScale` is now 0.9. `BP_HD_Ball.bounceLift` is 170 (inherited 200) so the lift matches Sumo's 150 after scaling. Sumo's heat, smash and launch cap were not copied. The ram test is `bump.py` in the scratch folder, not in `Tools/`.
+
+**Perches.** The perches are wider with fewer players:
+
+- `BP_HD_GS.PerchScale` = clamp(`PerchScaleMax` − `PerchScaleStep` × (players at start − 2), 1, `PerchScaleMax`), with 1.3 and 0.05. That gives 1.3 at two players, 1.2 at four, 1.1 at six and 1.0 at eight or more.
+- Every machine works it out in `DrawBeach` from the replicated `PlayersAtStart`, so it needs no replication of its own.
+- `SiteDraw` scales a shown perch across only, (s, s, 1), so the tops keep their heights. The perches are placed static, so `ReceiveBeginPlay` makes them movable at run time (`SetMobility`). The map isn't changed.
+- The warning rings scale with it.
+- In the game mode, the top radii (keep 83, mound 57, post 42), the castle step box (offset 120, half-sizes 42 and 82) and the `ClearSites` launch radius (205) are multiplied by `PerchScale`.
+
+With 2 players, the shown post measured 66 × 57 cm half-extents on host and client (was 50 × 44), and movable on the client. A ball 50 cm from the post's centre stays on top and scores 1; before, the post top ended at 40 cm. Captures: `Saved/Playtest22/hd_perch_before_0.png`, `hd_perch_after_0/1.png`, `hd_perch_top_after.png`.
+
+**Camera at the walls** (shared fix, see [Rock Paper Stampede](rock-paper-stampede.md#22-december-2026--steady-camera-at-the-fence-tested-by-script-only)). With the ball 100 cm in front of the west wall and the camera behind it, the arm stays 461 cm. With the wall set back to blocking it collapses to 148 cm (`hd_wall_ignored_now.png`, `hd_wall_blocking_old.png`).
+
+**Not tested:** lag, bumps on perch tops, 3 to 12 players, the castle and mound at 1.3 by eye, showdowns and the board.
+
+**For Richard:** the 1.3 and 0.05 perch values, and `BumpScale` 0.9 against Sumo's 1.0.
 
 ### Build notes
 

@@ -1,5 +1,5 @@
 """Split host setup. Run after catalogue.py, outside PIE, via await install_setup()."""
-modes=['ONE GAME','SHOWDOWN','FIRST TO COOKIES','BOARD RACE','COOKIE JARS']
+modes=['ONE GAME','SHOWDOWN','FIRST TO COOKIES','BOARD RACE','COOKIE GRAB']
 icons=['Single','Showdown','Cookies','Race','Jars']
 light=u.LinearColor(.84,.87,.96,1)
 def mode_art(key):
@@ -21,7 +21,7 @@ def mode_art(key):
 #  - One 96 px row pitch in both panels: mode bands start at 344, and the
 #    rules rows share those bands, so each option row lines up with a mode
 #    button. The rules summary sits level with ONE GAME.
-#  - Rules rows are built at their Cookie Jars slots and pack upward when a
+#  - Rules rows are built at their Cookie Grab slots and pack upward when a
 #    row is hidden (setup_graph shifts Wait and Pool by whole rows).
 #  - Footer: prompt pill and DONE share centre line 944, edges on the papers.
 PITCH=96
@@ -87,7 +87,7 @@ async def setup_layout():
     await label('RuleTitle','SHOWDOWN',960,272,776,44,PINK)
     summary=await label('RuleSummary','',856,392,880,22,INK)
     prop(summary,render_opacity=.78)
-    for row,(key,title) in enumerate([('Length','GAMES'),('Jar','JARS TO WIN'),('Wait','READY CHECK'),('Pool','MINIGAMES')]):
+    for row,(key,title) in enumerate([('Length','GAMES'),('Jar','COOKIES'),('Wait','READY CHECK'),('Pool','MINIGAMES')]):
         y=ROW_TOP[key]
         prop(await box(key+'Line',u.Image,856,y,880,2),color_and_opacity=u.LinearColor(.75,.76,.86,1))
         await label(key+'Title',title,856,y+48,216,26,INK)
@@ -162,19 +162,19 @@ def setup_graph():
         (`self.Changed`)
         (`self.NavFocus` Choice)''')
     refresh=[gi,label('RuleTitle',arr(modes)),label('LengthTitle',arr(['','GAMES','COOKIE GOAL','ROUNDS','ROUNDS']))]
-    summaries=['Play one minigame of your choice.','Most cookies after the last game wins.','Be the first to reach the cookie goal.','Reach the temple or finish closest when rounds run out.','Loop the crater. Spend 15 shards per jar.']
+    summaries=['Play one minigame of your choice.','Most cookies after the last game wins.','Be the first to reach the cookie goal.','Reach the temple or finish closest when rounds run out.','Loop the crater. 15 crumbs buy a cookie at the jar.']
     showdown=cat('"Most cookies after "',num('$ShowdownGames'),'" games wins."')
     cookies=cat('"First to "',num('$PointTarget'),'" cookies wins."')
-    jars=cat('"Open "',num('$BoardJarTarget'),'" jars on the loop. 15 shards each."')
-    jars=f'(`KismetMathLibrary.SelectString` "Loop the crater. Most jars wins. 15 shards each." {jars} (== $BoardJarTarget 0))'
+    jars=cat('"Get "',num('$BoardJarTarget'),'" cookies from the jar. 15 crumbs each."')
+    jars=f'(`KismetMathLibrary.SelectString` "Loop the crater. Most cookies wins. 15 crumbs each." {jars} (== $BoardJarTarget 0))'
     summary=f'(`KismetMathLibrary.SelectString` {showdown} (`KismetMathLibrary.SelectString` {cookies} (`KismetMathLibrary.SelectString` {jars} {arr(summaries)} (== mode 4)) (== mode 2)) (== mode 1))'
     refresh.append(label('RuleSummary',summary))
     for i in range(5):
         out+=click(ids[i],f'(`self.ChooseMode` {i}) (`self.EnterRules`)')
         refresh.extend([style(ids[i],'ModeName'+str(i),f'(== mode {i})'),vis('Hero'+str(i),f'(== mode {i})')])
-    # Rows are laid out at their Cookie Jars slots (Length, Jar, Wait, Pool).
+    # Rows are laid out at their Cookie Grab slots (Length, Jar, Wait, Pool).
     # Rows below a hidden row move up by whole rows: Jar is hidden outside
-    # Cookie Jars, Length and Jar in One Game.
+    # Cookie Grab, Length and Jar in One Game.
     shift=f'(`KismetMathLibrary.SelectFloat` {-2*PITCH}.0 (`KismetMathLibrary.SelectFloat` 0.0 {-PITCH}.0 (== mode 4)) (== mode 0))'
     def move(k): return f'(`self.SetRenderTranslation` @{k} (`KismetMathLibrary.MakeVector2D` 0.0 {shift}))'
     for j,g in enumerate(groups):

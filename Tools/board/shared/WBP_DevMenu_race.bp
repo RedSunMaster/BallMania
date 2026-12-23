@@ -28,7 +28,7 @@
           (`self.Add` "SHOWDOWN OF 3 GAMES" "show")
           (`self.Add` "FIRST TO 20 COOKIES" "first")
           (`self.Add` "BOARD RACE OF 9 ROUNDS" "board")
-          (`self.Add` "COOKIE JAR BOARD OF 3 ROUNDS" "jars")
+          (`self.Add` "COOKIE GRAB OF 3 ROUNDS" "jars")
           (`self.Add` "BACK TO THE LOBBY" "lobby")
           (`self.Add` (`KismetStringLibrary.Concat_StrStr` "HOLD THE START: " (`KismetMathLibrary.SelectString` "ON" "OFF" (`/Game/BallMania/Minigames/Core/BP_SettingsSave.bDevHold` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Settings` _asbp_ball_mania_gi)))) "hold")
           (`self.Add` "SKIP THE WAIT" "skip")

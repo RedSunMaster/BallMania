@@ -1,6 +1,6 @@
 # Red Rag Rodeo
 
-**Status:** spec only, 20 December 2026. Not built, grey-boxed or played. Every number is a starting point to tune by playing. From [minigame-ideas.md](../minigame-ideas.md#9-red-rag-rodeo); build with the [playbook](README.md).
+**Status** Built in Unreal 5.9 on 22 December 2026. Enabled 24 December 2026. Tested by script only. The original design follows. See [playtest notes](#playtest-notes) for the shipped differences and remaining tests.
 
 ## At a glance
 
@@ -23,17 +23,19 @@
 3. **Holding pays.** Every 1 s the host pays each holder `HoldPay` (1).
    - The holder's **WANTED** number starts at `WantedBase` (2) and rises by 1 each whole second held, up to `WantedMax` (10). It is shown on a poster over the holder.
    - The holder rolls at `HolderSpeedScale` (1.12) times normal speed, can jump, and **can't boost** (boost mode Refused).
-4. **Stealing:** a ball inside its boost window (`BoostHitUntil`, 0.45 s after a boost) that comes within `StealRange` (70, centre to centre, swept) of a holder takes the rag. The steal helper decides it (see Blueprints).
+4. **Stealing:** a ball that really touches a holder within 0.45 s of its boost launching takes the rag ([as built](#boost-steals-count-at-the-touch-24-december-2026-tested-by-script-only)). The steal helper decides between touches (see Blueprints).
    - The thief is paid the holder's WANTED number.
    - The thief is launched clear along its travel (`ClearOut` 700, `ClearUp` 350) and is immune to steals for `StealImmune` (3.0 s, longer than the 2.5 s boost cooldown, so the robbed ball can't boost straight back).
    - The robbed ball keeps every point it earned. Its WANTED number is gone.
 5. **The bull cycle** (per bull, only while its rag has a holder):
-   - Paw (`PawSeconds`, 1.6 s): the bull faces the holder and scrapes the ground. A red line runs from its horns to the holder and follows them.
-   - Lock (`LockSeconds`, 0.4 s): the line stops following, flashes, and the bull lowers its head.
-   - Charge: the bull runs straight along the locked line at `BullSpeed` (1500), to `Overrun` (400) past the locked point, stopping 150 short of the fence.
+   - Paw (`PawSeconds`, 1.6 s): the bull faces the holder and scrapes the ground. An orange lane with moving arrows shows the whole run and follows the holder. The holder sees BULL!, with an arrow if the bull is off screen.
+   - Lock (`LockSeconds`, 0.4 s): the lane stops following, turns solid red and flashes, and the bull lowers its head. The warning changes to DODGE! and stays until the charge ends.
+   - Charge: the bull runs straight along the locked line at `BullSpeed` (1500), to `Overrun` (400) past the locked point. Its nose stops 20 short of the fence, so a ball on the fence is always in reach.
    - Recover (`RecoverSeconds`, 1.2 s): it skids, snorts and turns. Then it paws again.
    - The first paw waits until the rag has been held for `FirstPawDelay` (1.0 s).
-6. **Bales stop the bull.** At the lock the host traces the line against the hay bales. A charge that meets a bale ends there: the bull crashes and is stunned for `CrashStun` (1.5 s) instead of recovering. Leading the bull into a bale is a skill.
+6. **Bales stop the bull.** The host works out the run against the hay bales on every paw tick and again at the lock, so the lane always ends where the charge will. Bales count as 55 wider on every side, the bull's half width.
+   - A charge that meets a bale stops with the nose at the hay. A ball behind it is safe. A ball standing on it is shaken off and counts as gored.
+   - The bull is stunned for `CrashStun` (1.5 s) instead of recovering, then walks 260 sideways towards the holder, so circling one bale doesn't jam it.
 7. **Gored:** any ball the charging bull passes within `BullHitRadius` (95) of its body line is tossed:
    - launched up `GoreUp` (900), off the bull's line sideways `GoreSide` (500) and along its travel `GoreAlong` (300);
    - no input and no boost for `GoreSeconds` (2.0 s), and it can't take, hold or steal the rag meanwhile.
@@ -44,7 +46,7 @@
    - With two rags, the rag whose holder has the lower WANTED number (or a free one) vanishes in a puff; its holder keeps their points. Both bulls now charge the one remaining holder, their paws `SecondBullOffset` (1.0 s) apart.
    - With one rag, the second bull is let out of its pen and does the same.
    - The trigger reads the clock's time left, so the dev menu's CLOCK TO 10 SECONDS starts it at once.
-10. **Nobody leaves the ring.** Invisible Pawn-only walls, 800 high, stand just inside the fence. There is no fall zone.
+10. **Nobody leaves the ring.** Invisible Pawn-only walls, 800 high, stand just inside the fence. There is no fall zone. As a safety net the host checks every 0.25 s (`KeepIn`), in play and in results: a ball more than 40 outside the ring or 150 below the floor respawns in the middle, and a rag it held drops just inside the fence.
 11. **A holder who leaves** drops the rag where they were.
 
 ## Round timeline
@@ -67,7 +69,7 @@ All on `BP_MG_RedRagRodeo_GM`, category `Tune`. Change the defaults, not the gra
 | `HoldPay` | 1 | Make holding the main way to score | Push points toward steals |
 | `WantedBase`, `WantedMax` | 2, 10 | Reward stealing a long hold more | Make holding safer to try |
 | `HolderSpeedScale` | 1.12 | Make holds last longer (if under 2 s) | Shorten holds |
-| `StealRange` (module) | 70 | Make steals easier | Demand a cleaner hit |
+| `StealRange` (module) | 70 | No effect here since 24 December 2026: only a real touch steals | The same |
 | `StealImmune` (module) | 3.0 s | Stop instant steal-backs | More chaos. Keep above `BoostCooldown` |
 | `ClearOut`, `ClearUp` (module) | 700, 350 | Throw the thief further from the pack | Keep the thief close |
 | `PawSeconds`, `LockSeconds` | 1.6, 0.4 s | Give the holder more time to read the line | Raise tension |
@@ -80,6 +82,7 @@ All on `BP_MG_RedRagRodeo_GM`, category `Tune`. Change the defaults, not the gra
 | `LurePay` | 1 | Make leading the bull a tactic | Stop farming the pack |
 | `FirstPawDelay`, `BullRelease` | 1.0, 3 s | | |
 | `MergeAtLeft`, `SecondBullOffset` | 20, 1.0 s | | |
+| `MergeWarning` | 1.2 s | Longer to react to LAST RAG! or TWO BULLS! before the first paw | Shorter warning |
 | `TwoRagsFrom` | 7 players | Keep one rag longer | Split the lobby sooner |
 
 ## Player counts
@@ -148,7 +151,7 @@ Units are cm, relative to the ring floor (`FloorZ`; put it at z 2000 like the te
 - **Ring floor:** a flat dirt disc to radius 2400, so the large ring and the pens sit on it.
 - **Fences:** a small ring of timber rails at radius 1400 (tag `NoExtension`) and a large one at 1800 (tag `Extension`), each 130 high with no collision. Each has a ring of 24 invisible boxes, Pawn only, 800 high, just inside it (`NoExtensionWall` / `ExtensionWall`). `BP_ArenaExtension` with `MinPlayers` 7.
 - **Pens:** two gates in the large fence at 90 and 270 degrees, with a small pen behind each. A bull walks from its pen to 200 inside whichever fence is closed or open; in the small ring the gate is drawn in the small fence too.
-- **Posts:** `SM_Rodeo_Post`, 220 high, collision a 25-radius cylinder. The rag hangs at 100. One post at the centre, or two at x -400 and +400 (tagged so `ResetArena` shows the right ones).
+- **Posts:** `SM_Rodeo_Post`, 220 high, no collision. The rag hangs at 100. A post sinks out of view once its rag is taken, so it can't hide a charge, and is back up for the next countdown. One post at the centre, or two at x -400 and +400 (tagged so `ResetArena` shows the right ones).
 - **Bales:** 160 x 100 x 100 (a jump clears them, the bull doesn't).
   - Small ring: 4 at radius 800, at 45, 135, 225 and 315 degrees.
   - Large ring: 6 at radius 1100, every 60 degrees from 30. The small ring's four are tagged `NoExtension` and the large ring's six `Extension`.
@@ -163,11 +166,11 @@ Units are cm, relative to the ring floor (`FloorZ`; put it at z 2000 like the te
 |---|---|---|
 | `BP_MG_RedRagRodeo_GM` | `BP_Minigame_GM` (from `new_minigame`, modules Score and Timer, plus a `BP_MGModule_Steal` component) | Tune variables; `FloorZ`, `RagCount`; `PayTick` (1 s), `GoreTick` (0.05 s), `TakeRag`, `DropRag(Location)`, `SetHolder(Rag, Pawn)`, `Gore(Ball, Bull)`, `MergeRags`, `ReleaseBull`, `ResetArena`. Implements `BPI_StealRules`. Game-state class `BP_RRR_GS`, controller `BP_RRR_PC`, pawn `BP_RRR_Ball` |
 | `BP_RRR_GS` | `BP_Minigame_GS` | Replicated: `Rags` (array of `BP_RRR_Rag`), `Bulls` (array of `BP_RRR_Bull`), `bLastRag` |
-| `BP_RRR_PC` | `BP_Minigame_PC` | Movement defaults; ignores `IA_Move` while its ball is gored; creates `WBP_RRR_HUD` when play starts (`AddToPlayerScreen`) |
+| `BP_RRR_PC` | `BP_Minigame_PC` | Movement defaults; ignores `IA_Move` while its ball is gored; `bUseHudFrame` on, feeds the frame in `FeedHud`; creates `WBP_RRR_HUD` |
 | `BP_RRR_Ball` | `BP_Character` | Replicated `RagIndex` (-1 none), `GoredUntil` (server time). `WantedPoster` world widget shown on every machine while `RagIndex` is set; rag mesh attached at the hat point (so it doesn't roll); immune shimmer from `StealImmuneUntil` |
 | `BP_RRR_Rag` | Actor, replicated | `Index`, `Holder` (pawn), `bOnPost`, `GroundSpot`, `HeldSince`, `Wanted`. Shows itself on the post or the ground when free; hidden while held (the ball shows it) |
-| `BP_RRR_Bull` | Actor, replicated, no collision | `Index`, `Phase` (0 penned, 1 walk, 2 paw, 3 lock, 4 charge, 5 recover, 6 crashed), `PhaseStart` (server time), `From`, `To`, `AimPoint` (updated by the host every 0.1 s during the paw). Every machine places it from these and the server clock. Rigid parts (body, head, four legs, tail) moved by timelines from `Phase`. `RedLine` mesh scaled from horns to `AimPoint` |
-| `WBP_RRR_HUD` | UserWidget | See UI |
+| `BP_RRR_Bull` | Actor, replicated, no collision | `Index`, `Phase` (0 penned, 1 walk, 2 paw, 3 lock, 4 charge, 5 recover, 6 crashed), `PhaseStart` (server time), `From`, `To`, `AimPoint` (updated by the host every 0.1 s during the paw). Every machine places it from these and the server clock. Rigid parts (body, head, four legs, tail) moved by timelines from `Phase`. The lane is the `Solid` plane with `M_RRR_Lane`; its length covers the last point the charge can hit |
+| `WBP_RRR_HUD` | UserWidget | Only the rag posters since 23 December 2026 |
 | `DA_MG_RedRagRodeo` | `BP_MinigameDefinition` | See UI; `MinPlayers` 2, `MaxPlayers` 12 |
 
 **Bull motion.** The bull is not a character and has no collision, so nothing moves collision against predicted balls. Walking and charging are straight lines at a fixed speed from `From` at `PhaseStart`; every machine computes the position from `GetServerWorldTimeSeconds`, as Lightning Rod's sparks do. While it stands (paw, lock, recover, crashed), the host gives any ball inside its body a soft push out (launch 400 away, no lift) every 0.25 s, so balls don't sit inside it.
@@ -256,7 +259,14 @@ A module (child of `BP_MinigameModule`) for "bump the holder with a boost to tak
 
 **How-to card:** the shared card, with jump and boost rows. The roles change by play every few seconds, so there is no per-player card; the holder's banner and the pops carry it. `HowCardTitle` / `HowCardText` stay empty.
 
-**HUD (`WBP_RRR_HUD`, over the shared HUD):**
+**HUD as built (23 December 2026):** on the shared [HUD frame](../minigame-framework.md#hud-frame). Tested by script only, also in a [showdown and on the board](#showdown-and-board-24-december-2026-tested-by-script-only). Captures in `Saved/HUD/games/RedRagRodeo/`, sheet `Saved/HUD/games/elimination/sheet_new_three.jpg`.
+
+- Held, urgent alert BULL! or DODGE!, with an arrow for the side it comes from.
+- Status, bottom right: SAFE, WANTED n or BACK IN n.n. The boost prompt reads NO BOOST with a locked ring while you hold a rag.
+- Alerts, yours only: GOT THE RAG!, ROBBED!, STOLE IT!, GORED!, TOSSED!, BULL LURED!, RAG GONE!
+- `WBP_RRR_HUD` keeps the rag posters, pinned to the screen edge when the rag is off screen and moved clear of your own ball.
+
+**First HUD design (replaced by the above):**
 
 - **Holder banner** (while you hold a rag), bottom centre: a red `WBP_Pill` "YOU'VE GOT THE RAG!" and under it a `WBP_PromptLine` "No {boost} while you hold it". Your WANTED number beside it in a `WBP_Badge`.
 - **Bull warning** (while a bull's line is on you, paw or lock): a big pink headline "BULL!" with a white outline, pulsing with the snort, and a red edge arrow toward the bull if it is off screen. During the lock it turns solid and stops pulsing. **This is the most important element**: a charge must never surprise the holder.
@@ -289,7 +299,9 @@ A module (child of `BP_MinigameModule`) for "bump the holder with a boost to tak
 
 ## Art
 
-Script `Tools/blender/assets/rodeo.py`; import with `Tools/rodeo_import.py`; map with `Tools/rodeo_build.py`.
+Script `Tools/blender/assets/rodeo.py`; import with `Tools/red_rag_rodeo_import.py`; map with `Tools/red_rag_rodeo_build.py`.
+
+The map now uses `SM_RodeoEnv_` versions of the ground, bales and bull bodies, and no longer uses the mesas or the pennants on the rails: see [scenery](#scenery-23-december-2026-tested-by-script-only).
 
 | Mesh | Size and origin | Slots and materials | Collision |
 |---|---|---|---|
@@ -373,7 +385,7 @@ Synthesise with `Tools/audio/make_rodeo_audio.py`, modelled on `make_zombie_audi
 | Measure | Healthy | Unhealthy |
 |---|---|---|
 | Median hold (4 players) | 3 to 8 s | Under 2 s: raise `HolderSpeedScale` or `StealImmune`. Over 12 s: lower them |
-| Steals per minute (4 players) | 4 to 10 | Under 3: raise `StealRange`. Over 15: the rag is a hot potato |
+| Steals per minute (4 players) | 4 to 10 | Under 3: lower `StealImmune` a little. Over 15: the rag is a hot potato |
 | Charges that gore the holder | 20 to 45% | Over 60%: longer `PawSeconds`. Under 10%: the bull is scenery; raise `BullSpeed` |
 | Charges that toss a chaser | 30% or more | Under 15%: raise `Overrun` or `LurePay` |
 | Points from holding / steals / lures | Each 15 to 60% | Holding over 70%: raise `WantedMax`. Steals over 70%: raise `HoldPay` |
@@ -495,17 +507,17 @@ docs/implementation.md and docs/minigame-framework.md. Tick the checklist.
 
 - [ ] Ticket on the board
 - [ ] Per-ball speed scale and boost mode built and tested from a client in this game, Sumo and Cookie Run
-- [ ] Steal helper built
+- [x] Steal helper built
 - [ ] Created with `new_minigame`; definition registered and enabled
-- [ ] Grey-box playable
+- [x] Grey-box playable
 - [ ] Fun gate passed (numbers recorded below)
-- [ ] Returns a finishing order; works in free play, showdown and board game
+- [x] Returns a finishing order; works in free play, showdown and board game
 - [ ] Network test with clients at 150 ms, no corrections from steals or gores
 - [ ] HUD mock-up picked; HUD, poster, red line and pops built
-- [ ] Art reviewed in the gallery; map rebuilt on real pieces; bull animated
+- [x] Art reviewed in the gallery; map rebuilt on real pieces; bull animated
 - [ ] Sounds made and heard by Richard
 - [ ] Played by hand with real players
-- [ ] Lessons added to the docs
+- [x] Lessons added to the docs
 
 ## Open questions
 
@@ -514,9 +526,207 @@ docs/implementation.md and docs/minigame-framework.md. Tick the checklist.
 - **The steal helper judges by distance, not `OnBump`.** The playbook's shared-pieces table says `OnBump`; its networking rules say never hit events. This spec follows the networking rule. The table should be reworded once this is built.
 - **Where the boost mode lives.** The playbook puts it in `BP_Minigame_PC`, but the boost code is in `BP_PlayerController_Base`, and the framework's lesson is not to give a game its own copy of a shared ability. This spec puts the check in the base boost path.
 - With eleven chasers, can any hold last? If not, try `StealImmune` 4 and `HolderSpeedScale` 1.25 before reworking.
-- Does the Score module share places on a tie?
+- The Score module shares places on a tie. Two players finished first on 69 in a lagged round.
 - Keep it away from Hot Bomb in playlists (both keep-away; design rule 12).
 
 ## Playtest notes
 
-None yet.
+### Showdown and board, 24 December 2026, tested by script only
+
+Host and one client, no added lag, with the boost-steal fix in. No Blueprint errors. The game was switched on in memory only.
+
+| Check | Showdown | Cookie Grab trip |
+|---|---|---|
+| A held rag rolled over, or its holder touched without a boost | Not measured | Stays held |
+| Boost steal, host and client as thief | Client: once, paid WANTED 8. Host: seen in a capture (+6) | Once each, paid WANTED 6 and 4 |
+| Last 20 s | LAST RAG! on both, RAG GONE! first on the loser (second rag forced) | TWO BULLS! on both |
+| Final scores, host and client | Same, 56 to 13 | Same, 12 to 9 |
+| Pay | 10 and 7 | 7 and 1 crumbs |
+| Afterwards | Next game, then the lobby | Back on the board, round 2 |
+
+- STOLE IT!, ROBBED!, GOT THE RAG! and GORED! each showed on the right player's screen.
+- The computer was busy with another editor. One run froze for about 35 s, so its first rag checks don't count, and scores were up to 0.9 s apart while it stuttered.
+- **Not checked:** the host's HUD at 16:9 (its test view was taller than wide, so STOLE IT! touched the scores there), seven or more players with two real rags, and lag in a showdown or on the board.
+- Repeat with `Tools/hud/games/new_three_checks.py showdown RedRagRodeo GateCrashers` and `board RedRagRodeo`.
+
+### Rag hand-overs, 24 December 2026, tested by script only
+
+- **Fault:** a ball rolling over a rag's old spot took it from its holder, and the vanished rag could be taken after the merge. A text edit to `Resolve` on 23 December had moved one step out of its branch ([why](../unreal/editor-scripting.md#blueprint-graph-dsl)).
+- **Fixed:** `TryFree` only hands out a rag that is in play and unheld. The step is back in its branch, by moving links only. **Never write `Resolve` or the rag's Tick back from a printout.**
+- **Also fixed:** a ball that stole just as its toss wore off no longer forgets it holds the rag. The first bull now paws 1.2 s after LAST RAG! or TWO BULLS! (it was 0.04 s), the second 1 s later.
+- **Tested:** every way a rag changes hands, host and client each as holder and roller, 0 and 150 ms.
+- **The host's boost steals often didn't count:** fixed the same day, next section.
+
+### Boost steals count at the touch (24 December 2026, tested by script only)
+
+**Cause.** Balls touch with their centres 51 apart and bounce off at once. The rule compared positions about 0.05 s apart, so it often never saw a gap under 70. Three more faults:
+
+- **Two clocks.** With a client in the game the host's own ball was judged against where the client's ball was at another moment. A host that hit a fleeing holder got nothing, even at 0 ms.
+- **A client's boost launches late.** Rodeo waits for the host's approval (`bConfirmBoost`), so at 150 ms one way the ball launches 0.35 to 0.5 s after the host started counting the 0.45 s window.
+- **Steals without a touch.** Passing within 70 was enough.
+
+**Now.**
+
+- `BP_RRR_Ball.ReceiveHit` reports every real hit between two balls. The host notes its own copies' hits. A remote thief's machine also sends `Server_Touch`, and the host accepts it only if that ball is within `TouchProof` (130) of where the holder was in the last `TouchRewind` (0.5 s).
+- The game mode's `NoteBoosted` keeps the touch if the thief's boost has launched within 0.45 s, read from its controller's `BoostEndTime - BoostCarry`.
+- `OfferTouches` replaces the position sweep in `Resolve`. Time order with the bulls, 3 s of immunity, stuns and one steal per touch are as before. The old sweep's nodes are still in the graph, not connected.
+- Only Rodeo's game mode and ball changed. The shared steal helper did not.
+
+| Real boosted touches that stole | Before | After |
+|---|---|---|
+| Host thief, 0 ms | 6 of 14 | 12 of 12 |
+| Host thief, 150 ms | 6 of 10 | 13 of 13 |
+| Client thief, 0 ms | 8 of 8 | 10 of 10 |
+| Client thief, 150 ms | 1 of 1; 4 of 4 fleeing holders it saw itself hit gave nothing | 16 of 16 |
+
+Still, crossing and fleeing holders, seven directions or more in turn (`Saved/new_games/red-rag-rodeo/opus-review/t_touch.py`). No steal without a touch, without a boost, during immunity, or by a ball already holding a rag; one steal per touch (`t_neg.py`). A stunned ball's boost is refused, so a ball stunned in mid-boost was not tested.
+
+- **What a holder may notice:** at 150 ms a client's steal can land while the thief still looks a little behind on the holder's screen, because the thief's own screen counts.
+- **Not checked:** 50 ms after the fix, two rags, leaving the map, and the 18 balance rounds. **Steals now count more often for the host, so the old balance figures (14 of 18 for the leader at 75%, 8.9 steals a minute) no longer describe the game.**
+- Ignore the 77 to 28 round from 23 December, 17:23: it had the fault. The balance figures are from before it.
+
+Details and scripts: `Saved/new_games/red-rag-rodeo/opus-review/rag-fix.md`.
+
+### Leaving mid-round, 23 December 2026, tested by script only
+
+Leaving during a round logged about 866 Blueprint errors while the next map loaded, because `GoreTick` kept running after the bulls had gone. `CheckRing` now stops the game's timers when no bull is left, and `BP_RRR_GS` reads its own clock. Host and one client, five ways of leaving: 0 errors after. Counts and scripts: `Saved/new_games/red-rag-rodeo/opus-review/leave-map-fix.md`.
+
+### Scenery, 23 December 2026, tested by script only
+
+Rules, HUD and tuning are unchanged.
+
+- **Look:** faceted orange sand with hoof prints and rake marks, straw bales tied with twine, a bull with brown hindquarters, dark timber, a seated crowd, ranch gateways behind the pens, wagon wheels, barrels, dry grass, a water tower and a red rock horizon.
+- **No red in the scenery.** The bunting is cream, blue and gold, so the rag and the bull's lane are the only red things in the ring.
+- **Pieces:** `Tools/blender/assets/rodeo_env.py`, 13 `SM_RodeoEnv_` meshes and 18 `RodeoEnv` colours. The floor and the bale have the same collision as the ones they replace. Nothing else added collides.
+- **Rebuild:** `import_env()` in `Tools/red_rag_rodeo_import.py`, save the Rodeo map, then `build()` in `Tools/red_rag_rodeo_build.py`. Importing marks an open map as changed, and `build()` refuses a changed map. The build was checked against the hand-dressed map: 541 pieces, no differences.
+- **Loose straw is in group `Straw`, not `Hay`.** The build tags each piece with its group, and the bull treats everything tagged `RRR_Hay` as a bale.
+- **Judge colours in play.** An editor capture shows the sand more orange than the play window does.
+
+| Check | Result |
+|---|---|
+| Camera at 14 places, three directions each | Never shortened: 441 to 450 cm |
+| Balls rolling across the ring, host and client | Full speed |
+| Lane, BULL!, DODGE!, SAFE, WANTED, rag and bales | Clear on host and client |
+| Full round, host and one client, 0 ms | 76 to 40, same result on both, no new log errors |
+| Forced rules and a rematch | Passed |
+| Scenery on host against client, 2 and 8 balls | Same, apart from the hopping spectators, which each machine animates itself |
+
+Not run: lag, showdowns, the board, hand play.
+
+### Review pass, 23 December 2026, tested by script only
+
+**Enabled 24 December 2026 by Richard, before the balance was re-measured.** Balance and hold figures in the older passes below no longer hold: client boosts then lasted about half as long as the host's.
+
+**Changed.**
+
+- Hay bales protect the ball behind them. Before, the bull's horns reached through the hay.
+- The warning lane is drawn live (`M_RRR_Lane`) over exactly the ground the charge can hit.
+- BULL! changes to DODGE! at the lock and stays up until the charge ends.
+- The holder's card says SAFE while they can't be robbed.
+- The post sinks once its rag is taken.
+- The gates swing for the bull, its legs join its body and it turns instead of snapping round.
+- The crowd has mixed colours and no longer hops in step.
+- With one rag the last 20 s are announced as TWO BULLS!, with two rags as LAST RAG!
+- The bulls stop when the round does. Before, hooves or scraping could carry on over the results.
+- A rematch counts down with the post up and the bulls in their pens.
+- A ball that ends up outside the ring comes back (`KeepIn`), and drops its rag.
+
+**Getting out.** No way over the fence was found. Eight throws at 1,500 outwards and 900 up, and twelve jumping boosts at the fence, never got a ball past 1,364 of 1,400. Not tried under lag.
+
+**Balance.** 18 full rounds, four balls, three windows, six rounds each at 0, 50 and 150 ms, about 30 frames a second.
+
+| Measure | Result | Target |
+|---|---|---|
+| Steals a minute | 8.9 | 4 to 10 |
+| Charges that hit the holder | 20% (64 of 319) | 20 to 45%, so only just |
+| Charges that hit a chaser | 50% | 30% or more |
+| Points from holding, steals, lures | 40%, 39%, 21% | each 15 to 60% |
+| Leader at 75% still wins | 14 of 18 (78%) | under 60%, **fails** |
+
+Host against client, from the 15 rounds that recorded seats: the host window won 5 of 15 and the two client windows won 10 of 30, the same rate. Average points were 44 for the host and 51 for clients. That rules out a large advantage, not a small one.
+
+Doubling points in the last 20 s, worked out from the same 18 logs, would change 2 winners and leave the 75% leader winning 12. Not built: Richard's choice.
+
+**Lag, during play only.** Average per round, six rounds each. An incident is one mistake; it logs a line on every move until it is fixed.
+
+| Lag each way | Incidents | Log lines | Largest error |
+|---|---|---|---|
+| 0 ms | 2.8 | 3.3 | 31 cm |
+| 50 ms | 7.5 | 29 | 173 cm |
+| 150 ms | 9.2 | 51 | 284 cm |
+
+Most follow a boost or an ordinary bump, both shared code.
+
+**Not run.** Showdowns, the board and seven or more balls since these changes, and any hand play. Sounds are unheard.
+
+**Try by hand.** Hide behind a bale, circle one, and see if the bull is still a threat to a good holder. If not, raise `BullSpeed` first. At 150 ms, check whether waiting for a boost to be approved feels late.
+
+**Lessons.**
+
+- Changing a component in a Blueprint doesn't reach copies already placed in a map when their values were saved there. Check the placed actor too.
+- The Blueprint reader can show an `else` block as if it ran every time. Test the result in play before pasting that text back.
+- If a stopping point is worked out from an object's centre, check how far its hit area reaches past it.
+
+Captures and scripts: `Saved/new_games/red-rag-rodeo/opus-review/`.
+
+### Second pass, 22 December 2026, tested by script only
+
+**Keep disabled for review.** Earlier measurements below describe the first build. The current game uses a 3 point lure, a single payment clock, alternating paw starts after the merge, confirmed remote boosts and an acknowledged movement change.
+
+**Buzzer rule.** Pay each played whole second once. A steal before the boundary transfers the payment to the thief. A gore that drops the rag before it leaves nobody to pay. On the exact boundary pay the previous holder first. At the final boundary exclude the contact. The host waits for the last movement samples before publishing results. A forced clock cut pays only elapsed play. The first timer arrangement missed payment 75 in two of three saved four-ball rounds.
+
+**Contacts.** Each 50 ms scan reads the ball history used for bumps. The host uses the largest estimated move age, capped at 200 ms, for a common sample. A missing history sample falls back to the host position. The bull test sweeps relative movement against five points from the rear to the horns. This approximates the body. The host compares earliest hits and steals, snapshots lure recipients before a hit group and allows one hit per victim. A fresh drop waits for a new sweep. Pair cooldown clips the opening of the steal window. WANTED uses whole seconds since pickup at the estimated contact. The second bull waits for the first actual paw and the two take turns at least one second apart. These are estimates. The drawing test compares each machine with its own clock and does not establish identical views at the same instant.
+
+**Controls and art.** The controller opts into confirmed boosts. Waiting for approval can make the button feel slower under lag. Speed and Flatten now use the shared movement mechanism. The opaque cream immunity sphere has become an orbiting star. The holder pill has more padding and the controller hides the complete boost meter while locked. The shared point popup remains. The floor uses ClayTop. Pennants reuse the rag mesh along both fences. The warning strip stays visible during the paw. Dust, crash stars, a merge puff and local shake on a toss use existing assets. The camera is lower than the concept and a post can still hide part of the lane.
+
+**Try by hand.** Compare the timing of an approved boost with an ordinary game. Chase the same holder from opposite sides at 150 ms and try a steal just as the bull arrives. Check a late comeback, the second warning after an unclaimed merge and the line beside a post. Try leading the pack across the bull, then circling a bale. Check the popups, camera shake, snort and music change at twenty seconds. No human sign-off yet.
+
+**Balance.** Five full rounds used three windows plus one extra local controller. The players now steer towards the pack during the paw. The first round used the previous boost time estimate. The next two used the corrected estimate and the last two capped horizontal bump impulses at 1,050 cm/s in the Rodeo ball. BumpScale stays at 1. Lures paid 210 of 822 points (25.5%, previously 11 of 452). The script and payout both changed. Steals fell from 10.67 to 8.16 per minute. Four of five leaders at 56.25 s won, previously three of three. One player came back from 22 against 60 to win 66 to 62. The under-60% target still fails. The fun gate stays open.
+
+| Lag and run | Scores | Median hold | Steals | Charges | Gores | Lure points | Lead changes | Corrections between first and last event | Peak cm |
+|---|---|---|---|---|---|---|---|---|---|
+| 150 ms B | 66, 62, 35, 15 | 5.08 s | 9 | 20 | 24 | 57 | 8 | 35 | 245.5 |
+| 0 ms C | 49, 48, 36, 26 | 3.26 s | 11 | 18 | 22 | 39 | 6 | 8 | 23.0 |
+| 150 ms C | 63, 40, 28, 22 | 3.24 s | 11 | 16 | 24 | 36 | 3 | 45 | 404.9 |
+| 0 ms D | 68, 48, 32, 26 | 3.41 s | 11 | 18 | 25 | 42 | 3 | 4 | 41.0 |
+| 150 ms D | 61, 43, 33, 21 | 4.42 s | 9 | 17 | 18 | 36 | 7 | 67 | 207.6 |
+
+**Lag evidence.** The original 330 cm error lacks impulse markers. In C a 405 cm error followed the same ball's bump, launch and acknowledgement. The initial horizontal impulse measured about 1,790 cm/s. The cap reduced the largest observed error during the next lagged round, while correction count rose. In D at 150 ms there were 14 earlier and 11 later corrections outside the table window, 92 overall. A 1,298 cm correction during results showed the server at Z 2,896 and the client at Z 2,027. The script keeps raw logs, samples changes per pawn and records client input requests. Overlapping events and the 150 ms polling interval limit attribution. The earlier whole-log comparison was 145 at 150 ms. Crowd play still needs human review.
+
+**Targeted checks.** A remote steal followed by a gore passed at 150 ms with zero server corrections in both windows. The first attempt missed because it still used the old predicted boost start. The window now accounts for the outbound delay after acceptance. Forced rule and rematch scripts passed at 0 and 150 ms. The merge fixture now builds a real WANTED lead instead of relying on a cached value. A pickup at 74.92 s in round C at zero lag earned the final point. In lagged D two chasers hit alongside the holder paid two lures before the holder dropped the rag. Delayed free merge and every possible contact tie have not been established in PIE. The offline reference tests cover equal contact times and reversed roles.
+
+**Final clock and lazy-player checks.** A forced client held the prize for a full uncut 75 seconds with the bulls held back. Both machines finished 75 to 0 at 150 ms. The bale circler had won 56 to 28 in the earlier build. With a pursuer cutting the orbit it lost 3 to 69, then 17 to 58 with seats reversed and 4 to 86 at 150 ms. This tests the counterplay available to a chaser. It does not show that a stationary pursuer could dislodge it. The other lazy scenarios below were not repeated after the movement changes.
+
+**Regression runs.** High and Dry completed four waves and sweeps, doubled the post and tower and reached both results screens before and after. Zombie Tag reached 520 cm/s both times and ended on a bite after 17.25 and 17.09 seconds respectively. Button It finished 4 to 2 both times. Press and release each went from one correction to zero. The second script checks MotionFlat and requires Frozen to remain false. An intermediate failed cast on scenery caused runtime errors. The fixed graph guards the cast and the subsequent runs logged none. The default controller still predicts boosts. See the motion tests in docs/unreal/networking.md.
+
+**Evidence.** See `Saved/new_games/red-rag-rodeo/fixes/comparison.html` for the concept and captures. The same directory contains `matrix3.txt`, the raw round logs, the per-pawn records and the offline reference model. The first set of active three- and eight-ball game summaries below has no archived raw stream. The first launch and speed tests cannot prove general movement agreement. The twelve-seat check covered distinct pawns, not twelve independent clients.
+
+### First pass, 22 December 2026, historical measurements
+
+**For Richard to try.** Chase with three or more people and try to steal just as another thief arrives. Draw the bull across a bale and check the line as it locks. Check the second bull at 20 seconds, the warning when a bull approaches from behind, the snort against the crowd and whether the WANTED reward dominates. Please compare the game camera with the concept. No human playtest or listening sign-off yet.
+
+**What changed.** The mode uses two placed bulls and two rags. It retires the second rag below seven players and randomises exact ties at the merge. A new player joins as a chaser. The ring size is fixed during play. The same twelve markers suit both rings. The last one-second payment is scheduled before the timer ends the round. The host checks swept contacts every 50 ms. It clips both paths to the legal part of the boost and immunity window, orders candidates by first contact and randomly samples equal times. The module takes offers from the game mode, which handles eligibility and payouts, in place of a new Blueprint interface. At lock, the host clips the charge to the fence and active bale boxes. The head and legs are posed from the replicated clock. In the outer 225 cm the bull projects the current angular speed along the rim, with the projected aim shown throughout the paw. This is a deliberate change from aiming at the centre of the ball. The client can start the charge from the prior lock packet while the phase update travels.
+
+**Shared movement.** The normal boost checks bCanBoost and CanUseBoost on both machines. Refusal leaves the cooldown alone. Replacement spends it and calls the controller's BoostAction without launching. A remote top-speed change uses the specified 0.7 s movement allowance only when the speed changes. This suppresses movement checks during that interval. The thief and gored player use the owner-first launch hand-off instead. The original 16-error comparison has no saved baseline. Zero errors under suppression did not establish agreement. The replacement test checked the cooldown and unchanged hit window. High and Dry passed four waves and Zombie Tag reached 520 cm/s and finished on a bite before and after the shared changes. Sumo and Cookie Run were not run.
+
+**UI and art.** The score HUD remains shared. The local overlay hides its normal boost text and fill while showing a lock badge and key prompt. WANTED appears over the prize for chasers and below the local ball for its holder, keeping the warning clear. Score deltas are local. Two red rags have different outlines. The ring uses warmer sunlight, a saloon, notice boards, cacti, mesas and stands. The controller switches both music tracks from replicated state. The game uses clock-driven poses instead of timelines. The proposed dust, crash stars, camera shake and merge puff are still absent.
+
+**First active full rounds.** Three windows chased, boosted and tried to lead bulls towards bales. At zero lag, scores were 66, 62 and 29, median hold 4.96 s, 15 steals, 23 charges, two gores and eight lead changes. At 150 ms one way, scores were 69, 69 and 9, median hold 3.40 s, 15 steals, 20 charges, ten gores and three lead changes. All machines agreed on results. Steals ran at 12 per minute and lures supplied only 2 of 157 and 6 of 147 points. The lure share was low. Three seats do not test the four-player steal target. The fun gate remains open.
+
+**Four active balls.** Three windows and one extra local controller played three full rounds without captures. The leader at 56.25 s won all three. Across the rounds, 215 points came from holding, 226 from steals and only 11 from lures. The median holds and lead changes were healthy. Steals averaged 10.67 per minute, just above target. The lure share and late comebacks failed the targets. Gores count balls hit, so these totals cannot give the percentage of charges that hit a chaser.
+
+| One-way delay | Scores in order of finish | Median hold | Steals | Charges | Gores | Lead changes | Corrections near steal / gore / other |
+|---|---|---|---|---|---|---|---|
+| 0 ms | 70, 36, 24, 21 | 3.79 s | 13 | 21 | 10 | 5 | 0 / 0 / 4 |
+| 150 ms | 61, 50, 35, 0 | 4.55 s | 13 | 22 | 4 | 9 | 11 / 6 / 128 |
+| 0 ms | 80, 47, 28, 0 | 4.68 s | 14 | 22 | 3 | 6 | 1 / 0 / 7 |
+
+**Eight active balls.** Three windows and five extra local controllers played the wide ring. The top two finished 43 to 42. Median hold was 3.28 s, above the 2 s minimum. There were 14 steals, 34 charges, 24 gores and four lead changes. Holding, steals and lures paid 113, 83 and 16. Two corrections followed steals, three followed gores, one followed a take and 17 were outside those windows. Four simultaneous windows were skipped for GPU memory.
+
+**Network.** Isolated, capture-free steal and gore windows each recorded zero server corrections at 0 and 150 ms. In the first active rounds three and five corrections respectively occurred within 600 ms of steals. That timing alone cannot separate the boost, bump and steal. A further 8 and 139 fell outside the measured take, steal and gore windows. One lagged correction was near a free take. Do not claim correction-free crowd play. Each machine sampled its drawn charging bull against the segment at its own server timestamp within the 30 cm limit.
+
+**Forced cases.** Client pickup, refusal, held pay, simultaneous-candidate order, immunity, bale stop, lure, gore, clamped drop, retake, merge from a clock skip and second round passed at zero and 150 ms. A departing local holder now records a drop point even if removed immediately. Twelve distinct pawns were checked in three windows with nine extra local controllers. A separate seven-to-six rematch checked the ring change and six distinct start positions before release. Showdown paid 10 and 7 with a forced finish. The board travelled from Magma Foundry to Rodeo and back to board round two with the expected order after a forced opening and result. The definition is disabled.
+
+**Lazy checks.** Against an active host the still, wandering and unaimed boost clients finished last on zero. The host scored 62, 60 and 70 respectively. A client circling one bale lost the rag but still won 56–28. The first fence run never lost the rag and won 76–0. The first-gore time was not retained. The fence client lost 6 to 63 on the repeat. Try changing direction as the line locks.
+
+**Reproduction.** Run Tools/mp_test/red_rag_rodeo.py via Tools/mp_test/run.py. Set RRR_MODE, RRR_COUNT and RRR_LAG in the script namespace. Use Lobby for board and showdown, the Rodeo map for other scenarios. Captures and per-run logs are in Saved/new_games/red-rag-rodeo. The scripts use forced starts for specific rule checks and real movement inputs for active rounds.

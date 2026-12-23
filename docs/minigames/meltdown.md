@@ -6,8 +6,8 @@
 
 | | |
 |---|---|
-| Pitch | The closer you sit to the drain the faster you score, but the slag is pulling everyone in |
-| Three words | Hug the drain |
+| Pitch | The closer you sit to the hole the faster you score, but the slag is pulling everyone in |
+| Tagline | Stay close to the hole |
 | Format | Free-for-all, score on a timer, nobody goes out (a sunk ball is back in 3 s) |
 | Length | 60 s |
 | Players | 2 to 12 (best 4 to 8) |
@@ -26,7 +26,7 @@
 3. **The pull rises.** Every `StageSeconds` (15 s) both `PullRim` and `PullLip` rise by `PullStep` (0.05): lip 0.60, 0.65, 0.70, 0.75 (the cap).
 4. **The swirl reverses** at `ReverseAt` (30 s).
 5. **Rings pay.** Every 1 s the host pays each ball by the horizontal distance of its centre from the hole's centre:
-   - brink ring, `d` under `LipRadius` (420): `PayLip` (5);
+   - the edge of the hole (called the brink in these notes, never to players), `d` under `LipRadius` (420): `PayLip` (5);
    - middle ring, `d` under `MidRadius` (900): `PayMid` (2);
    - rim, the rest: `PayRim` (0). The HUD chip says NO POINTS there.
 
@@ -141,7 +141,7 @@ Units are cm, relative to the floor (`FloorZ`; floor at z 2000 like the template
 |---|---|---|
 | `BP_MG_Meltdown_GM` | `BP_Minigame_GM` (from `new_minigame`, modules Score and Timer) | Tune variables; `FloorZ`, `HoleCentre`; `LastBumper` and `LastBumpAt` maps (victim to bumper); `StageTick` (1 s), `SinkTick` (0.05 s), `Sink(Ball)`, `OnBump` override, `PlayerFell` override (calls `Sink`), `RespawnBall` override (rim marker furthest from others), `ResetArena`; uses the zone pay helper for the rings; game-state class `BP_MD_GS`, controller `BP_MD_PC`, pawn `BP_MD_Ball` |
 | `BP_MD_GS` | `BP_Minigame_GS` | Replicated: `PullRimNow`, `PullLipNow`, `SwirlSign` (1 or -1), `LipRadiusNow`, `HoleCentre`. Overrides `GetPull(Ball)` (the pull piece) |
-| `BP_MD_PC` | `BP_Minigame_PC` | Movement defaults, `bUsePull` on; creates `WBP_MD_HUD` when play starts (`AddToPlayerScreen`) |
+| `BP_MD_PC` | `BP_Minigame_PC` | Movement defaults, `bUsePull` on; feeds the shared HUD frame (`FeedHud`) |
 | `BP_MD_Ball` | `BP_Character` | Replicated `bSinking` (hides the ball and its name while the ember flies); heat glow from distance to the hole, worked out on each machine |
 | `BP_MD_Ember` | Actor, replicated, life 3 s | `BallIndex`, `StartPos` (chimney top), `EndPos` (landing marker), `StartTime` (expose on spawn). Every machine moves it on an arc from the server clock; visual only |
 | `BP_MD_Swirl` | Actor, placed | Drifting flecks (`Flecks` ISM, `SeedFlecks`, `DriftFlecks`) moved by the local pull and `SwirlSign`; the old `Flow` spiral is hidden |
@@ -214,20 +214,20 @@ Lightning Rod builds `BP_MGModule_ZonePay` with mode Height. Shade Parade and Me
 **Definition:**
 
 - `DisplayName` MELTDOWN.
-- `Tagline` "Hug the drain".
-- `HowToPlay` "Hug the drain, don't sink!" (26 characters).
-- `ControlHints`: move, boost.
+- `Tagline` "Stay close to the hole".
+- `HowToPlay` "The closer to the hole, the more you score." / "Fall in and you lose 5." (22 December 2026, [format](../minigame-framework.md#help-text)). `WinRule` "Most points wins".
+- `Controls`: empty (every action the controller allows).
 - `AccentColour` molten orange (1.0, 0.35, 0.05).
 - `Icon`: an orange spiral round a dark hole.
 
 **How-to card:** the shared card, with the boost row only (`bCanJump` off hides jump).
 
-**HUD (`WBP_MD_HUD`, over the shared HUD):**
+**HUD:** Built on the [shared HUD frame](../minigame-framework.md) on 23 December 2026 (`Tools/hud/games/Meltdown.py`), tested by script only. The old `WBP_MD_HUD` is kept but never created.
 
-- **Your ring chip**, beside your score: a `WBP_Pill` with "+4 a second" on hot orange, "+2 a second" on crust amber, "+1 a second" on Slate; a 6% pop when it changes. While sinking it reads "SUNK" on dark red.
-- **Pull meter**, top centre under the clock: a `WBP_Pill` bar with four notches, filled to the current stage, with a `WBP_Badge` beside it showing a swirl glyph that faces the swirl's direction (mirrored at 30 s).
-  - The glyph is `T_UI_SwirlGlyph`, a white glyph drawn by `Tools/meltdown_icons.py` in the style of `T_UI_TickGlyph`.
-- **Scoreboard:** the shared `WBP_ScoreHUD` with the Score module.
+- **Bar under the clock:** fills towards each change, tagged HOTTER, or with the swirl glyph before the reversal. **Held warning:** "REVERSING IN 3".
+- **Status, bottom right:** only "SUNK", with the boost ring hidden while you are down.
+- **Alerts:** "SUNK! -5", "SENT ONE DOWN!". **Feed:** "TEAL SUNK".
+- What rivals win or lose pops where it happened (`BP_MD_Ball.CreditPop`).
 
 **In the world:**
 
@@ -238,7 +238,7 @@ Lightning Rod builds `BP_MGModule_ZonePay` with mode Height. Shade Parade and Me
 **Per-player pops:**
 
 - For the sunk player: "SUNK! -5" (red).
-- For the credited bumper: "+3 SENT DOWN" (gold).
+- For the credited bumper: "SENT ONE DOWN!" (gold), with the frame's +N.
 
 **Shouts** (one at a time, global moments only): "HOTTER!" at 15 and 45 s, "REVERSE!" at 30 s. ("THE LIP GROWS!" was dropped on 21 December 2026.) Hold each one 0.2 s after a stage change in case a sink callout would land in the same frame; sinks use pops, never `Shout`.
 
@@ -464,7 +464,7 @@ docs/implementation.md and docs/minigame-framework.md. Tick the checklist.
 - Rings: `LipRadius` 550 → 420, `MidRadius` 1200 → 900, `LipRadiusWide` 900 → 600, `PayLip` 4 → 5, `PayRim` 1 → 0, `WideAt` 50 → 1000 (never). `BP_MD_GS` defaults and its painted edge arrays were regenerated to match. In `Tools/blender/assets/foundry.py`: `LIP_R` 4.2, `LIP_WIDE_R` 6.0, `MID_R` 9.0, with re-imported floor and lip meshes.
 - "THE LIP GROWS!" shout removed from `StageTick`.
 - Swirl: flecks replace the spiral (see [Arena](#arena)).
-- HUD: the pay chip reads "+N / SEC", "NO POINTS" on the rim (slate) or "SUNK" (red). `DA_MG_Meltdown.HowToPlay` is now "Earn 5 a second on the brink. Fall in, lose 5."
+- HUD: the pay chip reads "+N / SEC", "NO POINTS" on the rim (slate) or "SUNK" (red). `DA_MG_Meltdown.HowToPlay` became "Earn 5 a second on the brink. Fall in, lose 5." (replaced on 22 December 2026, see Rules text above).
 - `Tools/mp_test/meltdown.py` reads tuning from the game state instead of hard-coded values, and no longer expects the 50 s cue.
 
 Passive regression (`art`, 2 players, 0 ms): pass. Scores 18 / 20, the first remote sink came at 18.2 s with no input, the return came at 3.0 s, the largest stage spread was 0.023 s, 1 correction, no runtime or PIE errors. Captures are in `Saved/MinigamePass/Meltdown/`.

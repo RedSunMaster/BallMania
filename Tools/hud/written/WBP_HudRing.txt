@@ -1,0 +1,40 @@
+(event `self.PreConstruct`
+  (params (IsDesignTime :type Boolean))
+  ; a cooldown as a small ring that sits on the same line as its prompt: a part ring is recharging, a full ring is
+  ; ready (the middle stays empty). It is Ems times TextSize, the size of the words beside it on the placed copy
+  (`Image.SetDesiredSizeOverride` (`self.Ring`) (`KismetMathLibrary.MakeVector2D` (* (`self.TextSize`) (`self.Ems`)) (* (`self.TextSize`) (`self.Ems`))))
+  (`Image.SetDesiredSizeOverride` (`self.Lock`) (`KismetMathLibrary.MakeVector2D` (* 0.5 (* (`self.TextSize`) (`self.Ems`))) (* 0.5 (* (`self.TextSize`) (`self.Ems`)))))
+  (`self.Paint`))
+
+(event `SetRing`
+  (params (Pct :type "Float (double-precision)"))
+  ; 0 to 1; 1 is ready, and getting there makes it jump once
+  (if (and (>= Pct 1.0) (< (`self.Fraction`) 1.0))
+    (set `self.ReadyAt` (`GameplayStatics.GetTimeSeconds`)))
+  (if (!= Pct (`self.Fraction`))
+    (set `self.Fraction` Pct)
+    (`self.Paint`)))
+
+(event `SetLocked`
+  (params (bLocked :type Boolean))
+  ; an action the player may not use now: a grey ring with a padlock in it
+  (if (!= bLocked (`self.bLocked`))
+    (set `self.bLocked` bLocked)
+    (`self.Paint`)))
+
+(event `Paint`
+  (if (`self.bLocked`)
+    (`self.SetVisibility` (`self.Lock`) "HitTestInvisible")
+    (else
+      (`self.SetVisibility` (`self.Lock`) "Collapsed")))
+  (bind _returnvalue (`Image.GetDynamicMaterial` (`self.Ring`)))
+  (if (`KismetSystemLibrary.IsValid` _returnvalue)
+    (`MaterialInstanceDynamic.SetScalarParameterValue` _returnvalue "Fraction" (`self.Fraction`))
+    (`MaterialInstanceDynamic.SetScalarParameterValue` _returnvalue "Dot" 0.0)
+    (`MaterialInstanceDynamic.SetVectorParameterValue` _returnvalue "Colour" (`KismetMathLibrary.SelectColor` (`self.LockedColour`) (`KismetMathLibrary.SelectColor` (`self.Colour`) (`self.ChargingColour`) (>= (`self.Fraction`) 1.0)) (`self.bLocked`)))
+    (`MaterialInstanceDynamic.SetVectorParameterValue` _returnvalue "Track" (`self.TrackColour`))))
+
+(event `self.Tick`
+  (params (MyGeometry :type "Geometry Structure") (InDeltaTime :type "Float (single-precision)"))
+  (set `self.Pulse` (+ 1.0 (* 0.45 (`KismetMathLibrary.Sin` (* 3.141593 (`KismetMathLibrary.FClamp` (/ (- (`GameplayStatics.GetTimeSeconds`) (`self.ReadyAt`)) 0.4)))))))
+  (`self.SetRenderScale` (`self.Ring`) (`KismetMathLibrary.MakeVector2D` (`self.Pulse`) (`self.Pulse`))))
