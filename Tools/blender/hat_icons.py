@@ -1,38 +1,22 @@
-"""Renders a menu icon for every hat in assets/hats.py, sitting on a ball, for the customise menu.
+"""Renders a menu icon for everything worn on a ball, sitting on a ball, for the customise menu.
 
-    blender --background --python Tools/blender/hat_icons.py [-- --ball R,G,B --tint R,G,B]
+    blender --background --python Tools/blender/hat_icons.py [-- hats hats_fun hats_fun2 hats_moving hats_moving2 face_extras]
 
-Writes Imports/UI/Hats/T_Hat_<Name>.png (256 x 256, transparent background). Workbench renderer, so it runs
+No module names = all of them. Writes Imports/UI/Hats/T_Hat_<Name>.png and Imports/UI/Extras/T_Extra_<Name>.png
+(256 x 256, transparent background). A module's PARTS (see wear_preview.py) are drawn in place on their hat. Workbench renderer, so it runs
 headless without a GPU context. Slot colours approximate the kit materials; "Tint" uses a neutral lilac because
 in game it becomes the player's secondary colour. The ball is drawn plain white so the hat reads.
 Import with Tools/customise_import.py.
 """
-import sys, os, math
+import sys, os, math, importlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "assets")]
 import bpy
+from mathutils import Vector
 import kit_lib as K
-import hats
+from wear_preview import build                                  # real kit colours
 
-OUT = os.path.join(K.ROOT, "Imports", "UI", "Hats")
 SIZE = 256
-
-# sRGB-ish colours per material instance name (kept close to the kit instances)
-COLOURS = {
-    "Lilac": (0.72, 0.55, 0.95), "Cream": (0.98, 0.92, 0.78), "Sun": (1.0, 0.78, 0.15), "BombIron": (0.16, 0.15, 0.2),
-    "Gold": (1.0, 0.72, 0.12), "MilkWhite": (0.98, 0.98, 0.96), "CandyRed": (0.92, 0.18, 0.2),
-    "Silver": (0.75, 0.78, 0.84), "Cocoa": (0.5, 0.3, 0.18), "Frosting": (1.0, 0.62, 0.78), "Mint": (0.45, 0.85, 0.6),
-    "DockWoodLight": (0.82, 0.62, 0.4), "Blueberry": (0.3, 0.42, 0.9),
-}
-
-
-def mat_for(path):
-    name = path.rsplit("MI_Kit_", 1)[-1].split(".")[0]
-    mat = bpy.data.materials.get("ico_" + name) or bpy.data.materials.new("ico_" + name)
-    c = COLOURS.get(name, (0.8, 0.8, 0.8))
-    mat.diffuse_color = (*[pow(v, 2.2) for v in c], 1.0)
-    return mat
-
 
 def setup_scene():
     K.reset_scene()
@@ -58,18 +42,24 @@ def setup_scene():
     return cam
 
 
-def frame(cam, objs):
+def frame(cam, objs, yaw=-35, pitch=18, fit=False):
     pts = [o.matrix_world @ v.co for o in objs for v in o.data.vertices]
     lo = [min(p[i] for p in pts) for i in range(3)]
     hi = [max(p[i] for p in pts) for i in range(3)]
     c = [(a + b) / 2 for a, b in zip(lo, hi)]
     size = max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2])
     # three-quarter view from the front-left and a little above (hat forward is +X)
-    yaw, pitch, dist = math.radians(-35), math.radians(18), 5.0
+    yaw, pitch, dist = math.radians(yaw), math.radians(pitch), 5.0
     d = (math.cos(pitch) * math.cos(yaw), math.cos(pitch) * math.sin(yaw), math.sin(pitch))
     cam.location = (c[0] + d[0] * dist, c[1] + d[1] * dist, c[2] + d[2] * dist)
     cam.rotation_euler = (math.pi / 2 - pitch, 0, math.pi / 2 + yaw)
     cam.data.ortho_scale = size * 1.2
+    if fit:
+        bpy.context.view_layer.update()
+        seen = [cam.matrix_world.inverted() @ p for p in pts]
+        x, y = [[min(q[i] for q in seen), max(q[i] for q in seen)] for i in (0, 1)]
+        cam.location = cam.matrix_world @ Vector(((x[0] + x[1]) / 2, (y[0] + y[1]) / 2, 0))
+        cam.data.ortho_scale = max(x[1] - x[0], y[1] - y[0]) * 1.08
 
 
 def ball():
@@ -88,19 +78,31 @@ def ball():
 
 
 def main():
-    os.makedirs(OUT, exist_ok=True)
-    for name, fn, slot_names, over in hats.HATS:
-        cam = setup_scene()
-        asset = next(a for a in hats.ASSETS if a.name == "SM_Hat_" + name)
-        objs = asset.build()
-        for o in objs:
-            for i, slot in enumerate(o.data.materials):
-                o.data.materials[i] = mat_for(asset.slots[slot.name])
-        b = ball()
-        frame(cam, objs + [b])
-        bpy.context.scene.render.filepath = os.path.join(OUT, "T_Hat_%s.png" % name)
-        bpy.ops.render.render(write_still=True)
-        print("icon", name)
+    names = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["hats", "hats_fun", "hats_fun2", "hats_moving", "hats_moving2", "face_extras"]
+    for mod in map(importlib.import_module, names):
+        by, parts = {a.name: a for a in mod.ASSETS}, getattr(mod, "PARTS", {})
+        pieces = {p[0] for v in parts.values() for p in v}
+        for name in by:
+            kind = name.split("_")[1]
+            if kind not in ("Hat", "Extra") or name in pieces:
+                continue
+            cam = setup_scene()
+            objs = build(by[name])
+            for part, pivot, _ in parts.get(name, []):
+                for o in build(by[part]):
+                    o.location = pivot
+                    objs.append(o)
+            b = ball()
+            bpy.context.view_layer.update()
+            frame(cam, objs + [b])
+            if kind == "Extra":                             # nearly from the front, where glasses and noses show, sized by what the camera sees
+                frame(cam, objs + [b], yaw=-14, pitch=8, fit=True)
+            folder = os.path.join(K.ROOT, "Imports", "UI", kind + "s")
+            os.makedirs(folder, exist_ok=True)
+            bpy.context.scene.render.filepath = os.path.join(folder, name.replace("SM_", "T_", 1) + ".png")
+            bpy.ops.render.render(write_still=True)
+            print("icon", name)
 
 
-main()
+if __name__ == "__main__":
+    main()

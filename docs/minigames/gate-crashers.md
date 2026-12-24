@@ -1,6 +1,6 @@
 # Gate Crashers
 
-**Status:** built 22 December 2026, reviewed and fixed 23 December 2026, tested by script only, enabled 24 December 2026. The [review notes](#review-fixes-23-december-2026-tested-by-script-only) are the latest word where anything below differs.
+**Status:** built 22 December 2026, reviewed and fixed 23 December 2026, tested by script only, enabled 24 December 2026. The [review notes](#review-fixes-23-december-2026-tested-by-script-only) are the latest word where anything below differs, except for the [playtest fixes of 24 December](#playtest-fixes-24-december-2026-quick-check-by-script-only), which come after them.
 
 ## At a glance
 
@@ -9,10 +9,10 @@
 | Pitch | Gates sweep the bridge, and each gateway only lets a few through |
 | Three words | Pick a gate |
 | Format | Free-for-all, a point per gate passed, nobody goes out |
-| Length | About 67 s (nine gates) |
+| Length | About 72 s (nine gates) |
 | Players | 2 to 12 (best 5 to 12) |
 | Cost | M. A moving judgement plane, the first of its kind; uses head-count scaling from High and Dry and the fun log and per-player pop from Lightning Rod |
-| Modules | Score (`Unit` "points"), Timer (`Duration` 68, a safety net: the game ends itself after the last gate) |
+| Modules | Score (`Unit` "points"), Timer (`Duration` worked out in `StartRound`, about 74, a safety net: the game ends itself after the last gate) |
 | Folder | `Content/BallMania/Minigames/GateCrashers` |
 | Theme | A long castle drawbridge over a green moat, a gatehouse at each end, banners, a gold last stretch |
 
@@ -24,19 +24,19 @@
    - **Window:** 160 wide, sill at 140, top at 360: jump through.
 
    Each opening shows a big number: how many more balls it will let through. At 0 its portcullis drops. The numbers go away on your screen once the gate is between your camera and your ball.
-3. **A gate's run:** gate n appears in a gatehouse at `FirstGateAt` + (n - 1) x `GatePeriod` (3 s, then every 7 s), shows its openings and numbers for `ShowLead` (1.0 s), then grinds along the whole bridge in `TravelSeconds` (5.5 s, about 730 a second, faster than a ball rolls). Odd gates come from the castle end, even gates from the barbican end, so nobody can wait at one end for first pick.
+3. **A gate's run:** gate n appears in a gatehouse at `FirstGateAt` + (n - 1) x `GatePeriod` (3 s, then every 7.6 s), shows its openings and numbers for `ShowLead` (1.6 s), then grinds along the whole bridge in `TravelSeconds` (5.5 s, about 730 a second, faster than a ball rolls). Gate one comes from the castle. Every later end is a coin toss, never more than `MaxSameSide` (4) in a row from one end, and nothing tells you the end before the gate shows.
 4. **Crossing:** every ball on the bridge is crossed by every gate. The host decides by position, on a 0.05 s timer:
-   - **Reserve:** when the gate is within `ReserveDist` (250) of a ball and the ball is inside an opening's width (centre within half the width less 25, plus `SideSlack` 10), and that opening's number is above 0, the ball takes a place: the number drops by one. If the ball leaves the opening's width before the gate reaches it, the place is given back.
+   - **Reserve:** places open when the gate starts to move; balls already waiting there are equal and the order is random. From then on, when the gate is within `ReserveDist` (510) of a ball and the ball is inside an opening's width (centre within half the width less 25, plus `SideSlack` 10), and that opening's number is above 0, the ball takes a place: the number drops by one. If the ball leaves the opening's width before the gate reaches it, the place is given back.
    - **Pass:** when the gate reaches a reserved ball still inside the width, it passes: +`PayGate` (1). Through a window, the ball's centre must also be between 140 (the sill, with `WindowSlack` 25) and 350; through an arch, below 235.
    - **Crash:** any other ball the gate reaches is flung (900 along the gate's travel, 1050 toward the nearer edge, 500 up) over the parapet into the moat. No point for that gate. A reserved ball that crashes gives its place back. If the ball catches the parapet on the way out it is thrown once more, so it always reaches the water.
-5. **The moat:** a ball that falls in (crashed or bumped off) sinks with a splash and is back `BackSeconds` (1.8) after the splash, 6.5 to 10 m from the middle, **on the side the next gate comes from** and facing it. It never comes back inside or in front of a gate still moving. Before 23 December it came back at the far end and was last to the next gate.
+5. **The moat:** a ball that falls in (crashed or bumped off) sinks with a splash and is back in the middle of the bridge `BackSeconds` (1.8) after the splash. It comes back sooner if it would otherwise miss the next gate's start: `ReturnReady` (0.7) before that gate moves, but never under `BackLeast` (0.8) after the splash. If the next gate already shows, it lands up to `ReturnPush` (250) nearer to it; if that gate already moves, at least 1100 in front of it. The camera looks the way it did before the crash, or to a gate that shows and is still to come.
 6. **Places per gate:** gate n lets through max(1, round(`GateFractions`[n] x players)) in total, with `GateFractions` 0.75, 0.7, 0.62, 0.55, 0.5, 0.45, 0.4, 0.35, 0.3. The total is split evenly over the gate's openings (`ArchShare` 1, `WindowShare` 1), the remainder to the middle openings first. Openings left with 0 start shut.
 7. **Gold gates:** gates 7 to 9 (from `GoldFrom` 7) are gold and pay `PayGold` (2).
 8. **Patterns:** each gate's openings come from `Patterns` (lists of kind and position across the bridge), picked at random, never the same as the last gate, mirrored at random.
 9. **The end:** gate 9 reaches the far end at about 65.5 s. The game mode finishes the game 1.5 s later, after the last pops, without a finale camera: the last gate is played live.
 10. **The edges:** a 60-high stone parapet (taller than the 45 step height) keeps a rolling ball on; a crash or a hard bump throws it over. The ends are closed by invisible Pawn-only walls in the gatehouse arches.
 
-Changes from the ideas doc: gates alternate ends, and a place is reserved 250 before the gate arrives so a client isn't told it got through when the host disagrees (the ideas doc's main risk). "Lose that gate's point" is read as "don't get it": there are no negative points.
+Changes from the ideas doc: gates come from a random end, and a place is reserved 510 before the gate arrives so a client isn't told it got through when the host disagrees (the ideas doc's main risk). "Lose that gate's point" is read as "don't get it": there are no negative points.
 
 ## Round timeline
 
@@ -44,13 +44,13 @@ Changes from the ideas doc: gates alternate ends, and a place is reserved 250 be
 |---|---|
 | Intro | The shared sweep runs along the bridge from gatehouse to barbican; gate 1 already stands in the castle gatehouse with its numbers, and its fanfare plays during the countdown |
 | 0 to 3 s | Balls spread out to face the castle end |
-| 3 s | Gate 1 shows; 4 s it starts to grind toward the barbican |
-| 4 to 9.5 s | First crossings: most balls get through (75%) |
-| 10 s | Gate 2 shows at the barbican end; everyone turns round |
-| 10 to 44 s | Gates 2 to 6, fewer places each time; crash and moat returns |
-| 45 s | "GOLD GATES!"; gate 7 is gold and pays 2; the music switches to its intense version |
-| 59 s | "LAST GATE!": gate 9, 30% of the lobby gets through |
-| About 67 s | Results by score |
+| 3 s | Gate 1 shows; 4.6 s it starts to grind toward the barbican |
+| 4.6 to 10.1 s | First crossings: most balls get through (75%) |
+| 10.6 s | Gate 2 shows, at either end |
+| 10.6 to 48 s | Gates 2 to 6, fewer places each time; crash and moat returns |
+| 48.6 s | "GOLD GATES!"; gate 7 is gold and pays 2; the music switches to its intense version |
+| 63.8 s | "LAST GATE!": gate 9, 30% of the lobby gets through |
+| About 72 s | Results by score |
 
 ## Tuning
 
@@ -59,9 +59,14 @@ All on `BP_MG_GateCrashers_GM`, category `Tune`. Change the defaults, not the gr
 | Variable | Default | Raise it to | Lower it to |
 |---|---|---|---|
 | `GateFractions` | 0.75 down to 0.3 | More passes (if crashing feels random) | Fiercer fights for places |
-| `GatePeriod` | 7 | More time to get back to the middle | A busier game. Keep it over `TravelSeconds` + `ShowLead` |
+| `GatePeriod` | 7.6 | More time to get back to the middle | A busier game. Keep it over `TravelSeconds` + `ShowLead` |
 | `TravelSeconds` | 5.5 | A slower gate: more time to read and line up | A faster gate |
-| `ShowLead` | 1.0 | More time to read a new pattern | |
+| `ShowLead` | 1.6 | More time to read a new pattern | Below about 1.5, betting on an end beats reacting |
+| `MaxSameSide` | 4 | Harder to guess, longer runs from one end | More variety, easier to guess (3: 56% right, 2: 65%) |
+| `RevealAhead` | 0.3 | Nothing at 150 ms unless `GatePeriod` grows too | Gates come late to slow connections |
+| `ReturnPush` | 250 | Late returns land nearer the next gate. Keep under 735 | Later returns get longer to line up |
+| `ReturnReady` | 0.7 | Return earlier before the next gate moves | |
+| `BackLeast` | 0.8 | Crashing costs more | Keep over 0.7, while the sunk ball is still there |
 | `ReserveDist` | 510 | Decide earlier (safer under lag, less last-second changing) | Decide later |
 | `SideSlack`, `WindowSlack` | 10, 25 | More forgiving edges | Stricter |
 | `PayGate`, `PayGold`, `GoldFrom` | 1, 2, 7 | | |
@@ -131,7 +136,7 @@ Units are cm, relative to the bridge deck (`FloorZ`; put it at z 2000 like the t
 | `BP_GC_GS` | `BP_Minigame_GS` | Replicated: `GateIndex`, `NextFromCastle` (bool), `bGold` |
 | `BP_GC_PC` | `BP_Minigame_PC` | Movement defaults; `bUseHudFrame` on, feeds the frame in `FeedHud`; creates `WBP_GC_HUD` |
 | `BP_GC_Frame` | Actor, replicated, spawned per gate | Expose on spawn: `GateIndex`, `Pattern`, `bMirror`, `Dir`, `ShowAt`, `bGold`. Replicated `Left` (places per opening), `ReservedBy` (per opening, player states). Every machine builds the wall from segment meshes and poses it from the server clock. **No collision at all.** A world-space number widget over each opening; the portcullis drops on every machine when its `Left` is 0 and nothing is reserved |
-| `WBP_GC_HUD` | UserWidget | Only the NEXT GATE arrow since 23 December 2026 |
+| `WBP_GC_HUD` | UserWidget | Only the GATE COMING arrow (24 December 2026) |
 | `WBP_GC_Number` | UserWidget | The number over an opening (world space) |
 | `DA_MG_GateCrashers` | `BP_MinigameDefinition` | See UI; `MinPlayers` 2, `MaxPlayers` 12 |
 
@@ -157,7 +162,7 @@ Remember the crash gate and source end until the ball returns. A voluntary fall 
 
 
 - **The gate is a judgement plane, never collision.** Its pose comes from `ShowAt` and the server clock on every machine. The host alone decides reserve, pass and crash, by position on a 0.05 s timer.
-- **Lag:** at 150 ms the host's copy of a client ball is roughly half a ping behind the client's own view; at a closing speed of up to 1400 that is about 100. So the place is decided at `ReserveDist` (250), not at contact, and the number the client sees drops at that moment. A client that sees "1" and lines up 300 out learns it is in, or that someone else took the place, before the gate reaches it.
+- **Lag:** at 150 ms the host's copy of a client ball is roughly half a ping behind the client's own view; at a closing speed of up to 1400 that is about 100. So the place is decided at `ReserveDist` (510), not at contact, and the number the client sees drops at that moment. A client that sees "1" and lines up in time learns it is in, or that someone else took the place, before the gate reaches it.
 - **Window height** is judged by the host with `WindowSlack` (25), since the window's height band lasts about 1 s of a jump and half a ping is about 75 ms. If the network test finds windows unfair to clients, move the height check to the owning machine (the owner-judged result, `ReportResult`, first specified for Roll Up, Roll Up).
 - **Crashes** use `LaunchCharacter` through the shared path, so `TrustUntil` covers them. Moat returns teleport the ball: set `TrustUntil` there too. Count corrections at 150 ms during crashes and returns.
 - `Left` and `ReservedBy` replicate on each frame; call `ForceNetUpdate` on the frame after each change. Scores replicate through the Score module.
@@ -181,7 +186,7 @@ Open: GOLD GATES! and LAST GATE! sit over the numbers on the gate that has just 
 
 - Meter to the next gate with the tag "GATE n OF 9", gold with "X2" when it pays double. None after gate nine opens.
 - Alerts, yours only: THROUGH!, GOLD GATE! or why you crashed (replicated `CueWord`). Shouts: GOLD GATES!, LAST GATE!
-- `WBP_GC_HUD` keeps only the NEXT GATE arrow, bottom left.
+- `WBP_GC_HUD` keeps only the GATE COMING arrow, bottom left. It shows from the moment a gate shows until it passes you, and points at that gate (24 December 2026).
 
 **First HUD design (replaced by the above):**
 
@@ -412,10 +417,28 @@ docs/implementation.md and docs/minigame-framework.md. Tick the checklist.
 
 - Should a reserved ball be safe from bumps (it keeps its place even if knocked out of the opening at the last moment)? This spec gives the place back, so bumping in the opening matters.
 - Should windows pay more than arches? They are harder; equal pay and equal share is the starting point.
-- Is alternating ends confusing? If players keep facing the wrong way, show the next gate's silhouette in its gatehouse a second earlier, or send every gate from the castle and move the spawn instead.
 - Does the Score module share places on a tie?
 
 ## Playtest notes
+
+### Playtest fixes, 24 December 2026, quick check by script only
+
+Long tests pending (list: `Saved/playtest24/gate-crashers/pending-tests.md`). Richard's playtest: after a fall you came back far from the next gate, and others worked out the next side and were in it before you.
+
+Cause: the ends alternated, the arrow named the next one, and places could be taken while the gate stood still. After a late crash you came back at the far end.
+
+Now the end is random, places open when the gate moves, the warning is 1.6 s, and you come back in the middle.
+
+- **Checked in the engine:** 890 draws gave the castle 51% of the time and a longest run of four. Whole rounds with 2 players (no lag) and 3 players (150 ms one way) reached results with every machine agreeing. No screen, arrow, fanfare or meter gave a gate away early, and no place went before the gate moved. Crash to back took 3.5 to 4.2 s, always in the middle and before the next gate moved. The camera was 0 degrees off after 18 returns.
+- **One moment for everybody:** by the host's clock, clients showed a gate between 0.05 s early and 0.04 s late, the host up to 0.07 s late. Each machine goes by `GateNow` on `BP_GC_Frame`: the server clock plus half the ping, chosen once a gate while it is hidden. In the first seconds after joining the engine's own clock is up to 80 ms out; the briefing covers that.
+- **Weak spot:** a ball that crashes in the last quarter of the bridge, on a client at 150 ms one way, has 10 to 12 m to line up at the next gate on its own screen. The host gave it a place in at least eight of nine tries, but the scripted player only jumped in time in 3 of 5, and in 3 of 4 after `ReturnPush` went from 500 to 250. With no lag it got through both times.
+- **Model only:** a player who just reacts wins 0.96 to 1.00 of a fair share of places at 2 to 12 players (0.05 to 0.34 before, against rivals who knew the side). A crashed ball gets 0.78 to 0.91 of a fair share at the next gate (0.51 to 0.79 before). No bumps, no real people.
+- **Not solved:** the leader at gate seven still usually wins (model 67 to 85%). Four in a row from one end happens in 42% of rounds.
+- `NextFromCastle` and the 24 `GCSlot` markers are no longer used.
+
+Learned: test bots that already know a rule hide its flaws. The 23 December bots all waited at the next end, so no test showed the far-end return or how little a new player could win. And time every machine by the host's clock: a client timed by its own looks punctual when it is late.
+
+Files: `Saved/playtest24/gate-crashers/`. The older rebuild scripts in `Saved/new_games/gate-crashers/` would bring back the old rules.
 
 ### Review fixes, 23 December 2026, tested by script only
 

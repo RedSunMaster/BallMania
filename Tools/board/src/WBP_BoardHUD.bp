@@ -23,7 +23,7 @@
     (bind (_studio _valid) (cast `/Game/BallMania/Lobby/BP_BallStudio` (`GameplayStatics.GetActorOfClass` "/Game/BallMania/Lobby/BP_BallStudio.BP_BallStudio_C") :!pure true))
     (if _valid
       (bind _id (`@MPS.BallIndex` _victim))
-      (`/Game/BallMania/Lobby/BP_BallStudio.Make` _studio _id (`@MPS.LookSecondary` _victim) (`@MPS.LookPattern` _victim) (`@MPS.LookHat` _victim))
+      (`/Game/BallMania/Lobby/BP_BallStudio.Make` _studio _id (`@MPS.LookSecondary` _victim) (`@MPS.LookPattern` _victim) (`@MPS.LookHat` _victim) (`@MPS.LookFace` _victim) (`@MPS.LookExtra` _victim))
       (`Image.SetBrushFromMaterial` (`self.TargetImage`) (`|GetArrayItem` (`/Game/BallMania/Lobby/BP_BallStudio.Portraits` _studio) _id))
       (`self.SetVisibility` (`self.TargetBox`) "HitTestInvisible")))
   (if (and _hit (`KismetSystemLibrary.IsValid` _victim))

@@ -255,7 +255,33 @@ VARIABLES = {
         ("RoutePoints", "Array of Vector Structure", False, False, None),
         ("SearchQueue", "Array of " + SPACE_REF, False, False, None),
         ("Depths", "Array of Integer", False, False, None),
-        ("BestJarScore", "Integer", False, False, None),
+        # effects that chain with cookie jars, and the jar's fair-race draw (24 December 2026)
+        ("ChainSeen", "Array of Integer", False, False, None),       # spaces that have gone off this turn, by Index
+        ("ChainLinks", "Integer", False, False, "0"),
+        ("ChainMax", "Integer", False, True, "6"),                    # safety cap: links in one turn
+        ("JarBuyer", PS + " Object Reference", False, False, None),   # who just bought, while the new jar is placed
+        ("JarSeats", "Array of " + PS + " Object Reference", False, False, None),
+        ("JarRanks", "Array of Integer", False, False, None),
+        ("JarCosts", "Array of Integer", False, False, None),         # moves to every space, one row per JarSeats entry
+        ("JarSites", "Array of " + SPACE_REF, False, False, None),
+        ("JarScores", "Array of Float", False, False, None),
+        ("JarBest", "Float", False, False, "0"),
+        ("JarCut", "Float", False, False, "0"),
+        ("JarNear", "Integer", False, False, "0"),
+        ("RowWait", "Integer", False, False, "0"),
+        ("RowLeft", "Integer", False, False, "0"),
+        ("SiteSeat", "Integer", False, False, "0"),
+        ("SiteTaken", "Boolean", False, False, None),
+        ("SiteCost", "Integer", False, False, "0"),
+        ("SiteFirst", "Integer", False, False, "0"),
+        ("SiteNext", "Integer", False, False, "0"),
+        ("SiteOther", "Integer", False, False, "0"),
+        ("SiteBuyer", "Integer", False, False, "0"),
+        ("SiteSum", "Integer", False, False, "0"),
+        ("SiteFront", "Integer", False, False, "0"),
+        ("SiteBack", "Integer", False, False, "0"),
+        ("SiteScore", "Float", False, False, "0"),
+        ("BestJarScore", "Integer", False, False, None),    # unused since 24 December 2026
         ("OldZone", "String", False, False, None),
         ("TrailBuffer", "Array of Integer", False, False, None),
 
@@ -808,7 +834,7 @@ def crater_definition():
         assert lib.duplicate_asset(DEFINITION, CRATER)
     da = unreal.load_asset(CRATER)
     for key,value in [("DisplayName","THE CRATER"),("Tagline","Chase the jar"),
-                      ("HowToPlay","Win minigames and land on blue to earn crumbs. Spend 15 crumbs at the cookie jar for a cookie."),
+                      ("HowToPlay","Win minigames to earn crumbs. Spend 15 crumbs at the cookie jar for a cookie. Spaces can chain!"),
                       ("MapPath","/Game/BallMania/Board/Maps/Board_MagmaLoop")]:
         da.set_editor_property(key,value)
     lib.save_asset(CRATER,False)

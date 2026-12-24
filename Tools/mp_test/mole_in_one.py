@@ -185,7 +185,8 @@ async def travel():
             await asyncio.sleep(2)
             gm=G.get_game_mode(host())
             gs=G.get_game_state(host())
-            await wait(lambda:prop(gs,"Stage") in (1,13),30,"opening")
+            # since 21 December 2026 a new board waits at stage 12 for every player to be ready, with no time limit
+            await wait(lambda:prop(gs,"Stage") in (1,13) or (prop(gs,"Stage")==12 and gm.call_method("DevReadyAll") and False),60,"opening")
             if prop(gs,"Stage")==13:
                 for i,p in enumerate(list(prop(gs,"Order"))):
                     gm.call_method("DevOpening",(p,6-i))
@@ -317,7 +318,8 @@ async def resize(server,gm):
 async def rematch(gm,server,client,cup):
     old=set(moles(server))
     place(client,cup+V(0,0,27),0)
-    await wait(lambda:scores(server)[pid(local(client))]==5,3,"first round")
+    # cups ripen since 21 December 2026, so compare with what the ball was paid
+    await wait(lambda:scores(server)[pid(local(client))]==prop(replica(server,pid(local(client))),"LastPay")>=3,3,"first round")
     gm.call_method("FinishMinigame")
     await wait(lambda:all(prop(G.get_game_state(w),"Phase")==2 for w in worlds()),3,"first results")
     trace.append(("first",roster(server)))
@@ -333,7 +335,7 @@ async def rematch(gm,server,client,cup):
     await wait(lambda:all(prop(G.get_game_state(w),"Phase")==1 for w in worlds()),3,"second round")
     assert verify_count(count)
     place(server,prop(moles(server)[0],"ToPos")+V(0,0,27),0)
-    await wait(lambda:all(scores(w)[pid(local(server))]==5 for w in worlds()),3,"second sink")
+    await wait(lambda:all(scores(w)[pid(local(server))]==prop(local(server),"LastPay")>=3 for w in worlds()),3,"second sink")
     gm.call_method("FinishMinigame")
     await asyncio.sleep(1)
     assert all(roster(w)==roster(server) for w in worlds())
@@ -350,7 +352,7 @@ async def assign_indices(server,client):
     def colour(b,i):
         ps=prop(b,"player_state")
         b.get_controller().call_method("Server_SetLook",(i,prop(ps,"LookSecondary"),
-                                prop(ps,"LookPattern"),prop(ps,"LookHat")))
+                                prop(ps,"LookPattern"),prop(ps,"LookHat"),0,0,0))
         assert pid(b)==i,(i,pid(b))
     staging=next(i for i in range(12) if i not in (*ids,*(pid(b) for b in auth)))
     colour(auth[0],staging)

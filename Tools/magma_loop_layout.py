@@ -9,36 +9,37 @@ import magma_layout as M
 from magma_layout import SPACING, CORRIDOR, SEA, coast, noise, to_ue, _smooth, _seg_dist
 
 GROUND, LAND, LAVA = 2, 3.0, 8
+JAR_KINDS = "BREYWX"     # a jar may stand on these; its space waits until the jar has gone (24 December 2026)
 # Junctions and authored intermediate stops. Long edges carry a structure.
 NODES = dict(A=(-38,-39,2), B=(1,-51,2), C=(48,-27,6), D=(54,15,20),
              E=(18,46,20), F=(-26,50,31), G=(-60,9,6), H=(-24,4,12),
              I=(6,-19,12), J=(23,11,12))
 # name, zone, prompt, intermediate kinds, intermediate positions
 LANES = [
- ("AB","ASH SHORE","ASH SHORE","BBSBYB",[(-34,-44,2),(-29,-48,2),(-23,-51,2),(-17,-53,2),(-11,-54,2),(-5,-53,2)]),
- ("BC","VENTS","VENTS","BGBEBY",[(7,-54,2),(14,-55,2),(21,-54,2),(27,-53,2),(39,-42,6),(44,-36,6)]),
- ("CD","WORKS","EAST STEPS","BBRB",[(55,-25,6),(60,-20,6),(60,4,20),(57,10,20)]),
- ("DE","WORKS","FURNACE","BYBWEB",[(54,22,20),(50,28,20),(44,31,20),(38,34,20),(32,38,20),(26,43,20)]),
- ("EF","RIDGE","LOOKOUT","BEBB",[(12,49,20),(5,50,20),(-15,57,31),(-22,56,31)]),
- ("FG","GROTTO","MINE RUN","RB",[(-37,51,31),(-61,16,6)]),
- ("GA","GROTTO","CAVE","BWBBYB",[(-65,4,6),(-67,-3,6),(-64,-15,6),(-59,-20,6),(-48,-30,2),(-43,-35,2)]),
- ("HI","CRATER","SOUTH RIM","BYBB",[(-24,-3,12),(-20,-10,12),(-14,-15,12),(-7,-19,12)]),
- ("IJ","CRATER","LAVA BRIDGE","RBE",[(13,-19,12),(19,-15,12),(24,4,12)]),
- ("JH","CRATER","UNDERPASS","BXBYB",[(17,8,12),(11,6,12),(5,5,12),(-1,5,12),(-14,4,12)]),
- ("AG","GROTTO","CRYSTALS","EBRBYB",[(-36,-32,2),(-37,-25,2),(-46,-12,6),(-51,-7,6),(-55,-1,6),(-57,4,6)]),
- ("BA","ASH SHORE","EMBER DOCK","RWB",[(-5,-46,2),(-10,-42,2),(-31,-38,2)]),
- ("CJ","CRATER","WEST RAMP","YBB",[(41,-25,6),(36,-20,6),(29,8,12)]),
- ("DC","WORKS","SLAG CHUTE","CR",[(49,10,20),(44,-21,6)]),
- ("ED","WORKS","IRON YARD","BRXB",[(19,39,20),(23,33,20),(29,28,20),(47,15,20)]),
- ("FI","RIDGE","SKY SLIDE","RB",[(-19,47,31),(0,-15,12)]),
- ("GH","GROTTO","CALDERA","BYB",[(-54,12,6),(-48,9,6),(-30,6,12)]),
- ("HF","RIDGE","HIGH PASS","BBEBB",[(-26,11,12),(-34,16,12),(-34,31,22),(-26,31,22),(-26,45,31)]),
- ("IB","ASH SHORE","CINDER COVE","EBR",[(9,-25,12),(5,-40,2),(4,-46,2)]),
- ("JE","WORKS","SMELTER","WBB",[(19,16,12),(13,34,20),(14,40,20)])]
+ ("AB","ASH SHORE","ASH SHORE","ERSBYE",[(-34,-44,2),(-29,-48,2),(-23,-51,2),(-17,-53,2),(-11,-54,2),(-5,-53,2)]),
+ ("BC","VENTS","VENTS","EGYRYX",[(7,-54,2),(14,-55,2),(21,-54,2),(27,-53,2),(39,-42,6),(44,-36,6)]),
+ ("CD","WORKS","EAST STEPS","BYXE",[(55,-25,6),(60,-20,6),(60,4,20),(57,10,20)]),
+ ("DE","WORKS","FURNACE","WRBXER",[(54,22,20),(50,28,20),(44,31,20),(38,34,20),(32,38,20),(26,43,20)]),
+ ("EF","RIDGE","LOOKOUT","BEYW",[(12,49,20),(5,50,20),(-15,57,31),(-22,56,31)]),
+ ("FG","GROTTO","MINE RUN","EY",[(-37,51,31),(-61,16,6)]),
+ ("GA","GROTTO","CAVE","RYEYEX",[(-65,4,6),(-67,-3,6),(-64,-15,6),(-59,-20,6),(-48,-30,2),(-43,-35,2)]),
+ ("HI","CRATER","SOUTH RIM","RBYE",[(-24,-3,12),(-20,-10,12),(-14,-15,12),(-7,-19,12)]),
+ ("IJ","CRATER","LAVA BRIDGE","ERY",[(13,-19,12),(19,-15,12),(24,4,12)]),
+ ("JH","CRATER","UNDERPASS","EBWYX",[(17,8,12),(11,6,12),(5,5,12),(-1,5,12),(-14,4,12)]),
+ ("AG","GROTTO","CRYSTALS","YRYXWE",[(-36,-32,2),(-37,-25,2),(-46,-12,6),(-51,-7,6),(-55,-1,6),(-57,4,6)]),
+ ("BA","ASH SHORE","EMBER DOCK","YEX",[(-5,-46,2),(-10,-42,2),(-31,-38,2)]),
+ ("CJ","CRATER","WEST RAMP","EXR",[(41,-25,6),(36,-20,6),(29,8,12)]),
+ ("DC","WORKS","SLAG CHUTE","CY",[(49,10,20),(44,-21,6)]),
+ ("ED","WORKS","IRON YARD","EYEY",[(19,39,20),(23,33,20),(29,28,20),(47,15,20)]),
+ ("FI","RIDGE","SKY SLIDE","YB",[(-19,47,31),(0,-15,12)]),
+ ("GH","GROTTO","CALDERA","BWE",[(-54,12,6),(-48,9,6),(-30,6,12)]),
+ ("HF","RIDGE","HIGH PASS","REXEG",[(-26,11,12),(-34,16,12),(-34,31,22),(-26,31,22),(-26,45,31)]),
+ ("IB","ASH SHORE","CINDER COVE","RYW",[(9,-25,12),(5,-40,2),(4,-46,2)]),
+ ("JE","WORKS","SMELTER","WYX",[(19,16,12),(13,34,20),(14,40,20)])]
 KIND = dict(S="Start", F="Fork")
-COL = dict(B="#3090ff", R="#f34449", Y="#ffd127", E="#ba67f7", W="#ff881b",
+COL = dict(B="#b9b2a6", R="#f34449", Y="#ffd127", E="#ba67f7", W="#ff881b",
            X="#16121c", G="#4defec", C="#843b28", Fork="#35e679", Start="white")
-MESH = dict(B="Blue", R="Red", Y="Yellow", E="Purple", W="Orange", X="Charcoal",
+MESH = dict(B="Blank", R="Red", Y="Yellow", E="Purple", W="Orange", X="Charcoal",
             G="Cyan", C="Brown", Fork="Green")
 
 
@@ -60,7 +61,7 @@ def network():
         path = paths[name] = [u]+[name+str(i) for i in range(len(pts))]+[v]
         for key,xyz,code in zip(path,[NODES[u]]+pts,"F"+codes):
             points.setdefault(key,dict(x=xyz[0],y=xyz[1],z=xyz[2],position=xyz,kind=KIND.get(code,code),
-                           zone=zone,route=name,jar_ok=code=="B",all_prevs=[],alt_next=None))
+                           zone=zone,route=name,jar_ok=code in JAR_KINDS,all_prevs=[],alt_next=None))
     keys = sorted(points,key=lambda k:points[k]["kind"]!="Start")
     routes = {name:[keys.index(k) for k in path] for name,path in paths.items()}
     sp = [points[k] for k in keys]
@@ -101,13 +102,33 @@ DIST = [distances(s["id"]) for s in SPACES]
 JARS = [s["id"] for s in SPACES if s["jar_ok"]]
 
 
-def place_jar(rng, pieces, last=None):
-    eligible = [j for j in JARS if j not in pieces and
-                (last is None or SPACES[j]["zone"] != SPACES[last]["zone"])]
-    scores = {j: min(DIST[p][j] for p in pieces) for j in eligible}
-    threshold = min(7, max(scores.values()))
-    limit = max(12,min(d for d in scores.values() if d>=threshold))
-    return rng.choice([j for j in eligible if threshold <= scores[j] <= limit])
+def place_jar(rng, pieces, last=None, buyer=None, left=0, rolled=(), ranks=None):
+    """Where a new cookie jar goes: BP_Board_GM MoveJar, RateSite and DrawSites (24 December 2026). pieces: everyone's
+    space. buyer: who just bought, with `left` moves still to go. rolled: who has rolled this round. ranks: standing,
+    0 the leader. The full economy model is Saved/playtest24/board/model.py."""
+    n = len(pieces)
+    near = max(2, 8-n//2)
+    ranks = ranks or range(n)
+    rows = []
+    for j in JARS:
+        if j in pieces or last is not None and SPACES[j]["zone"] == SPACES[last]["zone"]:
+            continue
+        cost = [max(DIST[p][j]-(left if i==buyer else 0),0)+4*(i in rolled) for i,p in enumerate(pieces)]
+        rival = min([c for i,c in enumerate(cost) if i!=buyer] or cost)
+        score = 2*max(near-rival,rival-near-5,0)
+        if n > 1:
+            first,second = sorted(cost)[:2]
+            half = n//2
+            front = sum(c for c,r in zip(cost,ranks) if r<half)
+            back = sum(c for c,r in zip(cost,ranks) if r>=n-half)
+            score += 6*max(second-first-1,0)+max(sum(cost)/n-first-4,0)+2*max((back-front)/half,0)
+            if buyer is not None and cost[buyer]+(3 if n==2 else 0) <= rival:
+                score += 200+rival-cost[buyer]
+        rows.append((score,j))
+    cut = min(rows)[0]+2.001      # a hair over 2, so rounding never decides a tie
+    while cut < 199 and sum(s<=cut for s,_ in rows) < 4:
+        cut += 1
+    return rng.choice([j for s,j in rows if s<=cut])
 
 
 def segment(name, k):
@@ -347,7 +368,7 @@ def check():
                 or sorted(s["all_prevs"]) != preds or s["kind"] not in COL
                 or len(set(exits(s))) != 1+(s["kind"]=="Fork")
                 or len(set(s["labels"])) != 2*(s["kind"]=="Fork")
-                or s["jar_ok"] != (s["kind"]=="B")):
+                or s["jar_ok"] != (s["kind"] in JAR_KINDS)):
             bad.append(f"links or kind at {i}")
         if any(math.dist(s["position"],p["position"]) < 4.5 for p in SPACES[:i]):
             bad.append(f"crowded stop {i}")
@@ -472,9 +493,10 @@ def plan(path="Saved/MagmaLoopPlan.png"):
         label(*pt(x,y),title,15)
     for k,(code,color) in enumerate(COL.items()):
         x,y = 1128+141*(k%2),760+53*(k//2)
-        d.ellipse((x-9,y-9,x+9,y+9),color,"#ffdd73" if code=="B" else "white",2)
-        label(x+18,y,dict(B="Jar site",R="Lose 3",Y="+3 steps",E="Chance",W="Swap",X="Eruption",
+        d.ellipse((x-9,y-9,x+9,y+9),color,"#ffdd73" if code in JAR_KINDS else "white",2)
+        label(x+18,y,dict(B="Plain",R="Lose 3",Y="+3 steps",E="Chance",W="Swap",X="Eruption",
                           G="+8 steps",C="-8 steps").get(code,code),16,anchor="lm")
+    label(1120,1030,"Gold ring: the jar can stand here",16,"#ffe09c","lm")
     label(1120,1060,"Gold bridge   Red slide   Blue tunnel",16,"#ffe09c","lm")
     Path(path).parent.mkdir(exist_ok=True)
     img.save(path)

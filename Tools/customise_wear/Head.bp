@@ -1,0 +1,156 @@
+(event `HeadAim`
+  (params (Dt :type "Float (double-precision)"))
+  ; where the head (face and extra) looks, on every machine. For show only: nothing here steers, bumps or boosts
+  (`self.HeadMouse` Dt)
+  (`self.HeadRead` Dt)
+  (`self.HeadSpin`)
+  (set `self.HeadAimYaw` (`self.AimYaw`))
+  ; up and down is measured from the angle this camera usually has, or everybody would stare at the floor
+  (set `self.HeadAimPitch` (@KFClamp` (* (- (`self.AimPitch`) (`self.HeadBase`)) 1.3) -38.0 45.0))
+  (if (and (> (`GameplayStatics.GetTimeSeconds`) (`self.WatchNext`)) (> (+ (+ (`self.LookHat`) (`self.LookFace`)) (`self.LookExtra`)) 0))
+    (set `self.WatchNext` (+ (`GameplayStatics.GetTimeSeconds`) (@KRandomFloatInRange` 0.4 0.6)))
+    (`self.FindWatch`))
+  ; nobody poses for the camera with the bomb or the bull about
+  (if (and (> (`self.StillFor`) 3.0) (not (`self.bDanger`)))
+    (`self.HeadLookBack`)
+    (else
+      (`self.HeadWatch`)))
+  (if (< (`GameplayStatics.GetTimeSeconds`) (`self.SpinUntil`))
+    (set `self.HeadAimYaw` (+ (`self.HeadAimYaw`) (* 16.0 (@KSin` (* 13.0 (`GameplayStatics.GetTimeSeconds`))))))
+    (set `self.HeadAimPitch` (+ (`self.HeadAimPitch`) (* 12.0 (@KSin` (* 9.0 (`GameplayStatics.GetTimeSeconds`)))))))
+  (set `self.HeadYawNow` (@KNormalizeAxis` (+ (`self.HeadYawNow`) (* (@KNormalizeAxis` (- (`self.HeadAimYaw`) (`self.HeadYawNow`))) (@KFClamp` (* Dt 14.0) 0.0 1.0)))))
+  (set `self.HeadPitchNow` (+ (`self.HeadPitchNow`) (* (- (`self.HeadAimPitch`) (`self.HeadPitchNow`)) (@KFClamp` (* Dt 14.0) 0.0 1.0)))))
+
+(event `HeadMouse`
+  (params (Dt :type "Float (double-precision)"))
+  ; games with a fixed camera hold the view still, so there the mouse or the right stick turns the head instead, and lets go again
+  (bind (_pc _ok) (cast `PlayerController` (`self.GetController` self) :!pure true))
+  (if (and (`self.IsLocallyControlled`) _ok)
+    (bind (_mx _my) (`PlayerController.GetInputMouseDelta` _pc))
+    (bind _sx (`PlayerController.GetInputAnalogKeyState` _pc (struct :`KeyName` Gamepad_RightX)))
+    (bind _sy (`PlayerController.GetInputAnalogKeyState` _pc (struct :`KeyName` Gamepad_RightY)))
+    (set `self.HeadPushX` (+ (* _mx 2.5) (* (* (@KSelectFloat` _sx 0.0 (> (@KAbs` _sx) 0.2)) 200.0) Dt)))
+    (set `self.HeadPushY` (+ (* _my 2.5) (* (* (@KSelectFloat` _sy 0.0 (> (@KAbs` _sy) 0.2)) 120.0) Dt)))
+    (set `self.HeadView` (`Controller.GetControlRotation` _pc))
+    (if (and (> (+ (@KAbs` (`self.HeadPushX`)) (@KAbs` (`self.HeadPushY`))) 0.1) (< (+ (@KAbs` (@KNormalizeAxis` (- (.yaw (`self.HeadView`)) (`self.HeadViewYaw`)))) (@KAbs` (@KNormalizeAxis` (- (.pitch (`self.HeadView`)) (`self.HeadViewPitch`))))) 0.01))
+      (set `self.HeadOffAt` (`GameplayStatics.GetTimeSeconds`))
+      (set `self.HeadOffYaw` (@KFClamp` (+ (`self.HeadOffYaw`) (`self.HeadPushX`)) -120.0 120.0))
+      (set `self.HeadOffPitch` (@KFClamp` (+ (`self.HeadOffPitch`) (`self.HeadPushY`)) -30.0 35.0)))
+    (if (> (- (`GameplayStatics.GetTimeSeconds`) (`self.HeadOffAt`)) 1.2)
+      (set `self.HeadOffYaw` (@KFInterpTo` (`self.HeadOffYaw`) 0.0 Dt 4.0))
+      (set `self.HeadOffPitch` (@KFInterpTo` (`self.HeadOffPitch`) 0.0 Dt 4.0)))
+    (set `self.HeadViewYaw` (.yaw (`self.HeadView`)))
+    (set `self.HeadViewPitch` (.pitch (`self.HeadView`)))
+    ; the host passes it on to the others: at most ten times a second, and only when it changed
+    (if (and (and (not (`self.HasAuthority`)) (> (- (`GameplayStatics.GetTimeSeconds`) (`self.HeadSentAt`)) 0.1)) (> (+ (@KAbs` (- (`self.HeadOffYaw`) (`self.HeadSentYaw`))) (@KAbs` (- (`self.HeadOffPitch`) (`self.HeadSentPitch`)))) 1.0))
+      (set `self.HeadSentAt` (`GameplayStatics.GetTimeSeconds`))
+      (set `self.HeadSentYaw` (`self.HeadOffYaw`))
+      (set `self.HeadSentPitch` (`self.HeadOffPitch`))
+      (`self.Server_Head` (@KRound` (`self.HeadOffYaw`)) (@KRound` (`self.HeadOffPitch`))))))
+
+(event `Server_Head`
+  (params (Yaw :type Integer) (Pitch :type Integer))
+  ; Run on server, unreliable: how far this player's mouse has turned the head in a fixed-camera game
+  (set `self.HeadOffYaw` (@KConv_IntToDouble` (@KClamp` Yaw -120 120)))
+  (set `self.HeadOffPitch` (@KConv_IntToDouble` (@KClamp` Pitch -30 35))))
+
+(event `HeadRead`
+  (params (Dt :type "Float (double-precision)"))
+  ; the host reads every player's view and replicates it (HatYaw, HeadPitch); your own comes straight from your controller
+  (if (`self.HasAuthority`)
+    (if (@SIsValid` (`self.GetController` self))
+      (set `self.HatYaw` (+ (.yaw (`Controller.GetControlRotation` (`self.GetController` self))) (`self.HeadOffYaw`)))
+      (set `self.HeadPitch` (@KConv_IntToDouble` (@KRound` (+ (@KNormalizeAxis` (.pitch (`Controller.GetControlRotation` (`self.GetController` self)))) (`self.HeadOffPitch`)))))
+      ; no player (an AI zombie): face where it rolls
+      (elif (> (@KVSizeXY` (`self.GetVelocity`)) 50.0)
+        (set `self.HatYaw` (.yaw (@KConv_VectorToRotator` (`self.GetVelocity`)))))))
+  (set `self.LastAimYaw` (`self.AimYaw`))
+  (set `self.LastAimPitch` (`self.AimPitch`))
+  (set `self.AimYaw` (`self.HatYaw`))
+  (set `self.AimPitch` (`self.HeadPitch`))
+  (if (and (`self.IsLocallyControlled`) (@SIsValid` (`self.GetController` self)))
+    (set `self.AimYaw` (+ (.yaw (`Controller.GetControlRotation` (`self.GetController` self))) (`self.HeadOffYaw`)))
+    (set `self.AimPitch` (+ (@KNormalizeAxis` (.pitch (`Controller.GetControlRotation` (`self.GetController` self)))) (`self.HeadOffPitch`))))
+  (if (not (`self.bHeadOn`))
+    (set `self.bHeadOn` true)
+    (set `self.HeadBase` (`self.AimPitch`))
+    (set `self.LastAimYaw` (`self.AimYaw`))
+    (set `self.LastAimPitch` (`self.AimPitch`))
+    (set `self.HeadYawNow` (`self.AimYaw`))
+    (set `self.HatYawNow` (`self.AimYaw`)))
+  (set `self.HeadBase` (+ (`self.HeadBase`) (* (- (`self.AimPitch`) (`self.HeadBase`)) (@KFClamp` (* Dt 0.15) 0.0 1.0))))
+  (set `self.SpinSum` (+ (* (`self.SpinSum`) (- 1.0 (@KFClamp` (/ Dt 1.5) 0.0 1.0))) (@KNormalizeAxis` (- (`self.AimYaw`) (`self.LastAimYaw`)))))
+  ; how long this player has neither rolled nor looked about. Balls with no player (a piece on the board, a zombie) never idle
+  (if (and (and (@SIsValid` (`Pawn.PlayerState` self)) (not (`self.bCustomising`))) (and (< (@KVSize` (`self.GetVelocity`)) 20.0) (< (+ (@KAbs` (@KNormalizeAxis` (- (`self.AimYaw`) (`self.LastAimYaw`)))) (@KAbs` (- (`self.AimPitch`) (`self.LastAimPitch`)))) (+ 0.05 (* 20.0 Dt)))))
+    (set `self.StillFor` (+ (`self.StillFor`) Dt))
+    (else
+      (set `self.StillFor` 0.0))))
+
+(event `HeadSpin`
+  ; about three quick turns in two seconds: dizzy. The hat is thrown round and runs on by itself (HatSwing)
+  (if (and (> (@KAbs` (`self.SpinSum`)) 560.0) (> (`GameplayStatics.GetTimeSeconds`) (+ (`self.SpinUntil`) 1.0)))
+    (set `self.SpinUntil` (+ (`GameplayStatics.GetTimeSeconds`) 2.0))
+    (set `self.HatYawVel` (@KSelectFloat` 950.0 -950.0 (> (`self.SpinSum`) 0.0)))
+    (set `self.SpinSum` 0.0)
+    (`@WEAR.SetMood` (`self.Wear`) 5 2.0)
+    (`@WEAR.Pop` (`self.Wear`))))
+
+(event `HeadLookBack`
+  ; standing still: the ball turns round and stares into its own player's camera. The others see it look back past itself
+  (set `self.HeadAimYaw` (+ (`self.AimYaw`) 180.0))
+  (set `self.HeadAimPitch` 20.0)
+  (if (and (`self.IsLocallyControlled`) (@SIsValid` (`GameplayStatics.GetPlayerCameraManager` 0)))
+    (set `self.HeadView` (@KFindLookAtRotation` (`SceneComponent.K2_GetComponentLocation` (`self.Ball`)) (`PlayerCameraManager.GetCameraLocation` (`GameplayStatics.GetPlayerCameraManager` 0))))
+    (set `self.HeadAimYaw` (.yaw (`self.HeadView`)))
+    (set `self.HeadAimPitch` (@KFClamp` (@KNormalizeAxis` (.pitch (`self.HeadView`))) -20.0 50.0))))
+
+(event `HeadWatch`
+  ; a glance at a ball that comes close, or else at the danger or the prize: any actor with the tag FaceWatch
+  (set `self.WatchWeight` 0.0)
+  (if (@SIsValid` (`self.Watched`))
+    (set `self.WatchTurn` (@KNormalizeAxis` (- (.yaw (@KFindLookAtRotation` (`self.K2_GetActorLocation`) (`Actor.K2_GetActorLocation` (`self.Watched`)))) (`self.AimYaw`))))
+    ; what is right behind is not looked at. Two slow balls side by side turn all the way and stare each other out
+    ; and a quick look round (SpinSum, the last second or so of turning) beats a glance, or a ball beside you would hold your head still
+    (set `self.WatchWeight` (@KSelectFloat` 1.0 0.0 (and (and (< (@KAbs` (`self.WatchTurn`)) 140.0) (< (@KAbs` (`self.SpinSum`)) 50.0)) (< (`Actor.GetDistanceTo` self (`self.Watched`)) (`self.WatchReach`)))))
+    (set `self.WatchMost` (@KSelectFloat` 110.0 50.0 (< (@KVSizeXY` (`self.GetVelocity`)) 200.0)))
+    (set `self.HeadAimYaw` (+ (`self.HeadAimYaw`) (* (`self.WatchWeight`) (@KFClamp` (`self.WatchTurn`) (- 0.0 (`self.WatchMost`)) (`self.WatchMost`)))))))
+
+(event `FindWatch`
+  (set `self.Watched` null)
+  (set `self.WatchReach` 350.0)
+  (for _other (`GameplayStatics.GetAllActorsOfClass` "/Game/BallMania/Core/Characters/BP_Character.BP_Character_C")
+    (bind _far (`Actor.GetDistanceTo` self _other))
+    (if (and (!= _other self) (< _far (`self.WatchReach`)))
+      (set `self.WatchReach` _far)
+      (set `self.Watched` _other)))
+  (if (@SIsValid` (`self.Watched`))
+    (set `self.WatchReach` 450.0)
+    (else
+      (set `self.WatchReach` 2500.0)
+      (for _thing (`GameplayStatics.GetAllActorsWithTag` "FaceWatch")
+        (bind _off (`Actor.GetDistanceTo` self _thing))
+        (if (and (!= _thing self) (< _off (`self.WatchReach`)))
+          (set `self.WatchReach` _off)
+          (set `self.Watched` _thing)))
+      (set `self.WatchReach` 2700.0)))
+  (set `self.bDanger` false)
+  (if (@SIsValid` (`self.Watched`))
+    (set `self.bDanger` (`Actor.ActorHasTag` (`self.Watched`) "FaceWatch"))))
+
+(event `HatSwing`
+  (params (Dt :type "Float (double-precision)"))
+  ; the hat runs after the head on a spring: late, past it, and back. HatLoose on DA_Looks says how badly each hat fits
+  (bind _loose_list (`@CAT.HatLoose` (`@LOOK.Catalog`)))
+  (set `self.HatLooseNow` 0.4)
+  (if (< (`self.LookHat`) (@ALength` _loose_list))
+    (set `self.HatLooseNow` (`|GetArrayItem` _loose_list (@KMax` (`self.LookHat`) 0))))
+  ; your own hat keeps quieter while you roll, so it never gets in the way of playing
+  (if (and (`self.IsLocallyControlled`) (> (@KVSizeXY` (`self.GetVelocity`)) 250.0))
+    (set `self.HatLooseNow` (* (`self.HatLooseNow`) 0.4)))
+  (if (< (`GameplayStatics.GetTimeSeconds`) (`self.SpinUntil`))
+    (set `self.HatYawVel` (* (`self.HatYawVel`) (- 1.0 (* Dt 0.8))))
+    (else
+      (set `self.HatStiff` (@KLerp` 240.0 50.0 (`self.HatLooseNow`)))
+      (set `self.HatYawVel` (@KFClamp` (+ (`self.HatYawVel`) (* Dt (- (* (`self.HatStiff`) (@KNormalizeAxis` (- (`self.HeadYawNow`) (`self.HatYawNow`)))) (* (`self.HatYawVel`) (* (* 2.0 (@KSqrt` (`self.HatStiff`))) (@KLerp` 0.9 0.28 (`self.HatLooseNow`))))))) -1400.0 1400.0))))
+  (set `self.HatYawNow` (@KNormalizeAxis` (+ (`self.HatYawNow`) (* (`self.HatYawVel`) Dt))))
+  (set `self.HatNod` (+ (`self.HatNod`) (* (- (`self.HeadPitchNow`) (`self.HatNod`)) (@KFClamp` (* Dt (@KLerp` 12.0 4.0 (`self.HatLooseNow`))) 0.0 1.0)))))

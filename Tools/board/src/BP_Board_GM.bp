@@ -313,6 +313,8 @@
   (set `@GS.CookieUntil` _gs 0.0)
   (`KismetSystemLibrary.K2_ClearTimer` self "CollectCookie")
   (`KismetSystemLibrary.K2_ClearTimer` self "RevealPurchase")
+  (`KismetSystemLibrary.K2_ClearTimer` self "ChainGo")
+  (`KismetSystemLibrary.K2_ClearTimer` self "ChainLand")
   (set `@GS.EdgeType` _gs 0)
   (`KismetSystemLibrary.K2_ClearTimer` self "StartTurn")
   (`KismetSystemLibrary.K2_ClearTimer` self "AutoRoll")
@@ -479,16 +481,17 @@
       (set `@GS.TourSpot` _gs null)
       (for _s (`self.SpaceList`)
         (if (`KismetSystemLibrary.IsValid` _s)
-          (if (and (== (`@SPACE.Kind` _s) _kind) (not (`KismetSystemLibrary.IsValid` (`@GS.TourSpot` _gs))))
+          (if (and (and (== (`@SPACE.Kind` _s) _kind) (!= _s (`@GS.JarSpace` _gs))) (not (`KismetSystemLibrary.IsValid` (`@GS.TourSpot` _gs))))
             (set `@GS.TourSpot` _gs _s))))
       (if (== _kind 11)
         (set `@GS.TourSpot` _gs (`@GS.JarSpace` _gs)))
-      (bind _gain (`KismetMathLibrary.SelectString` "Collect 3 crumbs" "Blank stone - rest here safely" _jars))
+      (bind _gain (`KismetMathLibrary.SelectString` "Plain stone - rest here safely" "Blank stone - rest here safely" _jars))
+      (bind _boost (`KismetMathLibrary.SelectString` "Boost 3 spaces - that space counts too" "Boost forward 3 spaces" _jars))
       (bind _loss (`KismetMathLibrary.SelectString` "Lose up to 3 crumbs" "Roll back 3 spaces" _jars))
       (bind _chance (`KismetMathLibrary.SelectString` "Chance - win or lose 2 to 5 crumbs" "Chance - roll forward or back 2 to 5" _jars))
       (bind _hit (`KismetMathLibrary.SelectString` "Eruption - a rival loses 5 crumbs" "Eruption - a rival rolls back 3 to 5" _jars))
       (bind _goal (`KismetMathLibrary.SelectString` "Ride the mine cart back to the start" "Reach the temple or finish closest to win" _jars))
-      (set `@GS.EventText` _gs (`|GetArrayItem` (`|MakeArray` "" _gain _loss "Boost forward 3 spaces" _chance "Choose your route as you pass" _goal "Swap places with a random rival" _hit "Geyser - jump ahead 8 spaces" "Lava chute - go back 8 spaces" "Spend 15 crumbs at the jar for a cookie") _kind))
+      (set `@GS.EventText` _gs (`|GetArrayItem` (`|MakeArray` "" _gain _loss _boost _chance "Choose your route as you pass" _goal "Swap places with a random rival" _hit "Geyser - jump ahead 8 spaces" "Lava chute - go back 8 spaces" "Spend 15 crumbs at the jar for a cookie") _kind))
       (`KismetSystemLibrary.K2_SetTimer` self "TourNext" 3.65 false))))
 
 
@@ -617,6 +620,8 @@
     (set `@GS.StageDeadline` _gs 0.0)
     (set `self.ForkChoice` -1)
     (set `self.bEffectMove` false)
+    (set `self.ChainLinks` 0)
+    (`KismetArrayLibrary.Array_Clear` (`self.ChainSeen`))
     (set `self.HopMode` 0)
     ; no time limit on a roll. RollWait above 0 is only for test scripts: the game then rolls for an idle player
     (if (> (`self.RollWait`) 0.0)
@@ -950,16 +955,22 @@
     (`KismetArrayLibrary.Array_Clear` (`@PS.Trail` (`self.SwapPS`))))
   (`KismetArrayLibrary.Array_Clear` (`@PS.Trail` (`self.HopPS`)))
   (`self.RefreshDistances`)
-  (`self.EventDone` 1.65))
+  ; cookie jars: the turn player's new space counts too. The player they swapped with sets nothing off
+  $GSB
+  (if (== (`@GS.Mode` _gs) 1)
+    (`KismetSystemLibrary.K2_SetTimer` self "ChainLand" 1.65 false)
+    (else
+      (`self.EventDone` 1.65))))
 
 (event `Land`
-  ; the space's effect; a piece that got here by an effect's own move ends its turn (effects don't chain)
+  ; the space's effect. Racing, a piece that got here by an effect's own move ends its turn (NoChain); with cookie jars
+  ; that space counts too (JarEffect)
   $GSB
   (set `@GS.Stage` _gs 5)
   (`self.UpdateRanks`)
   (set `self.EndWait` 1.8)
   (bind (_ps _ok) (cast `@PS` (`@GS.TurnPlayer` _gs) :!pure true))
-  (if (`self.bEffectMove`)
+  (if (and (`self.bEffectMove`) (== (`@GS.Mode` _gs) 0))
     (`self.NoChain` (`self.HopPS`))
     (elif _ok
       (`self.SpaceEffect` _ps)))
@@ -985,9 +996,77 @@
 (event `SpaceEffect`
   (params (Player :type "@PS Object Reference"))
   $GSB
-  (bind _name (`@MGS.BallName` _gs (`@MPS.BallIndex` Player)))
   (if (`KismetSystemLibrary.IsValid` (`@PS.Space` Player))
-    (`self.Effect` Player (`@SPACE.Kind` (`@PS.Space` Player)) _name)))
+    (if (== (`@GS.Mode` _gs) 1)
+      (`self.JarEffect` Player)
+      (else
+        (`self.DoEffect` Player)))))
+
+(event `DoEffect`
+  (params (Player :type "@PS Object Reference"))
+  $GSB
+  (bind _name (`@MGS.BallName` _gs (`@MPS.BallIndex` Player)))
+  (`self.Effect` Player (`@SPACE.Kind` (`@PS.Space` Player)) _name))
+
+(event `JarEffect`
+  (params (Player :type "@PS Object Reference"))
+  ; cookie jars: effects chain. Each space goes off once in a turn, so a chain always ends (11 links at the very worst on The
+  ; Crater, 3 by moves alone: Saved/playtest24/board/chain_check.py); ChainMax is a safety cap on top. A plain space,
+  ; the start or a fork ends the turn quietly. The space under the jar waits while the jar is there: only a player who
+  ; buys, so that the jar leaves, sets it off. From the second link on, the chain is called out before it goes off
+  $GSB
+  (set `@GS.Destination` _gs null)
+  (bind _spot (`@SPACE.Index` (`@PS.Space` Player)))
+  (bind _kind (`@SPACE.Kind` (`@PS.Space` Player)))
+  (if (or (or (<= _kind 1) (== _kind 5)) (or (== _kind 6) (== _kind 11)))
+    (set `self.EndWait` 0.9)
+    (elif (== (`@PS.Space` Player) (`@GS.JarSpace` _gs))
+      (`self.Shout` "THE JAR COVERS THIS SPACE")
+      (set `self.EndWait` 1.65)
+      (elif (`KismetArrayLibrary.Array_Contains` (`self.ChainSeen`) _spot)
+        (`self.Shout` "ONLY ONCE A TURN!")
+        (set `self.EndWait` 1.65)
+        (elif (>= (`self.ChainLinks`) (`self.ChainMax`))
+          (`self.Shout` "CHAIN OVER!")
+          (set `self.EndWait` 1.65)
+          (else
+            (`self.ChainLink` Player)))))))
+
+(event `ChainLink`
+  (params (Player :type "@PS Object Reference"))
+  (`KismetArrayLibrary.Array_Add` (`self.ChainSeen`) (`@SPACE.Index` (`@PS.Space` Player)))
+  (set `self.ChainLinks` (+ (`self.ChainLinks`) 1))
+  (if (> (`self.ChainLinks`) 1)
+    (`self.Shout` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` "CHAIN x" (`KismetStringLibrary.Conv_IntToString` (`self.ChainLinks`))) "!"))
+    (set `self.EndWait` -2.0)
+    (`KismetSystemLibrary.K2_SetTimer` self "ChainGo" 0.9 false)
+    (else
+      (`self.DoEffect` Player))))
+
+(event `ChainGo`
+  ; the called-out link goes off
+  $GSB
+  (set `self.EndWait` 1.8)
+  (bind (_ps _ok) (cast `@PS` (`@GS.TurnPlayer` _gs) :!pure true))
+  (if _ok
+    (if (`KismetSystemLibrary.IsValid` (`@PS.Space` _ps))
+      (`self.DoEffect` _ps)))
+  (`self.AfterEffect`))
+
+(event `ChainLand`
+  ; cookie jars: the turn player has come to rest after a swap or the lava chute. The jar is offered if it is here
+  ; (JarOn then lands them), else the space counts
+  $GSB
+  (set `@GS.Destination` _gs null)
+  (set `@GS.FocusPS` _gs null)
+  (set `@GS.MovesLeft` _gs 0)
+  (bind (_ps _ok) (cast `@PS` (`@GS.TurnPlayer` _gs) :!pure true))
+  (if (not _ok)
+    (`self.EndTurn`)
+    (elif (== (`@PS.Space` _ps) (`@GS.JarSpace` _gs))
+      (`self.AskJar` _ps)
+      (else
+        (`self.Land`)))))
 
 (event `Effect`
   (params (Player :type "@PS Object Reference") (Kind :type Integer) (Name :type String))
@@ -1014,13 +1093,8 @@
 
 (event `BlueSpace`
   (params (Player :type "@PS Object Reference") (Name :type String))
-  ; racing, blue is a safe space
-  $GSB
-  (if (== (`@GS.Mode` _gs) 1)
-    (set `@MPS.MatchPoints` Player (+ (`@MPS.MatchPoints` Player) 3))
-    (`self.Shout` (`KismetStringLibrary.Concat_StrStr` Name "  +3 CRUMBS"))
-    (else
-      (set `self.EndWait` 0.9))))
+  ; racing, a plain space is a safe rest. With cookie jars JarEffect stops here first: it pays nothing either
+  (set `self.EndWait` 0.9))
 
 (event `RedSpace`
   (params (Player :type "@PS Object Reference") (Name :type String))
@@ -1083,16 +1157,27 @@
   (set `self.EndWait` 0.6)
   (if (`KismetSystemLibrary.IsValid` Player)
     (bind _k (`@SPACE.Kind` (`@PS.Space` Player)))
-    (if (or (and (== _k 1) (== (`@GS.Mode` _gs) 1)) (or (and (>= _k 2) (<= _k 4)) (and (>= _k 7) (<= _k 10))))
+    (if (or (and (>= _k 2) (<= _k 4)) (and (>= _k 7) (<= _k 10)))
       (`self.Shout` "NO CHAIN")
       (set `self.EndWait` 1.65))))
 
 (event `BackStep`
+  $GSB
   (if (> (`self.BackLeft`) 0)
     (`self.BackTry`)
+    (elif (== (`@GS.Mode` _gs) 1)
+      (`self.ChainLand`)
+      (else
+        (`self.NoChain` (`self.BackPS`))
+        (`self.EventDone` (`self.EndWait`))))))
+
+(event `BackStop`
+  ; the way back is blocked (a slide or the rails)
+  $GSB
+  (if (== (`@GS.Mode` _gs) 1)
+    (`self.ChainLand`)
     (else
-      (`self.NoChain` (`self.BackPS`))
-      (`self.EventDone` (`self.EndWait`)))))
+      (`self.EventDone` 1.2))))
 
 (event `BackTry`
   (set `self.NextSpace` null)
@@ -1112,9 +1197,9 @@
     (if (!= (`@SPACE.Kind` (`self.NextSpace`)) 11)
       (`self.BackHop`)
       (else
-        (`self.EventDone` 1.2)))
+        (`self.BackStop`)))
     (else
-      (`self.EventDone` 1.2))))
+      (`self.BackStop`))))
 
 (event `BackHop`
   (set `self.HopMode` 1)
@@ -1384,7 +1469,10 @@
   ; After the ball's rebound every camera eases over to the new jar, holds and eases back (BP_Board_PC.JarShot,
   ; 8.6 s from JarShowUntil); the move goes on once it is back
   $GSB
+  (bind (_buyer _ok) (cast `@PS` (`@GS.TurnPlayer` _gs) :!pure true))
+  (set `self.JarBuyer` _buyer)
   (`self.MoveJar`)
+  (set `self.JarBuyer` null)
   (set `@GS.JarShowUntil` _gs (+ (`GameStateBase.GetServerWorldTimeSeconds` _gs) 8.6))
   (`KismetSystemLibrary.K2_SetTimer` self "JarOn" 9.0 false))
 
@@ -1396,19 +1484,53 @@
   (`self.HopNext`))
 
 (event `MoveJar`
-  ; One multi-source forward BFS computes the minimum distance from any player.
+  ; A fair race to the new jar, judged from every player's own trip to it (Saved/playtest24/board/model.py make_fair).
+  ; Sites: spaces marked JarOK in another zone with nobody on them. RateSite scores each one (lower is better) and one of the
+  ; best is drawn at random. JarBuyer is the player who just bought (null: the first jar)
   $GSB
   (set `self.OldZone` "")
   (if (`KismetSystemLibrary.IsValid` (`@GS.JarSpace` _gs))
     (set `self.OldZone` (`@SPACE.Zone` (`@GS.JarSpace` _gs))))
-  (`self.Search` false)
-  (set `self.BestJarScore` -10000)
-  (`KismetArrayLibrary.Array_Clear` (`self.JarCands`))
+  (`self.ListSeats`)
+  (`KismetArrayLibrary.Array_Clear` (`self.JarSites`))
+  (`KismetArrayLibrary.Array_Clear` (`self.JarScores`))
+  (set `self.JarBest` 100000.0)
   (for _s (`self.SpaceList`)
     (if (`@SPACE.JarOK` _s)
       (if (not (`KismetStringLibrary.EqualEqual_StrStr` (`@SPACE.Zone` _s) (`self.OldZone`)))
-        (`self.ScoreSite` _s (`|GetArrayItem` (`self.Depths`) (`@SPACE.Index` _s))))))
+        (`self.RateSite` _s))))
+  (`self.DrawSites`)
   (`self.PlaceJar`))
+
+(event `ListSeats`
+  ; everyone's trip to every space (JarCosts, one row of spaces per player) and their standing (JarRanks)
+  $GSB
+  (`KismetArrayLibrary.Array_Clear` (`self.JarSeats`))
+  (`KismetArrayLibrary.Array_Clear` (`self.JarRanks`))
+  (`KismetArrayLibrary.Array_Clear` (`self.JarCosts`))
+  (for _member (`GameStateBase.PlayerArray` _gs)
+    (bind (_ps _ok) (cast `@PS` _member :!pure true))
+    (if _ok
+      (if (`KismetSystemLibrary.IsValid` (`@PS.Space` _ps))
+        (`self.AddSeat` _ps))))
+  ; the nearest rival should be JarNear to JarNear + 5 moves away: nearer with more players, who wait longer for a turn
+  (set `self.JarNear` (`KismetMathLibrary.Max` 2 (- 8 (`KismetMathLibrary.Divide_IntInt` (`KismetArrayLibrary.Array_Length` (`self.JarSeats`)) 2)))))
+
+(event `AddSeat`
+  (params (Player :type "@PS Object Reference"))
+  ; a player who has already rolled this round is about 4 moves behind one who hasn't; the buyer's moves left count
+  $GSB
+  (set `self.RowWait` 0)
+  (set `self.RowLeft` 0)
+  (if (`KismetSystemLibrary.IsValid` (`self.JarBuyer`))
+    (bind _seat (`KismetArrayLibrary.Array_Find` (`@GS.Order` _gs) Player))
+    (set `self.RowWait` (`KismetMathLibrary.SelectInt` 4 0 (and (>= _seat 0) (<= _seat (`self.TurnIndex`)))))
+    (set `self.RowLeft` (`KismetMathLibrary.SelectInt` (`@GS.MovesLeft` _gs) 0 (== Player (`self.JarBuyer`)))))
+  (`KismetArrayLibrary.Array_Add` (`self.JarSeats`) Player)
+  (`KismetArrayLibrary.Array_Add` (`self.JarRanks`) (`self.RankOf` Player))
+  (`self.SearchFrom` (`@PS.Space` Player))
+  (for _d (`self.Depths`)
+    (`KismetArrayLibrary.Array_Add` (`self.JarCosts`) (`KismetMathLibrary.SelectInt` 999 (+ (`KismetMathLibrary.Max` (- _d (`self.RowLeft`)) 0) (`self.RowWait`)) (< _d 0)))))
 
 (event `AnyJarSpace`
   $GSB
@@ -1743,16 +1865,83 @@
     (`KismetArrayLibrary.Array_Add` (`self.TmpOrder`) Player)))
 
 
-(event `ScoreSite`
-  (params (Site :type "@SPACE Object Reference") (Depth :type Integer))
-  ; 7..12 tie, then prefer the closest longer trip, then the furthest short one.
-  (if (> Depth 0)
-    (bind _score (`KismetMathLibrary.SelectInt` Depth (`KismetMathLibrary.SelectInt` 1000 (- 500 Depth) (<= Depth 12)) (< Depth 7)))
-    (if (> _score (`self.BestJarScore`))
-      (set `self.BestJarScore` _score)
-      (`KismetArrayLibrary.Array_Clear` (`self.JarCands`)))
-    (if (== _score (`self.BestJarScore`))
-      (`KismetArrayLibrary.Array_Add` (`self.JarCands`) Site))))
+(event `ScoreSite` :!delete)
+
+(event `RateSite`
+  (params (Site :type "@SPACE Object Reference"))
+  ; how good a home this is for the jar, 0 the best
+  (set `self.SiteSeat` 0)
+  (set `self.SiteTaken` false)
+  (set `self.SiteFirst` 999)
+  (set `self.SiteNext` 999)
+  (set `self.SiteOther` 999)
+  (set `self.SiteBuyer` -1)
+  (set `self.SiteSum` 0)
+  (set `self.SiteFront` 0)
+  (set `self.SiteBack` 0)
+  (for _p (`self.JarSeats`)
+    (`self.RateSeat` _p Site))
+  (if (not (`self.SiteTaken`))
+    ; the nearest rival's trip outside JarNear to JarNear + 5
+    (set `self.SiteScore` (* 2.0 (`KismetMathLibrary.Conv_IntToDouble` (`KismetMathLibrary.Max` (`KismetMathLibrary.Max` (- (`self.JarNear`) (`self.SiteOther`)) (- (- (`self.SiteOther`) (`self.JarNear`)) 5)) 0))))
+    (`self.RateRace`)
+    (`KismetArrayLibrary.Array_Add` (`self.JarSites`) Site)
+    (`KismetArrayLibrary.Array_Add` (`self.JarScores`) (`self.SiteScore`))
+    (set `self.JarBest` (`KismetMathLibrary.FMin` (`self.JarBest`) (`self.SiteScore`)))))
+
+(event `RateSeat`
+  (params (Player :type "@PS Object Reference") (Site :type "@SPACE Object Reference"))
+  ; one player's part of a site's score: the two shortest trips, the shortest without the buyer, and the trips of the
+  ; leading and trailing halves
+  (set `self.SiteCost` (`|GetArrayItem` (`self.JarCosts`) (+ (* (`self.SiteSeat`) (`KismetArrayLibrary.Array_Length` (`self.SpaceList`))) (`@SPACE.Index` Site))))
+  (bind _n (`KismetArrayLibrary.Array_Length` (`self.JarSeats`)))
+  (bind _half (`KismetMathLibrary.Divide_IntInt` _n 2))
+  (bind _rank (`|GetArrayItem` (`self.JarRanks`) (`self.SiteSeat`)))
+  (if (== (`@PS.Space` Player) Site)
+    (set `self.SiteTaken` true))
+  (set `self.SiteNext` (`KismetMathLibrary.Min` (`self.SiteNext`) (`KismetMathLibrary.Max` (`self.SiteFirst`) (`self.SiteCost`))))
+  (set `self.SiteFirst` (`KismetMathLibrary.Min` (`self.SiteFirst`) (`self.SiteCost`)))
+  (set `self.SiteSum` (+ (`self.SiteSum`) (`self.SiteCost`)))
+  (if (<= _rank _half)
+    (set `self.SiteFront` (+ (`self.SiteFront`) (`self.SiteCost`))))
+  (if (> _rank (- _n _half))
+    (set `self.SiteBack` (+ (`self.SiteBack`) (`self.SiteCost`))))
+  (set `self.SiteSeat` (+ (`self.SiteSeat`) 1))
+  ; alone, the buyer is the only one who can go for the jar
+  (if (and (== Player (`self.JarBuyer`)) (> _n 1))
+    (set `self.SiteBuyer` (`self.SiteCost`))
+    (else
+      (set `self.SiteOther` (`KismetMathLibrary.Min` (`self.SiteOther`) (`self.SiteCost`))))))
+
+(event `RateRace`
+  ; with rivals: worse for a doorstep (the nearest more than 1 move ahead of the next, or 4 ahead of the average), for
+  ; being nearer to the leading half than the trailing half, and ruled out (200) if the buyer would be there first.
+  ; Two players: only if the buyer is 3 or more moves ahead, because a level race matters more there
+  (bind _n (`KismetArrayLibrary.Array_Length` (`self.JarSeats`)))
+  (bind _half (`KismetMathLibrary.Conv_IntToDouble` (`KismetMathLibrary.Divide_IntInt` _n 2)))
+  (if (> _n 1)
+    (set `self.SiteScore` (+ (`self.SiteScore`) (* 6.0 (`KismetMathLibrary.Conv_IntToDouble` (`KismetMathLibrary.Max` (- (- (`self.SiteNext`) (`self.SiteFirst`)) 1) 0)))))
+    (set `self.SiteScore` (+ (`self.SiteScore`) (`KismetMathLibrary.FMax` (- (- (/ (`KismetMathLibrary.Conv_IntToDouble` (`self.SiteSum`)) (`KismetMathLibrary.Conv_IntToDouble` _n)) (`KismetMathLibrary.Conv_IntToDouble` (`self.SiteFirst`))) 4.0) 0.0)))
+    (set `self.SiteScore` (+ (`self.SiteScore`) (* 2.0 (`KismetMathLibrary.FMax` (/ (`KismetMathLibrary.Conv_IntToDouble` (- (`self.SiteBack`) (`self.SiteFront`))) _half) 0.0))))
+    (if (and (>= (`self.SiteBuyer`) 0) (<= (+ (`self.SiteBuyer`) (`KismetMathLibrary.SelectInt` 3 0 (== _n 2))) (`self.SiteOther`)))
+      (set `self.SiteScore` (+ (`self.SiteScore`) (`KismetMathLibrary.Conv_IntToDouble` (+ 200 (- (`self.SiteOther`) (`self.SiteBuyer`)))))))))
+
+(event `DrawSites`
+  ; the draw: every site within 2 of the best (a hair over, so rounding never decides), widened until at least 4 are in it, but never to one the buyer reaches first
+  (set `self.JarCut` (+ (`self.JarBest`) 2.001))
+  (`self.FillSites`)
+  (for _i (range 0 200)
+    (if (and (< (`KismetArrayLibrary.Array_Length` (`self.JarCands`)) 4) (< (`self.JarCut`) 199.0))
+      (set `self.JarCut` (+ (`self.JarCut`) 1.0))
+      (`self.FillSites`))))
+
+(event `FillSites`
+  (`KismetArrayLibrary.Array_Clear` (`self.JarCands`))
+  (set `self.SiteSeat` 0)
+  (for _v (`self.JarScores`)
+    (if (<= _v (`self.JarCut`))
+      (`KismetArrayLibrary.Array_Add` (`self.JarCands`) (`|GetArrayItem` (`self.JarSites`) (`self.SiteSeat`))))
+    (set `self.SiteSeat` (+ (`self.SiteSeat`) 1))))
 
 (event `Enqueue`
   (params (Node :type "@SPACE Object Reference") (Depth :type Integer))
@@ -1763,17 +1952,32 @@
 
 (event `Search`
   (params (Reverse :type Boolean))
+  ; Depths: moves from every space to the jar (Reverse), or from the nearest player to every space
   $GSB
-  (`KismetArrayLibrary.Array_Clear` (`self.SearchQueue`))
-  (`KismetArrayLibrary.Array_Clear` (`self.Depths`))
-  (for _item (`self.SpaceList`)
-    (`KismetArrayLibrary.Array_Add` (`self.Depths`) -1))
+  (`self.SearchClear`)
   (if Reverse
     (`self.Enqueue` (`@GS.JarSpace` _gs) 0)
     (else
       (for _member (`GameStateBase.PlayerArray` _gs)
         (bind (_ps _ok) (cast `@PS` _member :!pure true))
         (if _ok (`self.Enqueue` (`@PS.Space` _ps) 0)))))
+  (`self.SearchRun` Reverse))
+
+(event `SearchFrom`
+  (params (Spot :type "@SPACE Object Reference"))
+  ; Depths: moves from one space to every space
+  (`self.SearchClear`)
+  (`self.Enqueue` Spot 0)
+  (`self.SearchRun` false))
+
+(event `SearchClear`
+  (`KismetArrayLibrary.Array_Clear` (`self.SearchQueue`))
+  (`KismetArrayLibrary.Array_Clear` (`self.Depths`))
+  (for _item (`self.SpaceList`)
+    (`KismetArrayLibrary.Array_Add` (`self.Depths`) -1)))
+
+(event `SearchRun`
+  (params (Reverse :type Boolean))
   (for _i (range 0 (`KismetArrayLibrary.Array_Length` (`self.SpaceList`)))
     (if (< _i (`KismetArrayLibrary.Array_Length` (`self.SearchQueue`)))
       (bind _node (`|GetArrayItem` (`self.SearchQueue`) _i))

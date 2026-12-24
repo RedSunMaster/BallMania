@@ -3,7 +3,8 @@
   (if (== (`self.Kind`) 0)
     (`StaticMeshComponent.SetStaticMesh` (`self.Mesh`) (`self.Arch`)))
   (if (== (`self.Kind`) 1)
-    (`StaticMeshComponent.SetStaticMesh` (`self.Mesh`) (cast `StaticMesh` (`KismetMathLibrary.SelectObject` (`self.Blue`) (`self.Blank`) (== Mode 1)) :!pure true))
+    ; a plain stone in both modes (blue's 3 crumbs went on 24 December 2026)
+    (`StaticMeshComponent.SetStaticMesh` (`self.Mesh`) (`self.Blank`))
     (elif (== (`self.Kind`) 2)
       (`StaticMeshComponent.SetStaticMesh` (`self.Mesh`) (cast `StaticMesh` (`KismetMathLibrary.SelectObject` (`self.Loss`) (`self.Red`) (== Mode 1)) :!pure true)))))
 

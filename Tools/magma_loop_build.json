@@ -149,7 +149,7 @@
   {
     "index": 5,
     "zone": "ASH SHORE",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       4
     ],
@@ -322,7 +322,7 @@
   {
     "index": 11,
     "zone": "VENTS",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       10
     ],
@@ -384,7 +384,7 @@
   {
     "index": 13,
     "zone": "VENTS",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       12
     ],
@@ -515,7 +515,7 @@
   {
     "index": 17,
     "zone": "WORKS",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       16
     ],
@@ -636,7 +636,7 @@
   {
     "index": 21,
     "zone": "WORKS",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       20
     ],
@@ -688,7 +688,7 @@
   {
     "index": 23,
     "zone": "WORKS",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       22
     ],
@@ -714,7 +714,7 @@
   {
     "index": 24,
     "zone": "WORKS",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       23
     ],
@@ -835,7 +835,7 @@
   {
     "index": 28,
     "zone": "RIDGE",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       27
     ],
@@ -966,7 +966,7 @@
   {
     "index": 32,
     "zone": "GROTTO",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       31
     ],
@@ -1097,7 +1097,7 @@
   {
     "index": 36,
     "zone": "GROTTO",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       35
     ],
@@ -1185,7 +1185,7 @@
   {
     "index": 39,
     "zone": "GROTTO",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       38
     ],
@@ -1306,7 +1306,7 @@
   {
     "index": 43,
     "zone": "CRATER",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       42
     ],
@@ -1427,7 +1427,7 @@
   {
     "index": 47,
     "zone": "CRATER",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       46
     ],
@@ -1489,7 +1489,7 @@
   {
     "index": 49,
     "zone": "CRATER",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       48
     ],
@@ -1584,7 +1584,7 @@
   {
     "index": 52,
     "zone": "CRATER",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       51
     ],
@@ -1636,7 +1636,7 @@
   {
     "index": 54,
     "zone": "CRATER",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       53
     ],
@@ -1688,7 +1688,7 @@
   {
     "index": 56,
     "zone": "GROTTO",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       1
     ],
@@ -1750,7 +1750,7 @@
   {
     "index": 58,
     "zone": "GROTTO",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       57
     ],
@@ -1802,7 +1802,7 @@
   {
     "index": 60,
     "zone": "GROTTO",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       59
     ],
@@ -1854,7 +1854,7 @@
   {
     "index": 62,
     "zone": "ASH SHORE",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       7
     ],
@@ -1880,7 +1880,7 @@
   {
     "index": 63,
     "zone": "ASH SHORE",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       62
     ],
@@ -1942,7 +1942,7 @@
   {
     "index": 65,
     "zone": "CRATER",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       14
     ],
@@ -2066,7 +2066,7 @@
   {
     "index": 69,
     "zone": "WORKS",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       68
     ],
@@ -2118,7 +2118,7 @@
   {
     "index": 71,
     "zone": "WORKS",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       70
     ],
@@ -2144,7 +2144,7 @@
   {
     "index": 72,
     "zone": "WORKS",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       71
     ],
@@ -2206,7 +2206,7 @@
   {
     "index": 74,
     "zone": "RIDGE",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       31
     ],
@@ -2299,7 +2299,7 @@
   {
     "index": 77,
     "zone": "GROTTO",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       76
     ],
@@ -2423,7 +2423,7 @@
   {
     "index": 81,
     "zone": "RIDGE",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       80
     ],
@@ -2485,7 +2485,7 @@
   {
     "index": 83,
     "zone": "RIDGE",
-    "jar_ok": true,
+    "jar_ok": false,
     "all_prevs": [
       82
     ],
@@ -2511,7 +2511,7 @@
   {
     "index": 84,
     "zone": "ASH SHORE",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       46
     ],
@@ -2573,7 +2573,7 @@
   {
     "index": 86,
     "zone": "ASH SHORE",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       85
     ],
@@ -2599,7 +2599,7 @@
   {
     "index": 87,
     "zone": "WORKS",
-    "jar_ok": false,
+    "jar_ok": true,
     "all_prevs": [
       50
     ],

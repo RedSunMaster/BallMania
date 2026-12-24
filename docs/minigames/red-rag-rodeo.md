@@ -22,14 +22,14 @@
 2. **Taking a free rag:** the first ball whose centre comes within `PostReach` (100) of a post's axis, or of a rag lying on the ground, takes it. Taking a free rag pays nothing.
 3. **Holding pays.** Every 1 s the host pays each holder `HoldPay` (1).
    - The holder's **WANTED** number starts at `WantedBase` (2) and rises by 1 each whole second held, up to `WantedMax` (10). It is shown on a poster over the holder.
-   - The holder rolls at `HolderSpeedScale` (1.12) times normal speed, can jump, and **can't boost** (boost mode Refused).
-4. **Stealing:** a ball that really touches a holder within 0.45 s of its boost launching takes the rag ([as built](#boost-steals-count-at-the-touch-24-december-2026-tested-by-script-only)). The steal helper decides between touches (see Blueprints).
+   - The holder rolls at `HolderSpeedScale` (1.05) times normal speed, can jump, and **can't boost** (boost mode Refused).
+4. **Stealing:** a ball that really touches a holder within `StealWindow` (0.8 s) of its boost launching takes the rag ([as built](#boost-steals-count-at-the-touch-24-december-2026-tested-by-script-only)). The steal helper decides between touches (see Blueprints).
    - The thief is paid the holder's WANTED number.
-   - The thief is launched clear along its travel (`ClearOut` 700, `ClearUp` 350) and is immune to steals for `StealImmune` (3.0 s, longer than the 2.5 s boost cooldown, so the robbed ball can't boost straight back).
+   - The thief is launched clear along its travel (`ClearOut` 700, `ClearUp` 350) and is immune to steals for `StealImmune` (2.5 s).
    - The robbed ball keeps every point it earned. Its WANTED number is gone.
 5. **The bull cycle** (per bull, only while its rag has a holder):
-   - Paw (`PawSeconds`, 1.6 s): the bull faces the holder and scrapes the ground. An orange lane with moving arrows shows the whole run and follows the holder. The holder sees BULL!, with an arrow if the bull is off screen.
-   - Lock (`LockSeconds`, 0.4 s): the lane stops following, turns solid red and flashes, and the bull lowers its head. The warning changes to DODGE! and stays until the charge ends.
+   - Paw (`PawSeconds`, 1.6 s): the bull faces the holder and scrapes the ground. An orange lane with moving arrows shows the whole run and points where the holder is heading, not where it is. A new holder gets at least `FreshWarning` (1.2 s) of orange before red. The holder sees BULL!, with an arrow if the bull is off screen.
+   - Lock (`LockSeconds`, 0.4 s, plus the holder's own lag up to `LagGrace`, 0.2 s): the lane stops following, turns solid red and flashes, and the bull lowers its head. The warning changes to DODGE! and stays until the charge ends.
    - Charge: the bull runs straight along the locked line at `BullSpeed` (1500), to `Overrun` (400) past the locked point. Its nose stops 20 short of the fence, so a ball on the fence is always in reach.
    - Recover (`RecoverSeconds`, 1.2 s): it skids, snorts and turns. Then it paws again.
    - The first paw waits until the rag has been held for `FirstPawDelay` (1.0 s).
@@ -40,7 +40,7 @@
    - launched up `GoreUp` (900), off the bull's line sideways `GoreSide` (500) and along its travel `GoreAlong` (300);
    - no input and no boost for `GoreSeconds` (2.0 s), and it can't take, hold or steal the rag meanwhile.
    - If it is the holder, the rag drops where it was hit (pulled 300 inside the fence) and is free.
-   - If it isn't the holder, the holder is paid `LurePay` (1) for leading the bull through the pack.
+   - If it isn't the holder, the holder is paid `LurePay` (3) for leading the bull through the pack.
 8. **Two rags** (7 or more players at the start): two posts, two rags, two bulls. Each bull charges only its own rag's holder. A ball can hold one rag at a time; a holder can't take or steal a second.
 9. **The last 20 s** (from `MergeAtLeft`, 20 s left):
    - With two rags, the rag whose holder has the lower WANTED number (or a free one) vanishes in a puff; its holder keeps their points. Both bulls now charge the one remaining holder, their paws `SecondBullOffset` (1.0 s) apart.
@@ -68,9 +68,13 @@ All on `BP_MG_RedRagRodeo_GM`, category `Tune`. Change the defaults, not the gra
 |---|---|---|---|
 | `HoldPay` | 1 | Make holding the main way to score | Push points toward steals |
 | `WantedBase`, `WantedMax` | 2, 10 | Reward stealing a long hold more | Make holding safer to try |
-| `HolderSpeedScale` | 1.12 | Make holds last longer (if under 2 s) | Shorten holds |
+| `HolderSpeedScale` | 1.05 | Make holds last longer (if under 2 s) | Shorten holds |
 | `StealRange` (module) | 70 | No effect here since 24 December 2026: only a real touch steals | The same |
-| `StealImmune` (module) | 3.0 s | Stop instant steal-backs | More chaos. Keep above `BoostCooldown` |
+| `StealImmune` (module, set on the game mode's component) | 2.5 s | Lengthen holds | More steals |
+| `StealWindow` | 0.8 s | Let slower, later boosts steal. Keep under `BoostCarry` (1.1) | Make only fresh boosts count |
+| `AimLead` | 0.94 | Don't: 1 is exact | Let a holder who just keeps rolling get away |
+| `FreshWarning` | 1.2 s | Give a new holder longer | Punish late steals |
+| `LagGrace` | 0.2 s | Help laggy holders more | Treat everyone the same |
 | `ClearOut`, `ClearUp` (module) | 700, 350 | Throw the thief further from the pack | Keep the thief close |
 | `PawSeconds`, `LockSeconds` | 1.6, 0.4 s | Give the holder more time to read the line | Raise tension |
 | `BullSpeed` | 1500 | Make the bull hard to sidestep late | Make it fair at short range |
@@ -79,7 +83,7 @@ All on `BP_MG_RedRagRodeo_GM`, category `Tune`. Change the defaults, not the gra
 | `BullHitRadius` | 95 | Wider bull | Narrower bull |
 | `GoreUp`, `GoreSide`, `GoreAlong` | 900, 500, 300 | Bigger toss | Smaller toss |
 | `GoreSeconds` | 2.0 s | Harsher penalty | Quicker return. Keep at or under 2.5 |
-| `LurePay` | 1 | Make leading the bull a tactic | Stop farming the pack |
+| `LurePay` | 3 | Make leading the bull a tactic | Stop farming the pack |
 | `FirstPawDelay`, `BullRelease` | 1.0, 3 s | | |
 | `MergeAtLeft`, `SecondBullOffset` | 20, 1.0 s | | |
 | `MergeWarning` | 1.2 s | Longer to react to LAST RAG! or TWO BULLS! before the first paw | Shorter warning |
@@ -108,11 +112,12 @@ The Score module ranks by total. Ties share a place. `ResultText` is "`N` points
 
 | Property | Value | Why |
 |---|---|---|
-| `maxRollSpeed` | 600 | Holders at 1.12x (672) can outrun one chaser without a boost, but not a boost |
+| `maxRollSpeed` | 600 | Holders at 1.05x (630) just outrun one chaser without a boost, but not a boost |
 | `JumpZ` | 600 | A hop of about 180 to jump a lunging thief; the bull is too tall to jump |
 | `bCanBoost` | on, "BOOST" | Steals need it |
 | `BoostPower` | 3.0 | A lunge of about 1260 |
-| `BoostCooldown` | 2.5 | `StealImmune` must stay above it |
+| `BoostCooldown` | 2.5 | Equal to `StealImmune` since 24 December 2026 |
+| `bConfirmBoost` | off | A client's boost starts at the press ([why](#easier-steals-a-bull-you-must-dodge-24-december-2026-quick-check-by-script-only-long-tests-pending)) |
 | `bCanDraft`, `bSlopeSpeed` | off | |
 
 `BumpScale` on the game mode: 1.0.
@@ -123,8 +128,8 @@ The Score module ranks by total. Ties share a place. `ResultText` is "`N` points
 |---|---|---|---|---|---|
 | Frozen (before the round) | No | No | No (shared rule) | No | No |
 | Chaser | Yes, 600 | Yes | Yes: a steal inside the boost window | Yes | n/a |
-| Holder | Yes, 672 (`SpeedScale` 1.12) | Yes | **Refused** (boost mode 1); meter shows locked | No (one rag each) | Yes, unless immune |
-| Holder, immune after a steal | Yes, 672 | Yes | Refused | No | No, for 3.0 s |
+| Holder | Yes, 630 (`SpeedScale` 1.05) | Yes | **Refused** (boost mode 1); meter shows locked | No (one rag each) | Yes, unless immune |
+| Holder, immune after a steal | Yes, 630 | Yes | Refused | No | No, for 2.5 s |
 | Gored | No input (owner ignores `IA_Move`) | No | Refused | No | n/a (the rag dropped) |
 
 Check each row with a test player and from a client, while turning, reversing and with nothing held.
@@ -220,7 +225,7 @@ A module (child of `BP_MinigameModule`) for "bump the holder with a boost to tak
 | `StealRange` | 70 | Centre-to-centre distance that counts as a hit (two balls touch at 50) |
 | `bRequireBoost` | on | The thief must be inside its boost window (`BoostHitUntil`) |
 | `MinClosingSpeed` | 0 | Optional floor on closing speed (from last tick's velocities); 0 is off |
-| `StealImmune` | 3.0 s | Steals against the new holder are refused for this long. Keep above `BoostCooldown` |
+| `StealImmune` | 3.0 s (Rodeo sets 2.5) | Steals against the new holder are refused for this long |
 | `ClearOut`, `ClearUp` | 700, 350 | Launch for the thief, along its horizontal travel before the hit |
 | `PairCooldown` | 1.0 s | The same two balls can't trigger twice in this time |
 | `TickSeconds` | 0.05 | Check interval |
@@ -531,6 +536,36 @@ docs/implementation.md and docs/minigame-framework.md. Tick the checklist.
 
 ## Playtest notes
 
+### Easier steals, a bull you must dodge (24 December 2026, quick check by script only, long tests pending)
+
+Richard's playtest with real players: dodging was a little too easy, and taking the rag with a boost too hard.
+
+- **Steals.** A boosted touch counts for 0.8 s, not 0.45 s (the boost lasts 1.1 s). A thief is safe for 2.5 s, not 3. The holder rolls at 1.05, not 1.12. A client's boost starts at the press instead of waiting for the host.
+- **Bull.** The lane aimed at where the holder was, so anyone who kept rolling was missed. Now it aims where the holder is heading. Turn when it goes red. Speed, paw and red time are unchanged.
+
+`Tools/mp_test/red_rag_steal_bull.py`, final numbers, host at 0 ms and client at 0 and 150 ms one way:
+
+| | Old rules | Now |
+|---|---|---|
+| Boosted touch 0.45 to 0.8 s after the boost starts | No steal | Steals: all 27 touches inside 0.8 s stole, none of the 3 later ones |
+| Holder keeps rolling, bull at 5, 8 and 11 m | Never hit (0 of 6) | Always hit (9 of 9) |
+| Holder turns 0.3 s after red | Never hit | Never hit (0 of 9) |
+| Client's boost answers after, 150 ms | 0.39 s | 0.03 s |
+
+Scripted rounds of four balls (one or two rounds a row, so a direction only; old rules four rounds a lag):
+
+| Rounds | Steals a minute | Clients' boosts at a robbable holder that stole |
+|---|---|---|
+| Old rules, 12 rounds | 8.1 | 45 of 250 (18%) |
+| Now, waiting for the host's approval, 3 rounds at 50 and 150 ms | 8.5 | 10 of 73 (14%) |
+| Now, boost at the press, 3 rounds at 0, 50 and 150 ms | 13.1 | 26 of 64 (41%) |
+
+- **Why the boost no longer waits.** With approval, clients stole no more often than before. The host refused at most one boost a round. The price is at 150 ms: one round had 22 steps of a metre or more on clients' own balls, against 4 and 5 with approval. At 50 ms both had 5. To go back, set `bConfirmBoost` on `BP_RRR_PC`.
+- **The bull hits scripted holders less, not more:** 12 of 50 charges in those last three rounds, 70 of 192 before. Holds now change hands sooner. The bull is only shown to be harder in the table of single charges.
+- One ball is lifted to the middle as the round ends, which logs one correction of 6 to 14 m. It did so before too.
+- Median hold 3.1 to 3.3 s. The leader at 75% won 1 of the last 3 rounds, and 10 of 12 over all saved rounds with the new rules (slightly different builds), against 9 of 12 with the old rules. The lead problem is still open.
+- **Not done:** hand play, repeated rounds, two rags, 12 balls, showdown and board since this change. Commands: `Saved/playtest24/red-rag-rodeo/pending-tests.md`. Reasons and model: `plan.md` there.
+
 ### Showdown and board, 24 December 2026, tested by script only
 
 Host and one client, no added lag, with the boost-steal fix in. No Blueprint errors. The game was switched on in memory only.
@@ -562,13 +597,13 @@ Host and one client, no added lag, with the boost-steal fix in. No Blueprint err
 **Cause.** Balls touch with their centres 51 apart and bounce off at once. The rule compared positions about 0.05 s apart, so it often never saw a gap under 70. Three more faults:
 
 - **Two clocks.** With a client in the game the host's own ball was judged against where the client's ball was at another moment. A host that hit a fleeing holder got nothing, even at 0 ms.
-- **A client's boost launches late.** Rodeo waits for the host's approval (`bConfirmBoost`), so at 150 ms one way the ball launches 0.35 to 0.5 s after the host started counting the 0.45 s window.
+- **A client's boost launched late.** Rodeo waited (until the section above) for the host's approval (`bConfirmBoost`), so at 150 ms one way the ball launched 0.35 to 0.5 s after the host started counting the 0.45 s window.
 - **Steals without a touch.** Passing within 70 was enough.
 
 **Now.**
 
 - `BP_RRR_Ball.ReceiveHit` reports every real hit between two balls. The host notes its own copies' hits. A remote thief's machine also sends `Server_Touch`, and the host accepts it only if that ball is within `TouchProof` (130) of where the holder was in the last `TouchRewind` (0.5 s).
-- The game mode's `NoteBoosted` keeps the touch if the thief's boost has launched within 0.45 s, read from its controller's `BoostEndTime - BoostCarry`.
+- The game mode's `NoteBoosted` keeps the touch if the thief's boost has launched within 0.45 s (`StealWindow`, now 0.8 s), read from its controller's `BoostEndTime - BoostCarry`.
 - `OfferTouches` replaces the position sweep in `Resolve`. Time order with the bulls, 3 s of immunity, stuns and one steal per touch are as before. The old sweep's nodes are still in the graph, not connected.
 - Only Rodeo's game mode and ball changed. The shared steal helper did not.
 

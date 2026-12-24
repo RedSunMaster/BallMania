@@ -1,0 +1,30 @@
+(fn `DressMesh`
+  (params (Piece :type "StaticMeshComponent Object Reference") (Mesh :type "StaticMesh Object Reference") (Trim :type Integer))
+  ; put a hat, a hat's part or an extra on: the mesh with all its own materials (an override left by the last one would land on the wrong slot),
+  ; then its Tint slot, if it has one, in the trim colour. No mesh clears the piece
+  (if (`KismetSystemLibrary.IsValid` Piece)
+    (`StaticMeshComponent.SetStaticMesh` Piece Mesh)
+    (if (`KismetSystemLibrary.IsValid` Mesh)
+      (for _slot (range (`PrimitiveComponent.GetNumMaterials` Piece))
+        (`PrimitiveComponent.SetMaterial` Piece _slot (`StaticMesh.GetMaterial` Mesh _slot)))
+      (if (>= (`PrimitiveComponent.GetMaterialIndex` Piece "Tint") 0)
+        (bind _tint (`PrimitiveComponent.CreateDynamicMaterialInstance` Piece (`PrimitiveComponent.GetMaterialIndex` Piece "Tint") "/Game/BallMania/Art/Stylised/Kit/MI_Kit_Lilac.MI_Kit_Lilac" "None"))
+        (`MaterialInstanceDynamic.SetVectorParameterValue` _tint "Color" (`|GetArrayItem` (`@CAT.Colours` (`self.Catalog`)) (`KismetMathLibrary.Clamp` Trim 0 (- (`KismetArrayLibrary.Array_Length` (`@CAT.Colours` (`self.Catalog`))) 1))))))))
+
+(fn `ApplyLook`
+  (params (Ball :type "StaticMeshComponent Object Reference") (Hat :type "StaticMeshComponent Object Reference") (Colour :type "LinearColor Structure") (Secondary :type Integer) (Pattern :type Integer) (HatIndex :type Integer))
+  (locals (Trim :type "LinearColor Structure"))
+  (bind _looks (`self.Catalog`))
+  (bind _hats (`@CAT.Hats` _looks))
+  (bind _colours (`@CAT.Colours` _looks))
+  (bind _patterns (`@CAT.Patterns` _looks))
+  ; dress a ball mesh and its hat: primary colour, secondary colour into the pattern's white, the hat's Tint slot in the secondary colour.
+  ; What else it wears (moving parts, extra, face) is BP_BallWear.Dress
+  (set `local.Trim` (`|GetArrayItem` _colours (`KismetMathLibrary.Clamp` Secondary 0 (- (`KismetArrayLibrary.Array_Length` _colours) 1))))
+  (if (`KismetSystemLibrary.IsValid` Ball)
+    (bind _skin (`PrimitiveComponent.CreateDynamicMaterialInstance` Ball 0 "/Game/BallMania/Art/Stylised/M_Ball.M_Ball" "None"))
+    (`MaterialInstanceDynamic.SetVectorParameterValue` _skin "Color" Colour)
+    (`MaterialInstanceDynamic.SetVectorParameterValue` _skin "Secondary" (`local.Trim`))
+    (`MaterialInstanceDynamic.SetTextureParameterValue` _skin "Pattern" (`|GetArrayItem` _patterns (`KismetMathLibrary.Clamp` Pattern 0 (- (`KismetArrayLibrary.Array_Length` _patterns) 1)))))
+  (if (`KismetSystemLibrary.IsValid` Hat)
+    (`self.DressMesh` Hat (`|GetArrayItem` _hats (`KismetMathLibrary.Clamp` HatIndex 0 (- (`KismetArrayLibrary.Array_Length` _hats) 1))) Secondary)))

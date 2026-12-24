@@ -15,11 +15,11 @@ Read [minigame-framework.md](../minigame-framework.md) before starting any of th
 | Up and Away | [up-and-away.md](up-and-away.md) | S | Playable and enabled, tested by script only. [Fairness, networking and fun gates remain open](up-and-away.md#playtest-notes) |
 | Shade Parade | [shade-parade.md](shade-parade.md) | S | Playable with common-time scoring, tested by script only. Network and fun gates open |
 | Meltdown | [meltdown.md](meltdown.md) | S | Playable and enabled, tested by script only. [Movement and two chase comparisons failed](meltdown.md#playtest-notes). Hand play due. |
-| Gate Crashers | [gate-crashers.md](gate-crashers.md) | M | Built. Enabled 24 December 2026. Tested by script only. Reviewed and fixed 23 December 2026: crashed balls come back on the next gate's side, and you can see your ball through the gate. Scenery redone the same day. The gate-seven leader still usually wins. |
-| Red Rag Rodeo | [red-rag-rodeo.md](red-rag-rodeo.md) | M | Built. Enabled 24 December 2026. Tested by script only. Check crowded contacts under lag and late comebacks. |
-| Hey Presto | [hey-presto.md](hey-presto.md) | S | Strong |
-| Polar Shuffle | [polar-shuffle.md](polar-shuffle.md) | M | Built, reviewed and fixed 23 December 2026, with stones. Enabled 24 December 2026, tested by script only. Corrections after long frames remain. |
-| Button It | [button-it.md](button-it.md) | M | Built, reviewed 23 December 2026, enabled 24 December 2026, tested by script only. Rams now count at the touch. Check pace, lead changes and crowded jumps under lag. |
+| Gate Crashers | [gate-crashers.md](gate-crashers.md) | M | Built. Enabled 24 December 2026. Tested by script only. Reviewed and fixed 23 December 2026: you can see your ball through the gate, and scenery redone. 24 December 2026, quick check by script only: gates come from a random end and crashed balls come back near the middle in time for the next gate. The gate-seven leader still usually wins. |
+| Red Rag Rodeo | [red-rag-rodeo.md](red-rag-rodeo.md) | M | Built. Enabled 24 December 2026. Tested by script only. 24 December 2026, quick check by script only: boost steals count for longer and the bull aims ahead of the holder. Not shown to be harder to dodge in whole rounds. Check crowded contacts under lag and late comebacks. |
+| Hey Presto | [hey-presto.md](hey-presto.md) | S | Rebuilt 24 December 2026 as musical chairs with spotlights. Enabled. Quick check by script only, long tests pending. Own-ball jumps in fights at 150 ms. |
+| Polar Shuffle | [polar-shuffle.md](polar-shuffle.md) | M | Built, reviewed and fixed 23 December 2026, with stones. Enabled 24 December 2026, tested by script only. The run-up speed bar, which showed where you would land, was removed the same day. Corrections after long frames remain. |
+| Button It | [button-it.md](button-it.md) | M | Built, reviewed 23 December 2026, enabled 24 December 2026, tested by script only. Rams now count at the touch. A point a second for having the yarn added 24 December 2026, quick check by script only, long tests pending. Check pace, lead changes and crowded jumps under lag. |
 | Shunt! | [shunt.md](shunt.md) | M | Strong |
 | Scrap Heap | [scrap-heap.md](scrap-heap.md) | M | Strong |
 | Ducks in a Row | [ducks-in-a-row.md](ducks-in-a-row.md) | M | Strong |
@@ -184,7 +184,7 @@ Several games need the same pieces. Build each one the first time a game needs i
 | Built, host-driven puck (swept contacts for Button It, position plus velocity, extrapolated on clients; a one-axis mode for Shunt!) | Button It | [button-it.md](button-it.md) | `Minigames/Core/BP_Puck` |
 | Team support (split in `StageBall`, `TeamIndex`, a ring per team that differs in shape, team totals for two to six sides, personal points plus a win bonus, AI filler, a playlist rule against back-to-back team games) | Shunt! | [shunt.md](shunt.md) | A module, `BP_MGModule_Teams` (a child of Score), so the bases still don't assume teams |
 | Owner-judged result (`ReportResult` from the client, `JudgeResult` sanity check on the host) | Roll Up, Roll Up | [roll-up-roll-up.md](roll-up-roll-up.md) | `BP_Minigame_PC`, `BP_Minigame_GM` |
-| Owner-applied move (`ReportSnap`, `ClientMoveTo`): the host tells the owner where its ball now is, the owner moves it, with `TrustUntil` | Hey Presto | [hey-presto.md](hey-presto.md) | `BP_Minigame_PC`. Overlaps the owner-judged result: build them together if both are near |
+| Owner-applied move (`ReportSnap`, `ClientMoveTo`): the host tells the owner where its ball now is, the owner moves it, with `TrustUntil` | Hey Presto (removed 24 December 2026; the old graphs are in `Saved/playtest24/hey-presto/backup`) | [hey-presto.md](hey-presto.md) | `BP_Minigame_PC`. Overlaps the owner-judged result: build them together if both are near |
 
 Build order matters where specs depend on each other:
 
@@ -196,7 +196,7 @@ Build order matters where specs depend on each other:
 ### Rules that apply to several specs
 
 - **Clock-driven events read time left, not time since the start,** so the dev menu's CLOCK TO 10 SECONDS still reaches every ending.
-- **The finale freezes balls.** A game whose ending is itself play (Hey Presto, Buzzer Round) skips the finale camera or freezes only after the last moment.
+- **The finale freezes balls.** A game whose ending is itself play (Buzzer Round) skips the finale camera or freezes only after the last moment.
 - **A fixed or indoor camera** needs its own `ChooseView` and its own intro camera; the shared sweep needs open sky above the arena.
 - **Intense music** for the last 15 to 20 s, unless the game is a song (Drum Roll) or under 45 s (Up and Away, Leaf It Late).
 

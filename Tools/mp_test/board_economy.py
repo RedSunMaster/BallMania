@@ -1,11 +1,12 @@
 # The board economy (board_features item D, 21 Dec 2026; tuning in Tools/board_economy_sim.py). Run from a clean Lobby:
 #   python Tools/mp_test/run.py Tools/mp_test/board_economy.py
 # The Crater, host + client (75 ms lag). Checks:
-#  - everyone starts with 5 shards; GS JarBase 15, JarStep 0 (a flat price);
-#  - every jar costs 15: 14 shards cannot open the first (card: "15 SHARDS   NEED 1 MORE", the server refuses), 15
+#  - everyone starts with 5 crumbs; GS JarBase 15, JarStep 0 (a flat price);
+#  - every jar costs 15: 14 crumbs cannot open the first (card: "15 CRUMBS   NEED 1 MORE", the server refuses), 15
 #    opens it (0 left), 14 cannot open the second either, 20 opens it (5 left);
-#  - the jar card shows held shards when the player can pay ("HAVE 20"), and the standings row shows the shards held;
-#  - the board-only minigame payout (BP_MatchRules.BoardShards): 3 for one player, 7/1 for two, 8 down to 0 for more.
+#  - the jar card shows held crumbs when the player can pay ("HAVE 20"), and the standings row shows the crumbs held;
+#  - the board-only minigame payout (BP_MatchRules.BoardShards): 6 for one player, 10/4 for two, 10 down to 2 for more
+#    (24 December 2026).
 #    Free play and showdown payouts are covered by rolloff.py ([10, 7, 5] unchanged).
 # Writes Saved/MpTest/economy.json and economy_*.png.
 import json
@@ -27,11 +28,11 @@ async def until(f, n=200):
 
 def expected_payout(rank, n):
     if n <= 1:
-        return 3
+        return 6
     if n == 2:
-        return 7 if rank == 1 else 1
+        return 10 if rank == 1 else 4
     k = min(max(rank - 1, 0), n - 1)
-    return int(8 * ((n - 1 - k) / (n - 1)) ** 1.25 + .5)
+    return int(2 + 8 * ((n - 1 - k) / (n - 1)) ** 1.25 + .5)
 
 
 try:
@@ -54,7 +55,7 @@ try:
         g.call_method('EndTurn')
     assert gsv('TurnPlayer') == me
     hud = gp(u.GameplayStatics.get_player_controller(host, 0), 'BoardHUD')
-    jar = gp(g, 'SpaceList')[4]
+    jar = gp(g, 'SpaceList')[4]    # a plain stone: nothing goes off once the jar has left it
     g.call_method('DevJar', (jar,))
     await asyncio.sleep(3.4)
     cases = [(14, 0, False, 'NEED 1 MORE', 15), (15, 0, True, 'HAVE 15', 15), (14, 1, False, 'NEED 1 MORE', 15), (20, 1, True, 'HAVE 20', 15)]
@@ -68,7 +69,7 @@ try:
         assert gsv('Price') == price, (shards, jars, gsv('Price'))
         await asyncio.sleep(.5)
         card = str(gp(hud, 'PriceText').get_text()).upper()
-        assert ('%d SHARDS' % price) in card and text in card, card
+        assert ('%d CRUMBS' % price) in card and text in card, card
         jrow = gp(gp(u.GameplayStatics.get_player_controller(client, 0), 'BoardHUD'), 'JarRows').get_child_at(list(gsv('Order')).index(me))
         assert await until(lambda: str(gp(jrow, 'Balance').get_text()) == str(shards), 40), str(gp(jrow, 'Balance').get_text())
         await shot(host, 'economy_%d_%d' % (shards, jars), 1280)

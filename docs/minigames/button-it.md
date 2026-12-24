@@ -19,6 +19,7 @@
 **Changes from the ideas doc**, and why:
 
 - **One button per glow.** The ideas doc has the yarn glow your colour and score for "whoever hit it hardest". Here a glow is spent by the first button it makes, so every point needs a fresh ram. Without that, one hard hit could farm several buttons while its owner hid, which fails the lazy tests.
+- **Seconds count too (Richard, 24 December 2026).** After his playtest: a leader could dodge the yarn for the rest of the round. Now every second the yarn is yours is a point.
 - **"Hit it hardest" made readable.** The glow has a charge equal to the owner's hit, draining over a few seconds. A rival takes the glow only by hitting harder than what is left. Brighter yarn means harder to steal.
 - **Your own glowing yarn passes over you.** Being flattened by the ball you just aimed felt like a trap with no counterplay.
 - **More yarn at larger counts** (one per four players), following the design rule of one prize per three or four balls. The golden yarn in the last 15 s is an extra ball worth double, not a doubling of everything.
@@ -41,12 +42,13 @@
 5. **Buttons.** A ball inside contact range that isn't ramming is run over:
    - if it is the glow's owner, or flat-immune, nothing happens: the yarn passes over it;
    - otherwise it is flattened (`Flatten(FlatSeconds 2, FlatImmune 1.5)`): pressed into a button in its own colours, unable to move.
-   - If the yarn was glowing, the owner scores `ButtonPoints` (2), and the glow goes out: the yarn is neutral.
+   - If the yarn was glowing, the owner scores `ButtonPoints` (3), and the glow goes out: the yarn is neutral.
    - A neutral yarn still flattens, for no points.
 6. **Flattened balls** can't move, boost or be bumped (other balls roll over the button). They pop back up after 2 s and shimmer white while immune for 1.5 s more.
-7. **Golden yarn.** At `GoldenAt` (55 s) a gold yarn ball drops onto the court centre. A shadow with a shrinking ring and a bell warn of it from 53.5 s; balls under it at the drop are pushed out to the side. It plays by the same rules, but each of its buttons is worth `ButtonPoints` x `GoldenMult` (2), so 4. It has `MinSpeed` 350.
+7. **Golden yarn.** At `GoldenAt` (55 s) a gold yarn ball drops onto the court centre. A shadow with a shrinking ring and a bell warn of it from 53.5 s; balls under it at the drop are pushed out to the side. It plays by the same rules, but each of its buttons is worth `ButtonPoints` x `GoldenMult` (2), so 6. It has `MinSpeed` 350.
 8. **Several yarn balls** pass through each other with an even swap of the speed along the line between their centres (equal masses), worked out on the host.
 9. **Nobody falls out.** The rim is a solid tin wall with invisible Pawn-only walls (800 high) above it.
+10. **Holding.** The host pays `HoldRate` (1) point for each full second a yarn glows for you, times `GoldenMult` on the golden yarn. Part seconds add up over the round, and start again from nothing in the next.
 
 ## Round timeline
 
@@ -80,7 +82,9 @@ All on `BP_MG_ButtonIt_GM`, category `Tune`, and copied onto each `BP_BI_Yarn` w
 | `HitCooldown` | 0.35 s | | |
 | `OwnMinPush` | 200 | Only real rams take the glow | Taps take it |
 | `ChargeDrain` | 110 a second | Glows run out sooner (more neutral yarn) | Glows last |
-| `ButtonPoints`, `GoldenMult` | 2, 2 | | |
+| `ButtonPoints`, `GoldenMult` | 3, 2 | | |
+| `HoldRate` | 1 point a second | Having the yarn matters more | Buttons matter more |
+| `HoldLag` | 0.25 s | How far behind the clock the host pays, so a steal judged late is never paid twice | |
 | `FlatSeconds`, `FlatImmune` | 2, 1.5 s | Longer setback | Quicker return |
 | `PlayersPerYarn` | 4 | Fewer yarn balls | More yarn balls |
 | `GoldenAt` | 55 s | | |
@@ -249,7 +253,7 @@ A replicated actor (Replicates on, Replicate Movement **off**). Its mesh has no 
 
 - `DisplayName` BUTTON IT.
 - `Tagline` "Flatten your friends".
-- `HowToPlay`: "Boost into the yarn to claim it." / "Score when your yarn flattens a rival." / "Touch it slowly and it flattens you."
+- `HowToPlay`: "Hit the yarn fast, or it flattens you." / "Score every second it's your colour." / "Score 3 more when it flattens a rival."
 - `ControlHints`: move, boost.
 - `AccentColour` thread pink (0.95, 0.35, 0.6).
 - `Icon`: a yarn ball rolling over a four-hole button.
@@ -261,7 +265,7 @@ A replicated actor (Replicates on, Replicate Movement **off**). Its mesh has no 
 Open: GOLD BUTTON! is pale yellow on pale felt, so it reads weakly. A stolen glow is told up to about 2 s late when FLATTENED! is already showing, because alerts take turns.
 
 - Meter with a yarn icon: fills to the golden yarn, urgent in its last 5 s, gone once it is live.
-- Status, bottom right: "YOUR YARN n%" in your colour while a yarn glows for you, "BACK IN n.n" while flattened.
+- Status, bottom right: "YOUR YARN n%" in your colour while a yarn glows for you, "BACK IN n.n" while flattened. Otherwise the nearest yarn's holder, "TEAL HAS IT" in that player's colour, or "YARN IS FREE".
 - Alerts, yours only: FLATTENED!, FLATTENED BY X, GLOW STOLEN!, BUTTON!, GOLD BUTTON!
 - YOU marker when yarn hides your ball. The boost prompt hides while you are flat.
 
@@ -523,6 +527,26 @@ docs/minigame-framework.md (especially about the puck's feel and the flattened s
 ## Playtest notes
 
 22 December 2026, tested by script only. The definition is disabled. Run `python Tools/mp_test/run.py Tools/mp_test/button_it.py` with ButtonIt open and PIE stopped. The script writes the input mode, host events, per-machine samples and results to `Saved/new_games/button-it/`. The production prompts above describe the initial plan.
+
+### Points for having the yarn, 24 December 2026, quick check by script only, long tests pending
+
+Richard's playtest: somebody gets ahead, then dodges, with no reason to claim the yarn again. The host now pays by the second (`PayHolders`, `PayYarn`, `BankHold` and `OpenBooks` on the game mode, `PaidTo` on the yarn, `HoldBank` on the controller). A glow that changes hands is settled at the moment of the hit, not when the host judged it. Model and rejected ideas: `Saved/playtest24/button-it/plan.md`.
+
+Test: `python Tools/mp_test/button_it_hold.py dodge --players 4 --lag 150`. The last player, on a client, is put 6 points clear at 15 s and then only runs away.
+
+| Round | Leader caught after | Leader finished | Steals |
+|---|---|---|---|
+| 2 players, no lag (twice) | 7.2 s, 8.3 s | last, 16 to 74 and 13 to 68 | 4, 5 |
+| 4 players, no lag | 17.3 s | last | 45 |
+| 4 players, 150 ms (twice) | 10.6 s, 12.1 s | last | 47, 38 |
+| 3 players, 150 ms, leader keeps fighting | 26.1 s | last, 24 to 59 | 38 |
+
+Points paid matched the seconds the yarn itself showed, and every machine had the same final scores. No Blueprint errors. Fixed on the way: the "HAS IT" pill kept the previous holder's colour after a steal.
+
+- **A runaway is still possible, the other way round.** With two players, if one hides, the other takes nearly every second.
+- In the model, keeping the yarn away from a rival who only attacks wins about 9 rounds in 10 with two players. Dearer buttons or a shorter glow don't change that.
+- In all three 150 ms rounds the winner was on the host's machine. That is too few to tell whether lag is unfair to clients.
+- Not run: the rest of `Saved/playtest24/button-it/pending-tests.md`, with showdown, board, joiners and leavers. Not seen: the pill with a 16-letter Steam name.
 
 ### First build, superseded by the second editor turn
 

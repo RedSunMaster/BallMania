@@ -21,7 +21,7 @@
 ## Rules
 
 1. Balls start spread round the lawn (12 `BP_MinigameSpawn` markers).
-2. **The ball crawls.** Rolling tops out at 260. Boost is the **putt**, a lunge at 1400 the way you press (or the way the camera looks, from a stop) that coasts about 28 m if you let go. Hold back during the coast to brake. The script measured 4.2–4.5 m to reversal with immediate braking. Putt cooldown 2 s.
+2. **The ball crawls.** Rolling tops out at 260. Boost is the **putt**, a lunge at 1400 the way you press (or the way the camera looks, from a stop) that coasts about 28 m if you let go. Hold back during the coast to brake: from 0.1 s after the putt the ball stops in about 4 m, from 0.5 s in about 9 m. Putt cooldown 2 s.
 3. **Moles.** `MoleCount` moles are surfaced at a time: ceil(players / `PlayersPerMole`), with `PlayersPerMole` 4, **at least 2** (since 21 December 2026) and at most 3. Each sits on a molehill, its cup.
 4. **Sinking.** A ball sinks into a cup when, on a host check every 0.05 s, its centre is within `CupRadius` (60) of the cup's centre and its flat speed is under `SinkSpeed` (420).
    - Leaving the rim too fast without sinking earns “TOO FAST!”. Slowing below the limit before leaving can still score. A ball 48 cm or more above the cup cannot sink.
@@ -101,7 +101,7 @@ The Score module ranks by total. Ties share a place. `ResultText` is "`N` points
 
 ## Controls
 
-`BP_MO_PC` (child of `BP_Minigame_PC`), class defaults. Handling is changed only through these properties, never on the ball and never by setting velocity:
+`BP_MO_PC` (child of `BP_Minigame_PC`), class defaults. Handling is changed only through these properties. The one exception is the shared brake below:
 
 | Property | Value | Why |
 |---|---|---|
@@ -123,7 +123,7 @@ The Score module ranks by total. Ties share a place. `ResultText` is "`N` points
 
 **Shared property `BrakingFriction`** on `BP_PlayerController_Base` (Movement) defaults to -1, leaving existing movement alone. At 0 or above it turns on `bUseSeparateBrakingFriction` and sets `BrakingFriction` on the ball's movement component alongside `Braking`. See [controller defaults](../minigame-framework.md#what-the-bases-provide).
 
-**Check `KeepTurnSpeed`** during a coast: over top speed with a key held, the ball turns itself by the `GroundFriction` blend. At `GroundFriction` 2 that should be a gentle curve. If it steers putts too well, lower `GroundFriction` to 1.5, which also slows turning while crawling.
+**Holding a key during a coast** brakes and turns the ball with `BrakeGrip` (2.0, on `BP_MO_Ball`), scaled by how far the stick is pushed. Lower it for a longer stop. It runs inside every move on the owner and the host (`BrakeMove`), not in the ball's tick, so both machines agree. After a knock or a bank, the brake waits `BrakeWait` (0.3 s), so a key you were holding doesn't eat the knock. `KeepTurnSpeed` does nothing in this game while `bSharedBrake` is on. S held from 0, 0.05, 0.1, 0.2 and 0.5 s after a putt stops the ball in about 3.0, 3.4, 4.0, 5.3 and 9.0 m at any lag.
 
 ## Arena
 
@@ -184,6 +184,7 @@ The shared pieces this game needs (see the [playbook](README.md#shared-pieces)):
 
 - The host decides sinks, order, pay, spits and mole moves. Nothing is judged on a client.
 - **Launch checks.** The shared boost calls `LaunchCharacter`. This ball overrides `OnLaunched` with `LaunchWindow` 0.43 s (maximum 0.55), then requires `CheckedSeconds` 0.65 s (minimum 0.5) with corrections enabled. Further hits cannot extend the window. The global `ClientAuthorativePosition=true` remains. A server displacement above `SampleSlack` 190 + `TravelLimit` 2100 × elapsed seconds blocks scoring for 0.16 s and logs `resample`. This is a sanity check, not validation of every move.
+- **The brake travels with the move (24 December 2026).** `BP_MO_Ball` binds `OnCharacterMovementUpdated`, which the engine calls after every move on the owner, on the host for each move received, and on replay, with the same time step and input. The wait after a knock (`BrkHold`) is counted on the owner's clock, because over 60 fps the engine redoes frames as one longer move, and in received moves on the host.
 - **Banks.** During `BankSeconds` (4 s), a putt above `BankMin` (320 cm/s) can reflect from a tagged solid. The host reflects the previous horizontal velocity about the horizontal impact normal at `BankRetention` 0.79, then multicasts the launch. Pair bounce is unchanged.
 - **The server scores its own samples.** Keep 32 accepted positions, speeds and timestamps per ball. Local samples use server time. Subtract the greater of half the remote ping and one frame (frame capped at 50 ms, total capped at 250 ms). Interpolate at the oldest latest timestamp across eligible balls. Never extrapolate. Rejection, freezing and sinking clear the trail. Cup closure and the whistle still cut off pending entries, so late crossings can miss.
 - **Sunk and spit.** The host cancels trust, fixes the ball at `Pocket`, ignores pawn contact and sets `Frozen`. Gold pauses until the last occupant leaves. A closing cup stops accepting entries but waits to dive. Reliable multicast `Eject` restores movement at the server position and launches in one event with checks enabled. The opening tracks server identity by unique network ID, falling back to the engine player ID offline. A fresh offline ID cannot identify a returning player.
@@ -483,6 +484,26 @@ For the first hand test, use camera or stick aim, fixed power, braking, no extra
 - Should cups ever sit on a mound, for a putt that must read the slope? Only after flat cups are fun.
 
 ## Playtest notes
+
+### 24 December 2026 · holding S after a putt
+
+**Tested by script only.** Players found it glitchy to putt and then hold S. The extra brake (`BP_Character.KeepTurnSpeed`) ran on the player's machine only. The host kept the old speed, rejected the braked ball and threw it forward again, even with no lag. It also judged the cup on that old speed, so well-braked putts were called TOO FAST! The brake now runs in the move on both machines, at the same strength.
+
+`Tools/mp_test/mio_brake.py`, a client's full putt on flat lawn with S held from 0 to 0.5 s:
+
+| One way | Corrections per putt, before | Biggest jump, before | After |
+|---|---|---|---|
+| 0 ms | 2.5 | 40 cm | 0 corrections, 0 cm |
+| 50 ms | 5.0 | 169 cm | 0 corrections, 0 cm |
+| 150 ms | 9.8 | 383 cm | 0 corrections, 0 cm |
+
+- **Over all cases** (flat, soft, up and down a mound, steering, real key presses, knocks and banks): 165 client putts with 0 corrections, against 75 of 92 putts corrected before. With no unchecked time after a putt, still 0.
+- **Into a cup** from 4 m with S from 0.1 s: before, 0 of 12 dropped in. After, 18 of 19 on a client and 6 of 6 on the host. The ball can still slide up to about 40 cm into the hole as the host catches it.
+- **Knocked while holding S** (150 ms): the ball still leaves at about 2,400 cm/s, then stops in about 13 m instead of 26 m. The full brake comes back after 0.3 s, for the host's own ball too, which used to brake at once after a bank (1.6 m before, 3.0 m now).
+- **Unchanged:** a coast with no key is 28.7 m, as before.
+- **Not fixed:** a frame longer than 0.1 s can still cause a correction ([why](../unreal/networking.md#movement-and-bouncing)). Those putts were left out of the counts above, because this computer was busy during the tests. Counted alone (no knocks, banks or cups): 25 of 160 were corrected with the new brake, 7 of them by more than 20 cm and the worst by 808 cm; with the old brake, 47 of 64.
+- **Found, not changed:** at 150 ms one way the shared bump referee can judge one touch twice, 0.26 to 0.43 s apart. Its cooldown is 0.2 s, shorter than the round trip. The second launch sometimes stops the knocked ball dead. It happened with the old brake too, and not at 0 or 50 ms.
+- A showdown and a board trip passed on host and client. `mole_in_one.py` mode `bank` fails with "overlong trust" both before and after this change.
 
 ### 21 December 2026 · sink payoff
 

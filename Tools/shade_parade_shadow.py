@@ -164,6 +164,13 @@ def make_shadow(ball=False):
                                transform_source_type=u.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL,
                                transform_type=u.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD)
         wire(origin,sources['Centre'],'')
+        # a moving hat part's origin is its pivot: BP_BallWear.TellCentre says how far off the ball's centre is
+        off=[node(u.MaterialExpressionScalarParameter,-1700,2300+110*j,parameter_name='Off'+'XYZ'[j],
+                  use_custom_primitive_data=True,primitive_data_index=11+j) for j in range(3)]
+        oxy=node(u.MaterialExpressionAppendVector,-1450,2300); wire(off[0],oxy,'A'); wire(off[1],oxy,'B')
+        oxyz=node(u.MaterialExpressionAppendVector,-1250,2300); wire(oxy,oxyz,'A'); wire(off[2],oxyz,'B')
+        centre=node(u.MaterialExpressionAdd,-750,1500); wire(sources['Centre'],centre,'A'); wire(oxyz,centre,'B')
+        sources['Centre']=centre
         sources['Cam']=node(u.MaterialExpressionCameraPositionWS,-950,1650)
         sources['Time']=node(u.MaterialExpressionTime,-950,1780)
     else:

@@ -1,13 +1,13 @@
 (fn `BoardShards`
   (params (Rank :type Integer) (Count :type Integer))
   (returns (Shards :type Integer))
-  ; Cookie-jar board payout by finishing place (Tools/board_economy_sim.py table_base): first 8 falling to 0 for last,
-  ; round(8 * ((n - 1 - k) / (n - 1))^1.25); two players 7 and 1; alone 3. Free play and showdowns keep PointTable
+  ; Cookie-jar board payout by finishing place (Saved/playtest24/board/model.py pay_new): first 10 falling to 2 for last,
+  ; round(2 + 8 * ((n - 1 - k) / (n - 1))^1.25); two players 10 and 4; alone 6. Free play and showdowns keep PointTable
   (bind _n (`KismetMathLibrary.Max` Count 1))
   (bind _k (`KismetMathLibrary.Clamp` (- Rank 1) 0 (- _n 1)))
   (bind _share (/ (`KismetMathLibrary.Conv_IntToDouble` (- (- _n 1) _k)) (`KismetMathLibrary.FMax` (`KismetMathLibrary.Conv_IntToDouble` (- _n 1)) 1.0)))
-  (bind _curve (`KismetMathLibrary.Round` (* 8.0 (`KismetMathLibrary.MultiplyMultiply_FloatFloat` _share 1.25))))
-  (return (`KismetMathLibrary.SelectInt` 3 (`KismetMathLibrary.SelectInt` (`KismetMathLibrary.SelectInt` 7 1 (== _k 0)) _curve (== _n 2)) (== _n 1))))
+  (bind _curve (`KismetMathLibrary.Round` (+ 2.0 (* 8.0 (`KismetMathLibrary.MultiplyMultiply_FloatFloat` _share 1.25)))))
+  (return (`KismetMathLibrary.SelectInt` 6 (`KismetMathLibrary.SelectInt` (`KismetMathLibrary.SelectInt` 10 4 (== _k 0)) _curve (== _n 2)) (== _n 1))))
 
 (event `ApplyBoardResults`
   (params (State :type "GameStateBase Object Reference"))

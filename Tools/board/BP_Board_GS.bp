@@ -109,6 +109,9 @@
     (set `/Game/BallMania/Core/Characters/BP_Character.LookSecondary` _piece (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.LookSecondary` Player))
     (set `/Game/BallMania/Core/Characters/BP_Character.LookPattern` _piece (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.LookPattern` Player))
     (set `/Game/BallMania/Core/Characters/BP_Character.LookHat` _piece (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.LookHat` Player))
+    (set `/Game/BallMania/Core/Characters/BP_Character.LookFace` _piece (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.LookFace` Player))
+    (set `/Game/BallMania/Core/Characters/BP_Character.LookExtra` _piece (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.LookExtra` Player))
+    (set `/Game/BallMania/Core/Characters/BP_Character.LookTrail` _piece (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.LookTrail` Player))
     ; the colour too: a saved customise colour arrives after the ball is unpossessed, so it changes BallIndex without reaching the piece
     (set `/Game/BallMania/Core/Characters/BP_Character.ColorIndex` _piece (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` Player))))
 

@@ -75,7 +75,7 @@ The other Play In Editor windows are real network clients, so anything they do i
 - `pvb_lag.py`: one run at a set lag, marked in the log so the server's movement corrections can be counted.
 - `board_turns.py` and `board_paths.py`: the board game with a host and a client: turns and dice, then a yellow boost, a fork chosen from the client and the ending. See [board-game.md](board-game.md#testing).
 - `board_minigame.py`: three players, two board rounds with the minigame between them; checks the order it sets and the pieces restored. Set `MODE` (0 race, 1 cookie jars) and `JARS` at the top; it calls the Game Instance's `SetBoardMode`. `board_leave.py`: a client leaves on its turn and rejoins.
-- `board_jars.py` covers race space effects. Run `crater_network.py` for a two-player jar, fork, distance, movement and win test. `crater_bots.py` plays six rounds with four players and writes `Saved/MpTest/crater_bot_moves.json`. `board_most_jars.py` exercises the actual host menu and round cap.
+- `board_jars.py` covers race space effects. Run `crater_network.py` for a two-player jar, fork, distance, movement and win test. `crater_bots.py` plays six rounds with four players and writes `Saved/MpTest/crater_bot_moves.json`. `board_most_jars.py` exercises the actual host menu and round cap. `board_chain.py` (three windows, about four minutes): chained spaces, the cap, the space under the jar, swaps, a jar reached by a swap and the draw for the next one, a leaver in a chain, a win in a chain, then the race's NO CHAIN.
 
 Lessons from writing it (18 December 2026):
 

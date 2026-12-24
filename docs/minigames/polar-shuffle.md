@@ -205,14 +205,13 @@ The shared pieces this game needs (see the [playbook](README.md#shared-pieces)):
 
 | Piece | Where it is now |
 |---|---|
-| Speed bar | `WBP_PSh_HUD`, standing on the controls pill (it reads the pill's real place and height) and gliding down to the pill's place once that fades. The needle marks the band you would stop in if you let go now, and that band lights up. Only on the run-up. Sizes are in Class Defaults: `TextSize`, `BarEms`, `BarHighEms`, `GapEms`. The marks move at the break |
-| Wind | One arrow at the bar's right end, bigger in a strong wind, nothing when calm. It turns with the flags 3 s early, and with the camera, so it points the way the ball will be pushed on screen |
+| Wind | One arrow, `WBP_PSh_HUD`, in the middle just above the controls pill, only on the run-up. Bigger in a strong wind, nothing when calm. It turns with the flags 3 s early, and with the camera, so it points the way the ball will be pushed on screen |
 | The break | The frame's meter with a cracked-ice icon (`T_UI_IceCrackGlyph`), held "ICE BREAKS IN 3" for the last 3 s, then "ICE BROKEN!" and the meter goes. The controller drops the game mode's own shout, which said the same |
 | Points | The frame's own "+N" beside your ball. "TOO SHORT" shows there too |
 | Knock-outs | "YOU HIT TEAL!" or "YOU HIT A STONE!" to the hitter, "TEAL HIT YOU!" to the player hit. Losing a stone costs nothing, so its owner gets a feed line, "TEAL HIT YOUR STONE". Everybody else reads "TEAL HIT RED" in the feed. During the 3 s count your news goes to the feed instead of waiting |
 | Sea | "SPLASH!" |
 | Stop ring | Still over the ball. It keeps clear of your own ball |
-| Removed | "YOU ARE", the how-to card and the separate wind badge |
+| Removed | "YOU ARE", the how-to card, the separate wind badge, and the speed bar (24 December 2026, Richard: it told you where you were going to land. Don't bring it back in another form) |
 
 **Who hit whom** isn't on the game state. The host's copy of each player's controller watches `HitCount` on the balls, works out the pair (the stone that was just knocked, else the referee's last pair) and replicates it to its own player in `Knocks`.
 
@@ -229,7 +228,7 @@ The shared pieces this game needs (see the [playbook](README.md#shared-pieces)):
 
 **HUD (`WBP_PSh_HUD`, over the shared HUD):**
 
-- **Speed gauge** while on the snow, bottom centre: a `WBP_Pill` bar showing your speed, with tick marks where each band starts (1, 2, 3, 5) and a red end zone marked SEA. The marks move at the break. It is the only way to learn the run-up, so it is shown every go. It hides once you cross the line. Tune `bShowGauge` (on) on the game mode, in case playtests show it makes the game too easy.
+- **Removed 24 December 2026.** **Speed gauge** while on the snow, bottom centre: a `WBP_Pill` bar showing your speed, with tick marks where each band starts (1, 2, 3, 5) and a red end zone marked SEA. The marks move at the break. It is the only way to learn the run-up, so it is shown every go. It hides once you cross the line.
 - **Wind badge**, top centre under the clock: a `WBP_Badge` with an arrow glyph pointing the wind's way, sized by strength, blank when calm. It turns to the next wind with the flags, 3 s early.
   - The glyph is `T_UI_WindGlyph`, a white arrow drawn by `Tools/action_icons.py` in the style of `T_UI_TickGlyph`.
 - **Scoreboard:** the shared `WBP_ScoreHUD` with the Score module.
@@ -461,12 +460,17 @@ docs/implementation.md and docs/minigame-framework.md. Tick the checklist.
 
 ## Open questions
 
-- Does the speed gauge make the run-up too easy? Try a round with `bShowGauge` off once players know the game.
 - Should a ball on the ice be steerable a little (a small stick input)? Only if playtests find the slide too passive; it would make the wind matter less.
 - Is the 2 s stop ring long enough to be taken out, and short enough not to feel like waiting?
 - Do ties need breaking by take-outs? Decide from the fun gate's scores.
 
 ## Playtest notes
+
+### No landing hint, 24 December 2026, quick check by script only, long tests pending
+
+After Richard's playtest the speed bar is gone. It lit the band you would stop in if you let go now. The ring over a stopped ball stays, because it shows where a ball is, not where it will be. On paper 3 is now the safe aim and 5 a gamble; with the bar it was always 5 (`Saved/playtest24/polar/run_up_model.py`, whose hand errors are guesses).
+
+Checked with a host and one client: `Tools/mp_test/polar_no_landing.py` passed at 0 and 150 ms one way, with no bar on either screen and no arrow past the red line. In one whole round the arrow matched the wind as each camera sees it on all 275 samples (all with the wind blowing right; left only by eye), and both machines showed the same results. Showdown, board and bigger games are still to run: `Saved/playtest24/polar/pending-tests.md`. Open for Richard: is it still fun by feel?
 
 ### First pass, 22 December 2026 • tested by script only
 

@@ -78,8 +78,9 @@ async def forced_rules(server,client):
     start=gp(gp(a,'player_state'),'Points')
     await asyncio.sleep(1.2)
     assert gp(gp(a,'player_state'),'Points')>start and gp(r,'Wanted')>=3
-    assert abs(gp(a,'SpeedScale')-1.12)<.001
-    assert abs(mypawn(client).character_movement.max_walk_speed-672)<1
+    fast=gp(mode,'HolderSpeedScale')
+    assert abs(gp(a,'SpeedScale')-fast)<.001
+    assert abs(mypawn(client).character_movement.max_walk_speed-600*fast)<1
     # Synthetic one-frame chase with reversed roster. Earliest contact must win.
     module=gp(mode,'Steal')
     def offer(candidate,t):

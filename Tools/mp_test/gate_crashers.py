@@ -1,6 +1,13 @@
 """Forced first gate on three real PIE worlds. Editor async Python, map already open.
 Run via Tools/mp_test/run.py with helpers. GC_MODE matrix from GateCrashers, board or showdown from Lobby.
 Set GC_LAG to 0 or 150 and GC_TRIALS to 10 for the window sample.
+24 December 2026: the end is random from gate two on, so bots only act on a gate once their own screen shows it.
+GC_MODE 'sides' counts the random ends. In a 'round', GC_BETTORS (how many players bet on an end and wait there; the rest
+wait in the middle and react), GC_EAGER (all bet) and GC_SEED change the bots. Every round also checks, on every machine,
+that nothing shows a gate early, that no place goes before the gate moves, and where crashed balls come back.
+Every machine is timed against the HOST's clock, never its own: a client's own copy runs one trip late, which hid that its
+gates came late. It also checks the drawn gate against the host's, that no gate skips, and the camera after a return.
+GC_SPIKE=True adds 250 ms to every trip for 1.2 s during gates three and six.
 """
 import asyncio
 import time
@@ -67,6 +74,7 @@ async def trial(lag):
             u.SystemLibrary.execute_console_command(w,'NetEmulation.PktLag '+str(lag))
         await asyncio.sleep(.7)
         frame=prop(gm,'Frame')
+        before=replica(host,ids[order[0]]).get_name()
         assert list(prop(frame,'Left'))==[1,1]
         await until(lambda:prop(frame,'PlaneX')<=1200)
         offset=log.stat().st_size
@@ -89,7 +97,8 @@ async def trial(lag):
             assert scores(w)==scores(host),[scores(x) for x in ws]
         points=scores(host)
         assert points[ids[order[0]]]==0 and points[ids[order[1]]]==1,points
-        await until(lambda:replica(host,ids[order[0]]) and replica(host,ids[order[0]]).get_actor_location().x<-600,6)
+        await until(lambda:returned(host,ids[order[0]],before),6)
+        assert abs(replica(host,ids[order[0]]).get_actor_location().x)<750,'came back away from the middle'
         await asyncio.sleep(.4)
         with log.open('rb') as f:
             f.seek(offset)
@@ -203,6 +212,25 @@ def replica(w,player):
                  if prop(b,'player_state') and pid(b)==player),None)
 
 
+def returned(w,player,old):
+    """A new, judged-again ball after a crash. Host only: ImpactGate isn't sent to clients."""
+    b=replica(w,player)
+    return b and b.get_name()!=old and b.get_controller() and prop(b.get_controller(),'ImpactGate')==0
+
+
+def clock(w):
+    return state(w).get_server_world_time_seconds()
+
+
+def shown(w,f):
+    """Whether this machine's screen shows the current gate yet. Later ones are sent early and kept hidden."""
+    return prop(state(w),'Showing') and prop(f,'GateNow')>=prop(f,'ShowAt')
+
+
+def turn(a):
+    return (a+180)%360-180
+
+
 async def settle(ws,owner,player,x,y,deadline=2.3):
     """A fixture is valid only with matching grounded owner and server pawns."""
     end=time.monotonic()+deadline
@@ -233,10 +261,146 @@ def distance(w,b):
     return (b.get_actor_location().x-prop(f,'PlaneX'))*prop(f,'Dir')
 
 
-async def drive_players(ws,lazy,trace):
+def bets(k):
+    """Whether the k-th player in the list bets on an end and waits there. The rest wait in the middle and react."""
+    return bool(globals().get('GC_EAGER')) or k<globals().get('GC_BETTORS',0)
+
+
+async def watch(ws,out):
+    """What every machine shows and when, when places go, and where crashed balls come back. Reads only."""
+    host=ws[0]
+    huds={}
+    arrived={}
+    drawn=set()
+    away={}
+    last={}
+    looks={}
+    while True:
+        t=clock(host)  # the one clock everything is timed by. The worlds share a process, so this is the same instant for all
+        for w in list(ws):
+            f=prop(state(w),'ActiveFrame')
+            if not f or prop(state(w),'Phase')!=1:
+                continue
+            n,at=prop(f,'GateIndex'),prop(f,'ShowAt')
+            who='host' if w==host else 'client'+str(ws.index(w))
+            hidden=prop(f,'hidden')
+            x=prop(f,'PlaneX')
+            pc=G.get_player_controller(w,0)
+            if n>1:
+                if (who,n) not in arrived:
+                    arrived[who,n]=t-at
+                    out['arrived'].append([who,n,round(t-at,3)])
+                if not huds.get(who):
+                    huds[who]=next((h for h in u.WidgetLibrary.get_all_widgets_of_class(w,u.UserWidget,False)
+                                    if 'WBP_GC_HUD' in h.get_class().get_name()),None)
+                for what,on in (('gate',not hidden),('arrow',huds[who] and prop(huds[who],'NextOn')),('fanfare',prop(pc,'SeenGate')==n),
+                                ('meter',n<9 and prop(pc,'GateNo')==n)):
+                    if on and (who,n,what) not in drawn and t-at<3:
+                        drawn.add((who,n,what))
+                        out['drawn'].append([who,n,what,round(t-at,3)])
+                if prop(pc,'GateNo')>=n and t<at-.08:
+                    out['early'].append(['gate number',who,n,round(t-at,3)])
+            # the gate: never skips, and stands where the host judges it
+            now=G.get_time_seconds(w)
+            if not hidden and at+1.8<t<at+6.9:
+                was=last.get(who)
+                if was and was[0]==n and now>was[1]:
+                    out['skip'][who]=max(out['skip'].get(who,0),round(abs(abs(x-was[2])-727.27*(now-was[1])),1))
+                if w!=host and prop(prop(state(host),'ActiveFrame'),'GateIndex')==n:
+                    out['apart'][who]=max(out['apart'].get(who,0),round(abs(x-prop(prop(state(host),'ActiveFrame'),'PlaneX')),1))
+            if who not in last or last[who][:2]!=(n,now): last[who]=(n,now,x)
+            # the camera: a new ball keeps the look it had before the crash, unless a gate shows and is still to come. Test balls never turn it
+            b=pc.get_controlled_pawn() if pc else None
+            if b:
+                yaw=pc.get_control_rotation().yaw
+                known=not hidden and distance(w,b)>-60
+                look=looks.get(who)
+                if not look:
+                    looks[who]=dict(ball=b.get_name(),yaw=yaw)
+                elif look['ball']!=b.get_name():
+                    looks[who]=dict(ball=b.get_name(),yaw=look['yaw'],wait=now+.2,known=known,gate=n)
+                elif 'wait' in look:
+                    if now>=look['wait']:
+                        if known==look['known'] and n==look['gate']:
+                            at_=b.get_actor_location()
+                            want=math.degrees(math.atan2(-at_.y,-2000*prop(f,'Dir')-at_.x)) if known else look['yaw']
+                            out['camera'].append([who,n,'faces the gate' if known else 'as before the crash',round(turn(yaw-want),1)])
+                        looks[who]=dict(ball=b.get_name(),yaw=yaw)
+                else:
+                    look['yaw']=yaw
+            if w==host and t<at+prop(f,'ShowLead')-.02 and any(prop(f,'Held')):
+                out['early'].append(['place taken',n,round(t-at,3)])
+        f=prop(state(host),'ActiveFrame')
+        t=clock(host)
+        for pc in G.get_all_actors_of_class(host,u.PlayerController):
+            if not prop(pc,'player_state'): continue
+            me,gate,b=prop(prop(pc,'player_state'),'player_id'),prop(pc,'ImpactGate'),pc.get_controlled_pawn()
+            if gate and me not in away:
+                away[me]=(t,gate,b.get_name() if b else '')
+            elif not gate and me in away and b and b.get_name()!=away[me][2]:
+                t0,gate,_=away.pop(me)
+                x=b.get_actor_location().x
+                gap=distance(host,b)
+                n=prop(f,'GateIndex')
+                since=t-prop(f,'ShowAt') if n>gate else None
+                out['returns'].append(dict(player=me,gate=gate,back_during=n,after=round(t-t0,2),x=round(x),gap=round(gap),
+                                           since_shown=None if since is None else round(since,2)))
+        await asyncio.sleep(.001)
+
+
+def judge_watch(out,staged):
+    assert not out['early'],out['early'][:6]
+    # Seconds after the host's ShowAt, on the host's clock. A client frame at 30 a second is .033
+    for what in ('gate','arrow','fanfare','meter'):
+        rows={}
+        for who,n,kind,at in out['drawn']:
+            if kind==what: rows.setdefault(who,[]).append(at)
+        print(what,'shown after the moment, seconds:',{k:(min(v),max(v)) for k,v in rows.items()})
+    print('gate sent before it shows, least',-max([r[2] for r in out['arrived']],default=0),'s | drawn gate off the host gate, most, cm',out['apart'],
+          '| skip in one frame, most, cm',out['skip'])
+    # The fanfare and meter are refreshed ten times a second, so they may trail the gate by that and a frame or two.
+    # The arrow also waits for a ball that is still away
+    off=[r for r in out['drawn'] if r[3]<-.08 or r[2]!='arrow' and r[3]>(.12 if r[2]=='gate' else .2)]
+    spike=globals().get('GC_SPIKE')
+    assert not off or spike,off[:6]
+    assert all(v<=(110 if spike else 60) for v in out['apart'].values()),out['apart']
+    assert all(v<=15 for v in out['skip'].values()),out['skip']
+    if staged: return
+    wrong=[r for r in out['camera'] if abs(r[3])>15]
+    print('camera after a return, degrees off:',{k:[r[3] for r in out['camera'] if r[2]==k] for k in ('as before the crash','faces the gate')})
+    assert not wrong,wrong[:6]
+    for r in out['returns']:
+        moving=r['since_shown'] is not None and r['since_shown']>1.6
+        assert r['after']<4.4,r
+        assert r['gap']>1000 if moving else abs(r['x'])<760,r
+        assert r['back_during']<=r['gate']+1,r
+    waits=sorted(r['after'] for r in out['returns'])
+    if waits:
+        print('returns',len(waits),'| seconds from crash to back',waits[0],waits[len(waits)//2],waits[-1],
+              '| after the next gate moved',sum((r['since_shown'] or 0)>1.6 for r in out['returns']))
+
+
+def fairness(report,ids,home):
+    """Places won at gates two to nine: by how the ball waited, by whether it crashed at the gate before, and by machine.
+    Balls that bet are left out of host against client, which is about who sees the gate first."""
+    rows={}
+    for a,b in zip(report,report[1:]):
+        for k,p in enumerate(ids):
+            if p not in b['points'] or p not in a['points']: continue
+            won=b['points'][p]>a['points'][p]
+            for key in ('bets on an end' if bets(k) else 'reacts','after a pass' if a['won'][p] else 'after a crash'):
+                rows.setdefault(key,[]).append(won)
+            if not bets(k): rows.setdefault('on the host' if p in home else 'on a client',[]).append(won)
+    print('gates two to nine:',{k:f'{sum(v)}/{len(v)}' for k,v in rows.items()})
+    return {k:[sum(v),len(v)] for k,v in rows.items()}
+
+
+async def drive_players(ws,lazy,trace,ids):
     targets={}
     jumped=set()
-    rng=random.Random(805)
+    ends={}
+    react={}
+    rng=random.Random(globals().get('GC_SEED',805))
     last=0
     while True:
         for w,pc in owners(ws):
@@ -258,21 +422,31 @@ async def drive_players(ws,lazy,trace):
             v=b.get_velocity()
             k=(pid(b),n)
             held=prop(pc,'Reserved')
-            if gap<=0 or not prop(gs,'Showing'):
-                # GC_EAGER: roll to the end the next gate comes from, as a person would
-                dx,dy=(globals().get('GC_WAIT',1300)*d-pos.x if globals().get('GC_EAGER') and n<9 else -pos.x),-pos.y
+            now=prop(f,'GateNow')  # what this ball's own screen goes by
+            seen=shown(w,f)
+            if seen and now<prop(f,'ShowAt')+react.setdefault(k,rng.uniform(.25,.5)):
+                seen=False
+            if gap<=0 or not seen:
+                # Nobody knows the next end. Wait in the middle, or bet on one end and wait there
+                dx,dy=-pos.x,-pos.y
+                following=n+1 if now>=prop(f,'ShowAt') and gap<=0 else n
+                if pid(b) in ids and bets(ids.index(pid(b))) and following<=9:
+                    ends.setdefault((pid(b),1),1)  # gate one stands in the castle from the start
+                    dx=globals().get('GC_WAIT',1500)*ends.setdefault((pid(b),following),rng.choice((-1,1)))-pos.x
             else:
                 i=targets.get(k)
                 if 0<held<=len(codes):
                     i=held-1
-                elif i is None or (seats[i]==0 and gap>560 and any(seats)):
+                elif i is None or (seats[i]==0 and gap>330 and any(seats)):
                     choices=[j for j,s in enumerate(seats) if s>0] or list(range(len(codes)))
                     i=min(choices,key=lambda j:abs(abs(codes[j])-1000-pos.y)-80*seats[j]+rng.uniform(0,170))
                 targets[k]=i
                 dy=abs(codes[i])-1000-pos.y
-                dx=-d*min(480,max(0,gap-780)) if abs(dy)<100 else 0
+                # Places open when the gate moves, 510 cm out: line up just inside that
+                dx=-d*min(480,max(0,gap-470)) if abs(dy)<160 or gap>1100 else 0
                 eta=gap/max(150,727.27-v.x*d)
-                if codes[i]<0 and .14<eta<.62 and abs(dy)<90 and k not in jumped and b.character_movement.is_moving_on_ground():
+                moving=now>=prop(f,'ShowAt')+prop(f,'ShowLead')
+                if moving and codes[i]<0 and .14<eta<.62 and abs(dy)<90 and k not in jumped and b.character_movement.is_moving_on_ground():
                     b.jump()
                     jumped.add(k)
                     trace.append(['jump',*k,gap,pos.y,pos.z])
@@ -298,17 +472,28 @@ async def after_return(ws,gm,ids,lag,trace):
     pc=G.get_player_controller(w,0)
     await until(lambda:prop(f,'GateIndex')==4,35)
     await asyncio.sleep(.15)
-    await settle(ws,w,player,1120,0,4.45)
+    # Late: the gate reaches this ball well along the bridge
+    await settle(ws,w,player,1120*prop(f,'Dir'),0,4.45)
     old=G.get_player_pawn(w,0).get_name()
+    host_old=replica(ws[0],player).get_name()
     before=scores(ws[0])[player]
     await until(lambda:prop(replica(ws[0],player).get_controller(),"ImpactGate")==4,7)
-    await until(lambda:not replica(ws[0],player),4)
+    crashed=clock(ws[0])
+    await until(lambda:returned(ws[0],player,host_old),5)
+    print('late crash: back after',round(clock(ws[0])-crashed,2),'s, next gate shown',round(clock(ws[0])-prop(f,'ShowAt'),2),
+          's ago, gap',round(distance(ws[0],replica(ws[0],player))))
+    assert prop(f,'GateIndex')==5 and distance(ws[0],replica(ws[0],player))>1050,'late return left no chance'
+    # From here on only what this player's own machine shows: the host's copy lands a round trip later
     await until(lambda:replica(w,player) and replica(w,player).get_name()!=old and
-                replica(ws[0],player) and replica(w,player).character_movement.is_moving_on_ground(),5)
+                replica(w,player).is_locally_controlled() and replica(w,player).character_movement.is_moving_on_ground(),5)
     ball=replica(w,player)
     trace.append(['replacement',old,ball.get_name(),str(ball.get_actor_location())])
     await until(lambda:prop(prop(state(w),'ActiveFrame'),'GateIndex')==5,7)
-    await until(lambda:distance(w,ball)>850,1)
+    # Others may have come back in the same opening. Only this ball is under test, so send them behind it
+    for other in ids:
+        if other!=player: place(ws,other,900*prop(f,'Dir'),0)
+    print('late crash: own ball rolls with the gate',round(distance(w,ball)),'cm off on its own screen')
+    assert distance(w,ball)>600,'no room left to line up'
     jumped=False
     end=time.monotonic()+8
     while time.monotonic()<end and ball==replica(w,player):
@@ -413,9 +598,15 @@ async def round_check(ws,gm,count,lag,mode,serial):
         trace.append(['lazy',mode,ids[1]])
     if mode=='still':
         await settle(ws,ws[1],ids[1],0,0)
-    drivers=None if forced else asyncio.create_task(drive_players(ws,ids[1] if lazy else None,trace))
+    everyone=sorted(scores(host))
+    random.Random(globals().get('GC_SEED',805)).shuffle(everyone)  # so the host isn't always the one who bets
+    drivers=None if forced else asyncio.create_task(drive_players(ws,ids[1] if lazy else None,trace,everyone))
+    home={pid(pc.get_controlled_pawn()) for _,pc in owners([host])}
+    seen=dict(early=[],arrived=[],drawn=[],returns=[],camera=[],skip={},apart={})
+    watcher=None if mode in ('leave','captures') else asyncio.create_task(watch(ws,seen))
     offset=log.stat().st_size
     last=None
+    sides=[]
     try:
         if mode=='return':
             await after_return(ws,gm,ids,lag,trace)
@@ -423,9 +614,13 @@ async def round_check(ws,gm,count,lag,mode,serial):
             return
         for n,fraction in enumerate((.75,.7,.62,.55,.5,.45,.4,.35,.3),1):
             await until(lambda:prop(frame,'GateIndex')==n)
-            direction=-1 if n%2 else 1
-            await asyncio.sleep(.41)
-            assert prop(frame,'Dir')==direction and prop(frame,'Gold')==(n>=7)
+            # Gates after the first are sent RevealAhead early and stay hidden until ShowAt
+            await until(lambda:clock(host)>=prop(frame,'ShowAt')+.41)
+            direction=prop(frame,'Dir')
+            sides.append(direction)
+            assert direction in (-1,1) and (n>1 or direction==-1)
+            assert len(sides)<5 or len(set(sides[-5:]))==2,('five from one end',sides)
+            assert prop(frame,'Gold')==(n>=7)
             codes=list(prop(frame,'Codes'))
             assert len(codes)==(3 if count>=7 else 2)
             assert sum(prop(frame,'Left'))+sum(prop(frame,'Held'))==max(1,math.floor(count*fraction+.5))
@@ -445,8 +640,8 @@ async def round_check(ws,gm,count,lag,mode,serial):
                 if mode=='release' and n==1:
                     place(ws,ids[0],-450,-200)
                 if mode=='leave' and n==2:
-                    await settle(ws,ws[-1],ids[-1],-900,-200)
-                    await until(lambda:prop(frame,'Held')[0]==1,3)
+                    await settle(ws,ws[-1],ids[-1],-900*direction,-200)
+                    await until(lambda:prop(frame,'Held')[0]==1,5)
                     trace.append(['disconnect holder',ids[-1]])
                     old=len(scores(host))
                     u.SystemLibrary.execute_console_command(ws[-1],'disconnect')
@@ -480,14 +675,21 @@ async def round_check(ws,gm,count,lag,mode,serial):
                 await capture(ws[1],f'{RUN}_close_gate{n}')
             if drivers and drivers.done():
                 drivers.result()
+            if globals().get('GC_SPIKE') and n in (3,6):
+                for w in ws: u.SystemLibrary.execute_console_command(w,'NetEmulation.PktLag '+str(lag+250))
+                await asyncio.sleep(1.2)
+                for w in ws: u.SystemLibrary.execute_console_command(w,'NetEmulation.PktLag '+str(lag))
+            # The next gate can be sent in the same tick as this one ends when the slowest connection is near 150 ms. Scores are settled by then
             await until(lambda:not prop(state(host),'Showing') or prop(frame,'GateIndex')>n)
-            assert prop(frame,'GateIndex')==n,('missed end tick',n)
+            assert prop(frame,'GateIndex') in (n,n+1),('missed a gate',n)
+            left=list(prop(frame,'Left')) if prop(frame,'GateIndex')==n else None
             await asyncio.sleep(.09)
             current=scores(host)
             pay=2 if n>=7 else 1
             assert all(current[i]-previous[i] in (0,pay) for i in current)
             assert sum(current[i]-previous[i] for i in current)<=pay*max(1,math.floor(count*fraction+.5))
-            report.append(dict(gate=n,codes=codes,points=current,left=list(prop(frame,'Left')),gold=prop(frame,'Gold')))
+            if watcher and watcher.done(): watcher.result()
+            report.append(dict(gate=n,side=direction,won={i:current[i]>previous.get(i,0) for i in current},codes=codes,points=current,left=left,gold=n>=7))
             if forced:
                 trace.append(['fixture',n,ids[1],prop(G.get_player_controller(ws[1],0),'Cue'),current[ids[1]]])
                 passed=n in (1,5,7,8,9) and not (n==1 and mode=='release')
@@ -497,6 +699,11 @@ async def round_check(ws,gm,count,lag,mode,serial):
             previous=current
         await until(lambda:all(prop(state(w),'Phase')==2 for w in ws),8)
         await asyncio.sleep(.5)
+        print('ends, -1 is the castle',sides)
+        if watcher:
+            if watcher.done(): watcher.result()
+            judge_watch(seen,forced or lazy)
+        fair=None if forced or lazy else fairness(report,everyone,home)
         check_replication(ws)
         def ranks(w):
             return {prop(p,'player_id'):prop(p,'Placement') for p in prop(state(w),'player_array')}
@@ -522,13 +729,14 @@ async def round_check(ws,gm,count,lag,mode,serial):
         success=True
     finally:
         prefix=OUT/f'{mode}_{lag}_{count}_{serial}_{RUN}'
-        prefix.with_suffix('.json').write_text(json.dumps(dict(success=success,gates=report,trace=trace)))
+        prefix.with_suffix('.json').write_text(json.dumps(dict(success=success,gates=report,watch=seen,trace=trace)))
         with log.open('rb') as stream:
             stream.seek(offset)
             prefix.with_suffix('.log').write_bytes(stream.read())
         if drivers:
             if drivers.done(): drivers.result()
             else: drivers.cancel()
+        if watcher and not watcher.done(): watcher.cancel()
         if task:
             if task.done():
                 task.result()
@@ -562,6 +770,9 @@ async def full(mode,count,lag):
             await asyncio.sleep(.15)
         await until(lambda:len(scores(host))==count)
         gm=G.get_game_mode(host)
+        # A client's server clock is up to 80 ms out for the first seconds after joining. The briefing covers that in a real game
+        for w in ws: u.SystemLibrary.execute_console_command(w,'NetEmulation.PktLag '+str(lag))
+        await asyncio.sleep(8)
         u.SystemLibrary.execute_console_command(host,'t.MaxFPS 30')
         for serial in range(2 if mode=='rematch' else 1):
             await round_check(ws,gm,count,lag,mode,serial)
@@ -577,11 +788,49 @@ async def full(mode,count,lag):
             settings.set_editor_property(k,v)
 
 
+async def count_sides(draws=900):
+    """The real PickSide, many times: even, never more than MaxSameSide in a row, gate one always the castle."""
+    assert not worlds() and editor.get_editor_world().get_name()=='GateCrashers'
+    settings=u.get_default_object(u.LevelEditorPlaySettings)
+    old={k:prop(settings,k) for k in ('play_number_of_clients',)}
+    try:
+        settings.set_editor_property('play_number_of_clients',1)
+        levels.editor_request_begin_play()
+        await until(lambda:worlds() and G.get_game_mode(worlds()[0]))
+        g=G.get_game_mode(worlds()[0])
+        most=prop(g,'MaxSameSide')
+        got=[]
+        for i in range(draws):
+            g.call_method('PickSide',(1 if i%90==0 else 2,))
+            if i%90==0:
+                assert prop(g,'GateDir')==-1
+                got.append([])
+            got[-1].append(prop(g,'GateDir'))
+        flat=[x for part in got for x in part[1:]]
+        swaps=[a!=b for part in got for a,b in zip(part,part[1:])]
+        longest=0
+        for part in got:
+            run_=0
+            for a,b in zip([None]+part,part):
+                run_=run_+1 if a==b else 1
+                longest=max(longest,run_)
+        print('ends over',len(flat),'gates: castle',round(flat.count(-1)/len(flat),3),'| other end than the last',
+              round(sum(swaps)/len(swaps),3),'| longest run',longest,'of',most)
+        assert .43<flat.count(-1)/len(flat)<.57 and .46<sum(swaps)/len(swaps)<.61 and longest==most
+    finally:
+        levels.editor_request_end_play()
+        await asyncio.sleep(.8)
+        for k,v in old.items():
+            settings.set_editor_property(k,v)
+
+
 async def suite():
     mode=globals().get('GC_MODE','forced')
     lag=globals().get('GC_LAG',0)
     if mode in ('board','showdown'):
         await travel(mode)
+    elif mode=='sides':
+        await count_sides()
     elif mode=='forced':
         await run(lag,globals().get('GC_TRIALS',1))
     elif mode=='matrix':
@@ -602,7 +851,7 @@ async def travel(mode):
     assert not worlds() and editor.get_editor_world().get_name()=='Lobby'
     settings=u.get_default_object(u.LevelEditorPlaySettings)
     old={k:prop(settings,k) for k in ('play_number_of_clients','play_net_mode','run_under_one_process')}
-    definition=u.load_asset('/Game/BallMania/Minigames/Definitions/DA_MG_GateCrashers')
+    definition=u.load_asset('/Game/BallMania/Minigames/Definitions/DA_MG_GateCrashers'); was_on=definition.get_editor_property('Enabled')
     assert definition
     try:
         if mode=='board':
@@ -641,7 +890,7 @@ async def travel(mode):
         print('FORCED route and score',mode,'passed')
     finally:
         if mode=='board':
-            definition.set_editor_property('Enabled',False)
+            definition.set_editor_property('Enabled',was_on)
         levels.editor_request_end_play()
         await asyncio.sleep(.9)
         for k,v in old.items():

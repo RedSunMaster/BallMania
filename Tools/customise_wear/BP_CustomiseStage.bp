@@ -1,0 +1,22 @@
+(event `ShowTrail`
+  (params (On :type Boolean))
+  ; the preview ball pretends to boost, so its trail shows. The menu turns this on while a trail is under the cursor
+  (set `self.bTrail` On))
+
+(event `TrailTick`
+  (params (Dt :type "Float (single-precision)"))
+  ; the numbers BP_Character.FxStreaks gives the card, for a ball boosting to the right of the picture
+  (set `self.TrailAmt` (@KFInterpTo_Constant` (`self.TrailAmt`) (@KSelectFloat` 1.0 0.0 (`self.bTrail`)) Dt 4.0))
+  (`SceneComponent.SetVisibility` (`self.StreakCard`) (> (`self.TrailAmt`) 0.05) false)
+  (if (> (`self.TrailAmt`) 0.05)
+    (bind _looks (`@LOOK.Catalog`))
+    (bind _flow (* (`SceneComponent.GetRightVector` (`self.Cam`)) 180.0))
+    (bind (_r _g _b) (@KBreakColor` (`|GetArrayItem` (`@CAT.Colours` _looks) (@KClamp` (`self.ColourNow`) 0 (- (@ALength` (`@CAT.Colours` _looks)) 1)))))
+    (bind (_tr _tg _tb) (@KBreakColor` (`|GetArrayItem` (`@CAT.Colours` _looks) (@KClamp` (`self.TrimNow`) 0 (- (@ALength` (`@CAT.Colours` _looks)) 1)))))
+    (`PrimitiveComponent.SetMaterial` (`self.StreakCard`) 0 (`|GetArrayItem` (`@CAT.Trails` _looks) (@KClamp` (`self.TrailNow`) 0 (- (@ALength` (`@CAT.Trails` _looks)) 1))))
+    (`PrimitiveComponent.SetCustomPrimitiveDataFloat` (`self.StreakCard`) 0 (`self.TrailAmt`))
+    (`PrimitiveComponent.SetCustomPrimitiveDataVector3` (`self.StreakCard`) 1 _flow)
+    (`PrimitiveComponent.SetCustomPrimitiveDataVector3` (`self.StreakCard`) 4 (@KMakeVector` _r _g _b))
+    (`PrimitiveComponent.SetCustomPrimitiveDataFloat` (`self.StreakCard`) 7 (/ (@KConv_IntToDouble` (`self.ColourNow`)) 13.0))
+    (`PrimitiveComponent.SetCustomPrimitiveDataVector3` (`self.StreakCard`) 8 (@KMakeVector` _tr _tg _tb))
+    (`PrimitiveComponent.SetCustomPrimitiveDataVector3` (`self.StreakCard`) 11 _flow)))

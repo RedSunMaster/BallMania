@@ -1,0 +1,9 @@
+(event `FxHatSize`
+  ; 7 says something stands out from the ball, 15 and 16 how far (the hat, its parts and the extra)
+  (bind _worn (+ (@KSelectInt` (`self.LookHat`) 0 (`SceneComponent.IsVisible` (`self.Hat`))) (* 100 (@KSelectInt` (`self.LookExtra`) 0 (`SceneComponent.IsVisible` (`self.Ball`))))))
+  (if (!= _worn (`self.FxHat`))
+    (`PrimitiveComponent.SetCustomPrimitiveDataFloat` (`self.FxCard`) 7 (@KConv_IntToDouble` _worn))
+    (bind (_high _wide) (`@WEAR.Reach` (`self.Wear`)))
+    (`PrimitiveComponent.SetCustomPrimitiveDataFloat` (`self.FxCard`) 15 (/ _high 25.0))
+    (`PrimitiveComponent.SetCustomPrimitiveDataFloat` (`self.FxCard`) 16 (/ _wide 25.0))
+    (set `self.FxHat` _worn)))

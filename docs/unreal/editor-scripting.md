@@ -36,6 +36,7 @@ The MCP server doesn't start by itself. Launch the editor with `-ExecCmds="Model
 - **Before adding a variable to a shared parent, search every child for that name** (23 December 2026). `StealImmuneUntil` was added to `BP_Character` while `BP_MO_Ball` already had its own. The child then failed to compile each time it loaded and the editor renamed its copy to `StealImmuneUntil_0`. Search the `.uasset` files for the name (`grep -rl Name Content`), then compile everything from disk, which saves nothing: `UnrealEditor-Cmd.exe BallMania.uproject -run=CompileAllBlueprints -IgnoreFolder=/Engine -nullrhi -unattended`. It reads what is saved, so it works with the editor open.
 - Setting a class default from Python marks the Blueprint unsaved even if you put the old value back.
 - `set_editor_property` on a component of a ball in play (such as its movement's `velocity`) reruns the ball's construction and resets `ColorIndex` to -1, so it turns blue. Assign the attribute instead: `ball.character_movement.velocity = v` (23 December 2026).
+- The log is written late: lines from a test's own teleport can land after you noted the file size (24 December 2026). When counting `Server: Error for`, skip lines whose `ServerLoc` is the spot you teleported to.
 - After a play test, search `Saved/Logs/BallMania.log` for `Blueprint Runtime Error`: the node, graph and Blueprint are named on each line. Note the log's size before the test and read only what was added.
 - A widget can read keys without taking focus: `PlayerController.WasInputKeyJustPressed` on its owning player in `Tick`. The dev menu works this way, so the input mode never changes.
 
@@ -51,6 +52,7 @@ The MCP server doesn't start by itself. Launch the editor with `-ExecCmds="Model
   - **Known branch ends:** `Tools/branch_ends.py` lists events where a branch must end (music in Lightning Rod and High and Dry, High and Dry's `WaveTick`, Stampede's `DrawTarget`, Rodeo's `Resolve`) and cuts a wrong join link by link. The HUD scripts call it before they save. Add an event there when you find another.
   - **Check:** compare the real links before and after, not the text. `links.py` in the same folder writes an event's flow from its pins (used on Red Rag Rodeo, Button It and Gate Crashers), and `allflow.py` with `allflow_diff.py` compares every link of a whole Blueprint. When writing new events, avoid the shape: put the later steps before the inner `if`, or in their own event.
 - `Write` upserts: a document holding only the new entries adds them and leaves the rest, with a warning per entry left out. Changing an event's parameters makes every call to it read back with default arguments (`0 0 0`), so fix the callers after.
+- **A pin left at its default is dropped from the printout** (24 December 2026): `(- 0.0 x)` reads back as `(- x)`, `(MakeVector x y 0.0)` as `(MakeVector x y)` and `(FClamp v 0.0 1.0)` as `(FClamp v)`. Write a negation as `(* -1.0 x)`, so the printout can't be misread.
 - Because `Write` upserts, an event taken out of the source stays in the Blueprint: the board's old `LavaLuck` event is still in `BP_Board_GM` after its source was deleted. Delete a removed event by hand in the editor, or write a `:!delete` entry for it (see [Mouse in PIE and synthetic input](#mouse-in-pie-and-synthetic-input-22-december-2026)).
 - A function graph made with `AddFunctionGraph` before writing is replaced by the `fn` form in a `Write` of only that entry; there is no duplicate.
 - To cut a statement out of DSL text, find its whole balanced form, not its line: the line also carries the closing brackets of the `if` or `else` around it. `_` is a statement that does nothing and can stand in for it.
@@ -65,6 +67,7 @@ The MCP server doesn't start by itself. Launch the editor with `-ExecCmds="Model
 
 - **`EditorAssetLibrary.duplicate_asset` on a map only makes the copy in memory.** `EditorLoadingAndSavingUtils.load_map` reads from disk, so loading the copy failed without an error and left the previous map open. A build script then rebuilt and saved *that* map: on 19 December 2026 the minigame template was overwritten with the Magma Foundry board and had to be restored from git. Save the copy first (`save_asset(path, only_if_is_dirty=False)`), and have a build script check `get_editor_world().get_path_name()` before it changes anything (`magma_build._check_open`).
 - **A package path with `//` in it is a fatal error that closes the editor** ("Attempted to create a package with name containing double slashes"). `load_asset(KIT + "/Engine/BasicShapes/Cube")` did it. Never put a folder in front of a path that may already be a full path.
+- **Never pass `None` as the world to `SystemLibrary.execute_console_command`** (24 December 2026). `NetEmulation.PktLoss 0` sent that way failed an engine assertion and closed the editor. Pass `get_editor_world()`.
 - After a crash, the editor writes to a new log (`BallMania_2.log`), so check the newest file in `Saved/Logs`. Relaunch with `-ExecCmds="ModelContextProtocol.StartServer"` (the executable is under `G:/Programs/Epic Games/UE_5.9/Engine/Binaries/Win64/`).
 - `SceneCaptureToolset.Capture` with the editor world from `ListWorlds`, mode `Lit` and any camera location and rotation renders a map for review without touching the viewport.
 
@@ -258,3 +261,18 @@ Save after each change. A dropped session or a closed editor loses whatever wasn
 - `SceneCaptureToolset.Capture` of the editor world is brighter and bluer than the play window. Judge lighting with `CaptureGameViewport` in play.
 - `get_actor_bounds` on a trigger includes its editor icon. To size a `BP_BreakawayEliminationZone`, measure its `BoxComponent` with `SystemLibrary.get_component_bounds`.
 - `line_trace_component` returned `None` on a miss here, not a zero location.
+
+## An installer that can be run again (Hey Presto, 24 December 2026)
+
+Pattern: `Saved/playtest24/hey-presto/install.py`. It ran on the real editor without a fault, twice.
+
+- `ListVariables` gives a variable's `name` and `bWritable`, no type. `AddVariable` on an existing variable does nothing when the type is the same and raises when it isn't: call it for every variable as the type check.
+- `CompileBlueprint` raises on errors; what it returns are warnings.
+- End each editor script with a marker of your own and look for it. "The Unreal Editor is running a slow task" comes back as ordinary text.
+- Write down each event as the editor prints it after writing, and compare with that next time. Then unfinished work of your own isn't taken for somebody else's.
+- **`IsValid` after a cast:** at a change of map a player state or game state still casts while it is being destroyed, and reading it logs an error. Check both.
+- **A partial DSL `Write` drops the comments of every event it isn't given** (24 December 2026). `Tools/customise_wear.py`'s `write()` sends the commented events along unchanged and checks that nothing else moved.
+- **Never call `set_editor_property` on a component of a live PIE ball.** It runs construction again, destroys the worn meshes and floods the log with `TRASH_StaticMeshComponent` errors.
+- **Loading a map and pressing Play in the same script can start the host as a spectator** (engine `PlayerController`, no pawn; seen once in Sumo, 24 December 2026). Load the map in one call, start in the next.
+- Boost is off in the Lobby. In a minigame `TryBoost` or the LeftShift key works; run `StartRound` again until `Phase` is 1 when HOLD THE START is saved on.
+- A widget put in a named slot (`WBP_Pill`'s Content) has no slot of its own to align with: put it in a box first.

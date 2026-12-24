@@ -1,5 +1,7 @@
 # Customise
 
+**24 December 2026, tested by script only:** 16 more patterns, 27 more hats (13 of them move, and the propeller now spins), and three new kinds of choice: **faces** (16), **face extras** (16) and **boost trails** (12). The menu has six tabs. See [faces, extras, moving hats and trails](#faces-extras-moving-hats-and-trails-24-december-2026). Clicks, right clicks, hovering and the wheel were tested with scripted pointer events on a client. Not hand-played; a real pad is untested.
+
 **Status, 17 December 2026: built, and reworked the same day after Richard's first try** (equip with A / Enter / click, a tick on what's equipped, a clearer cursor, input taken by the menu itself). Tested by script in Play In Editor with one player and with a listen server and one client. Reworked again that day after his second look: a pedestal, a fixed-size card that scrolls instead of growing, round tiles with the cursor ring centred, a big DONE, and every part a shared widget. Then, after his third look: one colour grid where Q sets main and E sets trim, and a grid that fades at its edges and scrolls smoothly with no scrollbar. Keys were tested as real Slate key events (`WidgetExecutor.PressKey`) on all three tabs, including setting a trim with E and scrolling to the 4th row; clicks, the mouse wheel and a real pad are **untested**.
 
 Players change their ball's look at the lobby's customise station: a main colour, a trim colour, a pattern and a hat. The look is kept on their computer and goes with them into every game.
@@ -8,8 +10,8 @@ Players change their ball's look at the lobby's customise station: a main colour
 
 1. Roll onto the customise station (the lilac arch with a spinning paint palette) and press E (R1).
 2. The ball floats up off the island onto a white stone pedestal (a fluted column with a key-pattern band, `SM_Customise_Pedestal`), and the camera follows it into the sky. Everyone else disappears from your screen; nobody else sees you float.
-3. A sticker card on the right has three tabs of equal width: **COLOUR**, **PATTERN** and **HAT**. The ball stands on the left, turning slowly. The card is the same size on every tab: the grid shows three rows of four round tiles. A longer list (COLOUR has 16) shows the next row faded at the bottom edge (and the row above faded at the top once scrolled) and glides to follow the cursor; the mouse wheel scrolls it too. There is no scrollbar and there are no pages.
-4. COLOUR is one grid of all 16 colours. **Q** (L2/LT) sets the cursor colour as the **main** colour, **E** (R2/RT) as the **trim**; the MAIN and TRIM chips above the grid show the two current colours with those keys and pop up for a moment when one is set. Clicking a chip does the same; right-clicking a tile sets trim. The main colour has a green tick badge, the trim a pink one at the other corner. The last four colours (CREAM, WHITE, LEMON, SKY) and colours other players have are trim only, and the name line says so ("TRIM ONLY", "TAKEN"). Pressing Q or E on another tab goes back to COLOUR.
+3. A sticker card on the right has six tabs of equal width, each with a picture of what you have on: **COLOUR**, **PATTERN**, **HAT**, **FACE**, **EXTRA** and **BOOST TRAIL** (words would not fit, so the card's title names the open tab). The ball stands on the left, turning slowly. The card is the same size on every tab: the grid shows three rows of four round tiles. A longer list (HAT has 39) shows the next row faded at the bottom edge (and the row above faded at the top once scrolled) and glides to follow the cursor; the mouse wheel scrolls it too. There is no scrollbar and there are no pages.
+4. COLOUR is one grid of all 16 colours. **Q** (L2/LT) sets the cursor colour as the **main** colour, **E** (R2/RT) as the **trim**; the MAIN and TRIM chips above the grid show the two current colours with those keys and pop up for a moment when one is set. Clicking a chip says which of the two the next click on a tile sets (24 December 2026: it used to set the last tile the mouse crossed on its way up); right-clicking a tile sets trim, once. The main colour has a green tick badge, the trim a pink one at the other corner. The last four colours (CREAM, WHITE, LEMON, SKY) and colours other players have are trim only, and the name line says so ("TRIM ONLY", "TAKEN"). Pressing Q or E on another tab goes back to COLOUR.
 5. Move the cursor with the arrows, WASD, the d-pad or the left stick (held, it repeats), or by pointing with the mouse. The cursor tile gets a pink ring round it, centred on the item, a pale yellow disc behind it, and grows a little; the ball tries the item on.
 6. **Equip** with A (Cross), Enter, Space or a click. On COLOUR that equips the colour the way the ball is trying it on: as main, or as trim after the last press was E, or when it can only be trim. The equipped tile gets a green tick, and the name line says EQUIPPED. Moving away without equipping puts the ball back to what is equipped, and so does putting the cursor on DONE or the mouse on anything that isn't a tile (a tab, a chip, DONE, off the card): `ShowPreview` shows the equipped look while `bOnDone` or `bPointerOffItems` is set, and `Refresh` calls it again when either changes. `OnMouseMove` ignores moves with no cursor delta, because Slate sends a resting cursor a move every frame, which would override pad and key input.
 7. Turn the ball by dragging anywhere off the card, or with the right stick. Let go and it keeps turning a moment.
@@ -23,18 +25,56 @@ The hint line at the bottom shows the keys as icons (tabs, move, equip, spin, do
 |---|---|---|
 | Colour, main | The 12 ball colours | Unique: a colour another player has shows faded with TAKEN and can't be picked. The main colour is also the player's name colour, callout and portrait |
 | Colour, trim | The 12, plus CREAM, WHITE, LEMON and SKY | Anyone can share a trim |
-| Pattern | CLASSIC, PLAIN, STRIPES, POLKA DOTS, BEACH BALL, CHECKS, ZIGZAG, STARS, SWIRL, TENNIS, SPOTS, HEARTS | CLASSIC is the old two-tone octant ball and the default. Each tile shows the pattern in your own colours |
-| Hat | NO HAT, PARTY HAT, TOP HAT, CAP, CROWN, BEANIE, COWBOY HAT, CHEF HAT, PROPELLER, VIKING, CUPCAKE, DAISY | Each hat has one part painted in the trim colour |
+| Pattern | CLASSIC, PLAIN, STRIPES, POLKA DOTS, BEACH BALL, CHECKS, ZIGZAG, STARS, SWIRL, TENNIS, SPOTS, HEARTS, GOOGLY EYES, FLAMES, PAW PRINTS, FOOTBALL, LIGHTNING, WATERMELON, SPIDER WEB, TIGER, INVADERS, MAZE, SPRINKLES, 8-BALL, SKULLS, FISH SCALES, RACER, CAMO | CLASSIC is the old two-tone octant ball and the default. Each tile shows the pattern in your own colours |
+| Hat | NO HAT, PARTY HAT, TOP HAT, CAP, CROWN, BEANIE, COWBOY HAT, CHEF HAT, PROPELLER (moves), VIKING, CUPCAKE, DAISY, WIZARD, PIRATE, TRAFFIC CONE, TEAPOT, SOMBRERO, TOADSTOOL, FRIED EGG, BIRD'S NEST, BURGER, PLUNGER, PINEAPPLE, LAMPSHADE, PAPER BOAT, SANDCASTLE, and moving: SLEEPY CAT, BUNNY EARS, HALO, UFO, JACK-IN-BOX, FEZ, JESTER, WINGED HELM, WINDMILL, WOBBLY JELLY, CUCKOO CLOCK, CRAB, WEATHER VANE | Each hat has one part painted in the trim colour |
+| Face | NO FACE, CHIPPER, STARRY, KITTY, PUPPY, GOOFBALL, FROGGY, SNOOZY, SMUG, GRUMPY, CYCLOPS, ROBOT, SHARKY, RAG DOLL, VAMPIRE, BONES, 8-BIT | Blinks, and changes with what happens to the ball |
+| Extra | NO EXTRA, ROUND SPECS, MOUSTACHE, BANDIT, CLOWN, DEAL WITH IT, GOGGLES, DUCK BILL, SCARF, HEART SHADES, EYEPATCH, BUBBLE PIPE, BIG BEARD, SNORKEL, ELEPHANT, MONOCLE, PARTY BLOWER | Worn with or without a face |
+| Boost trail | WIND (as before), SILK RIBBON, STARS, PETALS, COOKIE CRUMBS, BUBBLES, HEARTS, MUSIC, PIXELS, PAPER PLANES, GHOSTS, RAINBOW, PUFFS | In the trim colour, or the ball's own when the trim is pale |
 
-The default look is your free colour, CREAM trim, CLASSIC, no hat.
+The default look is your free colour, CREAM trim, CLASSIC, no hat, no face, no extra, WIND.
 
 ## Hats on a rolling ball
 
-The hat doesn't roll with the ball. It sits on top, faces the way the player is looking, and leans with speed: rolling forward tips it forward, braking or reversing tips it back, and turning leans it sideways. It springs back when the ball slows, with a little wobble.
+The hat doesn't roll with the ball. It sits on top, faces the way the player is looking (since 24 December 2026 a little late, on a spring: [the head follows the camera](#the-head-follows-the-camera-24-december-2026)), and leans with speed: rolling forward tips it forward, braking or reversing tips it back, and turning leans it sideways. It springs back when the ball slows, with a little wobble.
 
-- `BP_Character.UpdateHat` runs on every machine. Facing comes from the control yaw: your own straight from the controller, others' from `HatYaw`, which the host sets and replicates (a bot with no controller faces where it rolls).
+- `BP_Character.UpdateHat` runs on every machine. Facing comes from the control yaw (`HeadRead`): your own straight from the controller, others' from `HatYaw`, which the host sets and replicates (a bot with no controller faces where it rolls).
 - Lean is speed along the facing and across it, scaled by `HatFullSpeed` (750) to at most `HatMaxTilt` (28 degrees), through a spring (`HatSpring` 140, `HatDamping` 12).
 - The hat is on `HatPivot` at the ball's centre, so a hat mesh's origin is the ball's centre. Its scale follows the ball's.
+
+## The head follows the camera (24 December 2026)
+
+Tested by script only, host and one client in the Lobby and Hot Bomb, no lag. For show only: nothing here steers, bumps or boosts, and none of it adds reliable network traffic. "Head" means the face, the extra and the hat.
+
+| What happens | When |
+|---|---|
+| **Nods** up and down with the camera | Always. Measured from the angle the camera has had lately (`HeadBase`), because a camera above the ball would have everybody staring at the floor |
+| **Hat runs late**, swings past and settles in about a second | On any quick look round. `HatLoose` on `DA_Looks` says how badly each hat fits (0 tight, 1 loose). Your own hat swings 0.4 times as far while you roll |
+| **Dizzy** for 2 s, the hat thrown round | About three quick turns in two seconds. A bump or a boost ends the dizzy face at once |
+| **Looks back at you**, straight into your camera | After 3 s without rolling or looking about, unless there is danger near. The others see the ball turn its back to its own view |
+| **Side-eye**: glances at the nearest ball | Within 3.5 m, up to 110 degrees when slow and 50 when rolling. Two slow balls stare each other out. A quick look round beats it |
+| **Watches the danger or the prize** | The nearest actor with the tag `FaceWatch` within 25 m, when no ball is close: Red Rag Rodeo's bull, the cookie jar, the ball holding the Hot Bomb |
+| **Mouse or right stick turns the head** | Only where the camera is fixed (Zombie Tag, Hey Presto): up to 120 degrees, let go after 1.2 s |
+
+- **For a new minigame:** put the actor tag `FaceWatch` on whatever everybody should be looking at. Nothing else is needed. Add and remove it while playing on every machine, as `BP_HotCookie_Ball.HotVisual` does.
+- **How it works:** `BP_Character.UpdateHat` calls `HeadAim` (which calls `HeadMouse`, `HeadRead`, `HeadSpin`, `HeadLookBack` and `HeadWatch`) and `HatSwing`. The host replicates each player's view (`HatYaw`, `HeadPitch`); everything else is worked out on each machine. A fixed-camera push reaches the host through `Server_Head`, unreliable, at most ten times a second. `BP_BallWear.Head(Yaw, Pitch)` turns the face; `SnapOut` ends a dizzy one.
+- **Source:** `Tools/customise_wear/Head.bp`, applied by `Tools/customise_wear.py` (step `head`). Test: `Tools/mp_test/head_moves.py`.
+- **Learned:** the glance first held your head on a ball beside you however fast you looked round, so nothing seemed to follow the mouse. Whatever a player does with the camera has to beat what the head does by itself.
+- **Not tried:** a real mouse or right stick in Zombie Tag and Hey Presto, the bull and the jar being watched, lag, more than two balls, hand play.
+
+## Faces, extras, moving hats and trails (24 December 2026)
+
+Everything here is drawn on each machine from what it sees; only the three indexes (`LookFace`, `LookExtra`, `LookTrail`, beside `LookHat`) go over the network and into the saved look.
+
+- **`Customise/BP_BallWear`** is a component (`Wear`) on `BP_Character`, the menu's stage, the portrait studio and the menu island's balls. `Dress(...)` puts on a hat's moving parts, the extra and the face. The face and extra ride upright like the hat, not with the rolling ball.
+- **Faces** are one texture each, 1536 × 1024, six cells: neutral, blink, boost, ouch, happy, dizzy. `SM_BallFace` is a cap just off the ball, `M_BallFace` picks the cell. It blinks by itself, shows boost and ouch from movement and bumps, happy for the winner. A game can call `Wear.SetMood(mood, seconds)`: Shade Parade and Lightning Rod use 5 (dizzy) while a ball is stunned.
+- **Moving hats**: a hat has up to three parts, one row each in `DA_Looks`' `Part...` lists. Kinds: 0 SPIN, 1 SWAY (a spring, from how the ball moves), 2 FLAP, 3 BOB, 4 POP. They speed up with the ball.
+- **At rest** for a second, or carried about like a piece on the board, a ball idles: loose parts nod and what pops looks out now and then. Parts also pop on a jump, a boost and a bump.
+- **Pointing never scrolls the list** (`OnMouseMove` sets `ScrollKey` itself): it used to slide another tile under a still mouse, so a click took the wrong one. Down from the row above a short last row goes to its last item.
+- **Trails** are materials on `BP_Character.StreakCard`, drawn live by `Tools/ball_trails.py`. Custom primitive data: 0 amount, 1 to 3 flow, 4 to 6 ball colour, 7 seed, 8 to 10 trim, 11 to 13 slower flow. In the first test in Sumo they could hardly be seen: cream trim (everybody's first) on a pale floor, thin pale outlines, and dust over them. So a pale trim gives way to the ball's own colour, the outline is always dark, shapes are 1.35 times bigger on a 1.3 times longer tail, and a ball with a chosen trail kicks up no rolling dust while it shows (`FxDust`). WIND is unchanged.
+- **A game that hides or recolours the hat must do the same on `Wear`**: `SetHiddenInGame`, `Outline(Id, On)`, `Overlay(Skin)`, `Data(Index, Value)`. An overlay that needs the ball's centre adds custom primitive data 11 to 13 to the mesh's origin, because a moving part's origin is its pivot (`TellCentre`). `Reach()` gives how high and wide everything worn is.
+- **The menu** (`Tools/customise_wear.py`, step `menu`): one tile for each entry of the longest list; on BOOST TRAIL the stage's `ShowTrail` makes the ball pretend to boost.
+
+Known gaps: CYCLOPS has one eye in the middle, and the glasses and the EYEPATCH are made for two. The CAP's peak and the DAISY (17 December) stand a little off the ball. Shade Parade's fire and shade are not drawn on the face. Rock Paper Stampede shows no parts, face or extra (its type caps replace hats) but does use the trail. Portraits always look neutral. The main menu island's balls wear no face until `FaceLook` / `ExtraLook` are set on them. `BP_BoardDie`'s hover height ignores moving parts.
 
 ## How it works
 
@@ -43,10 +83,10 @@ The hat doesn't roll with the ball. It sits on top, faces the way the player is 
 | `Customise/DA_Looks` (`BP_LookCatalog`) | The lists: colours and names, pattern textures and names, hat meshes, names and icons. Menu order is list order. A new choice is a new entry in each matching list |
 | `Customise/BFL_Look` | `Catalog` returns `DA_Looks`. `ApplyLook(Ball, Hat, Colour, Secondary, Pattern, HatIndex)` paints a ball mesh and sets its hat; used by the character, the preview and the portrait studio |
 | `Art/Stylised/M_Ball` | `Color`, `Secondary` and `Pattern` parameters. The pattern is a black and white texture mapped round the ball from its mesh position (equirectangular): black shows the main colour, white the trim |
-| `BP_Minigame_PS` | `LookSecondary`, `LookPattern`, `LookHat` (replicated, copied across seamless travel). The main colour is `BallIndex` |
+| `BP_Minigame_PS` | `LookSecondary`, `LookPattern`, `LookHat`, `LookFace`, `LookExtra`, `LookTrail` (replicated, copied across seamless travel). The main colour is `BallIndex` |
 | `BP_Minigame_PC` | `Server_SetLook` (the host clamps each choice and takes the main colour only if no one else has it), `Server_SetCustomising`, `SendLook` (sends the saved look at every map start) |
 | `BP_Minigame_GM.FreeColour` | A new player gets the first colour nobody has |
-| `BP_SettingsSave` | `LookColour` (-1 until chosen), `LookSecondary`, `LookPattern`, `LookHat`, in the "Settings" slot |
+| `BP_SettingsSave` | `LookColour` (-1 until chosen), `LookSecondary`, `LookPattern`, `LookHat`, `LookFace`, `LookExtra`, `LookTrail`, in the "Settings" slot |
 | `Lobby/BP_Lobby_PC` | `OpenCustomise`, `CloseCustomise`, `UpdateCustomise` (each frame while open), `HideBalls`, `ShowLobbyWidgets`, `SaveLook` |
 | `Customise/BP_CustomiseStage` | The floating preview: ball, hat, plinth and camera, spawned on the player's own machine only. `Setup`, `SetLook`, `Turn`, `Leave`, `IsDown` |
 | `Customise/WBP_Customise`, `WBP_LookTile` | The menu, and one grid tile (a ball drawn by `UI/Customise/M_UI_PatternBall`, or a hat icon) |
@@ -91,12 +131,17 @@ While the stage exists, `BP_Lobby_PC.UpdateKeys` skips pause, ready-up and stati
 - Pedestal: `Tools/blender/assets/pedestal.py` (`SM_Customise_Pedestal`: top slab, key-pattern band in the `Trim` slot, 12-flute shaft, rings and a base; `Stone` slot uses `MI_Kit_Sugar`, `Trim` uses `MI_Kit_China`), built with `-- pedestal` and imported by `customise_import.py`. `BP_CustomiseStage.Plinth` uses it at scale 1, 25 below the ball's origin.
 - `Tools/customise_import.py` imports them all. `Tools/customise_widgets.py` built the first layouts and is **out of date**: the shared widgets, the fixed card and the scroll box above were made by hand in the editor and with `Tools/ui_button.py`. Rebuilding with it would undo them.
 
-To add a hat: add a builder to `HATS` in `hats.py`, build, render its icon, import, then add its mesh, name and icon to the end of `DA_Looks`' lists. Shade Parade's fire goes round any hat by itself (22 December 2026). Add a pattern the same way through `ball_patterns.py`. Keep list order: saved looks store indexes.
+The second set (24 December 2026):
+
+- Hats: `Tools/blender/assets/hats_fun.py`, `hats_fun2.py`, `hats_moving.py`, `hats_moving2.py`; extras `face_extras.py`; the face's cap `ball_face.py`. Faces: `Tools/ball_faces.py`. Trails: `Tools/ball_trails.py` (`ball_trails_preview.py` draws them without the editor).
+- `Tools/customise_import.py` imports what is new and fills `DA_Looks`, only ever adding to the end; its docstring lists the build steps in order. `check` changes nothing.
+- `Tools/mp_test/customise_menu.py` presses through all six tabs, saves a look and compares it on both machines; `tour` photographs every choice. It writes the player's settings file, so it keeps a copy first.
+
+To add one: add it to its module (or `PATTERNS`, `FACES`, `TRAILS`), then follow `customise_import.py`'s docstring. Hats, extras, faces and trails need no Blueprint work. Shade Parade's fire goes round any hat by itself (22 December 2026). Add a pattern the same way through `ball_patterns.py`. Keep list order: saved looks store indexes.
 
 ## Not done
 
-- Nothing in the menu shows a 4th tab; Richard's sketch had four icons and only three were named.
-- Clicks, hover, drag and the mouse wheel are untested. Keys can be sent through Slate with `WidgetExecutor.PressKey` (see [editor scripting](unreal/editor-scripting.md)); mouse input hasn't been tried that way.
+- Dragging to turn the ball is untested. Clicks, hover and the wheel can be sent with `SlateInspectorToolset`'s `Click`, `Hover` and `Scroll` on refs from its `Snapshot` (24 December 2026); `Hover` moves the real mouse, so not while somebody is using the computer.
 - Saved looks store indexes, so reordering `DA_Looks` changes people's looks.
 - Two copies of the game on one PC share the save slot, so both ask for the same colour; the second gets a free one.
 - No sound on picks or for the float up.

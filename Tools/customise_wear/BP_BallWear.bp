@@ -1,0 +1,316 @@
+(event `Dress`
+  (params (NewBall :type "StaticMeshComponent Object Reference") (NewHat :type "StaticMeshComponent Object Reference") (Trim :type Integer) (HatIndex :type Integer) (FaceIndex :type Integer) (ExtraIndex :type Integer) (Alive :type Boolean))
+  ; put on the hat's moving parts, the extra and the face. Indexes are DA_Looks', 0 is none. Alive false (a photo) holds everything still, looking ahead
+  (set `self.Ball` NewBall)
+  (set `self.Hat` NewHat)
+  (set `self.Trim` Trim)
+  (set `self.bAlive` Alive)
+  (set `self.WornFace` (@KClamp` FaceIndex 0 (- (@ALength` (`@CAT.Faces` (`@LOOK.Catalog`))) 1)))
+  (set `self.WornExtra` (@KClamp` ExtraIndex 0 (- (@ALength` (`@CAT.Extras` (`@LOOK.Catalog`))) 1)))
+  (set `self.LastLoc` (`SceneComponent.K2_GetComponentLocation` self))
+  (set `self.LastYaw` (.yaw (`SceneComponent.K2_GetComponentRotation` self)))
+  (set `self.NextBlink` (+ (`GameplayStatics.GetTimeSeconds`) (@KRandomFloatInRange` 1.0 5.0)))
+  (set `self.NextPop` (+ (`GameplayStatics.GetTimeSeconds`) 1.0))
+  (`self.DressParts` HatIndex)
+  (`self.DressExtra`)
+  (`self.DressFace`)
+  (`self.DressData`)
+  (`self.ShowPieces`)
+  (`ActorComponent.SetComponentTickEnabled` self (or (> (`self.WornFace`) 0) (> (`self.WornExtra`) 0) (> (@ALength` (`self.Rows`)) 0))))
+
+(event `NewPiece`
+  ; one more mesh on this ball, left in Made
+  (bind _made (`|AddComponentByClass` (`ActorComponent.GetOwner` self) "/Script/Engine.StaticMeshComponent" true (@KMakeTransform` (0.0 0.0 0.0))))
+  (set `self.Made` _made)
+  (`SceneComponent.K2_AttachToComponent` (`self.Made`) self "None" "KeepRelative" "KeepRelative" "KeepRelative" false)
+  (`PrimitiveComponent.SetCollisionEnabled` (`self.Made`) "NoCollision")
+  (`PrimitiveComponent.SetGenerateOverlapEvents` (`self.Made`) false)
+  (`PrimitiveComponent.SetReceivesDecals` (`self.Made`) false))
+
+(event `NeedMover`
+  (params (Count :type Integer))
+  (if (< (@ALength` (`self.Movers`)) Count)
+    (`self.NewPiece`)
+    (@AAdd` (`self.Movers`) (`self.Made`))))
+
+(event `DressParts`
+  (params (HatIndex :type Integer))
+  (@AClear` (`self.Rows`))
+  (@AClear` (`self.Phase`))
+  (@AClear` (`self.Sway`))
+  (@AClear` (`self.SwayVel`))
+  ; every part starts at the same beat, so a pair of wings stays a pair, but no two balls do
+  (set `self.Beat` (@KRandomFloat`))
+  (for (_owner _row) (`@CAT.PartHat` (`@LOOK.Catalog`))
+    (if (and (> HatIndex 0) (== _owner HatIndex))
+      (@AAdd` (`self.Rows`) _row)
+      (@AAdd` (`self.Phase`) (`self.Beat`))
+      (@AAdd` (`self.Sway`) (0.0 0.0 0.0))
+      (@AAdd` (`self.SwayVel`) (0.0 0.0 0.0))
+      (`self.NeedMover` (@ALength` (`self.Rows`)))))
+  (for (_piece _n) (`self.Movers`)
+    (if (< _n (@ALength` (`self.Rows`)))
+      (`@LOOK.DressMesh` _piece (`|GetArrayItem` (`@CAT.PartMesh` (`@LOOK.Catalog`)) (`|GetArrayItem` (`self.Rows`) _n)) (`self.Trim`))
+      (`self.Place` _n 0.0 0.0)
+      (else
+        (`StaticMeshComponent.SetStaticMesh` _piece null)))))
+
+(event `DressExtra`
+  (if (and (> (`self.WornExtra`) 0) (not (@SIsValid` (`self.Extra`))))
+    (`self.NewPiece`)
+    (set `self.Extra` (`self.Made`)))
+  (if (@SIsValid` (`self.Extra`))
+    (`@LOOK.DressMesh` (`self.Extra`) (`|GetArrayItem` (`@CAT.Extras` (`@LOOK.Catalog`)) (`self.WornExtra`)) (`self.Trim`))
+    (`SceneComponent.K2_SetRelativeRotation` (`self.Extra`) (@KMakeRotator` 0.0) false false)))
+
+(event `DressFace`
+  (if (and (> (`self.WornFace`) 0) (not (@SIsValid` (`self.Face`))))
+    (`self.NewPiece`)
+    (set `self.Face` (`self.Made`))
+    (`StaticMeshComponent.SetStaticMesh` (`self.Face`) "/Game/BallMania/Art/Stylised/Kit/SM_BallFace.SM_BallFace")
+    (`PrimitiveComponent.SetCastShadow` (`self.Face`) false)
+    (bind _mid (`PrimitiveComponent.CreateDynamicMaterialInstance` (`self.Face`) 0 "/Game/BallMania/Art/Stylised/M_BallFace.M_BallFace" "None"))
+    (set `self.FaceMID` _mid))
+  (if (and (> (`self.WornFace`) 0) (@SIsValid` (`self.FaceMID`)))
+    (`MaterialInstanceDynamic.SetTextureParameterValue` (`self.FaceMID`) "Sheet" (`|GetArrayItem` (`@CAT.Faces` (`@LOOK.Catalog`)) (`self.WornFace`)))
+    (`MaterialInstanceDynamic.SetScalarParameterValue` (`self.FaceMID`) "Cell" 0.0)
+    (set `self.CellShown` 0)
+    (set `self.FaceYaw` 0.0)
+    (`SceneComponent.K2_SetRelativeRotation` (`self.Face`) (@KMakeRotator` 0.0) false false)))
+
+(event `Outline`
+  (params (Id :type Integer) (On :type Boolean))
+  ; a game that finds the hat on screen by its custom stencil number says so here too, for the parts and the extra
+  (set `self.StencilId` Id)
+  (set `self.bStencil` On)
+  (`self.DressData`))
+
+(event `Overlay`
+  (params (Skin :type "MaterialInterface Object Reference"))
+  ; the overlay material a game puts on the hat (Shade Parade's shade and fire), for the parts and the extra
+  (set `self.Skin` Skin)
+  (`self.DressData`))
+
+(event `Data`
+  (params (Index :type Integer) (Value :type "Float (double-precision)"))
+  ; custom primitive data a game puts on the hat. Kept, so a part dressed later has it too
+  (set `self.DataI` (@AFind` (`self.DataAt`) Index))
+  (if (< (`self.DataI`) 0)
+    (@AAdd` (`self.DataAt`) Index)
+    (@AAdd` (`self.DataIs`) Value)
+    (else
+      (@ASet` (`self.DataIs`) (`self.DataI`) Value)))
+  (`self.DressData`))
+
+(event `DressData`
+  (for _piece (`self.Movers`)
+    (`self.DressOne` _piece))
+  (if (@SIsValid` (`self.Extra`))
+    (`self.DressOne` (`self.Extra`))))
+
+(event `DressOne`
+  (params (Piece :type "StaticMeshComponent Object Reference"))
+  (`PrimitiveComponent.SetCustomDepthStencilValue` Piece (`self.StencilId`))
+  (`PrimitiveComponent.SetRenderCustomDepth` Piece (`self.bStencil`))
+  (`MeshComponent.SetOverlayMaterial` Piece (`self.Skin`) false 0)
+  (for (_at _n) (`self.DataAt`)
+    (`PrimitiveComponent.SetCustomPrimitiveDataFloat` Piece _at (`|GetArrayItem` (`self.DataIs`) _n))))
+
+(event `ShowPieces`
+  ; worn things show only while the ball does, a hat's parts only while the hat does. A game hides the lot by hiding this component
+  (set `self.bBallOn` false)
+  (set `self.bHatOn` false)
+  (if (and (@SIsValid` (`self.Ball`)) (@SIsValid` (`self.Hat`)))
+    (set `self.bBallOn` (and (`SceneComponent.IsVisible` self) (`SceneComponent.IsVisible` (`self.Ball`))))
+    (set `self.bHatOn` (and (`self.bBallOn`) (`SceneComponent.IsVisible` (`self.Hat`)))))
+  (for _piece (`self.Movers`)
+    (`SceneComponent.SetVisibility` _piece (`self.bHatOn`) false))
+  (if (@SIsValid` (`self.Extra`))
+    (`SceneComponent.SetVisibility` (`self.Extra`) (and (`self.bBallOn`) (> (`self.WornExtra`) 0)) false))
+  (if (@SIsValid` (`self.Face`))
+    (`SceneComponent.SetVisibility` (`self.Face`) (and (`self.bBallOn`) (> (`self.WornFace`) 0)) false)))
+
+(event `Follow`
+  (params (Boosting :type Boolean) (Happy :type Boolean) (Falling :type Boolean))
+  ; a played ball calls this every frame; a ball that never does (stage, menu) idles by itself
+  (set `self.bFed` true)
+  (if (and Boosting (not (`self.bBoost`)))
+    (`self.Pop`)
+    (`self.SnapOut`))
+  (set `self.bBoost` Boosting)
+  (set `self.bHappy` Happy)
+  (if (and Falling (not (`self.bAir`)) (> (.z (`Actor.GetVelocity` (`ActorComponent.GetOwner` self))) 350.0))
+    (`self.Pop`))
+  (set `self.bAir` Falling))
+
+(event `Head`
+  (params (Yaw :type "Float (double-precision)") (Pitch :type "Float (double-precision)"))
+  ; how far the face looks away from where the hat points, each frame (BP_Character.HeadAim)
+  (set `self.HeadYaw` Yaw)
+  (set `self.HeadPitch` Pitch))
+
+(event `SnapOut`
+  ; ends a dizzy face. A game that holds a ball dizzy says so again on the next frame, so there it stays
+  (if (== (`self.Mood`) 5)
+    (set `self.MoodUntil` 0.0)))
+
+(event `Bump`
+  ; knocked by another ball: ouch, even when dizzy from spinning
+  (`self.SnapOut`)
+  (`self.SetMood` 3 0.5)
+  (`self.Pop`))
+
+(event `Pop`
+  ; springs the parts whose kind is POP
+  (if (> (- (`GameplayStatics.GetTimeSeconds`) (`self.PopAt`)) 0.25)
+    (set `self.PopAt` (`GameplayStatics.GetTimeSeconds`))))
+
+(event `SetMood`
+  (params (NewMood :type Integer) (Seconds :type "Float (double-precision)"))
+  ; games may call this: 0 neutral, 1 eyes shut, 2 effort, 3 ouch, 4 happy, 5 dizzy. A lower number waits for a higher one to end
+  ; for a state that lasts, call it every frame with a little time to spare: it ends by itself
+  (if (or (>= (`GameplayStatics.GetTimeSeconds`) (`self.MoodUntil`)) (>= NewMood (`self.Mood`)))
+    (set `self.Mood` NewMood)
+    (set `self.MoodUntil` (+ (`GameplayStatics.GetTimeSeconds`) Seconds))))
+
+(event `self.ReceiveTick`
+  (params (DeltaSeconds :type "Float (single-precision)"))
+  ; after physics, so the ball and the hat are where they will be drawn. Nothing worn: Dress turns this tick off
+  (set `self.Dt` (@KFClamp` DeltaSeconds 0.001 0.05))
+  (`self.ShowPieces`)
+  (if (and (`self.bAlive`) (`self.bBallOn`) (or (or (> (`self.WornFace`) 0) (> (`self.WornExtra`) 0)) (> (@ALength` (`self.Rows`)) 0)))
+    (`self.Sense`)
+    (for (_row _n) (`self.Rows`)
+      (`self.MovePart` _n _row)
+      (`self.TellCentre` (`|GetArrayItem` (`self.Movers`) _n)))
+    (`self.TurnFace`)
+    (if (> (`self.WornFace`) 0)
+      (`self.PickCell`))))
+
+(event `TellCentre`
+  (params (Piece :type "StaticMeshComponent Object Reference"))
+  ; an overlay is told where the ball's centre is from a part's own origin (data 11 to 13); a hat's origin is the centre
+  (if (@SIsValid` (`self.Skin`))
+    (bind _off (- (`SceneComponent.K2_GetComponentLocation` self) (`SceneComponent.K2_GetComponentLocation` Piece)))
+    (`PrimitiveComponent.SetCustomPrimitiveDataVector3` Piece 11 _off)))
+
+(event `Sense`
+  ; how the ball moves on this machine: a played ball's own velocity, or how far a stage, menu or board ball was carried
+  (set `self.Vel` (`Actor.GetVelocity` (`ActorComponent.GetOwner` self)))
+  (if (or (not (`self.bFed`)) (< (@KVSize` (`self.Vel`)) 1.0))
+      (set `self.Vel` (@KClampVectorSize` (/ (- (`SceneComponent.K2_GetComponentLocation` self) (`self.LastLoc`)) (`self.Dt`)) 0.0 900.0)))
+  (set `self.LastLoc` (`SceneComponent.K2_GetComponentLocation` self))
+  (set `self.Pace` (@KFClamp` (/ (@KVSizeXY` (`self.Vel`)) 750.0)))
+  ; Shove is this frame's change of speed, Wind the speed itself, both seen from the hat
+  (set `self.Shove` (@KLessLess_VectorRotator` (- (`self.Vel`) (`self.LastVel`)) (`SceneComponent.K2_GetComponentRotation` self)))
+  (set `self.Wind` (@KLessLess_VectorRotator` (@KClampVectorSize` (/ (`self.Vel`) 750.0) 0.0 1.0) (`SceneComponent.K2_GetComponentRotation` self)))
+  (set `self.LastVel` (`self.Vel`))
+  ; at rest for a second a ball idles: loose parts nod, and what pops looks out now and then
+  (set `self.Rest` (@KSelectFloat` (+ (`self.Rest`) (`self.Dt`)) 0.0 (< (@KVSize` (`self.Vel`)) 20.0)))
+  (set `self.bIdle` (or (not (`self.bFed`)) (> (`self.Rest`) 1.0)))
+  (if (and (`self.bIdle`) (> (`GameplayStatics.GetTimeSeconds`) (`self.NextPop`)))
+    (set `self.NextPop` (+ (`GameplayStatics.GetTimeSeconds`) (@KRandomFloatInRange` 2.5 4.5)))
+    (`self.Pop`)))
+
+(event `MovePart`
+  (params (N :type Integer) (Row :type Integer))
+  (switch `int` (`|GetArrayItem` (`@CAT.PartKind` (`@LOOK.Catalog`)) Row)
+    (:`0`
+      (@ASet` (`self.Phase`) N (mod (+ (`|GetArrayItem` (`self.Phase`) N) (* (* (`|GetArrayItem` (`@CAT.PartSpeed` (`@LOOK.Catalog`)) Row) (`self.Dt`)) (+ 1.0 (* 3.0 (`self.Pace`))))) 360.0))
+      (`self.Place` N 0.0 (`|GetArrayItem` (`self.Phase`) N)))
+    (:`1`
+      (`self.MoveSway` N (`|GetArrayItem` (`@CAT.PartAmount` (`@LOOK.Catalog`)) Row) (`|GetArrayItem` (`@CAT.PartSpeed` (`@LOOK.Catalog`)) Row)))
+    (:`2`
+      (`self.Step` N Row 2.0)
+      (`self.Place` N 0.0 (* (`|GetArrayItem` (`@CAT.PartAmount` (`@LOOK.Catalog`)) Row) (`self.Wave`))))
+    (:`3`
+      (`self.Step` N Row 0.0)
+      (`self.Place` N (* (`|GetArrayItem` (`@CAT.PartAmount` (`@LOOK.Catalog`)) Row) (`self.Wave`)) 0.0))
+    (:`4`
+      (`self.MovePop` N (`|GetArrayItem` (`@CAT.PartAmount` (`@LOOK.Catalog`)) Row) (`|GetArrayItem` (`@CAT.PartSlide` (`@LOOK.Catalog`)) Row)))))
+
+(event `Step`
+  (params (N :type Integer) (Row :type Integer) (Faster :type "Float (double-precision)"))
+  ; moves a part's beat on and leaves its sine in Wave; Faster is how much quicker at full speed
+  (@ASet` (`self.Phase`) N (mod (+ (`|GetArrayItem` (`self.Phase`) N) (* (* (`|GetArrayItem` (`@CAT.PartSpeed` (`@LOOK.Catalog`)) Row) (`self.Dt`)) (+ 1.0 (* Faster (`self.Pace`))))) 1.0))
+  (set `self.Wave` (@KDegSin` (* 360.0 (`|GetArrayItem` (`self.Phase`) N)))))
+
+(event `MovePop`
+  (params (N :type Integer) (Amount :type "Float (double-precision)") (Slide :type Boolean))
+  ; up in 0.06 s, then bounces shut
+  (set `self.Wave` (- (`GameplayStatics.GetTimeSeconds`) (`self.PopAt`)))
+  (set `self.Wave` (* (@KFMin` 1.0 (/ (`self.Wave`) 0.06)) (* (@KExp` (* -4.5 (@KFMax` 0.0 (- (`self.Wave`) 0.06)))) (@KAbs` (@KCos` (* 7.0 (@KFMax` 0.0 (- (`self.Wave`) 0.06))))))))
+  (`self.Place` N (@KSelectFloat` (* Amount (`self.Wave`)) 0.0 Slide) (@KSelectFloat` 0.0 (* Amount (`self.Wave`)) Slide)))
+
+(event `MoveSway`
+  (params (N :type Integer) (Most :type "Float (double-precision)") (Stiff :type "Float (double-precision)"))
+  ; a loose spring in pitch (x) and roll (y). A shove throws the tip the other way, wind lays it back a little; an idle ball nods
+  (set `self.Aim` (* (* Most 0.35) (@KMakeVector` (.x (`self.Wind`)) (- (.y (`self.Wind`))) 0.0)))
+  (if (`self.bIdle`)
+    (set `self.Aim` (+ (`self.Aim`) (* (* Most 0.3) (@KMakeVector` (@KSin` (* 2.1 (`GameplayStatics.GetTimeSeconds`))) (@KCos` (* 1.6 (`GameplayStatics.GetTimeSeconds`))) 0.0)))))
+  (set `self.Kick` (* (/ (* Most (@KSqrt` Stiff)) 900.0) (@KMakeVector` (- (.x (`self.Shove`)) (* 0.3 (.z (`self.Shove`)))) (- (.y (`self.Shove`))) 0.0)))
+  (@ASet` (`self.SwayVel`) N (+ (+ (`|GetArrayItem` (`self.SwayVel`) N) (`self.Kick`)) (* (- (* (- (`self.Aim`) (`|GetArrayItem` (`self.Sway`) N)) Stiff) (* (`|GetArrayItem` (`self.SwayVel`) N) (* 0.5 (@KSqrt` Stiff)))) (`self.Dt`))))
+  (@ASet` (`self.Sway`) N (@KClampVectorSize` (+ (`|GetArrayItem` (`self.Sway`) N) (* (`|GetArrayItem` (`self.SwayVel`) N) (`self.Dt`))) 0.0 Most))
+  (`SceneComponent.K2_SetRelativeRotation` (`|GetArrayItem` (`self.Movers`) N) (@KMakeRotator` (.y (`|GetArrayItem` (`self.Sway`) N)) (.x (`|GetArrayItem` (`self.Sway`) N)) 0.0) false false))
+
+(event `Place`
+  (params (N :type Integer) (Along :type "Float (double-precision)") (Angle :type "Float (double-precision)"))
+  ; a part at its pivot, slid Along cm and turned Angle degrees about its axis
+  (bind _row (`|GetArrayItem` (`self.Rows`) N))
+  (bind _axis (`|GetArrayItem` (`@CAT.PartAxis` (`@LOOK.Catalog`)) _row))
+  (`SceneComponent.K2_SetRelativeLocationAndRotation` (`|GetArrayItem` (`self.Movers`) N) (+ (`|GetArrayItem` (`@CAT.PartPivot` (`@LOOK.Catalog`)) _row) (* _axis Along)) (@KRotatorFromAxisAndAngle` _axis Angle) false false))
+
+(event `TurnFace`
+  ; a played ball looks where its player does (Head); a stage or menu ball up to 12 degrees into a turn. The extra goes with it, so glasses stay on the eyes
+  (set `self.Turning` (/ (@KNormalizeAxis` (- (.yaw (`SceneComponent.K2_GetComponentRotation` self)) (`self.LastYaw`))) (`self.Dt`)))
+  (set `self.LastYaw` (.yaw (`SceneComponent.K2_GetComponentRotation` self)))
+  (set `self.FaceYaw` (@KFInterpTo` (`self.FaceYaw`) (@KFClamp` (* (`self.Turning`) 0.06) -12.0 12.0) (`self.Dt`) 6.0))
+  (if (`self.bFed`)
+    (set `self.FaceYaw` (`self.HeadYaw`)))
+  (if (@SIsValid` (`self.Face`))
+    (`SceneComponent.K2_SetRelativeRotation` (`self.Face`) (@KMakeRotator` 0.0 (`self.HeadPitch`) (`self.FaceYaw`)) false false))
+  (if (@SIsValid` (`self.Extra`))
+    (`SceneComponent.K2_SetRelativeRotation` (`self.Extra`) (@KMakeRotator` 0.0 (`self.HeadPitch`) (`self.FaceYaw`)) false false)))
+
+(event `PickCell`
+  (if (> (`GameplayStatics.GetTimeSeconds`) (`self.NextBlink`))
+    (set `self.BlinkUntil` (+ (`GameplayStatics.GetTimeSeconds`) 0.13))
+    (set `self.NextBlink` (+ (`GameplayStatics.GetTimeSeconds`) (@KRandomFloatInRange` 2.0 6.0))))
+  ; a mood a bump or a game set, then boosting, then having won, then a blink
+  (set `self.Cell` (@KSelectInt` 1 0 (< (`GameplayStatics.GetTimeSeconds`) (`self.BlinkUntil`))))
+  (set `self.Cell` (@KSelectInt` 4 (`self.Cell`) (`self.bHappy`)))
+  (set `self.Cell` (@KSelectInt` 2 (`self.Cell`) (`self.bBoost`)))
+  (set `self.Cell` (@KSelectInt` (`self.Mood`) (`self.Cell`) (< (`GameplayStatics.GetTimeSeconds`) (`self.MoodUntil`))))
+  (if (!= (`self.Cell`) (`self.CellShown`))
+    (set `self.CellShown` (`self.Cell`))
+    (`MaterialInstanceDynamic.SetScalarParameterValue` (`self.FaceMID`) "Cell" (@KConv_IntToDouble` (`self.Cell`)))))
+
+(fn `Reach`
+  (returns (High :type "Float (double-precision)") (Wide :type "Float (double-precision)"))
+  (locals (H :type "Float (double-precision)") (W :type "Float (double-precision)") (Size :type "Vector Structure"))
+  ; how far the hat, its parts and the extra stand from the ball's centre, cm: up, and to the side. 0 for what doesn't show
+  (set `local.H` 0.0)
+  (set `local.W` 0.0)
+  (if (and (@SIsValid` (`self.Ball`)) (@SIsValid` (`self.Hat`)))
+    (if (`SceneComponent.IsVisible` (`self.Hat`))
+      (bind (_lo _hi) (`StaticMeshComponent.GetLocalBounds` (`self.Hat`)))
+      (set `local.H` (.z _hi))
+      (set `local.W` (@KFMax` (@KFMax` (.x _hi) (.y _hi)) (- (@KFMin` (.x _lo) (.y _lo)))))
+      (for (_row _n) (`self.Rows`)
+        (bind (_plo _phi) (`StaticMeshComponent.GetLocalBounds` (`|GetArrayItem` (`self.Movers`) _n)))
+        (set `local.Size` (@KVector_ComponentMax` (@KVector_GetAbs` _plo) (@KVector_GetAbs` _phi)))
+        ; up: its own top, and what its movement adds. A blade turning about a level axis, a wing or a lid reaches its length; a slide its travel
+        (bind _long (@KFMax` (.x (`local.Size`)) (.y (`local.Size`))))
+        (bind _amount (`|GetArrayItem` (`@CAT.PartAmount` (`@LOOK.Catalog`)) _row))
+        (bind _level (- 1.0 (@KAbs` (.z (`|GetArrayItem` (`@CAT.PartAxis` (`@LOOK.Catalog`)) _row)))))
+        (bind _swing (* (* _long (@KDegSin` (@KFClamp` _amount 0.0 90.0))) _level))
+        (bind _slide (* _amount (- 1.0 _level)))
+        (set `local.H` (@KFMax` (`local.H`) (+ (.z (`|GetArrayItem` (`@CAT.PartPivot` (`@LOOK.Catalog`)) _row)) (+ (.z _phi) (`|GetArrayItem` (`|MakeArray` (* _level (@KFMax` 0.0 (- (@KFMax` _long (.z (`local.Size`))) (.z _phi)))) 0.0 _swing _slide (@KSelectFloat` _slide _swing (`|GetArrayItem` (`@CAT.PartSlide` (`@LOOK.Catalog`)) _row))) (`|GetArrayItem` (`@CAT.PartKind` (`@LOOK.Catalog`)) _row))))))
+        (set `local.Size` (+ (`local.Size`) (@KVector_GetAbs` (`|GetArrayItem` (`@CAT.PartPivot` (`@LOOK.Catalog`)) _row))))
+        (set `local.W` (@KFMax` (`local.W`) (@KFMax` (.x (`local.Size`)) (.y (`local.Size`)))))))
+    (if (and (`SceneComponent.IsVisible` (`self.Ball`)) (and (> (`self.WornExtra`) 0) (@SIsValid` (`self.Extra`))))
+      (bind (_elo _ehi) (`StaticMeshComponent.GetLocalBounds` (`self.Extra`)))
+      (set `local.Size` (@KVector_ComponentMax` (@KVector_GetAbs` _elo) (@KVector_GetAbs` _ehi)))
+      (set `local.H` (@KFMax` (`local.H`) (@KFMax` 25.0 (.z _ehi))))
+      (set `local.W` (@KFMax` (`local.W`) (@KFMax` (.x (`local.Size`)) (.y (`local.Size`)))))))
+  (return (`local.H`) (`local.W`)))

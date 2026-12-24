@@ -79,7 +79,7 @@ def graph():
 
 
 def puck(kind):
-    return "SM_Board_Space_Loss" if kind=="R" else B.SPACE_MESH[kind]
+    return {"R": "SM_Board_Space_Loss", "B": "SM_Board_Space_Blank"}.get(kind) or B.SPACE_MESH[kind]
 
 
 def spaces():
@@ -119,6 +119,28 @@ def apply_data(made=None):
             kind = e["type"].split("_")[0]
             a.set_editor_property(key+"Type",["walk","stairs","ramp","bridge","tunnel","slide"].index(kind))
             a.set_editor_property(key+"Path",[u.Vector(*p) for p in e["points"]] if kind!="walk" else [])
+
+
+def apply_kinds():
+    """Only what each space is: Kind, JarOK, mesh and label. Nothing moves and no scenery is touched."""
+    check_open()
+    placed = {a.get_editor_property("Index"): a for a in actors.get_all_level_actors()
+              if a.get_class().get_name()=="BP_BoardSpace_C"}
+    assert len(placed) == 90
+    changed = []
+    for s in L.SPACES:
+        i, a = s["id"], placed[s["id"]]
+        was = a.get_editor_property("Kind")
+        if was != B.KIND[s["kind"]]:
+            changed.append((i, was, B.KIND[s["kind"]]))
+        a.modify()
+        a.set_editor_property("Kind", B.KIND[s["kind"]])
+        a.set_editor_property("JarOK", s["jar_ok"])
+        if i:
+            a.get_component_by_class(u.StaticMeshComponent).set_static_mesh(u.load_asset("/Game/BallMania/Art/Stylised/Kit/"+puck(s["kind"])))
+            a.set_actor_label(f"Space_{i:02d}_{s['kind']}")
+    validate()
+    return changed
 
 
 def validate():

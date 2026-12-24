@@ -95,6 +95,8 @@ try:
     t0 = u.GameplayStatics.get_time_seconds(srv())
     seen = {}
     for _ in range(130):
+        if u.GameplayStatics.get_time_seconds(srv()) - t0 > 12.8:   # by the clock: an untouched cup moves at 15 s, and a slow computer used to miss it
+            break
         for wi, w in enumerate(worlds()):
             for m in moles(w):
                 k = (wi, gp(m, 'SlotId'))

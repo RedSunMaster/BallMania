@@ -38,7 +38,7 @@ Richard approved four Unreal-faithful UMG reference mockups in [docs/ui-concepts
 | Live gameplay HUD | [hud-ue.png](../ui-concepts/hud-ue.png) | Edges only, centre unobstructed: compact tilted `SCORES` card top-left (yellow local highlight + ball colour dots), timer + zone multiplier `WBP_Pill` pair top-centre, `YOU ARE <COLOUR>` pill top-right, pink white-outlined floating event callouts (`MORE BOLTS!`), bottom-centre `BOOST READY` prompt + dark-outlined pink pill bar |
 | Results & turn order | [results-ue.png](../ui-concepts/results-ue.png) | Subtle blur over board/arena + geometric confetti; mode pill top-left; centred tilted white card with blue game/round pill, bold winner headline, pale yellow (`#FFF3B0`) winner/local row highlight, hat-topped circular portraits, score column, coloured `NEXT TURN` pills (`ROLLS 1ST` green, `2ND`/`3RD` blue, `4TH` slate), blue countdown footer, and green bottom next-roller pill banner |
 
-Keep every panel a crisp Slate Rounded Box (`#FAFAFF`) with subtle 1°–2° tilts and soft drop shadows — no scalloped/wavy borders, no hand-drawn rays or sparkles, and no cartoon faces on balls.
+Keep every panel a crisp Slate Rounded Box (`#FAFAFF`) with subtle 1°–2° tilts and soft drop shadows — no scalloped/wavy borders, no hand-drawn rays or sparkles, and no cartoon faces painted on balls in mockups (a player can choose a face for their own ball since 24 December 2026, see [customise](../customise.md)).
 
 **Reusable sticker widgets** (Richard, 17 December 2026: "UI elements should be built to be reusable and changeable"). Every button and one-line strip is a copy of one widget, set up by variables on the placed copy, not a texture per colour, state or size:
 

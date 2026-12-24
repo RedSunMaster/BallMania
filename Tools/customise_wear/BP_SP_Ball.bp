@@ -1,0 +1,3 @@
+(event `FindWorn`
+  ; a number for what stands out from the ball now, 0 when nothing does: the hat's, plus a hundred for each extra
+  (set `self.WornKey` (+ (@KSelectInt` (`self.LookHat`) 0 (`SceneComponent.IsVisible` (`self.Hat`))) (* 100 (@KSelectInt` (`self.LookExtra`) 0 (`SceneComponent.IsVisible` (`self.Ball`)))))))

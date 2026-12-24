@@ -20,7 +20,7 @@ try:
     other=next(a for a in gsv('Order') if a!=p)
     for player,hat,pattern,trim in [(p,4,7,3),(other,10,3,6)]:
         pc=next(ctrl for ctrl in u.GameplayStatics.get_all_actors_of_class(host,u.PlayerController) if gp(ctrl,'player_state')==player)
-        pc.call_method('Server_SetLook',(gp(player,'BallIndex'),trim,pattern,hat))
+        pc.call_method('Server_SetLook',(gp(player,'BallIndex'),trim,pattern,hat,0,0,0))
     space=gp(g,'SpaceList')[4]
     g.call_method('DevJar',(space,))
     g.call_method('DevPlace',(p,space))

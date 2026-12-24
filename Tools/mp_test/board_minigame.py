@@ -48,7 +48,7 @@ while t < SECONDS:
     if on_board:
         assert ('Board_MagmaLoop' if MODE else 'Board_MagmaFoundry') in m
     if on_board and key_ not in tuned:
-        g.set_editor_property('RollWait', 1.0); g.set_editor_property('ForkWait', 1.0)
+        g.set_editor_property('RollWait', 1.0); g.set_editor_property('ForkWait', 1.0); g.set_editor_property('JarWait', 1.0)     # 0 waits for a player for good
         if not gp(gi(), 'BoardActive'):
             g.set_editor_property('MaxRounds', ROUNDS)
         tuned.add(key_)

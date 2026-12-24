@@ -25,10 +25,11 @@ try:
     g.set_editor_property('ForkWait',.4)
     g.set_editor_property('JarWait',.5)
     await until(lambda:gsv('Stage')==12)
+    await until(lambda:gsv('IntroEnd')>0 and gs().get_server_world_time_seconds()>=gsv('IntroEnd'),30)   # no tour during the fly-through
     await asyncio.sleep(.6)
     await key(client,['Q'])
     await until(lambda:gsv('TourSpot') is not None,3)
-    for index in range(1,12 if MODE else 11):
+    for index in ([1,2,3,4,5,6,7,8,9,11] if MODE else range(1,11)):       # no mine cart on the loop
         await until(lambda:gp(g,'TourIndex')==index,6)
         await asyncio.sleep(1.7)
         log.append((index,gsv('EventText')))
@@ -54,7 +55,7 @@ try:
                 last=snap
                 await asyncio.sleep(.25)
                 log.append((kind,snap,gsv('MovesLeft'),[[gp(a,'Shown') for a in pair] for pair in dice]))
-                if kind in (1,2,3,9,10,5,0):
+                if kind in (1,2,3,9,10,5,0) and not MODE:     # with cookie jars a boost can chain onto a die space
                     assert not any(gp(a,'Shown') for pair in dice for a in pair),log[-1]
                 if stage==8 and snap[1]:
                     assert snap[1]==gp(g,'Amount')==gp(gs(client),'Dice')

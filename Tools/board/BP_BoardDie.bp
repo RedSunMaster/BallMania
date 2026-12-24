@@ -150,7 +150,7 @@
         (if (== (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` _p) _id)
           (bind (_studio _ok) (cast `/Game/BallMania/Lobby/BP_BallStudio` (`GameplayStatics.GetActorOfClass` "/Game/BallMania/Lobby/BP_BallStudio.BP_BallStudio_C") :!pure true))
           (if _ok
-            (`/Game/BallMania/Lobby/BP_BallStudio.Make` _studio _id (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.LookSecondary` _p) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.LookPattern` _p) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.LookHat` _p))
+            (`/Game/BallMania/Lobby/BP_BallStudio.Make` _studio _id (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.LookSecondary` _p) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.LookPattern` _p) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.LookHat` _p) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.LookFace` _p) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.LookExtra` _p))
             (bind _mat (`PrimitiveComponent.CreateDynamicMaterialInstance` Mini 0 null "None"))
             (`MaterialInstanceDynamic.SetTextureParameterValue` _mat "Shot" (`|GetArrayItem` (`/Game/BallMania/Lobby/BP_BallStudio.Targets` _studio) _id))
             (`SceneComponent.SetVisibility` Mini true false)))))))

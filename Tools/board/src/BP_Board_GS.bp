@@ -109,6 +109,9 @@
     (set `@CHAR.LookSecondary` _piece (`@MPS.LookSecondary` Player))
     (set `@CHAR.LookPattern` _piece (`@MPS.LookPattern` Player))
     (set `@CHAR.LookHat` _piece (`@MPS.LookHat` Player))
+    (set `@CHAR.LookFace` _piece (`@MPS.LookFace` Player))
+    (set `@CHAR.LookExtra` _piece (`@MPS.LookExtra` Player))
+    (set `@CHAR.LookTrail` _piece (`@MPS.LookTrail` Player))
     ; the colour too: a saved customise colour arrives after the ball is unpossessed, so it changes BallIndex without reaching the piece
     (set `@CHAR.ColorIndex` _piece (`@MPS.BallIndex` Player))))
 

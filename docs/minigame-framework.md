@@ -166,6 +166,8 @@ For the moment that decides a game, set `FinalePoint` and then `bFinale` on the 
 - `BP_MovingPlatform` (in `Core`, 22 December 2026, tested by script only; first used by Lightning Rod's lifts): a platform that rises and sinks on a fixed cycle. Place it in the map and set `LowZ`, `HighZ`, `HoldLow`, `Rise`, `HoldHigh`, `Sink`, `Phase` (seconds into the cycle at time 0, to put two out of step), `Ease`, `WarnSeconds`, `WarnSound`, and optionally `TintHeights`/`TintColours`/`TintSlot` to colour the top by height band. Swap the `Platform` mesh for another walkable one (complex collision). It is **not replicated**: every machine poses it from `GetServerWorldTimeSeconds`, so lifts agree without network traffic, and it makes every character tick after it (`AddTickPrerequisiteActor`), so riders are carried smoothly on the owner and the host. A ring on the platform top pulses before each move (gold up, blue down); its size (2.05, set in `Telegraph`) fits a top of about 2.4 m radius, so change it for a smaller platform.
 - `WBP_WorldPop` (in `UI/Widgets`, a copy of Mole in One's sink pop): a pill that starts over a world point and flies to a screen point, for news everyone should see ("ZAP! -3" over a struck ball). `Launch(Msg, Col, From, To, FromP, ToP, LiftZ, TravelS, SizeS, LifeS)`. It steps aside for the local ball in a game with the [HUD frame](#hud-frame). Create it on each machine for its local player; `BP_Minigame_PC.Pop` is for the player's own news and only shows where it runs. Mole in One still uses its own copy, `WBP_MO_SinkPop`, which keeps clear in the same way.
 
+**Something to look at:** give the bull, the bomb or the prize the actor tag `FaceWatch` and every ball's face watches it ([customise](customise.md#the-head-follows-the-camera-24-december-2026)).
+
 ## Pictures
 
 Set `CatalogueArt` (1920 x 1080) on the definition: the briefing and the catalogue use it, and the briefing crops it to about 3:2, so keep the subject central. Stage and render it with `render_cards()` in `Tools/catalogue_renders.py`. With none, the briefing shows a plain panel in `AccentColour`. The host menu's small picture is `Icon`, else `CatalogueArt`, else hidden.
@@ -229,7 +231,7 @@ The base controller makes the frame, keeps it on screen and removes it (`TickFra
 | `SetOutAlert(bOn)` | Off drops only the player's own "YOU'RE OUT!" and keeps the "RED IS OUT" lines, for a game that says it better (Sumo's "KNOCKED OUT BY TEAL!"). On again each round, so call it every tick from `FeedHud` |
 | `SetBoost(Pct, bLocked, bHidden)` | A boost that isn't the shared one. A negative `Pct` goes back to the shared one. Without it the ring follows the shared cooldown and the ball: `BoostMode` 1 is a grey locked ring, 2 uses `BoostLabel`, and a squashed ball has none |
 | `SetControls(Move, Jump, Boost)` | "" keeps the definition's word, "-" hides the action |
-| `SetStatus(Msg, Col)` | "" hides it |
+| `SetStatus(Msg, Col)` | "" hides it. The colour is only taken when the words change, so pass the final colour with new words (Button It showed the last holder's) |
 | `PushAlert(Msg, Col, Priority, Seconds)` | The highest priority goes first, then the oldest; a higher priority takes over. In play three wait at most, and later ones are dropped. Alerts wrap at about 16 letters, so keep them shorter (a name included). The game mode's `Shout` joins at 1, YOU'RE OUT! at 3 |
 | `SetHeldAlert(Msg, Col)`, `SetHeldUrgent(bUrgent)` | A warning that stays while it is true; urgent puts it over queued alerts |
 | `PushFeed(Msg, Col)`, `PushValue(Msg, Col)` | A feed line; a small word beside the player's ball |
@@ -251,6 +253,8 @@ The held alert, the queue and the feed clear whenever the phase changes; row not
 | `WBP_ScoreHUD`: `BP_Minigame_PC.Pop` text over the screen | Hidden. Use `PushValue` or `PushAlert` |
 | `WBP_WorldPop`, name labels, `WBP_Ready`, `WBP_Briefing`, pause and dev menus | Stay. A world pop keeps out of the top zone, alert included |
 | A game's own widgets (`WBP_RPS_HUD`, `WBP_BI_HUD`, Sumo's knockback) | Stay until the game is moved over |
+
+**A gauge that shows the result plays the game for you.** Polar Shuffle's speed bar lit the band you would land in, and Richard had it removed (24 December 2026). Show what is happening now, and let players learn what it leads to.
 
 **The two gauges look different on purpose** (22 December 2026, second pass after Richard's review):
 
@@ -592,7 +596,7 @@ Use the same server clock for drawing and judging a moving plane. Sample the pos
 
 Review lessons, 23 December 2026:
 
-- **Bring a crashed ball back where the next chance comes from.** Returning at the far end made a crash cost two gates: 20% passed the next gate after a crash against 73% after a pass. Returning on the next gate's side made it 38% against 48%.
+- **Bring a crashed ball back where the next chance comes from.** Returning at the far end made a crash cost two gates: 20% passed the next gate after a crash against 73% after a pass. Returning on the next gate's side made it 38% against 48%. Since 24 December 2026 the next end is random, so crashed balls come back near the middle instead, in time for the next gate.
 - **Judge a moving plane as late as the slowest player needs, not a fixed delay.** Gate Crashers uses 0.05 s plus the slowest measured delay.
 - **Sinking a ball under lag:** set `Frozen` and `TrustUntil` and stop the owner's controller. `DisableMovement` is undone by `BP_Character` on its next tick, and the two machines then argue about where the ball is.
 - **An effect that marks an outcome needs a reliable multicast.** An unreliable one on the game state arrived late or not at all.

@@ -9,7 +9,7 @@ First written on 15 December 2026 from an export of every Blueprint graph, and u
 - Split screen: set `localPlayers` on the game mode (default 1). Only applies offline; not tested above 1.
 - Minigames: Cookie Crumble, Sumo, Hot Bomb, Pins vs Balls, Zombie Tag, Lightning Rod, High and Dry, Rock Paper Stampede, Mole in One, Shade Parade, Meltdown and Up and Away run on a shared framework with free play, showdowns and the board game. Cookie Run was deleted and Cookie Dash disabled on 21 December 2026. See [minigame-framework.md](minigame-framework.md); games after Zombie Tag are documented in [minigames/](minigames/README.md).
 - Lobby: players roll around, ready up and the host picks the games, then everyone returns after the match. Steam join codes and invites are written but untested. See [lobby.md](lobby.md).
-- Customise (17 December 2026): main and trim colours, 12 patterns and 11 hats, chosen at the lobby's customise station, saved on the player's computer and worn in every game; hats lean with speed. See [customise.md](customise.md).
+- Customise (17 December 2026): main and trim colours, 12 patterns and 11 hats, chosen at the lobby's customise station, saved on the player's computer and worn in every game; hats lean with speed. 24 December 2026, tested by script only: 28 patterns, 38 hats (14 with moving parts), 16 faces, 16 face extras and 13 boost trails, on six tabs. See [customise.md](customise.md).
 - UI: main menu, pause menu, lobby, the minigame in-round display, live scoreboard and floating player names (see [Screens and cameras](#screens-and-cameras)).
 
 ## Framework

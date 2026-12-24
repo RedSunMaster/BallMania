@@ -5,7 +5,7 @@
 Minigames/HeyPresto/M_HP_Trail   the glowing line between partners, teal at one ball and violet at the other: a curve worked
                                  out per pixel on one camera-facing card, so it bends and follows without a mesh.
                                  Custom primitive data: 0..2 from, 3..5 to (world cm), 6 mine (1) or not, 7 charge 0..1
-Minigames/HeyPresto/M_HP_Spot    a pool of light on the boards. 0 charge, 1 radius in cm. On a 3 m plane, flat
+M_HP_Spot, the spotlight, is made by Tools/hey_presto_spot.py (24 December 2026). M_HP_Trail is not used by the game any more
 Minigames/HeyPresto/M_HP_Puff    the magician's puff: violet smoke and stars. 0 age, 1 size, 2 seed
 """
 R = '/Game/BallMania/Minigames/HeyPresto/'
@@ -57,19 +57,6 @@ if (body < 0.01) rgb = col*1.4;
     rgb = lerp(rgb, float3(1.8, 1.7, 1.3), m); alpha = max(alpha, m*lerp(0.7, 1.0, Mine));
 }
 return float4(rgb, saturate(alpha));
-"""
-SPOT = """
-float2 q = (UV - 0.5)*300.0; float rad = length(q), e = max(fwidth(rad), 0.5), a = atan2(q.y, q.x);
-float inside = smoothstep(e, -e, rad - Radius);
-float beat = 0.5 + 0.5*sin(Time*lerp(2.0, 16.0, Charge));
-float rim = smoothstep(e, -e, abs(rad - Radius + 5.0) - 4.0 - 2.0*Charge*beat);
-// short dashes walk round just inside the rim, so it reads as a place to be and not as a lamp
-float dash = smoothstep(e, -e, abs(rad - Radius + 20.0) - 2.2)*step(0.5, frac(a/6.2832*18.0 + Time*0.35));
-float3 warm = float3(1.0, 0.72, 0.20), hot = float3(1.5, 1.28, 0.75);
-float fill = lerp(0.42, 0.26, saturate(rad/Radius)) + 0.16*Charge*beat;
-float glow = exp(-max(rad - Radius, 0.0)/9.0)*0.35*(1.0 - inside)*smoothstep(150.0, 135.0, rad);
-float3 col = lerp(warm*1.15, hot, max(rim, dash*0.8));
-return float4(col, saturate(max(max(fill*inside, rim*0.95), max(dash*inside*0.75, glow))));
 """
 PUFF_FRAME = """
 float3 f = normalize(Cam - Centre), r = normalize(cross(float3(0, 0, 1), f)), up = cross(f, r);
@@ -131,17 +118,13 @@ if 'u' in globals():
         wpo(custom, TRAIL_WPO, dict(Here=here, **b, **{k: d[k] for k in ('AX', 'AY', 'AZ', 'BX', 'BY', 'BZ')}))
         split(custom(TRAIL, OT.CMOT_FLOAT4, dict(Time=node('Time', -1500, -200), **b, **d), 0, 'Partner line'))
 
-    def spot(node, join, custom, vec, split):
-        d = data(node, (('Charge', 0.0), ('Radius', 120.0)))
-        split(custom(SPOT, OT.CMOT_FLOAT4, dict(Time=node('Time', -1500, -200), UV=node('TextureCoordinate', -1500, -300), **d), 0, 'Pool of light'))
-
     def smoke(node, join, custom, vec, split):
         b, c, here = base(node, join)
         d = data(node, (('Age', 0.15), ('Size', 80.0), ('Seed', 0.3)))
         wpo(custom, PUFF_WPO, dict(Here=here, Centre=c, Size=d['Size'], **b))
         split(custom(PUFF, OT.CMOT_FLOAT4, dict(Centre=c, **b, **d), 0, 'Puff'))
 
-    mats = [material(R + 'M_HP_Trail', trail, **CARD, disable_depth_test=True), material(R + 'M_HP_Spot', spot, **CARD), material(R + 'M_HP_Puff', smoke, **CARD, disable_depth_test=True)]
+    mats = [material(R + 'M_HP_Trail', trail, **CARD, disable_depth_test=True), material(R + 'M_HP_Puff', smoke, **CARD, disable_depth_test=True)]
     # one plane for the cards, its bounds wide enough for a line right across the stage
     card = R + 'SM_HP_Card'
     if not E.does_asset_exist(card): E.duplicate_asset('/Engine/BasicShapes/Plane', card)

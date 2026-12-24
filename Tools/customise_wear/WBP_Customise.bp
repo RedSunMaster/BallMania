@@ -1,0 +1,123 @@
+(event `ShowPreview`
+  (bind _trim (or (`self.bPreviewTrim`) (not (`self.CanBeMain` (`self.Sel`)))))
+  (bind _equipped (or (`self.bOnDone`) (`self.bPointerOffItems`)))
+  ; the ball tries on the cursor item; on COLOUR as main, or as trim after E or when it can't be main.
+  ; On DONE, or with the mouse off the grid, it shows what is equipped
+  (set `self.bShownEquipped` _equipped)
+  (`@STAGE.SetLook` (`self.Stage`) (@KSelectInt` (`self.Sel`) (`self.Colour`) (and (and (== (`self.Tab`) 0) (not _trim)) (not _equipped))) (@KSelectInt` (`self.Sel`) (`self.Secondary`) (and (and (== (`self.Tab`) 0) _trim) (not _equipped))) (@KSelectInt` (`self.Sel`) (`self.Pattern`) (and (== (`self.Tab`) 1) (not _equipped))) (@KSelectInt` (`self.Sel`) (`self.HatIndex`) (and (== (`self.Tab`) 2) (not _equipped))) (@KSelectInt` (`self.Sel`) (`self.FaceIndex`) (and (== (`self.Tab`) 3) (not _equipped))) (@KSelectInt` (`self.Sel`) (`self.ExtraIndex`) (and (== (`self.Tab`) 4) (not _equipped))) (@KSelectInt` (`self.Sel`) (`self.TrailIndex`) (and (== (`self.Tab`) 5) (not _equipped))))
+  ; on BOOST TRAIL the ball pretends to boost, or there would be no trail to see
+  (`@STAGE.ShowTrail` (`self.Stage`) (and (== (`self.Tab`) 5) (not (`self.bClosed`)))))
+
+(event `Equip`
+  (params (Index :type Integer))
+  (set `self.Sel` Index)
+  (if (== (`self.Tab`) 0)
+    ; a colour that can only be trim is set as trim, but the next pick is still the main colour
+    (if (or (`self.bPreviewTrim`) (`self.CanBeMain` Index))
+      (`self.EquipColour` Index (`self.bPreviewTrim`))
+      (else
+        (`self.EquipColour` Index true)
+        (set `self.bPreviewTrim` false)))
+    (else
+      (set `self.Pattern` (@KSelectInt` Index (`self.Pattern`) (== (`self.Tab`) 1)))
+      (set `self.HatIndex` (@KSelectInt` Index (`self.HatIndex`) (== (`self.Tab`) 2)))
+      (set `self.FaceIndex` (@KSelectInt` Index (`self.FaceIndex`) (== (`self.Tab`) 3)))
+      (set `self.ExtraIndex` (@KSelectInt` Index (`self.ExtraIndex`) (== (`self.Tab`) 4)))
+      (set `self.TrailIndex` (@KSelectInt` Index (`self.TrailIndex`) (== (`self.Tab`) 5)))
+      (`self.ShowPreview`)
+      (`@LOBBY.SaveLook` (`self.Owner`) (`self.Colour`) (`self.Secondary`) (`self.Pattern`) (`self.HatIndex`) (`self.FaceIndex`) (`self.ExtraIndex`) (`self.TrailIndex`)))))
+
+(event `Move`
+  (params (Delta :type Integer))
+  (bind _to (+ (`self.Sel`) Delta))
+  ; Down from the row above a short last row goes to its last item; from the last row it goes to DONE
+  (if (`self.bOnDone`)
+    (if (< Delta -1)
+      (set `self.bOnDone` false))
+    (elif (and (>= _to 0) (< _to (`self.Count`)))
+      (`self.SetSel` _to)
+      (elif (and (> Delta 1) (< (/ (`self.Sel`) 4) (/ (- (`self.Count`) 1) 4)))
+        (`self.SetSel` (- (`self.Count`) 1))
+        (elif (> Delta 1)
+          (set `self.bOnDone` true))))))
+
+(event `AimCursor`
+  ; the cursor starts on what is equipped in this tab
+  (set `self.bOnDone` false)
+  (set `self.Sel` (`|GetArrayItem` (`|MakeArray` (@KSelectInt` (`self.Secondary`) (`self.Colour`) (`self.bPreviewTrim`)) (`self.Pattern`) (`self.HatIndex`) (`self.FaceIndex`) (`self.ExtraIndex`) (`self.TrailIndex`)) (`self.Tab`)))
+  (`self.ShowPreview`))
+
+(event `FillTile`
+  (params (Tile :type "/Game/BallMania/Customise/WBP_LookTile Object Reference") (Index :type Integer))
+  (bind _looks (`@LOOK.Catalog`))
+  (bind _colours (`@CAT.Colours` _looks))
+  (bind _patterns (`@CAT.Patterns` _looks))
+  (if (< Index (`self.Count`))
+    (`self.SetVisibility` Tile "Visible")
+    (if (== (`self.Tab`) 0)
+      (`/Game/BallMania/Customise/WBP_LookTile.SetBall` Tile (`|GetArrayItem` _colours Index) (`|GetArrayItem` _colours Index) (`|GetArrayItem` _patterns 1))
+      (`/Game/BallMania/Customise/WBP_LookTile.SetState` Tile (== Index (`self.Colour`)) (and (== Index (`self.Sel`)) (not (`self.bOnDone`))) (and (< Index 12) (`|GetArrayItem` (`self.Taken`) (@KMin` Index 11))) (== Index (`self.Secondary`)))
+      (else
+        (`/Game/BallMania/Customise/WBP_LookTile.SetState` Tile (== Index (`|GetArrayItem` (`|MakeArray` 0 (`self.Pattern`) (`self.HatIndex`) (`self.FaceIndex`) (`self.ExtraIndex`) (`self.TrailIndex`)) (`self.Tab`))) (and (== Index (`self.Sel`)) (not (`self.bOnDone`))) false false)
+        (if (== (`self.Tab`) 1)
+          (`/Game/BallMania/Customise/WBP_LookTile.SetBall` Tile (`self.Main`) (`self.Trim`) (`|GetArrayItem` _patterns Index))
+          ; NO HAT, NO FACE and NO EXTRA are your ball as it is
+          (elif (and (== Index 0) (< (`self.Tab`) 5))
+            (`/Game/BallMania/Customise/WBP_LookTile.SetBall` Tile (`self.Main`) (`self.Trim`) (`|GetArrayItem` _patterns (`self.Pattern`)))
+            (elif (== (`self.Tab`) 2)
+              (`/Game/BallMania/Customise/WBP_LookTile.SetIcon` Tile (`|GetArrayItem` (`@CAT.HatIcons` _looks) Index))
+              (elif (== (`self.Tab`) 3)
+                (`/Game/BallMania/Customise/WBP_LookTile.SetIcon` Tile (`|GetArrayItem` (`@CAT.FaceIcons` _looks) Index))
+                (elif (== (`self.Tab`) 4)
+                  (`/Game/BallMania/Customise/WBP_LookTile.SetIcon` Tile (`|GetArrayItem` (`@CAT.ExtraIcons` _looks) Index))
+                  (else
+                    (`/Game/BallMania/Customise/WBP_LookTile.SetIcon` Tile (`|GetArrayItem` (`@CAT.TrailIcons` _looks) Index))))))))))
+    (else
+      (`self.SetVisibility` Tile "Collapsed"))))
+
+(event `StyleTab`
+  (params (Box :type "/Game/BallMania/UI/Widgets/WBP_Pill Object Reference") (bOn :type Boolean))
+  (`/Game/BallMania/UI/Widgets/WBP_Pill.SetColour` Box (@KSelectColor` (@KMakeColor` 1.0 0.25 0.55) (@KMakeColor` 0.955 0.955 1.0) bOn))
+  (`self.SetRenderTranslation` Box (@KMakeVector2D` 0.0 (@KSelectFloat` -8.0 0.0 bOn))))
+
+(event `TabPicture`
+  (params (Pic :type "Image Object Reference") (Icon :type "Texture2D Object Reference"))
+  (`Image.SetBrushFromTexture` Pic Icon false)
+  (`Image.SetDesiredSizeOverride` Pic (@KMakeVector2D` 56.0 56.0)))
+
+(event `CloseMenu`
+  (set `self.bClosed` true)
+  ; the ball sinks in what is equipped, not in what it was trying on
+  (set `self.bOnDone` true)
+  (`self.ShowPreview`)
+  (`@LOBBY.CloseCustomise` (`self.Owner`)))
+
+(fn `ItemLabel`
+  (returns (Label :type String))
+  (bind _looks (`@LOOK.Catalog`))
+  (bind _output (`|GetArrayItem` (`@CAT.ColourNames` _looks) (`self.Sel`)))
+  (bind _worn (@KSelectString` " - EQUIPPED" "" (== (`self.Sel`) (`|GetArrayItem` (`|MakeArray` 0 (`self.Pattern`) (`self.HatIndex`) (`self.FaceIndex`) (`self.ExtraIndex`) (`self.TrailIndex`)) (`self.Tab`)))))
+  ; the name of what the cursor is on, and whether it is equipped (on COLOUR: as main, trim or both)
+  (if (== (`self.Tab`) 0)
+    (if (and (== (`self.Sel`) (`self.Colour`)) (== (`self.Sel`) (`self.Secondary`)))
+      (return (`KismetStringLibrary.Concat_StrStr` _output " - MAIN AND TRIM"))
+      (elif (== (`self.Sel`) (`self.Colour`))
+        (return (`KismetStringLibrary.Concat_StrStr` _output " - MAIN"))
+        (elif (== (`self.Sel`) (`self.Secondary`))
+          (return (`KismetStringLibrary.Concat_StrStr` _output " - TRIM"))
+          (elif (>= (`self.Sel`) 12)
+            (return (`KismetStringLibrary.Concat_StrStr` _output " - TRIM ONLY"))
+            (elif (`|GetArrayItem` (`self.Taken`) (@KClamp` (`self.Sel`) 0 11))
+              (return (`KismetStringLibrary.Concat_StrStr` _output " - TAKEN"))
+              (else
+                (return _output)))))))
+    (elif (== (`self.Tab`) 1)
+      (return (`KismetStringLibrary.Concat_StrStr` (`|GetArrayItem` (`@CAT.PatternNames` _looks) (`self.Sel`)) _worn))
+      (elif (== (`self.Tab`) 2)
+        (return (`KismetStringLibrary.Concat_StrStr` (`|GetArrayItem` (`@CAT.HatNames` _looks) (`self.Sel`)) _worn))
+        (elif (== (`self.Tab`) 3)
+          (return (`KismetStringLibrary.Concat_StrStr` (`|GetArrayItem` (`@CAT.FaceNames` _looks) (`self.Sel`)) _worn))
+          (elif (== (`self.Tab`) 4)
+            (return (`KismetStringLibrary.Concat_StrStr` (`|GetArrayItem` (`@CAT.ExtraNames` _looks) (`self.Sel`)) _worn))
+            (else
+              (return (`KismetStringLibrary.Concat_StrStr` (`|GetArrayItem` (`@CAT.TrailNames` _looks) (`self.Sel`)) _worn)))))))))

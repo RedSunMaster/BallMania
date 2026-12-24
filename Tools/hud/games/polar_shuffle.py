@@ -1,16 +1,16 @@
 """Polar Shuffle on the HUD frame (23 December 2026): a meter to the ice breaking, held ICE BREAKS IN 3, who hit whom as an alert
-or a feed line. WBP_PSh_HUD is now only the speed bar, with the wind's arrow at its end; WBP_PSh_Ring (the stop ring over a ball)
+or a feed line. WBP_PSh_HUD is now only the wind's arrow on the run-up
+(the speed bar lit the band you would stop in: Richard had it taken out, 24 December 2026. Don't put it back); WBP_PSh_Ring (the stop ring over a ball)
 steps aside for your own ball. The game mode, game state, ball, stone and map are untouched. Stays disabled in the catalogue.
 
     python Tools/hud/games/polar_shuffle.py --apply            the graphs and class defaults
-    python Tools/hud/games/polar_shuffle.py --layout --apply   the speed bar's parts first (throws away hand edits to WBP_PSh_HUD)"""
+    python Tools/hud/games/polar_shuffle.py --layout --apply   the wind arrow's parts first (throws away hand edits to WBP_PSh_HUD)"""
 from kit import *
 from kit import _dsl
 
 for n, t, rep in (("Knocks", "[]Integer", True), ("KnockSeen", "[]Integer", False), ("KnockShown", INT, False), ("KnockWho", INT, False),
                   ("KnockStone", INT, False), ("KnockNear", FLOAT, False), ("IceTime", FLOAT, False), ("IceLast", FLOAT, False)): var("IPC", n, t, rep)
-for n, t in (("TextSize", FLOAT), ("BarEms", FLOAT), ("BarHighEms", FLOAT), ("TopSpeed", FLOAT), ("GapEms", FLOAT), ("BarWide", FLOAT), ("BarHigh", FLOAT),
-             ("BarY", FLOAT), ("RestY", FLOAT), ("GoalY", FLOAT), ("Entry", FLOAT), ("Edges", "[]" + FLOAT), ("bShow", BOOL), ("bShown", BOOL), ("WindSeen", FLOAT)): var("IHUD", n, t)
+for n, t in (("TextSize", FLOAT), ("GapEms", FLOAT), ("BarY", FLOAT), ("RestY", FLOAT), ("GoalY", FLOAT), ("bShow", BOOL), ("bShown", BOOL), ("WindSeen", FLOAT)): var("IHUD", n, t)
 var("IRING", "bOwn", BOOL)
 
 # ---- the controller: the host's copy works out who was hit, its owner's copy tells
@@ -120,7 +120,7 @@ event("IPC", """
 
 (event `self.FeedHud`
   (params %(F)s)
-  ; HUD frame: what Polar Shuffle adds to the shared frame. The speed bar is the game's own widget, WBP_PSh_HUD
+  ; HUD frame: what Polar Shuffle adds to the shared frame. The wind's arrow is the game's own widget, WBP_PSh_HUD
   (bind (_gs _isgs) (cast `@IGS` (~state) :!pure true))
   (if _isgs
     (`@FR.SetControls` Frame "" "-" "-")
@@ -134,100 +134,17 @@ edit("IPC", "SoundAndNews", ("(`self.Pop` (`self.Notice`) (`KismetMathLibrary.Ma
 edit("IPC", "self.ReceiveTick", ("(`parent.ReceiveTick` DeltaSeconds)", "(if (`self.HasAuthority`)\n    (`self.TellKnocks`))\n  (`parent.ReceiveTick` DeltaSeconds)"))
 defaults("IPC", bUseHudFrame=True, HowCardText="")
 
-# ---- the speed bar
+# ---- the wind's arrow
 event("IHUD", """
-(event `DrawZones`
-  (params (bBroken :type Boolean))
-  ; HUD frame: Edges are the speeds at the red line that stop on each mark (speed squared = 280 x distance), by the sheet in force
-  (set `self.Edges` (`|MakeArray`
-    (`KismetMathLibrary.Sqrt` (* 280.0 (~selF 700.0 800.0 bBroken)))
-    (`KismetMathLibrary.Sqrt` (* 280.0 (~selF 1500.0 1800.0 bBroken)))
-    (`KismetMathLibrary.Sqrt` (* 280.0 (~selF 2300.0 2600.0 bBroken)))
-    (`KismetMathLibrary.Sqrt` (* 280.0 (~selF 2800.0 3200.0 bBroken)))
-    (`KismetMathLibrary.Sqrt` (* 280.0 (~selF 3225.0 3625.0 bBroken)))
-    (`self.TopSpeed`)))
-  (for _index (range 5)
-    (bind _chip (`|GetArrayItem` (`|MakeArray` (`self.Zone1`) (`self.Zone2`) (`self.Zone3`) (`self.Zone5`) (`self.ZoneSea`)) _index))
-    (bind _mark (`|GetArrayItem` (`|MakeArray` (`self.Tick1`) (`self.Tick2`) (`self.Tick3`) (`self.Tick5`) (`self.TickSea`)) _index))
-    (bind _from (`|GetArrayItem` (`self.Edges`) _index))
-    (bind _to (`|GetArrayItem` (`self.Edges`) (+ _index 1)))
-    (bind _mid (`KismetMathLibrary.MakeVector2D` (* (`self.BarWide`) (- (/ (+ _from _to) (* 2.0 (`self.TopSpeed`))) 0.5)) 0.0))
-    (bind _here (and (>= (`self.Entry`) _from) (or (< (`self.Entry`) _to) (== _index 4))))
-    (`Image.SetDesiredSizeOverride` _chip (`KismetMathLibrary.MakeVector2D` (- (* (`self.BarWide`) (/ (- _to _from) (`self.TopSpeed`))) 3.0) (* (`self.BarHigh`) 0.78)))
-    (`self.SetRenderTranslation` _chip _mid)
-    (`self.SetRenderTranslation` _mark _mid)
-    ; the band you would stop in stands out
-    (`self.SetRenderOpacity` _chip (~selF 1.0 0.5 _here))
-    (`self.SetRenderScale` _mark (`KismetMathLibrary.MakeVector2D` (~selF 1.2 0.9 _here) (~selF 1.2 0.9 _here)))))
-
-(event `self.PreConstruct`
-  (params (IsDesignTime :type Boolean))
-  ; HUD frame: the speed bar's parts, measured in TextSize like the frame's own meter
-  (set `self.BarWide` (* (`self.TextSize`) (`self.BarEms`)))
-  (set `self.BarHigh` (* (`self.TextSize`) (`self.BarHighEms`)))
-  (`Image.SetBrush` (`self.Base`) (`@UI.MakePillLayer` (~col 0.023 0.01 0.05) 0.5))
-  (`Image.SetDesiredSizeOverride` (`self.Base`) (`KismetMathLibrary.MakeVector2D` (+ (`self.BarWide`) (`self.BarHigh`)) (`self.BarHigh`)))
-  (`Image.SetBrush` (`self.Needle`) (`@UI.MakePillLayer` (~col 1.0 1.0 1.0) 3.0 7.0))
-  (`Image.SetBrush` (`self.NeedleRim`) (`@UI.MakePillLayer` (~col 0.023 0.01 0.05) 0.5 7.0))
-  (`Image.SetDesiredSizeOverride` (`self.Needle`) (`KismetMathLibrary.MakeVector2D` (* (`self.TextSize`) 0.6) (* (`self.BarHigh`) 1.3)))
-  (`Image.SetDesiredSizeOverride` (`self.NeedleRim`) (`KismetMathLibrary.MakeVector2D` (* (`self.TextSize`) 0.6) (* (`self.BarHigh`) 1.3)))
-  (for _index (range 5)
-    (`Image.SetBrush` (`|GetArrayItem` (`|MakeArray` (`self.Zone1`) (`self.Zone2`) (`self.Zone3`) (`self.Zone5`) (`self.ZoneSea`)) _index) (`@UI.MakePillLayer` (~col 1.0 1.0 1.0) 0.5 6.0)))
-  (`self.DrawZones` false)
-  (if IsDesignTime
-    (`self.SetVisibility` (`self.Row`) "HitTestInvisible")
-    (else
-      (`self.SetVisibility` (`self.Row`) "Collapsed"))))
-
-(event `DrawWind`
-  (params (State :type "@IGS Object Reference"))
-  ; HUD frame: the wind you will slide through, at the bar's end, turning with the flags 3 s before it changes; nothing when calm.
-  ; Its angle follows the camera, so it always points the way the ball will be pushed on the screen
-  (set `self.WindSeen` (~selF (`@IGS.WindNext` State) (`@IGS.WindNow` State) (and (< (`@IGS.WindChangeAt` State) 75.0) (>= (- (~now) (`@IGS.Epoch` State)) (- (`@IGS.WindChangeAt` State) 3.0)))))
-  (if (> (~abs (`self.WindSeen`)) 0.01)
-    (`self.SetVisibility` (`self.Wind`) "HitTestInvisible")
-    (`self.SetRenderTransformAngle` (`self.Wind`) (- (~selF 180.0 0.0 (< (`self.WindSeen`) 0.0)) (.yaw (`Controller.GetControlRotation` (`self.GetOwningPlayer`)))))
-    (`self.SetRenderScale` (`self.Wind`) (`KismetMathLibrary.MakeVector2D` (+ 0.5 (* 3.3 (~abs (`self.WindSeen`)))) (+ 0.5 (* 3.3 (~abs (`self.WindSeen`))))))
-    (else
-      (`self.SetVisibility` (`self.Wind`) "Hidden"))))
-
-(event `PlaceBar`
-  (params (DeltaTime :type "Float (double-precision)"))
-  ; HUD frame: stands on the controls pill, wherever that is and however tall; when the pill has faded it comes down to
-  ; where the pill stood
-  (bind (_pc _ispc) (cast `@PC` (`self.GetOwningPlayer`) :!pure true))
-  (if _ispc
-    (bind (_frame _isframe) (cast `@FR` (`@PC.HudFrame` _pc) :!pure true))
-    (if _isframe
-      (bind _geo (`self.GetCachedGeometry` (`@FR.ZoneControls` _frame)))
-      (bind _size (`SlateBlueprintLibrary.GetLocalSize` _geo))
-      (bind (_x _top) (`KismetMathLibrary.BreakVector2D` (`SlateBlueprintLibrary.AbsoluteToLocal` (`self.GetCachedGeometry` (`self.Root`)) (`SlateBlueprintLibrary.LocalToAbsolute` _geo (`KismetMathLibrary.MakeVector2D` 0.0 0.0)))))
-      (bind (_wide _high) (`KismetMathLibrary.BreakVector2D` _size))
-      (bind (_rootwide _roothigh) (`KismetMathLibrary.BreakVector2D` (`SlateBlueprintLibrary.GetLocalSize` (`self.GetCachedGeometry` (`self.Root`)))))
-      (if (and (`Widget.IsVisible` (`@FR.ZoneControls` _frame)) (> _high 1.0))
-        (set `self.RestY` (+ _top _high))
-        (set `self.GoalY` (- _top (* (`self.TextSize`) (`self.GapEms`))))
-        (else
-          (set `self.GoalY` (~selF (`self.RestY`) (* 0.95 _roothigh) (> (`self.RestY`) 0.0)))))))
-  (set `self.BarY` (~selF (`KismetMathLibrary.FInterpTo` (`self.BarY`) (`self.GoalY`) DeltaTime 9.0) (`self.GoalY`) (`self.bShown`)))
-  (`CanvasPanelSlot.SetPosition` (`WidgetLayoutLibrary.SlotAsCanvasSlot` (`self.Row`)) (`KismetMathLibrary.MakeVector2D` 0.0 (`self.BarY`))))
-
 (event `self.Tick`
   (params (MyGeometry :type "Geometry Structure") (InDeltaTime :type "Float (single-precision)"))
-  ; HUD frame: only the speed bar now, on the snow run-up: which band you would stop in if you let go now. Gone past the red line
-  (bind (_ball _isball) (cast `@IB` (`self.GetOwningPlayerPawn`) :!pure true))
-  (bind (_gs _isgs) (cast `@IGS` (~state) :!pure true))
+  ; HUD frame: only the wind's arrow, on the snow run-up. Nothing here says where a slide will end (Richard, 24 December 2026)
+  (bind (_ball _isball) (cast `/Game/BallMania/Minigames/PolarShuffle/BP_PSh_Ball` (`self.GetOwningPlayerPawn`) :!pure true))
+  (bind (_gs _isgs) (cast `/Game/BallMania/Minigames/PolarShuffle/BP_PSh_GS` (`GameplayStatics.GetGameState`) :!pure true))
   (set `self.bShow` false)
   (if (and _isball _isgs)
-    (bind _run (- (.x (`Actor.K2_GetActorLocation` _ball)) (`@IGS.RedLineX` _gs)))
-    (set `self.bShow` (and (== (`@GS.Phase` _gs) 1) (< _run 0.0)))
+    (set `self.bShow` (and (== (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.Phase` _gs) 1) (< (.x (`Actor.K2_GetActorLocation` _ball)) (`/Game/BallMania/Minigames/PolarShuffle/BP_PSh_GS.RedLineX` _gs))))
     (if (`self.bShow`)
-      (bind _speed (`KismetMathLibrary.VSizeXY` (`Actor.GetVelocity` _ball)))
-      (set `self.Entry` (`KismetMathLibrary.Sqrt` (~max (+ (* _speed _speed) (* 280.0 _run)) 0.0)))
-      (`self.DrawZones` (and (>= (`@IGS.Epoch` _gs) 0.0) (>= (- (~now) (`@IGS.Epoch` _gs)) (`@IGS.BreakTime` _gs))))
-      (bind _needle (`KismetMathLibrary.MakeVector2D` (* (`self.BarWide`) (- (~clamp (/ (`self.Entry`) (`self.TopSpeed`)) 0.0 1.0) 0.5)) 0.0))
-      (`self.SetRenderTranslation` (`self.Needle`) _needle)
-      (`self.SetRenderTranslation` (`self.NeedleRim`) _needle)
       (`self.DrawWind` _gs)
       (`self.PlaceBar` InDeltaTime)))
   (if (`self.bShow`)
@@ -235,7 +152,48 @@ event("IHUD", """
     (else
       (`self.SetVisibility` (`self.Row`) "Collapsed")))
   (set `self.bShown` (`self.bShow`)))
+
+(event `self.PreConstruct`
+  (params (IsDesignTime :type Boolean))
+  ; HUD frame: the arrow shows itself on the run-up
+  (if IsDesignTime
+    (`self.SetVisibility` (`self.Row`) "HitTestInvisible")
+    (else
+      (`self.SetVisibility` (`self.Row`) "Collapsed"))))
+
+(event `DrawWind`
+  (params (State :type "/Game/BallMania/Minigames/PolarShuffle/BP_PSh_GS Object Reference"))
+  ; HUD frame: the wind you will slide through, turning with the flags 3 s before it changes; nothing when calm.
+  ; Its angle follows the camera, so it always points the way the ball will be pushed on the screen
+  (set `self.WindSeen` (`KismetMathLibrary.SelectFloat` (`/Game/BallMania/Minigames/PolarShuffle/BP_PSh_GS.WindNext` State) (`/Game/BallMania/Minigames/PolarShuffle/BP_PSh_GS.WindNow` State) (and (< (`/Game/BallMania/Minigames/PolarShuffle/BP_PSh_GS.WindChangeAt` State) 75.0) (>= (- (`GameStateBase.GetServerWorldTimeSeconds` (`GameplayStatics.GetGameState`)) (`/Game/BallMania/Minigames/PolarShuffle/BP_PSh_GS.Epoch` State)) (- (`/Game/BallMania/Minigames/PolarShuffle/BP_PSh_GS.WindChangeAt` State) 3.0)))))
+  (if (> (`KismetMathLibrary.Abs` (`self.WindSeen`)) 0.01)
+    (`self.SetVisibility` (`self.Wind`) "HitTestInvisible")
+    (`self.SetRenderTransformAngle` (`self.Wind`) (- (`KismetMathLibrary.SelectFloat` 180.0 0.0 (< (`self.WindSeen`) 0.0)) (.yaw (`Controller.GetControlRotation` (`self.GetOwningPlayer`)))))
+    (`self.SetRenderScale` (`self.Wind`) (`KismetMathLibrary.MakeVector2D` (+ 0.5 (* 3.3 (`KismetMathLibrary.Abs` (`self.WindSeen`)))) (+ 0.5 (* 3.3 (`KismetMathLibrary.Abs` (`self.WindSeen`))))))
+    (else
+      (`self.SetVisibility` (`self.Wind`) "Hidden"))))
+
+(event `PlaceBar`
+  (params (DeltaTime :type "Float (double-precision)"))
+  ; HUD frame: the arrow stands on the controls pill, wherever that is and however tall; when the pill has faded it comes down to
+  ; where the pill stood
+  (bind (_pc _ispc) (cast `/Game/BallMania/Minigames/Core/BP_Minigame_PC` (`self.GetOwningPlayer`) :!pure true))
+  (bind (_frame _isframe) (cast `/Game/BallMania/UI/Widgets/WBP_HudFrame` (`/Game/BallMania/Minigames/Core/BP_Minigame_PC.HudFrame` _pc) :!pure true))
+  (bind _geo (`self.GetCachedGeometry` (`/Game/BallMania/UI/Widgets/WBP_HudFrame.ZoneControls` _frame)))
+  (bind (_x _top) (`KismetMathLibrary.BreakVector2D` (`SlateBlueprintLibrary.AbsoluteToLocal` (`self.GetCachedGeometry` (`self.Root`)) (`SlateBlueprintLibrary.LocalToAbsolute` _geo (`KismetMathLibrary.MakeVector2D` 0.0 0.0)))))
+  (bind (_wide _high) (`KismetMathLibrary.BreakVector2D` (`SlateBlueprintLibrary.GetLocalSize` _geo)))
+  (bind (_rootwide _roothigh) (`KismetMathLibrary.BreakVector2D` (`SlateBlueprintLibrary.GetLocalSize` (`self.GetCachedGeometry` (`self.Root`)))))
+  (if _ispc
+    (if _isframe
+      (if (and (`Widget.IsVisible` (`/Game/BallMania/UI/Widgets/WBP_HudFrame.ZoneControls` _frame)) (> _high 1.0))
+        (set `self.RestY` (+ _top _high))
+        (set `self.GoalY` (- _top (* (`self.TextSize`) (`self.GapEms`))))
+        (else
+          (set `self.GoalY` (`KismetMathLibrary.SelectFloat` (`self.RestY`) (* 0.95 _roothigh) (> (`self.RestY`) 0.0)))))))
+  (set `self.BarY` (`KismetMathLibrary.SelectFloat` (`KismetMathLibrary.FInterpTo` (`self.BarY`) (`self.GoalY`) DeltaTime 9.0) (`self.GoalY`) (`self.bShown`)))
+  (`CanvasPanelSlot.SetPosition` (`WidgetLayoutLibrary.SlotAsCanvasSlot` (`self.Row`)) (`KismetMathLibrary.MakeVector2D` 0.0 (`self.BarY`))))
 """)
+delete("IHUD", "DrawZones")
 
 # ---- the stop ring
 event("IRING", """
@@ -289,30 +247,10 @@ async def badge(name, pad):
     b.set_visibility(unreal.SlateVisibility.HIDDEN)
     b.set_render_transform_pivot(unreal.Vector2D(.5, .5))
     slot(b, padding=pad, vertical_alignment=unreal.VerticalAlignment.V_ALIGN_CENTER)
-# as wide as the arrow, so that the bar stays in the middle of the screen
-await badge('Balance', unreal.Margin(0, 0, 8, 0))
-pill = await _pill(bp, 'Gauge', row, PAPER, unreal.Margin(11, 6, 11, 6))
-slot(pill, vertical_alignment=unreal.VerticalAlignment.V_ALIGN_CENTER)
-await badge('Wind', unreal.Margin(8, 0, 0, 0))
-track = await _into_pill(bp, unreal.Overlay, 'Track', pill)
-async def image(name, colour=None):
-    i = await _add(bp, unreal.Image, name, track)
-    slot(i, **MID)
-    if colour: i.set_editor_property('color_and_opacity', unreal.LinearColor(*colour, 1))
-await image('Base')
-KEYS = (('1', (.3, .58, 1)), ('2', (.08, .55, .2)), ('3', (.42, .2, .9)), ('5', (1, .58, .04)), ('Sea', (.95, .08, .1)))
-for k, c in KEYS:
-    await image('Zone' + k, c)
-for n in ('NeedleRim', 'Needle'):
-    await image(n)
-for k, c in KEYS:
-    t = await _add(bp, unreal.TextBlock, 'Tick' + k, track)
-    _text(t, k.upper(), 24, WHITE, 3, 'Center')
-    t.set_render_transform_pivot(unreal.Vector2D(.5, .5))
-    slot(t, **MID)
+await badge('Wind', unreal.Margin(0, 0, 0, 0))
 str([str(w['widget']['refPath']).split('.')[-1] for w in (await call_tool(WSUB + 'GetWidgets', widgetBlueprint=bp))['widgets']])
 '''
-DEFAULTS = dict(TextSize=27.0, BarEms=24.0, BarHighEms=1.35, TopSpeed=1150.0, GapEms=0.45)
+DEFAULTS = dict(TextSize=27.0, GapEms=0.45)
 defaults("IHUD", **DEFAULTS)
 
 
@@ -345,7 +283,7 @@ def layout():
         editor.main(p)
 
 
-PARTS.update("Root Row Balance Gauge Track Base Zone1 Zone2 Zone3 Zone5 ZoneSea NeedleRim Needle Tick1 Tick2 Tick3 Tick5 TickSea Wind".split())
+PARTS.update("Root Row Wind".split())
 
 if __name__ == "__main__":
     if "--layout" in sys.argv and "--apply" in sys.argv:

@@ -4,7 +4,8 @@ disabled in the catalogue."""
 from kit import *
 
 var("BGS", "GoldenFrom", FLOAT, True)
-for n, t in (("YarnShare", FLOAT), ("YarnTint", "LinearColor Structure"), ("FlatTenths", INT)): var("BPC", n, t)
+for n, t in (("YarnShare", FLOAT), ("YarnTint", "LinearColor Structure"), ("FlatTenths", INT), ("RivalText", STR), ("RivalTint", "LinearColor Structure"),
+             ("RivalNear", FLOAT), ("YarnAway", FLOAT)): var("BPC", n, t)
 
 AT = "(set `@BGS.GoldenAt` _asbp_bi_gs (+ (~now) (`self.GoldenAt`)))"
 edit("BGM", "self.StartRound", (AT, AT + "\n  (set `@BGS.GoldenFrom` _asbp_bi_gs (~now))"))
@@ -28,6 +29,7 @@ event("BPC", """
   ; HUD frame: your own state: squashed (with the time left), or how much of your yarn's charge is left, in fives
   (bind (_ball _ok) (cast `@CH` (`self.K2_GetPawn`) :!pure true))
   (`self.ReadYarn`)
+  (`self.ReadRival`)
   (set `self.FlatTenths` 0)
   (if _ok
     (set `self.FlatTenths` (~ceil (* 10.0 (- (`@CH.FlatUntil` _ball) (~now))))))
@@ -36,7 +38,7 @@ event("BPC", """
     (elif (> (`self.YarnShare`) 0.0)
       (`@FR.SetStatus` Frame (~cat "YOUR YARN  " (~cat (~str (* 5 (~ceil (* 20.0 (~clamp (`self.YarnShare`) 0.0 1.0))))) "%%")) (`self.YarnTint`))
       (else
-        (`@FR.SetStatus` Frame "" %(RED)s)))))
+        (`@FR.SetStatus` Frame (`self.RivalText`) (`self.RivalTint`))))))
 
 (event `FeedGolden`
   (params %(F)s (State :type "@BGS Object Reference"))
@@ -91,6 +93,30 @@ edit("BB", "self.ReceiveTick",
      ("(`SceneComponent.SetVisibility` (`self.FindMe`) (`self.Obscured`) false)", "(`SceneComponent.SetVisibility` (`self.FindMe`) false false)"),
      ("\n    (if (`self.Obscured`)\n      (if _bsuccess\n        (`/Game/BallMania/Minigames/ButtonIt/WBP_BI_YarnTag.LabelYarn` _aswbp_bi_yarn_tag \"YOU\" (~col 0.12 0.14 0.23))))", ""),
      ("  (bind (_aswbp_bi_yarn_tag _bsuccess) (cast `/Game/BallMania/Minigames/ButtonIt/WBP_BI_YarnTag` (`WidgetComponent.GetUserWidgetObject` (`self.FindMe`)) :!pure true))\n", ""))
+# who has the yarn when you don't (24 December 2026, with the points for holding it: Saved/playtest24/button-it)
+event("BPC", """
+(event `ReadRival`
+  ; HUD frame: who has the yarn nearest to this player, in that player's colour, or that nobody has it
+  (bind (_gs _isgs) (cast `/Game/BallMania/Minigames/ButtonIt/BP_BI_GS` (`GameplayStatics.GetGameState`) :!pure true))
+  (set `self.RivalText` "")
+  (set `self.RivalNear` 1000000.0)
+  (if _isgs
+    (if (and (== (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.Phase` _gs) 1) (`KismetSystemLibrary.IsValid` (`self.K2_GetPawn`)))
+      (for _each (`GameplayStatics.GetAllActorsOfClass` "/Game/BallMania/Minigames/ButtonIt/BP_BI_Yarn.BP_BI_Yarn_C")
+        (bind (_yarn _isyarn) (cast `/Game/BallMania/Minigames/ButtonIt/BP_BI_Yarn` _each :!pure true))
+        (set `self.YarnAway` (`KismetMathLibrary.Vector_Distance2D` (`Actor.K2_GetActorLocation` _each) (`Actor.K2_GetActorLocation` (`self.K2_GetPawn`))))
+        (if (and _isyarn (< (`self.YarnAway`) (`self.RivalNear`)))
+          (set `self.RivalNear` (`self.YarnAway`))
+          (set `self.RivalText` "YARN IS FREE")
+          (set `self.RivalTint` (`KismetMathLibrary.MakeColor` 0.17 0.16 0.26))
+          (if (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Minigames/ButtonIt/BP_BI_Yarn.GlowOwner` _yarn))
+            (if (> (`/Game/BallMania/Minigames/ButtonIt/BP_BI_Yarn.ChargeLeft` _yarn) 0.0)
+              (set `self.RivalText` (`KismetStringLibrary.Concat_StrStr` (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.BallName` _gs (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` (`/Game/BallMania/Minigames/ButtonIt/BP_BI_Yarn.GlowOwner` _yarn))) " HAS IT"))
+              ; from the holder's ball: the yarn's own YarnColour is repainted a moment after it changes hands, and SetStatus only takes a colour along with new words
+              (bind (_ball _isball) (cast `/Game/BallMania/Core/Characters/BP_Character` (`PlayerState.GetPawn` (`/Game/BallMania/Minigames/ButtonIt/BP_BI_Yarn.GlowOwner` _yarn)) :!pure true))
+              (if _isball
+                (set `self.RivalTint` (`|GetArrayItem` (`/Game/BallMania/Core/Characters/BP_Character.BallColours` _ball) (mod (`KismetMathLibrary.Max` (`/Game/BallMania/Core/Characters/BP_Character.ColorIndex` _ball) 0) 12)))))))))))
+""")
 defaults("BPC", bUseHudFrame=True)
 
 if __name__ == "__main__": run()

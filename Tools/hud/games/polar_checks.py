@@ -1,7 +1,7 @@
 """Checks of Polar Shuffle on the HUD frame (editor open and not playing, UE_MCP_URL set). About a minute each:
 
     python Tools/hud/games/polar_checks.py look            run-up, slide, ring, score, both knock-outs, stones, sea: host and client
-    python Tools/hud/games/polar_checks.py ice             the last 5 s before the break, the break, the bar's new marks
+    python Tools/hud/games/polar_checks.py ice             the last 5 s before the break, the break
     python Tools/hud/games/polar_checks.py look --lag 150  (also --players 4, --shape 16:10, 21:9, or small for four windows)
     python Tools/hud/games/polar_checks.py full            two whole rounds driven by the stick alone (--rounds 2), with a rematch between them
     python Tools/hud/games/polar_checks.py leave | showdown | board | brief
@@ -17,13 +17,13 @@ SHOWN = {}
 
 
 def bar(w=None):
-    """The speed bar on one machine: shown, and where its lower edge stands against the controls pill's upper one."""
+    """The wind's arrow on one machine: shown, and where its lower edge stands against the controls pill's upper one."""
     h = next((x for x in u.WidgetLibrary.get_all_widgets_of_class(w or C, u.UserWidget, False) if x.get_class().get_name() == 'WBP_PSh_HUD_C'), None)
     if not h:
         return None
     f, vis = frame(w), lambda x: gp(x, 'Visibility') if gp(x, 'Visibility') != 'ERR' else x.get_visibility()
     return dict(shown=gp(h, 'Row').is_visible(), pill=gp(f, 'ZoneControls').is_visible(), y=round(gp(h, 'BarY')), goal=round(gp(h, 'GoalY')),
-                rest=round(gp(h, 'RestY')), entry=round(gp(h, 'Entry')), wind=gp(h, 'Wind').is_visible() and round(gp(h, 'WindSeen'), 2), edges=[round(e) for e in gp(h, 'Edges')])
+                rest=round(gp(h, 'RestY')), wind=gp(h, 'Wind').is_visible() and round(gp(h, 'WindSeen'), 2))
 
 
 def lane(w, x, y, vx=0):

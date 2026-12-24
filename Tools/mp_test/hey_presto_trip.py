@@ -44,7 +44,7 @@ async def board_order():
 async def trip():
     assert not worlds() and u.get_editor_subsystem(u.UnrealEditorSubsystem).get_editor_world().get_name() == 'Lobby'
     st = u.get_default_object(u.LevelEditorPlaySettings); before = {k: gp(st, k) for k in ('play_number_of_clients', 'play_net_mode', 'run_under_one_process')}
-    d = u.load_asset('/Game/BallMania/Minigames/Definitions/DA_MG_HeyPresto'); assert d and not gp(d, 'Enabled')
+    d = u.load_asset('/Game/BallMania/Minigames/Definitions/DA_MG_HeyPresto'); assert d; was_on = gp(d, 'Enabled')
     log = max((Path(u.Paths.convert_relative_path_to_full(u.Paths.project_saved_dir()))/'Logs').glob('BallMania.log'), key=lambda p: p.stat().st_mtime); at0 = log.stat().st_size
     try:
         d.set_editor_property('Enabled', True); assert await start_pie(2, 40); await asyncio.sleep(1); await choose()
@@ -80,7 +80,7 @@ async def trip():
             paid = sorted(gp(p, 'Bonus') for p in gp(gs(srv()), 'player_array')); check(paid == [0, 6], 'the dice should leave one winner paid and one not', paid)
     except Exception as e: rec['failures'].append(repr(e)[:400])
     finally:
-        d.set_editor_property('Enabled', False)
+        d.set_editor_property('Enabled', was_on)
         if worlds():
             stop_pie()
             while worlds(): await asyncio.sleep(.2)

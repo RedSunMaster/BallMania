@@ -25,7 +25,7 @@ Cost is S (days on what exists), M (one or two new systems) or L (a new art kit 
 | 8 | Gate Crashers | Castle bridge | Pick a gateway before it fills up | Free-for-all | 70 | M | 4 / 4 / 3 |
 | | **Strong** | | | | | | |
 | 9 | Red Rag Rodeo | Wild west | Keep the rag; the bull charges the holder | Free-for-all | 75 | M | 4 / 4 / 3 |
-| 10 | Hey Presto | Magician's stage | Swap places with a rival every few seconds | Free-for-all | 60 | S | 4 / 4 / 5 |
+| 10 | Hey Presto | Magician's stage | Musical chairs with spotlights: one light too few, fight for a place | Elimination | 17 to 121 | S | 4 / 4 / 5 |
 | 11 | Polar Shuffle | Snow and ice | Slide as near the edge as you dare | Free-for-all | 75 | M | 4 / 4 / 4 |
 | 12 | Button It | Sewing box | Steer a giant yarn ball over your friends | Free-for-all | 70 | M | 4 / 3 / 4 |
 | 13 | Shunt! | Railway yard | Ram a wagon into the other team's buffers | Two teams | 70 | M | 4 / 4 / 4 |
@@ -174,6 +174,8 @@ In order. Together they are meant to feel as unlike each other, and unlike the s
 - **Risk:** with eleven chasers a hold may last only a second or two.
 
 ### 10. Hey Presto
+
+**Rebuilt on 24 December 2026 as [musical chairs with spotlights](minigames/hey-presto.md); the swap below was built and scrapped.**
 
 *Magician's stage · free-for-all · 60 s · S*
 

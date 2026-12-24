@@ -113,24 +113,22 @@ def stage(name,items):
         cap.set_vector_parameter_value('Color',u.LinearColor(*colours[1],1))
         ball(2860,330,2000,66,2)
     if name=='HeyPresto':
-        # two partners about to swap: one safe in a ring of light, the other already over the water. A third ball is on its way to the next ring
+        # the lights have stopped: one ball is set, two fight over the other light
         hp=base+'Minigames/HeyPresto/'
-        def card(mesh_key,mat_key,loc,data):                     # one of the game's own live effects, fed as BP_HP_Stage feeds it
-            c=mesh('',loc,1)
-            c.set_static_mesh(u.load_asset(mesh_key))
-            c.set_material(0,u.load_asset(hp+mat_key))
+        def light(x,y,ring,kind,col):                            # the game's own live spotlight, fed as BP_HP_Stage feeds it: ring, radius, kind, colour, mine
+            c=mesh('',(x,y,2003),1)
+            c.set_static_mesh(u.load_asset(hp+'SM_HP_Card'))
+            c.set_material(0,u.load_asset(hp+'M_HP_Spot'))
             d=u.CustomPrimitiveData()
-            d.set_editor_property('data',[float(v) for v in data])
+            d.set_editor_property('data',[float(v) for v in (ring,150,kind,*col,0)])
             c.set_editor_property('custom_primitive_data',d)     # the float setters are for play only
             for on in (False,True): c.set_visibility(on)         # sends it to the renderer
-            return c
-        safe,wet=(-330,-330,2000),(300,-835,2040)
-        ball(*safe,72,0)
-        ball(*wet,72,1)
-        ball(170,60,2000,72,2)
-        for x,y,charge in ((safe[0],safe[1],1),(330,190,.2)):
-            card('/Engine/BasicShapes/Plane','M_HP_Spot',(x,y,2003),(charge,120)).get_owner().set_actor_scale3d(V(3,3,1))
-        card(hp+'SM_HP_Card','M_HP_Trail',((safe[0]+wet[0])/2,(safe[1]+wet[1])/2,2150),(safe[0],safe[1],2072,wet[0],wet[1],2107,1,1))
+            c.get_owner().set_actor_scale3d(V(4,4,1))
+        light(-330,-300,1,4,colours[0][:3])
+        light(270,-270,.6,3,colours[1][:3])
+        ball(-330,-300,2000,72,0)
+        ball(235,-290,2000,72,1)
+        ball(405,-215,2030,72,2)
     if name=='GateCrashers':
         # one gate across the bridge: an arch to roll through, a window to jump through, and a ball that has yet to choose
         x=-300

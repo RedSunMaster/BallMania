@@ -319,7 +319,7 @@ async def behaviour(b):
     (if (`KismetSystemLibrary.IsValid` _save)
       ; the studio keeps one photo per ball colour; the saved main colour is one of the 12 ball colours
       (bind _idx (`KismetMathLibrary.Clamp` (`/Game/BallMania/Minigames/Core/BP_SettingsSave.LookColour` _save) 0 11))
-      (`/Game/BallMania/Lobby/BP_BallStudio.Make` (`self.StudioRef`) _idx (`/Game/BallMania/Minigames/Core/BP_SettingsSave.LookSecondary` _save) (`/Game/BallMania/Minigames/Core/BP_SettingsSave.LookPattern` _save) (`/Game/BallMania/Minigames/Core/BP_SettingsSave.LookHat` _save))
+      (`/Game/BallMania/Lobby/BP_BallStudio.Make` (`self.StudioRef`) _idx (`/Game/BallMania/Minigames/Core/BP_SettingsSave.LookSecondary` _save) (`/Game/BallMania/Minigames/Core/BP_SettingsSave.LookPattern` _save) (`/Game/BallMania/Minigames/Core/BP_SettingsSave.LookHat` _save) 0 0)
       (if (!= _idx (`self.PortraitIdx`))
         (`Image.SetBrushFromMaterial` (`self.Portrait`) (`|GetArrayItem` (`/Game/BallMania/Lobby/BP_BallStudio.Portraits` (`self.StudioRef`)) _idx))
         (`self.SetVisibility` (`self.Portrait`) "HitTestInvisible")

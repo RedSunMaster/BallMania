@@ -1,0 +1,28 @@
+(event `ReadBoostLook`
+  ; the colours and material of the boost streaks. Apart from ApplyColour because Rock Paper Stampede paints balls its own way
+  (bind _asbp_minigame_ps (cast `/Game/BallMania/Minigames/Core/BP_Minigame_PS` (`Pawn.PlayerState` self) :!pure true))
+  (if (@SIsValid` _asbp_minigame_ps)
+    (set `self.LookSecondary` (`@PS.LookSecondary` _asbp_minigame_ps))
+    (set `self.LookTrail` (`@PS.LookTrail` _asbp_minigame_ps))))
+
+(event `TrailLook`
+  ; the chosen trail: its material on the streak card, and the trim colour (8 to 10) beside the ball's own (4 to 6)
+  (bind _looks (`@LOOK.Catalog`))
+  (if (!= (`self.LookTrail`) (`self.AppliedTrail`))
+    (set `self.AppliedTrail` (`self.LookTrail`))
+    (`PrimitiveComponent.SetMaterial` (`self.StreakCard`) 0 (`|GetArrayItem` (`@CAT.Trails` _looks) (@KClamp` (`self.LookTrail`) 0 (- (@ALength` (`@CAT.Trails` _looks)) 1)))))
+  (bind (_r _g _b) (@KBreakColor` (`|GetArrayItem` (`@CAT.Colours` _looks) (@KClamp` (`self.LookSecondary`) 0 (- (@ALength` (`@CAT.Colours` _looks)) 1)))))
+  (`PrimitiveComponent.SetCustomPrimitiveDataFloat` (`self.StreakCard`) 8 _r)
+  (`PrimitiveComponent.SetCustomPrimitiveDataFloat` (`self.StreakCard`) 9 _g)
+  (`PrimitiveComponent.SetCustomPrimitiveDataFloat` (`self.StreakCard`) 10 _b))
+
+(event `WearFeed`
+  ; tells the face and the hat's parts what this ball is doing, on every machine from what it sees. A flattened ball shows none of them
+  (bind _gs (cast `/Game/BallMania/Minigames/Core/BP_Minigame_GS` (`GameplayStatics.GetGameState`) :!pure true))
+  (set `self.bWon` false)
+  (if (@SIsValid` _gs)
+    (set `self.bWon` (and (== (`@MGS.Phase` _gs) 2) (== (`@MGS.WinnerBall` _gs) self))))
+  (`@WEAR.Follow` (`self.Wear`) (> (`self.BoostFX`) 0.25) (`self.bWon`) (`NavMovementComponent.IsFalling` (`self.CharacterMovement`)))
+  ; the hat's own turn and nod are under the face already: it is told only what is left (HeadAim, HatSwing)
+  (`@WEAR.Head` (`self.Wear`) (@KNormalizeAxis` (- (`self.HeadYawNow`) (`self.HatYawNow`))) (- (`self.HeadPitchNow`) (* 0.6 (`self.HatNod`))))
+  (`SceneComponent.SetVisibility` (`self.Wear`) (not (`self.FlatShown`)) false))

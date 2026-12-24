@@ -64,7 +64,7 @@ Added 16 December 2026, after Among Us's lobby: things in the world you roll up 
 | Station | Colour | Use |
 |---|---|---|
 | Game settings | Pink | Host: opens the host menu (same as Tab); use again to close it. Others: the card says HOST ONLY and flashes ONLY THE HOST CAN |
-| Customise | Lilac, a paint palette (`SM_Station_Palette`) spinning over the pad | Opens the customise menu: the ball floats up and you change its colours, pattern and hat. See [Customise](customise.md) |
+| Customise | Lilac, a paint palette (`SM_Station_Palette`) spinning over the pad | Opens the customise menu: the ball floats up and you change its colours, pattern, hat, face, face extra and boost trail. See [Customise](customise.md) |
 
 - **Look:** a frosted kit disc pad under a kit checkpoint arch, in the station's colour, with a sticker sign floating over the pad showing its name.
 - **Highlight:** while your ball is on the pad (within `Radius`, 190, of its centre and 250 in height), the pad and the arch's stripes turn gold, the sign's name grows and a card pops up with the key's icon and what it does, e.g. the E key and CHANGE SETTINGS. Only your own screen shows it.

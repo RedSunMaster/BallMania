@@ -57,7 +57,7 @@ try:
         call('BeginMove')
     assert len(spaces)==90 and gsv('Mode')==1 and all(gp(p,'MatchPoints')==5 for p in players.values())
     initial=await distances()
-    assert 7<=layout.DIST[0][initial]<=12
+    assert 6<=layout.DIST[0][initial]<=13     # two players: 7 to 12 is ideal, one either side is allowed
     result.append(('initial',initial))
     for w,tag in [(h,'host'),(c,'client')]:
         if w==c: set_lag(75,False)

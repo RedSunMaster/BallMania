@@ -14,6 +14,7 @@ try:
             await asyncio.sleep(.05)
         raise AssertionError((log,gsv('Stage')))
     await until(lambda:gsv('Stage')==12)
+    await until(lambda:gsv('IntroEnd')>0 and gs().get_server_world_time_seconds()>=gsv('IntroEnd'),30)   # no tour during the fly-through
     await asyncio.sleep(.6)
     await key(client,['Q'])
     for index in [1,2,3,4,5,6,7,8,9,11]:
