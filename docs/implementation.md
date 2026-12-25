@@ -349,6 +349,8 @@ Run it from PowerShell with `&` in front. From Git Bash the space in the engine 
 
 `-unrealexe` is needed because the project has no editor target of its own. Travel names maps as text, so **every map must be listed under `MapsToCook` in `Config/DefaultGame.ini`** or it is left out of the build (`new_minigame` adds it). The editor-only plugins are limited to the editor in `BallMania.uproject`.
 
+**Everything under `Minigames/` is packaged, used or not.** One leftover Blueprint that no longer compiles stops the whole build (25 December 2026: Gate Crashers' old number widget, still reading variables its redo had removed). After removing variables, compile what is left in the folder. An unused asset worth keeping goes in `Content/BallMania/Unused/`, which isn't packaged; `WBP_GC_Number` is there.
+
 **Controllers in the packaged game.** The packaged game starts Steam as app 480 (Spacewar), so Steam Input takes over the pad and applies Spacewar's own controller layout. The game reads pads through XInput, so it gets no input. The editor isn't a Steam app, which is why the same pad works in Play In Editor. Richard's DualSense runs through DSX (a virtual Xbox 360 pad with HidHide), which Steam can also take over. Fix for testing: Steam Library, Spacewar, Properties, Controller, **Disable Steam Input**. Running the exe with Steam closed confirms the cause (the pad should then work, without Steam lobbies). For release, on the game's own app ID, set the Steam Input default in Steamworks to off, or to a layout that sends a gamepad. Diagnosed from the log and Steam settings on 17 December 2026; not yet confirmed with the pad.
 
 ## Other
