@@ -3,7 +3,7 @@
 Scenery only, nothing here collides. Metres, X along the bridge, z = 0 at the deck top, water at z = -5.
 The moving gate, deck, parapets, gatehouses and towers stay in castle.py. Placement: environment/layout.py.
 
-  * SM_GCE_Water       56 x 44, faceted sheet with 2 cm ripples. Origin at its centre, on the surface.
+  * SM_GCE_Water       40 x 44, faceted sheet with 2 cm ripples. Origin at its centre, on the surface.
   * SM_GCE_BankWall_A  7 m of block wall along X, face toward -Y, turf lip on top at z = 3.85. Origin on the water line
                        (in Unreal the face looks toward +Y: Y flips on import).
   * SM_GCE_BankWall_B  the same with a buttress and an arched drain.
@@ -12,7 +12,7 @@ The moving gate, deck, parapets, gatehouses and towers stay in castle.py. Placem
   * SM_GCE_GatePost    timber and iron post, 1.5 x 1.7 m, z -5.4 to 9. Origin at the deck top.
   * SM_GCE_Threshold   1.8 x 13.3 m stone sill between the deck's end and the road. Origin at the deck top.
   * SM_GCE_Castle      the castle behind the +X gatehouse, 100 m wide, built to the play camera's sight lines (see SIGHT).
-                       Origin at the deck centre.
+                       Drawn for the 40 m bridge: the layout places it 8 m nearer (x = -800).
   * SM_GCE_ChainRing   stone block with an iron ring, for the deck end of a chain. Origin at its foot.
   * SM_GCE_FoamStrip   7 m white water line along X. SM_GCE_FoamRing the same round a 3.4 m radius tower.
 """
@@ -20,6 +20,15 @@ from math import sin, cos, pi, hypot
 from kit_lib import Asset, Mesh, chamfer_box
 from props_castle import link, tube, facet
 from props_palette import mi
+
+# The bridge was 40 m long until 25 December 2026 and the ground was drawn for that. Now it is 24 m: both ends of the ground came in
+# by END metres and the moat between them is narrower. was(x) is the place on the old drawing that now lies at x.
+END, MOAT = 8, 14                                                     # MOAT: half the hole in the ground, along the bridge
+
+
+def was(x):
+    return x*22/MOAT if abs(x) <= MOAT else x+END*(1 if x > 0 else -1)
+
 
 TUNE = dict(ripple=.02, water_step=2.6, courses=4, block=1.35, foam=.32)
 COLOURS = dict(Water='CastleMoat', Foam='PropWhite', Stone='CastleStone', Dark='CastleStoneDark', Grass='CastleGrass',
@@ -75,7 +84,7 @@ def lines(lo, hi, step):
 @piece('Water', 'Water', recalc=False)
 def water(m, b):
     s = TUNE['water_step']
-    sheet(m, lines(-28, 28, s), lines(-22, 22, s), lambda x, y: m.rnd.uniform(-1, 1)*TUNE['ripple'],
+    sheet(m, lines(-20, 20, s), lines(-22, 22, s), lambda x, y: m.rnd.uniform(-1, 1)*TUNE['ripple'],
           lambda x, y, n: 'Water', wob=s*.3)
 
 
@@ -177,6 +186,7 @@ def road_y(x):
 
 
 def land_height(x, y):
+    x = was(x)
     d = max(abs(x)-22, abs(y)-20, 0)
     roll = step(4, 40, d)*(1.1*sin(x*.071+1)*cos(y*.083)+.7*sin(x*.031-y*.047))
     low = -1.2+roll+2.2*step(30, 120, d)
@@ -190,9 +200,11 @@ def land_height(x, y):
 def land(m, b):
     near = lines(-20, 20, 5)
     ys = [-150, -122, -98, -78, -62, -50, -41, -34, -29, -24.5]+near+[24.5, 29, 34, 41, 50, 62, 78, 98, 122, 150]
-    xs = [-150, -122, -98, -84, -72, -61, -51, -43, -37, -32, -27]+lines(-22, 22, 5.5)+[27, 32, 37, 43, 51, 61, 72, 84, 98, 122, 150]
+    far = [x-END for x in (27, 32, 37, 43, 51, 61, 72, 84, 98, 122)]+[150]
+    xs = [-x for x in far[::-1]]+lines(-MOAT, MOAT, 4.7)+far
 
     def paint(x, y, n):
+        x = was(x)
         if 21 < x < 51.5 and abs(y) < 14.6 or -44 < x < -21 and abs(y-road_y(x)) < 9.8:
             return 'Court'                                             # ground seen through the openings: bright even in shade
         if x > 21 and x < 66 and abs(y) < 34 or x < -21 and x > -98 and abs(y-road_y(x)) < 14.2:   # wide, so no dark grass shows through the gate
@@ -202,10 +214,10 @@ def land(m, b):
         return 'Shade' if (d > 14 and (n.y < -.09 or n.x > .12)) or (d > 24 and patch > .62) else 'Grass'
     # extra lines along the road so its edges are clean
     ys = sorted(set(ys+[-14.2, 14.2, -9.8, 9.8, -7, 7]))
-    sheet(m, xs, ys, land_height, paint, skip=lambda x, y: abs(x) < 22 and abs(y) < 20,
-          bend=lambda x, y: road_y(x)*(1-step(8, 45, abs(y))))          # rows follow the road, so its edges stay clean
+    sheet(m, xs, ys, land_height, paint, skip=lambda x, y: abs(x) < MOAT and abs(y) < 20,
+          bend=lambda x, y: road_y(was(x))*(1-step(8, 45, abs(y))))          # rows follow the road, so its edges stay clean
     # dark face down into the moat all round the hole, so no gap between towers and walls shows sky
-    ring = [(x, -20) for x in xs if -22 <= x <= 22]+[(22, y) for y in ys if -20 < y <= 20]
+    ring = [(x, -20) for x in xs if -MOAT <= x <= MOAT]+[(MOAT, y) for y in ys if -20 < y <= 20]
     ring += [(-x, -y) for x, y in ring]
     pairs = [(m.bm.verts.new((x, y, land_height(x, y))), m.bm.verts.new((x, y, -5.6))) for x, y in ring]
     for i, (a, c) in enumerate(pairs):

@@ -22,11 +22,11 @@ The board game mode (Wii Party's Board Game Island or Pummel Party style, see [g
 | 1 | `SM_Board_Space_Blank` | plain stone | no effect | no effect |
 | 2 | `SM_Board_Space_Red` / `SM_Board_Space_Loss` | red down arrow / cookie −3 | back 3 | lose up to 3 crumbs |
 | 3 | `SM_Board_Space_Yellow` | yellow up arrow +3 | forward 3 | same |
-| 4 | `SM_Board_Space_Purple` | purple, question mark | **chance:** a number die, forward or back 2 to 5 | **chance:** win or lose 2 to 5 crumbs |
+| 4 | `SM_Board_Space_Purple` | purple, question mark | **chance:** the player rolls a number die, forward or back 2 to 5 | **chance:** win or lose 2 to 5 crumbs |
 | 5 | `SM_Board_Space_Green` | green, fork arrows | a fork: choose the way when passing it; it counts as a space and does nothing when landed on | the same |
 | 6 | the temple | golden temple | reaching it wins | absent |
-| 7 | `SM_Board_Space_Orange` | cyan, opposing arrows | **swap:** a player die picks another player, and the two pieces fly to each other's space | the same |
-| 8 | `SM_Board_Space_Charcoal` | charcoal | **eruption:** a player die picks a target, then a number die of 3 to 5 sends it back that many | the target drops 5 crumbs |
+| 7 | `SM_Board_Space_Orange` | cyan, opposing arrows | **swap:** the player rolls a player die, which picks another player, and the two pieces fly to each other's space | the same |
+| 8 | `SM_Board_Space_Charcoal` | charcoal | **eruption:** the player rolls a player die, which picks a target, then rolls a number die of 3 to 5, which sends it back that many | the target drops 5 crumbs |
 | 9 | `SM_Board_Space_Cyan` | yellow up arrow +8 | forward 8 | same |
 | 10 | `SM_Board_Space_Brown` | red down arrow −8 | back 8 | same |
 | 11 | rail stop | invisible track on the original island | unused | absent |
@@ -126,8 +126,9 @@ All in `Board/Core`; made by `Tools/board_setup.py`. Their graphs are written in
 |---|---|---|
 | `BP_BoardSpace` | Actor | `Index` (its place in the map's list, set by `magma_build.py`), `Kind` (see the [table](#space-language-all-boards)), `Next`, `AltNext` (a fork's second way), `Prev` (for moving back), `ToGoal` (spaces to the temple, the shortest way), `NextLabel`/`AltLabel` (the fork's two names). Placed by `magma_build.py`. |
 | `BP_Board_PS` | `BP_Minigame_PS` | `OpeningFace` (replicated), `OpeningKey` (server), `OpeningDie` and `OpeningClock` (local), plus `Space`, `Jars` and `Piece` (the player's ball), all replicated. Crumbs are the match's cookies, `MatchPoints` on `BP_Minigame_PS`. `Tokens` is no longer used (still in the Blueprint). |
-| `BP_Board_GS` | `BP_Minigame_GS` | replicated `TurnPlayer`, `Stage`, `Dice`, `MovesLeft`, `BoardRound`, `MaxRounds` (0 for no limit), `Order`, `ForkSpace`, `StageDeadline`, and for the new spaces `TieRound`, `TargetFace`, `PickBalls` (six player colour indices), `PickResult` (-1 while it spins), `EventText` (the prompt's event words), `FocusPS` (the piece being hit, which the cameras and die follow), `bRiding` (a piece in the mine cart) and `JarShowUntil` (when the cameras stop showing a moved jar); spawns this machine's die and gives each piece its player's look |
-| `BP_Board_GM` | `BP_Minigame_GM` | the whole turn flow, host only. Settings on the class defaults: `MaxRounds` 9 for race, 12 for direct jars, `StartTokens` 5 (crumbs), `RollWait`, `ForkWait` and `JarWait` 0 (no time limits; above 0 only for test scripts), `RollSpeed` 1250 cm/s, `EventSpeed` 1600 cm/s, `RollDuration` and `PickTime` 2.1 s, `RideTime` 0.13 s a rail stop, `JarCost` 15 and `JarStep` 0 (a flat price), `JarTarget` 3, `JarAway` 4000 cm, `bMinigames` (true; tests turn it off to stay on the board). `SpaceList` holds the spaces by `Index`. `IsAhead` ranks two players. Test events: `DevPlace(Player, Space)`, `DevMode(Mode, Jars)`, `DevJar(Space)`, `DevPurse(Player, Shards, Jars)` and `PrepJars`. |
+| `BP_Board_GS` | `BP_Minigame_GS` | replicated `TurnPlayer`, `Stage`, `Dice`, `MovesLeft`, `BoardRound`, `MaxRounds` (0 for no limit), `Order`, `ForkSpace`, `StageDeadline`, and for the new spaces `TieRound`, `TargetFace`, `PickBalls` (six player colour indices), `PickResult` (-1 while it spins), `EventText` (the prompt's event words), `FocusPS` (the piece being hit, which the cameras follow), `EventDie` (the die waiting at stage 14), `bRiding` (a piece in the mine cart) and `JarShowUntil` (when the cameras stop showing a moved jar); spawns this machine's die and gives each piece its player's look |
+| `BP_BoardLife` | `Actor` | what one piece looks at, feels and when it hops; local to each machine, for show only ([the pieces are alive](#the-pieces-are-alive-25-december-2026)) |
+| `BP_Board_GM` | `BP_Minigame_GM` | the whole turn flow, host only. Settings on the class defaults: `MaxRounds` 9 for race, 12 for direct jars, `StartTokens` 5 (crumbs), `RollWait`, `EventWait`, `ForkWait` and `JarWait` 0 (no time limits; above 0 only for test scripts), `RollSpeed` 1250 cm/s, `EventSpeed` 1600 cm/s, `RollDuration` and `PickTime` 2.1 s, `RideTime` 0.13 s a rail stop, `JarCost` 15 and `JarStep` 0 (a flat price), `JarTarget` 3, `JarAway` 4000 cm, `bMinigames` (true; tests turn it off to stay on the board). `SpaceList` holds the spaces by `Index`. `IsAhead` ranks two players. Test events: `DevPlace(Player, Space)`, `DevMode(Mode, Jars)`, `DevJar(Space)`, `DevPurse(Player, Shards, Jars)` and `PrepJars`. |
 | `BP_Board_PC` | `BP_Minigame_PC` | roll, fork and jar keys (sent with reliable server events such as `Server_Roll`, `Server_Fork`), the board camera (faster while riding the cart, the opening fly-through `IntroShot`, the 8.6 s visit to a new jar `JarShot`), the board HUD. Jump and boost are off. The turn camera looks in from outside the island, away from `ArenaCentre` (Unreal 200, 200, 0, the island's middle); when the terrain blocks its view of the piece (a Camera-channel trace in `AimTurn`), it looks down from higher and closer instead. |
 | `BP_BoardDie` | Actor | Local only. `Mesh` shows the regular, gold or silver die. `PlayerDie` shows `SM_Board_PlayerDie` at the same scale, with six flat `Mini0` through `Mini5` portrait planes. `Subject` selects an opening roller. |
 | `BP_BoardJar` | Actor | the cookie jar: a floating `SM_Board_CookieJar` in a gold beam (`SM_Board_JarBeam`, `M_Board_Beam`), on the jar's space. |
@@ -149,12 +150,13 @@ The board itself is a minigame for the framework: `Board/DA_Board_MagmaFoundry` 
 | 5 | landed |
 | 6 | game over |
 | 7 | the player die spinning (`PickBalls`; `PickResult` -1 until it stops) |
-| 8 | an event's number die (`Dice` 0 while it tumbles) |
+| 8 | an event's number die, over the turn player (`Dice` 0 while it tumbles) |
 | 9 | at the cookie jar |
 | 10 | an event moving pieces (moves back, swaps) |
 | 11 | `DoRoll` has accepted input. `Dice` and `BonusFace` are available for the animation. The counter remains zero. |
 | 12 | The opening: fly-through, then the ready screen with the optional tour. A null `TourSpot` means no tour is running. |
 | 13 | Simultaneous opening throws. `TieRound` is 0, 1 or 2. |
+| 14 | an event's die waits for the turn player's press. `EventDie` says which: 7 the player die, 8 the number die. After the press the stage is 7 or 8. |
 
 `BP_Board_GM.BoardRoster` polls every 0.2 s for staged pieces and the expected roster. `StartMatch` calls the parent for bookkeeping, then starts immediately. `BeginBoard` publishes the first `TurnPlayer` before `OpeningBanner`. On return the banner comes 1.6 s before the fly-through ends and `StartTurn` follows 2.6 s later. `BP_Board_PC.FrameBoard` eases the eye and look point together over 1.5 s when the subject changes or the wanted view jumps more than 6 m (a new stage). `AimTurn` keeps the radial camera and its high terrain fallback.
 
@@ -166,7 +168,7 @@ The shared `WBP_MinigameHUD.Construct` collapses sample results, spectator, titl
 
 `Turn` maps local +X, −Y, +Z, −Z, +Y, −X to faces 1–6 via `FaceRots`, then aims +X at the local camera. Silver has the pip counts 1,2,3,3,2,1. At normalised flight time t the shortest rotation from `StartRot` to this target uses u = 1 − (1 − t)². Compose a spin of (360,720,1080) degrees times u, which ends at identity. A missing value keeps spinning and recaptures the starting orientation. The same local clock runs across stages 11 and 2. Movement still waits for `RevealRoll`.
 
-**Player faces.** `SpinPick` performs the weighted draw before `DealFaces` reserves the winner, fills distinct seats by weighted sampling and awards repeats by weight divided by the next seat number. The shuffled six colour IDs and the winning index replicate as `PickBalls` and `TargetFace`. `PaintMini` calls `BP_BallStudio.Make` and binds that player's render target to `Shot` on a dynamic `M_BoardPortrait`. This masked material outlines the ball and hat, omitting the ready-card circle. Both original mesh slots share one blue material so the mesh's raised disc blends into its body. `PickReveal` sets `PickResult` and `FocusPS`. During an eruption the stage 8 die and jump use `FocusPS` too. Otherwise the camera follows the victim while the die stays off screen over the original roller. The HUD shows `TargetImage` beside the coloured name while the camera eases to the player before `PickGo`.
+**Player faces.** `DealFaces` fills distinct seats by weighted sampling and awards repeats by weight divided by the next seat number, before the wait at stage 14. `SpinPick` makes the weighted draw at the press, among the players on the die. The shuffled six colour IDs replicate as `PickBalls` and the winning index, from the press, as `TargetFace`. `PaintMini` calls `BP_BallStudio.Make` and binds that player's render target to `Shot` on a dynamic `M_BoardPortrait`. This masked material outlines the ball and hat, omitting the ready-card circle. Both original mesh slots share one blue material so the mesh's raised disc blends into its body. `PickReveal` sets `PickResult` and `FocusPS`. The camera follows the victim while the die stays off screen over the original roller. The HUD shows `TargetImage` beside the coloured name while the camera eases to the player before `PickGo`.
 
 `StartHop` still drives every segment. For ground travel, duration is distance divided by speed plus 60 ms for each 120 ms acceleration or braking ramp. `HopTime` is obsolete. `GroundRoll` traces around the authored segment and bounds vertical correction so a missing surface under a bridge cannot drag a piece down. `PreviewSlots` reserves the arrival slot before motion, `ClearLane` shifts bystanders to the sides, and `ReleaseLane` recentres the previous space after 0.13 s. `SpotFor` orders occupants by ball index and splits groups larger than six across two rings. For 2 to 12 players, the closest stationary pair is at least 107 cm apart for 90 cm bodies. The outer ring extends beyond the puck. The logical space changes at arrival. The temporary space override during reservation is synchronous. Keep latent actions out of it.
 
@@ -219,6 +221,7 @@ Not checked: anything by hand, a gamepad, Steam, a solo game, a full 12-round or
 - **Keep dice local.** `BP_Board_GS.ReceiveBeginPlay` spawns two `BP_BoardDie` actors. The second has `Extra` set and uses `SM_Board_DieGold` or `SM_Board_DieSilver`. `Subject` can override the default turn player. Both use `Follow` and `Turn` with `FaceRots`. The die meshes appear only during stages 1, 11, 2, 7, 8 and 13. The spare ring marks the destination independently.
 - **Base the board on the minigame classes.** The board inherits callouts, the dev menu, results and the winner camera. The board overrides `StageBall`, `StartRound`, `FinishMinigame`, `DeclareWinner` and `ResetArena`.
 - **No waits that act for the player** (21 December 2026). Rolling after 10 seconds and the long way after 8 rushed real players. Test players (dev menu TEST PLAYERS) now act for themselves from their own controller (`BP_Board_PC.DevBoard`), and scripts set `RollWait`/`ForkWait`/`JarWait` above 0 when they want the old auto play.
+- **A new stage hides from old checks** (25 December 2026). Look for tests such as "stage is less than 12" as well as "equals". The leaver check had one and would have left the board stuck at stage 14.
 - **Key saved state by ball colour, not by player.** Player states are new after every travel, but `BallIndex` (the ball's colour) survives seamless travel through `ReceiveCopyProperties` and comes back for a player who rejoins. So the Game Instance keeps arrays indexed by it.
 - **Number the spaces.** A space needs a stable `Index` (set when the map is built) to be saved and found again after travel; actor names and positions aren't a safe key.
 - **A leaver is still in the order.** A player state that leaves is destroyed while `Order` and `TurnPlayer` still point at it; that gave hundreds of Accessed None errors a second. `K2_OnLogout` now saves them, drops their piece, takes them out of `Order` (moving `TurnIndex` back if they were before it) and, on their turn, starts the next turn with `TurnGone`.
@@ -238,7 +241,7 @@ After Richard's two-player hand playtest of The Crater: the briefing flashed on 
 - **The fly-through** is timed by the server and drawn by each machine's own camera, so split-screen views and clients play the same shot. `BP_Board_GM.StartIntro` publishes `IntroAt`, `IntroEnd`, `IntroStartYaw`, `IntroSweep` (180 to 360 degrees on a new board), `IntroOrbit` (0.8 s + sweep / 22), `IntroGlide` 3.5 s and `IntroHold` 2.5 s (2.5 and 0.6 back from a minigame, which only turns from where it waits, `PreIntro`, toward the first roller's space, `FirstRollerSpot`; 22 December 2026). `BP_Board_GS.MeasureMap` finds the island's middle and size from the spaces on every machine. `BP_Board_PC.IntroPose` circles the island, glides in to the jar (the temple when racing), pushes in while holding, then glides down to the turn view. Back from a minigame it goes to the first roller instead of the jar: the jar hasn't moved, so the pan carried no news (22 December 2026). Every part starts and ends at rest, so there are no cuts. A new board's opening takes 17 to 26 s.
 - **One clock for every timed shot.** `BP_Board_PC.TickClock` keeps `ViewClock`: it runs on frame time and takes up any difference from the replicated server time gently (it snaps only when a second or more out). Server time alone can step on a client when it is corrected. At 150 ms lag the per-frame camera samples on host and client showed no spikes.
 - **The ready screen.** After the fly-through stage 12 waits, with no time limit, for every player's jump (`PS.OpeningReady`, `GM.CheckReady`). The prompt line shows the tour (`{primary}`) and `{jump} Ready`, or "Waiting for n more..." once you are ready. Nothing is on it during the fly-through. `DevReadyAll` ends both for tests.
-- **No time limits on decisions.** The roll for turn order, every roll, the fork and the jar choice wait for the player. The GM's `RollWait`, `ForkWait` and `JarWait` are 0; a test script may set them. The HUD shows no countdown. Test players act from their own controller (`BP_Board_PC.DevBoard`, a client with the dev menu's TEST PLAYERS): ready, opening roll, rolls, the first way at a fork, OPEN when affordable.
+- **No time limits on decisions.** The roll for turn order, every roll, an event's dice, the fork and the jar choice wait for the player. The GM's `RollWait`, `EventWait`, `ForkWait` and `JarWait` are 0; a test script may set them. The HUD shows no countdown. Test players act from their own controller (`BP_Board_PC.DevBoard`, a client with the dev menu's TEST PLAYERS): ready, opening roll, rolls, the first way at a fork, OPEN when affordable.
 - **The new jar** is visited for 8.6 s (`JarShot`, see [The cookie jar](#the-cookie-jar)). Peak camera speed fell from about 12,000 to 6,000 cm/s.
 - **Slower phase changes:** the camera blends over 1.5 s (was 0.9) on a new subject or a view jump of over 6 m, and follows at rate 5.5 (was 7). Throw to first step 1.2 s (0.9), turn end to next turn 1.6 s (0.9), new round to first turn 3.0 s (2.2), banner to first turn 2.6 s (1.85), last opening die to banner 1.2 s.
 - **Bonus dice:** the number die and the gold or silver die stand 2 m apart (centres) while waiting and 2.6 m after the throw (were 0.96 m and 2.08 m).
@@ -322,19 +325,45 @@ See the [space table](#space-language-all-boards) for what each space does in ea
 
 - **Player die** (swap, eruption) uses stage 7 and the six replicated portraits described above.
 - **Number die** (chance, and eruption in a race): stage 8, `Dice` 0 while it tumbles.
-- **Pieces moved by an event** (moving back, a swap): stage 10. `FocusPS` is the piece being hit; the cameras and the die follow it, and `EventText` gives the prompt its words.
+- **Pieces moved by an event** (moving back, a swap): stage 10. `FocusPS` is the piece being hit; the cameras follow it, and `EventText` gives the prompt its words.
 - **Swap:** both pieces fly to each other's space.
 - **Chance:** the odds of good luck rise from 35% for the leader to 75% for the last player.
 
+### Event dice wait for a press (25 December 2026)
+
+Quick check by script only (host and one client, both modes), long tests pending.
+
+Richard: the player should roll on chance and the other spaces that rolled by themselves.
+
+- `Chance`, `StartPick` and, in a race, `EruptHit` call `AskRoll(Die)`. It sets `EventDie`, clears `FocusPS` and goes to stage 14. The die floats over the turn player as at stage 1. The prompt is the event's name with `{jump} ROLL`, or who is rolling for everyone else.
+- The press (`RequestRoll`, `EventRoll`) draws the result and throws, so nothing shows it early. Chance's luck and amount come from `ChanceRoll`, a target from `SpinPick`, the race's distance from `EruptRoll`.
+- `DealFaces` seats the six portraits when the wait starts. `SpinPick` draws among the players on the die. Up to seven players everyone is on it.
+- The race's number die hangs over the player who presses, not over the target as before.
+- Someone on the die leaves: the faces are dealt again (`EventLeaver`). Nobody left, or the race's target gone: `NoTarget` ends the turn.
+- Test players press by themselves (`DevBoard`). Test scripts use `EventWait`, which `start_board_pie` sets to 0.6 s, or `RollWait`. Both start at 0 again after a minigame, because the game mode is new.
+- Test: `Tools/mp_test/board_event_roll.py`.
+
 ### Dice checks on 20 December
 
-After the second rebound, race pacing on four moves was 6.65 s on ordinary links, 10.45 s with back three and 12.56 s with forward three through a round boundary. The first movement began at 3.02–3.03 s. `board_eruption.py` separates the players and checks the number die follows the victim on both machines. The 150 ms lag run showed four pips 263.5 cm above the victim in each view.
+After the second rebound, race pacing on four moves was 6.65 s on ordinary links, 10.45 s with back three and 12.56 s with forward three through a round boundary. The first movement began at 3.02–3.03 s. `board_eruption.py` separates the players and checks the number die follows the victim on both machines. The 150 ms lag run showed four pips 263.5 cm above the victim in each view. Since 25 December 2026 the die flies over the roller, and the test checks that.
 
 The forced first tie passed with 2, 3 and 4 players and the opening leaver check passed with 3. The portrait tests used 3, 4, 5 and 9 PIE windows (2, 3, 4 and 8 candidates). `PickBalls`, `TargetFace` and the victim agreed across host and client. Nine windows exceeded the GPU memory budget. Wait for the client announcement before comparing `FocusPS`. The camera-facing die can already be correct before that update arrives.
 
 Run `python Tools/mp_test/run.py Tools/mp_test/board_opening.py` from Lobby. The helper travels in PIE so the editor map stays in place. `board_opening_leave.py` disconnects a participant, `board_targets.py` compares the six seats and target with a client, `board_faces.py` checks the six standard faces and three silver faces, `board_burst.py` writes `Saved/MpTest/burst.json` and matching views, and `board_race_default.py` starts a nine-round race from the host controls.
 
 `board_fixed.py` checks both die meshes and the local `Shown` flag on host and client. Yellow went from index 5 to 8, cyan 10 to 18 and brown 45 to 37. Red went from 9 to 6 in race and stayed on 9 in jars, where red costs crumbs. Both machines agreed. None of these transitions used a die stage. An immediate check after injecting `Land` from the waiting stage can observe the pre-press die before its next visual tick. The reported extra gameplay roll did not reproduce. The destination ring shares an actor with a die, so actor existence alone cannot test this.
+
+### The pieces are alive (25 December 2026)
+
+Quick check by script only, host and one client, long tests pending; not hand-played.
+
+The pieces look, react and hop, on both boards. The roller looks up at the die, jumps with an effort face, looks where it rolls and at everyone it passes. A piece being rolled past follows with its eyes, leans out of the way and often hops. The rest watch what is going on, each a moment late, and glance at each other, the jar or the camera when little happens. Faces follow the game: shock for whoever the player die picks, relief for the rest, dizzy after a swap or the lava chute, happy or ouch when crumbs fly, joy or envy at a cookie, cheering at the win.
+
+- One `Board/Core/BP_BoardLife` for each player, made by `BP_Board_GS.LifeTick` on every machine. It reads what is already replicated and sends nothing.
+- It only shows. The piece's place, rolling and slot stay `DrawPiece`'s; hops and leans move the ball mesh and hat, not the actor, and never play under the die or over the throw's jump.
+- **A new event or space:** pieces watch `TurnPlayer`, or `FocusPS` at stages 7, 8 and 10. For a new thing to look at, add a branch to `Decide` or `DecideWatch` and to `Point`. For a feeling, call `React(face, seconds, wait, hops, height)` from an event that notices the change.
+- Numbers are class defaults on `BP_BoardLife` ("Board life, Numbers"). Too busy: raise `FidgetLeast`, `FidgetMost`, `GlanceLeast` and `GlanceMost`, lower `StartleShare`.
+- Source: `Tools/board/src/BP_BoardLife.bp`. Test: `Tools/mp_test/board_life.py`.
 
 ### Verification after the Steam playtest
 

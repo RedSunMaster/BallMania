@@ -48,7 +48,9 @@
     (bind (_ps _ok) (cast `@PS` _array_element :!pure true))
     (if _ok
       (`self.SyncLook` _ps)
-      (`self.WatchShards` _ps))))
+      (`self.WatchShards` _ps)))
+  ; then what they look at and feel, from this frame's places
+  (`self.LifeTick` DeltaSeconds))
 
 (event `WatchShards`
   (params (Player :type "@PS Object Reference"))
@@ -186,3 +188,26 @@
     (if (> (`KismetArrayLibrary.Array_Length` _spaces) 0)
       (set `self.MapCentre` (* (+ (`self.MapMin`) (`self.MapMax`)) 0.5))
       (set `self.MapRadius` (`KismetMathLibrary.FMax` 1000.0 (* 0.5 (`KismetMathLibrary.Vector_Distance2D` (`self.MapMin`) (`self.MapMax`))))))))
+
+(event `LifeTick`
+  (params (Delta :type "Float (double-precision)"))
+  ; the pieces look, react and hop: one BP_BoardLife for each player, on every machine and only for show. After
+  ; DrawPiece, so each reads this frame's places. LifeWho and Lives run side by side. Someone who has left keeps an
+  ; idle row (their player state is gone); a rejoin is a new player state and gets a new one
+  (for _member (`GameStateBase.PlayerArray` self)
+    (bind (_ps _ok) (cast `@PS` _member :!pure true))
+    (if _ok
+      (if (`KismetSystemLibrary.IsValid` _ps)
+        (`self.LifeOf` _ps Delta)))))
+
+(event `LifeOf`
+  (params (Player :type "@PS Object Reference") (Delta :type "Float (double-precision)"))
+  (set `self.LifeRow` (`KismetArrayLibrary.Array_Find` (`self.LifeWho`) Player))
+  (if (< (`self.LifeRow`) 0)
+    (bind _new (`|SpawnActorFromClass` "@LIFEC" (`KismetMathLibrary.MakeTransform` (`KismetMathLibrary.MakeVector` 0.0 0.0 0.0)) "AlwaysSpawn" "MultiplyWithRoot" null null))
+    (`@LIFE.Begin` _new self Player)
+    (`KismetArrayLibrary.Array_Add` (`self.LifeWho`) Player)
+    (`KismetArrayLibrary.Array_Add` (`self.Lives`) _new)
+    (set `self.LifeRow` (- (`KismetArrayLibrary.Array_Length` (`self.Lives`)) 1)))
+  (if (`KismetSystemLibrary.IsValid` (`|GetArrayItem` (`self.Lives`) (`self.LifeRow`)))
+    (`@LIFE.Live` (`|GetArrayItem` (`self.Lives`) (`self.LifeRow`)) Delta (`KismetArrayLibrary.Array_Length` (`GameStateBase.PlayerArray` self)))))

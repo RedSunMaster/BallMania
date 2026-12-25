@@ -76,6 +76,11 @@ The other Play In Editor windows are real network clients, so anything they do i
 - `board_turns.py` and `board_paths.py`: the board game with a host and a client: turns and dice, then a yellow boost, a fork chosen from the client and the ending. See [board-game.md](board-game.md#testing).
 - `board_minigame.py`: three players, two board rounds with the minigame between them; checks the order it sets and the pieces restored. Set `MODE` (0 race, 1 cookie jars) and `JARS` at the top; it calls the Game Instance's `SetBoardMode`. `board_leave.py`: a client leaves on its turn and rejoins.
 - `board_jars.py` covers race space effects. Run `crater_network.py` for a two-player jar, fork, distance, movement and win test. `crater_bots.py` plays six rounds with four players and writes `Saved/MpTest/crater_bot_moves.json`. `board_most_jars.py` exercises the actual host menu and round cap. `board_chain.py` (three windows, about four minutes): chained spaces, the cap, the space under the jar, swaps, a jar reached by a swap and the draw for the next one, a leaver in a chain, a win in a chain, then the race's NO CHAIN.
+- `board_event_roll.py` (chance, swap, chains and eruptions wait for a press, both modes) and `board_life.py` (the pieces' looks and reactions, about 50 s). `start_board_pie(..., event_wait=.6)` presses for the player at an event die; pass 0 to press in the test.
+- `gate_crashers_shapes.py` (sharing a hole, jumping, a miss, the win; about a minute) and `gate_crashers_climb.py` (twelve gates as dealt, then everybody missing; about 100 s), with the GateCrashers map open. `gate_crashers.py` tests the old rules.
+- A script that turns on `p.NetShowCorrections` must turn it off again: it stays on in the editor and draws red and green wire balls in every later game.
+- `shunt_round.py`: Shunt! with a host and one client, with the Shunt map open. `rules` checks every rule once and a leaver's filler (about 80 s), `round` plays a normal round, `large` shows the big yard. Set `SHU_MODE` and `SHU_LAG` in front of it.
+- `lobby_boost.py`: Left Shift in the lobby, host and client, and nothing with a menu open.
 
 Lessons from writing it (18 December 2026):
 

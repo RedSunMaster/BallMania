@@ -194,8 +194,10 @@ def trust_clients():
     for p in u.GameplayStatics.get_all_actors_of_class(srv(), u.Character):
         p.character_movement.set_editor_property('server_accept_client_authoritative_position', True)
 
-async def start_board_pie(players, mode=0, jars=3, rounds=None):
-    """Configure GI before staging. Travel in PIE to leave a dirty editor Lobby untouched."""
+async def start_board_pie(players, mode=0, jars=3, rounds=None, event_wait=.6):
+    """Configure GI before staging. Travel in PIE to leave a dirty editor Lobby untouched.
+    event_wait: a chance, swap or eruption die waits for the turn player's press (stage 14) with no time limit, so the
+    game presses after this many seconds; 0 leaves it to the test. Back from a minigame it is 0 again: set it, or RollWait."""
     assert not worlds(), 'Another PIE session is running'
     if u.EditorLevelLibrary.get_editor_world().get_name() != 'Lobby':
         assert not u.EditorLoadingAndSavingUtils.get_dirty_map_packages(), 'Unsaved editor map'
@@ -215,6 +217,7 @@ async def start_board_pie(players, mode=0, jars=3, rounds=None):
         if len(worlds()) == players and all(board in w.get_name() for w in worlds()):
             if rounds is not None:
                 gm().set_editor_property('MaxRounds', rounds)
+            gm().set_editor_property('EventWait', event_wait)
             return
     raise AssertionError('Board travel timed out')
 

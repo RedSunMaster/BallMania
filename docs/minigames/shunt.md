@@ -1,6 +1,8 @@
 # Shunt!
 
-**Status:** spec only, 20 December 2026. Not built, grey-boxed or played. Every number is a starting point to tune by playing. From [minigame-ideas.md](../minigame-ideas.md#13-shunt); build with the [playbook](README.md). Build it after [Button It](button-it.md), whose shared puck it reuses on one axis.
+**Status:** built 25 December 2026, tested by script only (host and one client, 0 and 150 ms), enabled (Richard, 25 December 2026), not hand-played yet ([playtest notes](#playtest-notes)). Every number is a starting point for Richard's playtest. From [minigame-ideas.md](../minigame-ideas.md#13-shunt).
+
+The scoring changed on 25 December 2026: see [Scoring](#scoring-25-december-2026).
 
 ## At a glance
 
@@ -8,11 +10,11 @@
 |---|---|
 | Pitch | Ram the goods wagon down the track into the other team's buffers; a long run-up sends it further |
 | Three words | Ram the wagon |
-| Format | Two teams, score on a timer; everyone ranked by personal points plus a win bonus |
+| Format | Two teams on a timer. Most crashes wins, and every winner places above every loser; metres decide the order inside a team |
 | Length | 70 s |
 | Players | 2 to 12 (best 6 to 8) |
 | Cost | M. First team game: pays for the shared team support. Reuses `BP_Puck` (from Button It) in one-axis mode |
-| Modules | Teams (`BP_MGModule_Teams`, new, a child of Score; `Unit` "points"), Timer (`Duration` 70) |
+| Modules | Teams (`BP_MGModule_Teams`, new, a child of Score; `Unit` "m"), Timer (`Duration` 70) |
 | Folder | `Content/BallMania/Minigames/Shunt` |
 | Theme | A railway goods yard on a bright afternoon: one track in a cutting between grassy banks, sprung buffer stops in team colours at each end, sheds and a water tower behind |
 
@@ -22,45 +24,66 @@
 - **No single hit crashes from the middle.** The wagon's drag is set so the biggest possible push (1000) carries it about 1790, just short of the 1850 needed from the centre. A crash takes two hits from one side, or a hit on a wagon already in the rival half. This is the main guard against one strong player deciding it.
 - **Bodies on the line.** A ball in front of a moving wagon is shoved aside and takes 120 off its speed. Defending is possible without the lever.
 - **Tiebreak on the ground.** Equal crashes are decided by which half the wagon is in at the horn, so the last seconds still matter.
-- **Large lobbies get two tracks** (9 to 12 players), one wagon each.
+- **Large lobbies get two tracks** (7 to 12 players), one wagon each.
 
 ## Rules
 
-1. **Teams.** Players are split into ORANGE and BLUE as they arrive (shared team support, below). Each ball has a ring in its team's colour and shape on every screen. ORANGE's buffers are at the west end (-X), BLUE's at the east end (+X).
+1. **Teams.** Players are split into ORANGE and BLUE as they arrive ([team support](#shared-team-support)). Each ball has a ring in its team's colour and shape on every screen. ORANGE's buffers are at the west end (-X), BLUE's at the east end (+X).
    - ORANGE scores by crashing the wagon into BLUE's buffers; BLUE into ORANGE's.
    - Short sides get an AI filler ball.
 2. **The wagon** is a `BP_Puck` in one-axis mode along X, starting still at the centre of the track.
-   - It has no collision; contact is by distance on the host.
-   - It slows by `WagonDrag` (280 cm/s per second) and stops; it never reflects.
-3. **Ramming.** A ball rams the wagon when it touches one end and its speed along the track toward the wagon, read from before contact, is at least `RamMinSpeed` (300). Anything slower is a nudge and does nothing.
-   - The push is speed x `RunUpFactor` x `HitTransfer` (0.85), capped at `HitMaxImpulse` (1000). It is added to the wagon's velocity, so a ram against a moving wagon slows or reverses it.
-   - `RunUpFactor` = the ball's straight-line distance over the last `RunUpWindow` (1.0 s) / `RunUpFull` (800), clamped between `RunUpMin` (0.35) and 1.
+   - It has no collision. A touch is found by distance on the machine that rolls the ball, against the wagon that screen shows, and the host checks it ([Networking](#networking)).
+   - It slows by `WagonDrag` (280 cm/s per second) and stops; it never bounces back.
+3. **Ramming.** A ball rams the wagon when it touches one end and its speed along the track toward the wagon, from just before the touch, is at least `RamMinSpeed` (300).
+   - The push is speed x run-up x `HitTransfer` (0.85), capped at `HitMaxImpulse` (1000). It is added to the wagon's velocity, so a ram against a moving wagon slows or reverses it.
+   - The run-up is the ball's straight-line distance over the last second divided by `RunUpFull` (800), between `RunUpMin` (0.35) and 1. The host measures it.
    - The wagon's speed is capped at `MaxSpeed` (1400).
    - The rammer is knocked back (`KickBack` 250 + 0.2 x its speed, `KickLift` 150 up).
+   - **A slower touch** bounces the ball back a little and doesn't move the wagon. (The first spec let a slow ball roll into the van and vanish.)
 4. **What a push is worth** (with drag 280, distance = speed squared / 560):
    - a rolling ram at 700 with a full run-up: push 595, about 630 of travel;
    - a boost at the end of a run-up: push capped at 1000, about 1790;
-   - a boost from a standstill 2 m away (factor about 0.4): push about 500, about 450.
+   - a boost from a standstill 2 m away (run-up about 0.4): push about 500, about 450.
 5. **Bodies on the line.** A ball touching the wagon's moving front end without ramming is shoved ahead and aside (along the wagon's direction at 0.8 x its speed + 200, sideways 400 away from the track's middle, 250 up), and the wagon loses `BodyBlock` (120) speed.
    - A ball touching its side is pushed out sideways (400, 100 up).
-   - All of these go through the shared launch path.
-6. **The brake lever** sits on the wagon's roof. A ball whose centre comes down through the lever zone (within `LeverRadius` 110 of the lever across, between 200 and 340 above the floor, moving down) stops the wagon dead.
+6. **The brake lever** sits on the wagon's roof. A ball coming down through the lever zone (within `LeverRadius` 110 of the lever across, between 200 and 340 above the floor) stops the wagon dead.
    - The ball is thrown off the roof sideways (350, 300 up).
    - The lever can't brake again for `LeverCooldown` (1.5 s).
    - A jump from beside the wagon reaches it (apex about 275); so does a jump from a bank top.
 7. **A crash:** the wagon reaching either end of its run (centre at 1850 from the middle, its end touching the buffers) at any speed.
-   - The attacking team scores 1 crash. Shout "ORANGE CRASH!" or "BLUE CRASH!".
+   - The attacking team scores 1 crash. Shout "TEAM ORANGE CRASH!" or "TEAM BLUE CRASH!".
    - The wagon crumples for `CrashPause` (1.0 s) and vanishes.
-   - A whistle and a shadow at the centre warn for 1.5 s; a new wagon drops in at the centre, still. Balls under it are pushed out sideways.
-   - From crash to new wagon is `ResetSeconds` (2.5).
-8. **Personal points** (the Teams module adds them):
-   - **Metres:** 1 point per metre the wagon travels toward the rival buffers, credited to the last player of that team whose ram pushed it that way. Paid as each whole metre passes. Travel toward your own buffers earns nothing for anyone on your side.
-   - **Crash bonus:** `CrashBonus` (5) to the player credited when it hits the buffers.
-   - **Brake bonus:** `BrakeBonus` (3) for braking a wagon heading for your own buffers at 300 or more.
-   - Bots earn metres and crashes for their team total but have no placement.
-9. **Team result:** most crashes wins. Equal crashes: the team whose rival half the wagon is in at the horn wins (more than 100 from the centre). Otherwise a draw.
-10. **Full steam (the last 20 s):** at `FullSteamAt` (50 s) the lever folds away and the drag halves (`LateDragScale` 0.5). Every push travels twice as far, so a single boosted ram from a run-up can crash from the middle.
-11. **Nobody falls out.** The yard is walled with invisible Pawn-only walls (800 high); the buffer stops are solid.
+   - A whistle and a striped mark at the centre warn for 1.5 s. A new wagon drops in **at the centre, still**, `ResetSeconds` (2.5) after the crash. Balls under it are pushed out sideways.
+8. **Full steam, a clock for each wagon.** `SteamAge` (12 s) after it lands, a wagon goes FULL STEAM: a whistle 1.5 s before, then the lever folds flat and dark and the drag halves (`LateDragScale` 0.5). One good ram from the middle then crashes it. A new wagon starts normal again. For a wagon landing in the last 20 s the age is `LateSteamAge` (5 s).
+9. **Scoring:** see [Scoring](#scoring-25-december-2026).
+10. **Nobody falls out.** The yard is walled with invisible Pawn-only walls; the buffer stops are solid.
+
+## Scoring (25 December 2026)
+
+Decided for Richard by the coordinator on 25 December 2026 (`Saved/new_games/2026-12-25/rules/shunt-decision.md`). It replaces the first spec's scoring.
+
+**As it is now**
+
+1. **Most crashes wins.** Every player on the winning team places above every player on the losing team.
+2. **Inside a team, metres decide the order.** One number:
+   - **1 metre** for each whole metre the wagon travels toward the rival buffers while you hold the credit.
+   - **Who holds it:** the last player whose ram sent it that way. A team-mate takes it only with a push bigger than the wagon's speed that way at that moment. Otherwise their push still adds speed and you keep the credit. It ends when the wagon stops going that way.
+   - **A save is +5 m** (`SaveMetres`): the lever, or a ram that takes 300 or more off the wagon, when it was heading for your own buffers at 300 or more (`SaveMinSpeed`). Once per player every 1.5 s at most (`SaveGap`).
+   - No bonus for a crash or for any other use of the lever.
+3. **Equal metres share a place**, then the shared dice.
+4. **A player who never touched the wagon all round** (no ram, lever or block) places last of all, whichever team they are on. Anybody else on 0 is last inside their own team.
+5. **Level on crashes at the horn:** the team whose rival half the wagon is in (more than `DrawHalf` 100 from the centre; two wagons: the sum), then the team with more metres in total, bots included, then a draw with everybody in one list by metres. A crashed or not yet landed wagon counts as centred.
+6. **Bots** push and crash for their team but have no place.
+
+**What changed, and why**
+
+| Before | Now | Why |
+|---|---|---|
+| One list by personal points, +12 for the winning team | Winners above losers, metres inside the team | In 1 v 1 you could win on crashes and still come second |
+| +5 for a crash, +3 for a brake, +12 for a win | Metres only, +5 m for a real save | One number everybody can follow, and defending still pays |
+| The last rammer always took the credit | A team-mate has to hit harder than the wagon already rolls | A tap no longer steals a long push |
+| Full steam for everybody at 50 s | Each wagon 12 s after it lands | No wagon can stall for a whole round, and every wagon builds up |
+| Two wagons and the large yard from 9 | From 7 | 4 v 4 on one track is a crowd |
 
 ## Round timeline
 
@@ -68,15 +91,15 @@
 |---|---|
 | Intro | The shared sweep runs along the yard; each player's how-to card names their side and the buffers to hit |
 | 0 to 5 s | Both teams pour down the banks; the first rams teach the run-up |
-| 5 to 48 s | A crash every 8 to 15 s; brakes from the roof; shoving on the banks |
-| 48.5 s | A steam whistle |
-| 50 s | Shout "FULL STEAM!"; the lever folds flat; drag halves; the music switches to its intense version |
-| 50 to 70 s | Big pushes, fast crashes, everyone defending the track |
-| 70 s | Horn. Results: the team title, then everyone ranked by personal points plus the win bonus |
+| 10.5 s into each wagon | A steam whistle |
+| 12 s into each wagon | "FULL STEAM!"; the lever folds flat; drag halves; one good ram crashes it |
+| After each crash | 2.5 s later a new wagon drops in at the centre, with a whistle and a striped mark first |
+| Last 20 s | Fast music; a wagon that lands now goes full steam after 5 s |
+| 70 s | Horn. Results: the winning team's title, winners first, metres on every row |
 
 ## Tuning
 
-All on `BP_MG_Shunt_GM`, category `Tune` (team settings in category `Teams`), copied onto each `BP_SHU_Wagon` when it is spawned. Change the defaults, not the graph.
+All on `BP_MG_Shunt_GM`, category `Tune` (`BotSkill` and `bFillTeams` on its `Teams` module), copied onto each `BP_SHU_Wagon` when it is spawned. Change the defaults, not the graph.
 
 | Variable | Default | Raise it to | Lower it to |
 |---|---|---|---|
@@ -86,19 +109,21 @@ All on `BP_MG_Shunt_GM`, category `Tune` (team settings in category `Teams`), co
 | `RamMinSpeed` | 300 | Only real runs count | Nudges count |
 | `HitTransfer` | 0.85 | Each ram goes further | Heavier wagon |
 | `HitMaxImpulse` | 1000 | Boosts dominate | Rolling rams matter more |
-| `RunUpWindow`, `RunUpFull` | 1.0 s, 800 | Demand a longer run | Forgive short runs |
+| `RunUpFull` | 800 | Demand a longer run | Forgive short runs |
 | `RunUpMin` | 0.35 | Standstill boosts are worth more | Standstill boosts are worthless |
 | `BodyBlock` | 120 | Defence by bodies stronger | Bodies barely matter |
 | `LeverRadius` | 110 | Braking easier (stalemates) | Braking a real skill |
 | `LeverCooldown` | 1.5 s | | |
-| `CrashBonus`, `BrakeBonus` | 5, 3 | | |
+| `SaveMetres` | 5 | Defenders place higher in their team | Attackers do |
+| `SaveMinSpeed`, `SaveGap` | 300, 1.5 s | Only big stops are saves | Small stops pay too |
 | `ResetSeconds`, `CrashPause` | 2.5, 1.0 s | | |
-| `FullSteamAt` | 50 s | | |
+| `SteamAge` | 12 s | Longer duels round the lever | Quicker crashes |
+| `LateSteamAge`, `LateFrom` | 5 s, last 20 s | Calmer finish | Wilder finish |
+| `DrawHalf` | 100 | More rounds end level | The wagon's half decides more |
+| `TwoFrom` | 7 | One crowded track for longer | Must match `MinPlayers` on the map's `YardSize` |
 | `KickBack`, `KickLift` | 250, 150 | Rammers fly back further | Rammers can follow it |
 | `ContactMargin` | 15 | | |
-| `TeamRankBonus` (category Teams) | [12, 0] | A good player on the losing side places lower | Team result matters less |
-| `BonusMinPersonal` (category Teams) | 3 | Passengers on the winning side drop further | |
-| `BotSkill` (category Teams) | 0.6 | Fillers push harder | Fillers weaker |
+| `BotSkill` (Teams module) | 0.6 | Fillers push harder | Fillers weaker |
 
 ## Player counts
 
@@ -107,9 +132,9 @@ All on `BP_MG_Shunt_GM`, category `Tune` (team settings in category `Teams`), co
 | 2 | 1 v 1 | 1 | Small | A duel of run-ups and brakes. No AI |
 | 3 | 2 v 1 + bot | 1 | Small | The bot fills the short side; it has no placement |
 | 4 | 2 v 2 | 1 | Small | |
-| 5, 7 | 3 v 2 + bot, 4 v 3 + bot | 1 | Small | Odd counts always get one bot |
-| 6, 8 | 3 v 3, 4 v 4 | 1 | Small | Crowded track: bodies on the line matter |
-| 9 to 12 | 5 v 4 + bot to 6 v 6 | 2 | Large (`BP_ArenaExtension`, `MinPlayers` 9) | Two tracks; crashes from either count for the same team total |
+| 5 | 3 v 2 + bot | 1 | Small | Odd counts always get one bot |
+| 6 | 3 v 3 | 1 | Small | |
+| 7 to 12 | 4 v 3 + bot to 6 v 6 | 2 | Large (`BP_ArenaExtension`, `MinPlayers` 7, and `TwoFrom` 7) | Two tracks; crashes from either count for the same team total. Was 9 until 25 December 2026 |
 
 - **A player who leaves mid-game:** if their side is now smaller, a bot takes over at the leaver's ball within 1 s. The leaver's metres stay in the team total but they are unranked.
 - **A late joiner** takes the place of a bot on the short side if there is one (the bot is removed); otherwise joins the smaller side, and the other side gets a bot if that makes them short.
@@ -117,13 +142,13 @@ All on `BP_MG_Shunt_GM`, category `Tune` (team settings in category `Teams`), co
 
 ## Finishing order
 
-From the shared Teams module:
+From the shared Teams module, by the rules in [Scoring](#scoring-25-december-2026):
 
-1. **Teams are ranked** by crashes, then by the wagon's half at the horn (with two wagons, the sum of both wagons' signed positions). The title is "ORANGE WIN!", "BLUE WIN!" or "DRAW!" (`WinnerName`). Nobody gets the single winner lift.
-2. **Each player's final score** = personal points + their team's rank bonus (`TeamRankBonus`: 12 to the winners, 0 to the losers; a draw gives both 6). A player with fewer than `BonusMinPersonal` (3) personal points gets no bonus: the slate pays for doing, not for being on the right side.
-3. **Everyone is placed by final score,** in one list across both teams. Ties share a place. `ResultText` is "`N` points (+12 win)" for winners, "`N` points" for the rest.
+1. **The teams:** crashes, then the wagon's half, then total metres, then a draw. The title is "TEAM ORANGE WINS!", "TEAM BLUE WINS!" or "DRAW!" (`WinnerName`). When crashes are level a second line says what decided it: "2-2, ON THE WAGON" or "2-2, ON METRES". Nobody gets the single winner lift: the title is the team's.
+2. **The players:** the winning team by metres, then the losing team by metres, then anybody who never touched the wagon. After a draw, one list by metres. Equal metres share a place and the shared dice settle it.
+3. **Result rows:** "Team Orange won 4-2, 34 m" and "Team Blue lost 2-4, 45 m". Not "pushed", because saves are in the number.
 
-Why this is fair to a good player on the losing side: a typical round should pay 20 to 50 personal points (one rolling ram is about 6, a crash hit 5 more). The bonus of 12 is a third of a strong round, so a player who pushes hard for a losing side still places above a winner who did little. Check it in the fun test (the best loser should place in the top half in at least half of rounds), and change `TeamRankBonus`, not the rule.
+During the round the board stands in the same order, twice a second, from crashes and metres. The wagon's half and the team totals wait for the horn.
 
 ## Controls
 
@@ -161,15 +186,15 @@ Units are cm, relative to the yard floor (`FloorZ`; put it at z 2000 like the te
 ```
 
 - **Floor:** flat yard from x -2400 to +2400 and y -1800 to +1800 at the edges of the banks.
-- **Track:** along y 0, a ballast bed 500 wide (y -250 to +250) with flat apron to y +/-500. Rails are flush: the bed collides as one flat box at rail height, so balls roll over it without bumps.
+- **Track:** along y 0, a ballast bed 500 wide (y -250 to +250) with flat apron to y +/-500. The rails have no collision: the whole yard floor is one flat box, so there is no lip beside the wagon to trip a run-up.
 - **Buffer stops** at x +/-2100 (their faces), solid, 320 wide and 160 tall. Behind each, flat floor to the end wall at x +/-2400.
 - **Wagon:** 500 long, 240 wide, its body from 20 to 220 above the floor. Its centre runs from -1850 to +1850 (`AxisMin`, `AxisMax`).
   - Contact box: half extents (250, 120, 100) + 25 + 15, centred 120 above the floor.
   - Lever on the roof centre, with a 1 m yellow-and-black target disc painted round it.
-- **Banks:** north and south, from y +/-500 (toe) up to +/-1500 (crest), rising 270 over 1000 (15 degrees) and running x -2000 to +2000. Their ends slope down at the same 15 degrees. A crest walkway 300 wide runs along the top, with the yard walls behind it at y +/-1800.
+- **Banks:** north and south, from y +/-500 (toe) up to +/-1500 (crest), rising 270 over 1000 (15 degrees). They run the full length to the end walls (the first spec's sloping ends would have gone through them); the ends stand outside. Each bank is one smooth hull. A crest walkway 300 wide runs along the top, with the yard walls behind it at y +/-1800.
 - **Run-ups:** down a bank at 30 to 45 degrees to the track gives a fast diagonal (only the part along the track counts). Along the flat bed behind the wagon is straight but slower. Neither is always better; check which players use (fun test).
-- **Spawn markers:** 12, `Team` set. ORANGE's six on the west halves of both crests (x -1500, -1100, -700 at y +/-1650); BLUE's mirrored east. 92 above the crest floor (z 362).
-- **Large yard** (9 to 12 players, tagged `Extension`; the small track, banks and buffers `NoExtension`):
+- **Spawn markers:** 12, with the actor tag `Team0` or `Team1`. ORANGE's six on the west halves of both crests (x -1500, -1100, -700 at y +/-1650); BLUE's mirrored east. 92 above the crest floor (z 362).
+- **Large yard** (7 to 12 players, tagged `Extension`; the small track, banks and buffers `NoExtension`):
   - two tracks along y -600 and +600 (beds 500 wide), with a flat walkway between them;
   - banks from y +/-1100 up to +/-2100, crest walkways to the walls at y +/-2400;
   - buffers at x +/-2100 on both tracks, one wagon per track, 12 more spawn markers.
@@ -182,176 +207,90 @@ Units are cm, relative to the yard floor (`FloorZ`; put it at z 2000 like the te
 
 ## Blueprints
 
+**No shared Blueprint that exists today is changed.** Sources are in `Saved/new_games/2026-12-25/shunt/game/` (`schema.py` lists every variable, `src/` the graphs, `plan.md` the steps). `python install.py check` there says what differs; it and `Tools/shunt_build.py` (the map) list anything changed by hand and stop, unless given `--overwrite` or `overwrite=True`.
+
 | Asset | Parent | Holds |
 |---|---|---|
-| `BP_MG_Shunt_GM` | `BP_Minigame_GM` (from `new_minigame`, modules Teams and Timer) | Tune variables; `bTeams` on, `TeamCount` 2, `BotClass` `BP_SHU_Bot`; `SpawnWagons` (at `StartRound`, one or two from the extension), `OnWagonHit` (credit, fun log), `OnWagonOverrun` (body block, side push), `LeverTick` (host, 0.05 s), `Crash(Wagon, Team)`, `DropWagon`, `MetreTick` (pays whole metres to the credited player), `FullSteam` (50 s), `TeamTiebreak` (the wagon's half), `ResetArena`; game-state class `BP_SHU_GS`, controller `BP_SHU_PC`, pawn `BP_Character` |
-| `BP_SHU_GS` | `BP_Minigame_GS` | Replicated: `Crashes` per team (also `TeamScores`), `WagonCredit` (player state per wagon, for the tag), `bFullSteam` |
-| `BP_SHU_PC` | `BP_Minigame_PC` | Movement defaults; per-side how-to card; creates `WBP_SHU_HUD` when play starts (`AddToPlayerScreen`) |
-| `BP_SHU_Wagon` | `BP_Puck` | One-axis mode along X; `ComputePush` override (run-up factor); `LeverMesh` (folds on brake and at full steam, from replicated `bLeverDown`, `LeverUpAt`); direction chevrons on its sides lit in the colour of the team it is heading to score for; crash crumple on replicated `bCrashed` |
-| `BP_SHU_Bot` | `BP_Character` | AI filler with no controller (Run Physics with No Controller). Host only, in `BotTick` (0.1 s): pick its team's attacking end of the nearest wagon; go to a point `RunUpFull` behind it, slightly off the track; roll at the end; boost 300 from contact. If a wagon heads for its own buffers at over 300 and it is within 400, jump for the lever (while it exists). Speed 620 x (0.7 + 0.3 x `BotSkill`); reaction delay 0.4 s / `BotSkill`. Aims where the wagon will be (Pins vs Balls' lesson) |
-| `WBP_SHU_HUD` | UserWidget | See UI |
-| `DA_MG_Shunt` | `BP_MinigameDefinition` | See UI; `MinPlayers` 2, `MaxPlayers` 12, `TeamSetup` 1 |
+| `BP_MG_Shunt_GM` | `BP_Minigame_GM` (modules Teams and Timer) | The Tune variables; staging by side, wagons, fillers, crashes, saves, the wagon clocks, new rounds |
+| `BP_SHU_Wagon` | `BP_Puck` | One-axis mode, used as it is. Its own touches, credit and metres; the lever, heading arrows, name tag, crumple, drop and sounds |
+| `BP_SHU_Ball` | `BP_Character` | The team ring. Finds this ball's touches on the machine that rolls it, and the host's checks. The host's record of the last second, for the run-up |
+| `BP_SHU_Bot` | `BP_SHU_Ball` | The filler. Goes round behind the wagon, rolls at its end, boosts near it, and jumps for the lever when the wagon heads for home. Slower than a player |
+| `BP_SHU_PC` | `BP_Minigame_PC` | Movement, the shared HUD frame's numbers, the side's how-to card, music |
+| `BP_MGModule_Teams`, `BP_Team_GS`, `BP_TeamRing` | Score module, `BP_Minigame_GS`, Static Mesh Component | Shared team support, below |
+| `DA_MG_Shunt` | `BP_MinigameDefinition` | `MinPlayers` 2, `MaxPlayers` 12, `TeamSetup` 1, enabled (Richard, 25 December 2026) |
 
-The run-up factor needs each ball's position a second ago. The game mode records every ball's position every 0.1 s in a ring of 11 samples (`RunUpTrail`) and `ComputePush` reads the oldest.
-
-**Fun log** events: `score`, `lead` (value = team that took the crash lead), `hit` (a ram; value = push), `runup` (value = factor x 100), `credit` (metres paid when a credit ends), `crash` (value = team), `brake`, `block` (body block), `filler` (a bot spawned or removed).
+**Fun log** events: `hit` (value = push), `credit` (metres when a credit ends), `save`, `brake`, `block`, `crash` (value = team), `steam`, `filler`.
 
 ### Shared: team support
 
-First needed here; Bale Out and Glow Net build on it. Put the split, staging, markers and filler in the shared bases (switched off unless `bTeams`), and the scoring in a module, so games without teams are untouched. Document it in [minigame-framework.md](../minigame-framework.md) and mark it built in the [playbook](README.md#shared-pieces).
+First needed here; Bale Out and Glow Net can use it. The first spec put it in the shared bases behind a `bTeams` switch. It is now three new pieces in `Minigames/Core` that a game takes on by choosing them, so games without teams are untouched.
 
-**Settings** on `BP_Minigame_GM`, category Teams:
+| Piece | Does |
+|---|---|
+| `BP_MGModule_Teams` | Use it in place of Score. Splits the players, deals new sides each round, weighs up fillers, keeps team scores and personal points, ranks everybody |
+| `BP_Team_GS` | The game-state class. `TeamNames`, `TeamColours`, and `TeamScores` and `TeamWinner`, which replicate. `TeamOf(Ball)` answers for players and bots, on every machine |
+| `BP_TeamRing` | A component on the game's ball. `Team` replicates; it draws the ring |
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `bTeams` | off | Turns everything below on |
-| `TeamCount` | 2 | Number of teams (2 to 6) |
-| `TeamSize` | 0 | 0 splits evenly into `TeamCount`; 2 makes pairs, with `TeamCount` = ceil(players / 2) (Glow Net) |
-| `TeamNames` | ORANGE, BLUE, GREEN, PINK, YELLOW, PURPLE | Shown on the HUD and in the title |
-| `TeamColours` | orange (1.0, 0.45, 0.05), blue (0.1, 0.4, 1.0), green (0.2, 0.75, 0.3), pink (1.0, 0.3, 0.7), yellow (1.0, 0.85, 0.1), purple (0.55, 0.3, 0.95) | Orange and blue first: the pair most colour-blind players can tell apart |
-| `BotClass` | none | The game's AI filler pawn. None means no fillers |
-| `bFillTeams` | on | Fill short sides with bots |
-| `BotSkill` | 0.6 | Read by the game's bot |
-
-**1. The split, in `StageBall`.**
-
-- `AssignTeam(PlayerState)` runs before a marker is picked, so the ready check and intro already show each side (Pins vs Balls' lesson).
-- On arrival, a player joins the team with the fewest members (players plus bots). Ties go to the team with fewer total `MatchPoints`, then by a random draw seeded per round. Pairs fill one pair at a time.
-- When the lobby closes (`StartMatch`, once the count is known), `BalanceTeams` runs:
-  - in a showdown or board game (any `MatchPoints` above 0), it redoes the split as a snake draft by `MatchPoints` (1st to A, 2nd and 3rd to B, 4th and 5th to A, and so on), so the leaders aren't stacked on one side;
-  - it restages any ball whose team changed, before the intro;
-  - then `FillTeams` runs.
-- Free play: a fresh random split every round, so players mix.
-
-**2. Team index.**
-
-- `BP_Minigame_PS.TeamIndex` (int, -1 none), replicated with RepNotify. Call `ForceNetUpdate` after setting it.
-- Bots have no player state: `BP_Character.BotTeam` (replicated) holds theirs. Anything that asks "which team is this ball" uses `TeamOf(Ball)`, which reads either.
-- `BP_Minigame_GS` replicates `bTeamGame`, `TeamNames`, `TeamColours` and `TeamScores` (int array), copied from the game mode at `StartMatch`.
-
-**3. Spawn markers.** `BP_MinigameSpawn.Team` (int, -1 any). `StageBall` uses only markers of the player's team when any exist, with the usual spread rule inside that set.
-
-**4. The ring under each ball.**
-
-- `BP_Character.TeamMarker`: a static mesh component with no collision and no shadow, absolute rotation, at the bottom of the capsule (2 above the floor when grounded).
-- Its mesh is `TeamShapes[TeamIndex]`, one shape per team:
-
-  | Team | Mesh | Shape |
-  |---|---|---|
-  | 0 | `SM_Team_Ring` | Solid ring |
-  | 1 | `SM_Team_Spikes` | Ring of six outward triangles |
-  | 2 | `SM_Team_Square` | Square frame |
-  | 3 | `SM_Team_Dashes` | Ring of eight dashes |
-  | 4 | `SM_Team_Diamond` | Diamond frame |
-  | 5 | `SM_Team_Double` | Two thin rings |
-
-- Its colour is the team colour, through a dynamic instance of `MI_Kit_TeamMarker`, with a dark ink edge (`MI_Kit_TeamEdge`) so it reads on any floor.
-- It is 90 across (the ball is 50), so it shows round the ball. **It never recolours the ball**: customised colours stay, and the ring's shape carries the team for colour-blind players.
-- The local player's ring is 15% larger and thicker.
-- Set on every machine from `TeamOf(Ball)`, rechecked in the tick until it is known (the player state can arrive after the pawn). Hidden at -1. It scales with the actor (Bale Out's growing carrier).
-
-**5. Two totals on the scoreboard.**
-
-- `WBP_ScoreHUD` gains `TeamBar`, shown when `bTeamGame`.
-- Per team, a `WBP_Pill` in the team colour holding:
-  - a `WBP_Badge` with the team's glyph (`T_UI_TeamGlyph_0` to `_5`, white glyphs matching the ring shapes, drawn by `Tools/action_icons.py`, on the team colour darkened 30%);
-  - the team name and its total in white.
-- Two teams: side by side under the clock. The leading pill is 8% larger and pops 6% when the total changes.
-- More than two teams (pairs): a column on the right, sorted by total, your own team's pill with the yellow focus rim (`SetFocused`).
-- The player list is grouped under each team's badge, with personal points.
-
-**6. Personal points plus a win bonus: `BP_MGModule_Teams`.**
-
-- A child of `BP_MGModule_Score` used in its place. `AddScore(Controller, Amount)` adds personal points as before.
-- `AddTeamScore(Team, Amount)` updates `TeamScores` on the game state (bots score through this only).
-- `TeamRankBonus` (int array, by team rank: two teams [12, 0]; pairs [8, 5, 3, 2, 1, 0]).
-- `ModuleEnded`:
-  1. ranks teams by `TeamScores`, breaking ties with the game mode's overridable `TeamTiebreak` (default: none, so a tie stands);
-  2. gives each player their team's rank bonus; tied teams share the average of their ranks' bonuses, rounded down. A player with fewer than `BonusMinPersonal` personal points (3 by default) gets none, so a ball that did nothing still finishes last or tied for last;
-  3. final = personal + bonus; placements by final across all teams, ties sharing;
-  4. `ResultText` "`N` points (+`B` win)" when the bonus is above 0, else "`N` points";
-  5. stores the team order on the game state for the title.
-- Leavers are unranked; bots get no placement.
-
-**7. AI filler.**
-
-- `FillTeams` spawns `BotClass` for each team below the largest team's head count, at that team's spawn markers.
-- A bot is the game's child of `BP_Character` with no controller (Run Physics with No Controller, `bBot`), steered by the game on the host, named "BOT" on its tag.
-- `PlayerLeft`: if the leaver's team is now short, a bot spawns at the leaver's ball within 1 s.
-- Late joiners replace a bot on the short side, or join the smaller side (filling the other if needed).
-- Fun log event `filler`.
-
-**8. Title and winner.**
-
-- After the parent `FinishMinigame`, `WinnerName` is set to "`TEAM` WIN!" or "DRAW!" (pairs: "`NAME` & `NAME` WIN!"), as Zombie Tag does.
-- `DeclareWinner` lifts nobody when `bTeams` is on, even if one player is first on points: the title is the team's.
-
-**9. How-to card per side.** The game sets `HowCardTitle` and `HowCardText` on each controller after `AssignTeam`, and `bHowCardShow` for the first 3 s of play.
-
-**10. Playlist rule.**
-
-- `BP_MinigameDefinition.TeamSetup` (reserved until now; check its type and make it an int if it isn't): 0 free-for-all, 1 two teams, 2 pairs, 3 sides (Pins vs Balls, Zombie Tag, Rock Paper Stampede).
-- `BP_MatchRules` (the next-game pick, used by showdowns and by `GI.PickFromPlaylist` for the board) never picks a game with `TeamSetup` above 0 straight after another one, unless nothing else is left.
-- This is the slate's rule 12. Fall Guys had to block back-to-back team rounds after complaints.
+- **The split.** `AssignTeam(PlayerState)` before the ball is staged, so the ready check already shows the sides: the side with fewer people, level by lot. When the players are known, a showdown or board game deals the leaders out like a snake (1st, then 2nd and 3rd, then 4th and 5th), with level players by lot. On the board, "leaders" means crumbs in hand, so somebody who has just bought a cookie is dealt as if they were behind. Every new round deals again.
+- **Start markers** carry the actor tags `Team0` and `Team1`.
+- **The ring.** One flat shape for each team, so nobody needs the colour: ring, six points, square, dashes, four-point star, double ring. It lies on the slope of the ground under the ball, or one side would sink into a bank. It never turns with the ball and never recolours it. Your own is 15% larger.
+- **Fillers.** `WeighTeams` says which bot is spare and which side is short; the game spawns its own bot. A leaver's side gets one within about half a second, where the leaver was. A late joiner takes a bot's place.
+- **Ranking.** `AddTeamScore` and `AddPoints(PlayerState or none, Team, Amount)`, `MarkActive` for anybody who has taken part. `Lean` is the game's own tiebreak.
+- **Two teams only for now.** Names, colours and shapes are ready for six; the split and the ranking are for two. Pairs (Glow Net) still need work.
+- **Left out: the playlist rule** (never two team games in a row). It changes `BP_MatchRules`, which every showdown and board game uses, and with one team game it can never matter. `TeamSetup` is set, ready for it.
 
 ## Networking
 
-- The host decides every ram, push, credit, brake, crash and point. Nothing is judged on a client.
-- **The wagon** is never replicated as movement: clients extrapolate `PuckState` along the axis (see Button It's puck). With no rim jitter and no centre pull, the one-axis prediction is exact between rams, so the client should draw the wagon within 30 of the host at the same server time, and within 200 just after a ram, settled in 0.2 s.
-- **Rams, body blocks, side pushes and the lever throw** all launch balls through the shared launch path, so `TrustUntil` covers them. Count corrections at 150 ms.
-- **The lever** is a height judgement on a client's ball (the slate's rule 9). It uses a generous zone (220 across, 140 tall) rather than the owner-judged pattern. If clients at 150 ms miss brakes they saw land, widen the zone for remote balls by their one-way ping x fall speed, capped at 40.
-- **Teams:** `TeamIndex` and `BotTeam` replicate with `ForceNetUpdate`; the ring, HUD and how-to card read them on every machine. `TeamScores` and `WagonCredit` replicate on the game state; call `ForceNetUpdate` at each crash and credit change.
-- **Bots** are `BP_Character` with no controller: the host moves them and they replicate like any ball.
+- **A touch counts on the machine that rolls the ball,** against the wagon that screen shows. The ball is thrown back there at once and the host is told (`Server_Touch`, reliable). Rodeo and Hey Presto taught this: judged by the host alone at 150 ms, the kick would come a round trip late with the ball deep inside the wagon.
+- **The host checks every report** before it counts: the round is on, the wagon is live and was there within the last moments, the ball is where the host can believe, and it isn't too soon after the last touch. It cuts a client's claimed speed to what it has seen that ball do, plus 200 (the host's own ball is taken at its own speed), and it measures the run-up itself. A refused report moves nothing.
+   - The ball may be up to 600 from the host's copy, not the shared 400: at 150 ms an honest boosted ram was 412 away.
+   - A wagon that was stopped or turned is also believed where the client still drew it, for one trip.
+   - A touch that arrives just after a crash is taken: the ball bounces and has taken part, but no wagon moves and nobody is paid.
+- **Two rams at once add up,** so the order never changes how the wagon rolls. One case is left for the credit: if two team-mates both push at the 1000 cap in the same host frame, the one handled first keeps it.
+- **Credit, metres, saves, crashes and the lever** are the host's. The lever's zone is 220 across and 140 tall.
+- **The wagon** is the shared puck: its position and speed replicate and each machine draws it between. Its steam and drop times are server clock times, so every machine folds the lever and drops the new wagon at the same moment.
+- **Teams:** the ring's `Team`, `TeamIndex` and the team scores replicate, with `ForceNetUpdate` at each change.
+- **Bots** have no controller: the host moves them and they replicate like any ball.
 
 ## UI
 
 **Definition:**
 
-- `DisplayName` SHUNT!.
-- `Tagline` "Ram the wagon".
-- `HowToPlay` "Shunt it into their buffers!" (28 characters).
-- `ControlHints`: move, jump, boost.
-- `AccentColour` signal green (0.2, 0.6, 0.35).
-- `Icon`: a wagon between two buffer stops, one orange and one blue.
+- `DisplayName` SHUNT!, `Tagline` "Ram the wagon", `WinRule` "Most crashes wins".
+- `HowToPlay`: "Ram the wagon into the other team's buffers." / "A long run-up hits harder." / "Jump on its lever to stop it."
+- `AccentColour` signal green (0.2, 0.6, 0.35). `Icon` `T_Icon_Shunt`.
 
-**How-to card, per side** (shared hook on the controller):
+**How-to card, per side** (in the countdown and the first 3 s of play):
 
-- ORANGE: `HowCardTitle` "ORANGE TEAM"; `HowCardText` "Ram it into BLUE's buffers!" (27).
-- BLUE: `HowCardTitle` "BLUE TEAM"; `HowCardText` "Ram it into ORANGE's buffers!" (29).
-- Jump and boost rows shown. Shown in the ready check, the intro and the first 3 s of play.
+- ORANGE: "ORANGE TEAM", "Ram it into BLUE's buffers!".
+- BLUE: "BLUE TEAM", "Ram it into ORANGE's buffers!".
 
-**HUD (`WBP_SHU_HUD`, over the shared HUD and team bar):**
+**HUD:** the shared HUD frame. The first spec's own widget, team bar and track strip are not made.
 
-- **Track strip**, top centre under the team totals:
-  - a long `WBP_Pill` bar with an orange end on the left and a blue end on the right, each with its team badge, always in that order on every screen;
-  - a wagon glyph (`T_UI_WagonGlyph`, drawn by `Tools/action_icons.py`) slides along it from the wagon's position, with a chevron showing which way it is moving;
-  - with two wagons, two strips stacked.
-  - It answers "which way is it going and how close" for anyone who can't see the wagon.
-- **Your metres chip**, beside your score: "+`N` m" ticking up while you hold the credit, on your team colour; pops 6% when a credit starts.
-- **Lever chip**, while the lever exists: a small yellow `WBP_Pill` "BRAKE: {jump} ON THE LEVER" (`WBP_PromptLine`), shown only while a wagon heads for your buffers at 300 or more and you are within 800 of it.
-- **Scoreboard:** the shared team bar (crashes) and player list (personal points).
+- **Status pill:** both teams' crashes, your side first, in your colour ("ORANGE 3   BLUE 2").
+- **Meter under the clock,** with the rival team's name at its full end: how near the nearest wagon is to the buffers you attack. Half full is the middle. It takes the colour of the team whose attack it is.
+- **Board:** live places, with each player's metres in their team's colour.
+- **Alert:** "HIT THE LEVER!" while a wagon heads for your buffers at 300 or more, you are within 800 and the lever is up.
 
 **In the world:**
 
-- **Team rings** under every ball (shared team support).
-- **Wagon chevrons** on both sides, lit in the colour of the team it is heading to score for; dark when still.
-- **Credit tag** over the wagon: the credited player's name on a pill in their team colour.
-- **Buffers** painted with their team's colour and glyph, so the goal is readable from the intro.
-- **Numbers:** a white "+6 m" rises over a rammer when their credit ends; "+5" for a crash, "+3" for a brake.
+- **Team rings** under every ball.
+- **Heading arrows** on the wagon's sides and roof, in the colour of the team it rolls for; hidden when it stands still.
+- **Name tag** over the wagon: whoever is earning the metres now.
+- **Buffers, floor arrows and a big board** at each end in the team's colour and shape.
+- **See-through window** (shared) when the wagon is between the camera and your ball.
 
-**Per-player pops:**
+**Pops for one player:** "+`N` m" when a credit ends, "CRASH!  +`N` m" for the player who held it at the buffers, "SAVE!  +5 m", and "BLOCKED IT!" for taking speed off a wagon heading for your own buffers.
 
-- For the rammer: "+`N` m" when the credit ends; "CRASH! +5" (team colour).
-- For a braker: "BRAKE! +3" (yellow).
-- For a ball shoved off the track: "BLOCKED IT!" (Slate) when it took speed off a wagon heading for its own buffers.
-
-**Shouts** (global only): "ORANGE CRASH!" / "BLUE CRASH!" at each crash (held 1 s if another shout went out in the last 0.5 s, as in Pins vs Balls' `EndRun`), and "FULL STEAM!" at 50 s.
+**Shouts** (for everybody): "TEAM ORANGE CRASH!" / "TEAM BLUE CRASH!" and "FULL STEAM!".
 
 **Camera:** the default follow camera.
 
-**Results:** the title from `WinnerName`; each row "`N` points (+12 win)" or "`N` points".
+**Results:** the title from `WinnerName`; each row "Team Orange won 4-2, 34 m" or "Team Blue lost 2-4, 45 m".
 
 ## Art
+
+**Made in Blender on 25 December 2026, not imported yet.** What was built, with sizes, slots, collision, lights and layout, is in `Saved/new_games/2026-12-25/shunt/art/handover.md`, which wins over the tables below. The main differences: each bank is one 48 m hull, the track has no collision, the heading arrows and the lever disc are meshes of their own, ironwork is near-black (`MI_Kit_Iron` looked blue, a team's colour), and the ORANGE used everywhere is (1.0, 0.25, 0.02), because the first one read as the lever's yellow. Lights and scenery positions are in `Tools/shunt_layout.py`.
 
 Script `Tools/blender/assets/railyard.py` (`-- railyard`); the team markers in `Tools/blender/assets/team_markers.py` (`-- team_markers`, shared, built at stage 3); import with `Tools/shunt_import.py`; map with `Tools/shunt_build.py`.
 
@@ -396,8 +335,8 @@ Dressing reuses `SM_Dock_Crate` and `SM_Dock_Barrel`.
 **Map** (`Tools/shunt_build.py`, safe to rerun):
 
 - ground, track pieces, buffers (west tinted orange, east blue, each with its glyph), banks and bank ends, crest fences;
-- the large ground, tracks, banks and buffers tagged `Extension`, the small ones `NoExtension`, a `BP_ArenaExtension` with `MinPlayers` 9;
-- invisible walls (Pawn only, 800 high; `ExtensionWall` / `NoExtensionWall` where they differ), 24 spawn markers with `Team` set;
+- the large ground, tracks, banks and buffers tagged `Extension`, the small ones `NoExtension`, a `BP_ArenaExtension` with `MinPlayers` 7;
+- invisible walls (Pawn only, 800 high; `ExtensionWall` / `NoExtensionWall` where they differ), 24 spawn markers tagged `Team0` or `Team1`;
 - shed, water tower, signals, lamps, crates and barrels past the walls;
 - a bright afternoon sun from the south-west, so both banks are lit.
 
@@ -411,179 +350,69 @@ Add a `Gallery/Railyard` group and a `Gallery/TeamMarkers` group to `KitGallery`
 | `S_Rail_Clunk` | New | A ram: a heavy coupling clunk, louder with the push |
 | `S_Rail_Brake` | New | A brake: lever clack and a short wheel screech |
 | `S_Rail_Crash` | New | A crash: crunch, buffer spring and a scatter of debris |
-| `S_Rail_Whistle` | New | A steam whistle 1.5 s before each new wagon drops, and at 48.5 s before full steam. It must be heard |
+| `S_Rail_Whistle` | New | A steam whistle 1.5 s before a wagon goes full steam, and a quieter, higher one 1.5 s before each new wagon drops. It must be heard |
 | `S_Rail_Yard` | New, 20 s loop | Ambient: distant shunting, birds |
-| `S_Music_Rail`, `S_Music_RailIntense` | New, 38 s loops | Music; intense from 50 s |
+| `S_Music_Rail`, `S_Music_RailIntense` | New, 38 s loops | Music; intense for the last 20 s |
 | Bumps, jump, boost, countdown, win | Existing (`S_Hit_Soft`, `S_Hit_Hard`, `S_Jump`, `S_Boost`, `S_Countdown_Tick`, `S_Countdown_Go`, `S_Win`) | |
 
-Synthesise with `Tools/audio/make_rail_audio.py`, modelled on `make_zombie_audio.py`.
+Made with `Tools/audio/make_rail_audio.py` on 25 December 2026 (in `Imports/Audio/Final`). Nobody has heard them yet.
 
 ## Fun test
 
-**What has to be true** (stage 1):
+Richard playtests this one himself, so there are no measurements, bots-versus-bots runs or pass marks. What to feel for:
 
-1. Run-ups matter: players back off to build speed rather than boosting from beside the wagon.
-2. Defence is possible (brakes, bodies, counter-rams) but doesn't stall the game.
-3. Both teams' players feel they contributed, and one strong player doesn't decide it.
-4. A good player on the losing side still places well.
+1. Do run-ups matter? Players should back off to build speed rather than boost from beside the wagon.
+2. Can you defend with the lever, your body and counter-rams without the game stalling? If the lever wins every duel, raise `LeverCooldown` first.
+3. Does full steam come at the right moment (`SteamAge`)?
+4. In 1 v 1, is there enough to do? With 7 or more, do teams split over the two tracks or crowd one?
+5. Do the banks get used, or does everybody run along the flat bed?
 
-**What to measure** (fun log over five rounds with 3 to 4 windows and test players, the host playing by hand on each side in turn):
-
-| Measure | Healthy | Unhealthy |
-|---|---|---|
-| Crashes per round | 4 to 10 | Under 3: drag too high or defence too strong. Over 14: too easy |
-| Share of rams with `RunUpFactor` over 0.8 | Over 50% | Under 25%: the run-up isn't worth it, lower `RunUpMin` |
-| Brakes per round | 2 to 6 | 0: the lever is too hard. Over 10: it stalls the game, shrink `LeverRadius` |
-| One player's share of their team's metres (3 v 3 or more) | Under 50% | Over 60% in most rounds: one strong player decides it |
-| Best player on the losing side places in the top half | 50% of rounds or more | Under 30%: raise personal pay or lower `TeamRankBonus` |
-| Team leading at 75% of the clock wins | Under 70% | Over 85%: full steam isn't swinging it |
-| Longest time a ball waits with no wagon (resets) | Under 3 s | Over 3 s |
-
-**Lazy tests:**
-
-- STAND STILL: last, or tied for last, on 0: under `BonusMinPersonal` it gets no win bonus even on the winning side.
-- WANDER: below anyone trying.
-- Holding boost (boosting every cooldown) mustn't win: with no run-up each boost is worth about 450 of travel and often the wrong way.
-- Parking on the track as a body block mustn't be the best play: a parked ball scores nothing personally and is shoved aside.
-- Camping by your own buffers to brake: check it can't hold off a whole team; full steam removes the lever anyway.
-
-**Kill criteria:** after two rounds of tuning (`WagonDrag` 200 to 400, `TeamRankBonus` 8 to 16, `LeverRadius` 80 to 140), either one player takes over 60% of their team's metres and their team wins over 80% of the rounds they play, or the best player on the losing side places in the bottom half in most rounds, or rounds stall at 0 or 1 crashes. Then rework (shorter track, a wagon per three players, the lever only for the defending team) or drop the game.
-
-**Script scenario:** `Tools/mp_test/shunt_round.py`, with 3 windows (2 v 1 plus a bot, so the filler is covered).
-
-1. In the ready check, read every ball's team, ring mesh and ring colour on all three machines; they must match, with a bot on the short side.
-2. Steer a client 900 back along the track, roll and boost into the wagon. Check:
-   - the wagon moves the same way on every machine, within 30 at the same server time;
-   - the client holds the credit and earns metres on every machine.
-3. Push the wagon to a crash. Check the crash, the team total, the crash bonus and the new wagon on every machine.
-4. Jump a client onto the lever of a moving wagon. Check the brake on every machine.
-5. Disconnect a client (`disconnect`, as in `board_leave.py`). Check a bot takes its place within 1 s.
-6. End the round. Check `WinnerName`, the placements (personal plus bonus) and nobody lifted, on every machine.
-7. Repeat 2 and 4 at 150 ms of lag and count `Server: Error for` lines during rams, body blocks and the lever throw (the pass mark is 0).
-
-## Prompts
-
-Paste one per session, in order. Each assumes the editor is open and not playing.
-
-**Stage 0: ticket**
-
-```
-Add a Minigame ticket for Shunt! to the board with Tools/board.py (status Ready to build, priority Medium,
-pitch "Ram the wagon"). In its body link docs/minigames/shunt.md, and say it needs Button It's BP_Puck first
-and that it builds the shared team support Bale Out and Glow Net need. Don't change any other card.
-```
-
-**Stage 1: grey-box and the fun gate**
-
-```
-Build the Shunt! grey-box from docs/minigames/shunt.md, following docs/minigames/README.md (stage 1) and
-docs/minigame-framework.md. BP_Puck must already exist (Button It); if it doesn't, stop and tell me.
-- Build the shared team support exactly as the spec's "Shared: team support" section describes: the split in
-  StageBall with BalanceTeams at StartMatch, TeamIndex on BP_Minigame_PS and BotTeam on BP_Character,
-  BP_MinigameSpawn.Team, the TeamMarker ring (engine cylinder and cone placeholders, one shape per team for
-  now), TeamBar in WBP_ScoreHUD built from WBP_Pill and WBP_Badge, BP_MGModule_Teams (child of Score:
-  personal points, AddTeamScore, TeamRankBonus, placements), FillTeams and bot replacement on leave and join,
-  WinnerName with no lift, and the TeamSetup playlist rule in BP_MatchRules.
-- Create the game with Tools/new_minigame.py ("Shunt", "SHUNT!", modules ["Score", "Timer"]), then swap
-  Score for BP_MGModule_Teams.
-- Build the yard from engine cubes and existing kit pieces (SM_Track_Ramp pieces scaled for the banks) at
-  the sizes in the Arena section, small and large behind BP_ArenaExtension, with invisible walls and 24
-  team spawn markers, from a rerunnable Tools/shunt_build.py.
-- Write every rule in the Rules section with the Tune variables as game mode defaults, plus BP_SHU_GS,
-  BP_SHU_PC (per-side how-to card), BP_SHU_Wagon (child of BP_Puck in one-axis mode, ComputePush with the
-  run-up factor, a cube wagon and a cylinder lever) and BP_SHU_Bot.
-- Use the shared fun log and per-player pop if they exist; if not, build them as the playbook describes.
-- Use only the shared HUD and team bar for now.
-- Fill DA_MG_Shunt (TeamSetup 1) and enable it.
-Then run the fun gate: the lazy tests with dev-mode test players, and five rounds with 3 windows (the host
-on each side in turn), and report the fun_report numbers against the spec's Fun test table, including the
-best loser's place. Save as you go. Restart the editor before trusting a play test after editing graphs by
-script. Don't start art or custom UI. Document the team support in docs/minigame-framework.md and mark it
-built in the playbook's shared pieces table.
-```
-
-**Stage 2: network**
-
-```
-Network-test Shunt! (docs/minigames/shunt.md, Networking and Fun test sections). Write
-Tools/mp_test/shunt_round.py as the spec describes and run it with 3 windows at 0 and 150 ms of lag. Check
-the team split, rings, every ram, credit, brake, crash and score from the client side as well as the host,
-the bot replacing a leaver, and the final placements. Count movement corrections during rams, body blocks
-and the lever throw. Fix what fails, then record results and lessons in the spec, in the team support notes
-in docs/minigame-framework.md, and in docs/unreal/networking.md if anything general was learned.
-```
-
-**Stage 3: UI**
-
-```
-Design the Shunt! HUD from the UI section of docs/minigames/shunt.md and the UI style in
-docs/unreal/conventions-and-resources.md. First make an HTML mock-up with the real font
-(Imports/UI/LilitaOne-Regular.ttf) and prompt icons (Imports/UI/Prompts): three options for the shared team
-bar, the track strip and the lever chip, and the six team ring shapes, shown over a screenshot of the
-grey-box at 8 balls, and stop for me to pick. After I pick: build WBP_SHU_HUD and finish the shared TeamBar
-from WBP_Pill, WBP_Badge and WBP_PromptLine (no new texture per colour), draw T_UI_TeamGlyph_0 to _5 and
-T_UI_WagonGlyph with Tools/action_icons.py, make the six team marker meshes with a new
-Tools/blender/assets/team_markers.py (import them and MI_Kit_TeamMarker / MI_Kit_TeamEdge after checking
-the names are free), and add the credit tag, pops and numbers. Check it by screenshot on host and client,
-on each team, and in greyscale for the ring shapes.
-```
-
-**Stage 4: art**
-
-```
-Make the Shunt! art from the Art section of docs/minigames/shunt.md, following docs/art-kit.md. Write
-Tools/blender/assets/railyard.py (kit_lib helpers, TUNE values at the top, seeded, coarse facets, UCX
-collision as listed), build it with build_kit.py, import with a new Tools/shunt_import.py (Nanite off,
-materials from manifest.json, create the listed MI_Kit_ instances after checking the names are free), and add
-Gallery/Railyard and Gallery/TeamMarkers groups to KitGallery. Show me captures of each piece in the lit
-gallery, with the buffers and wagon chevrons in both team colours, before placing them. After I approve,
-switch Tools/shunt_build.py from grey-box to the real pieces, set the sun and sky, and check the intro sweep
-has open sky with captures along its path.
-```
-
-**Stage 5: sound**
-
-```
-Make the Shunt! sounds from the Sound section of docs/minigames/shunt.md with a new
-Tools/audio/make_rail_audio.py modelled on make_zombie_audio.py (loops without clicks), import them, and wire
-them: the wagon's rolling clatter in 3D from its speed, the clunk on each ram, brake, crash, the whistle
-before each new wagon and at 48.5 s, the yard ambience and the intense music from 50 s. Tell me which ones I
-need to listen to.
-```
-
-**Stage 6: playtest and docs**
-
-```
-Shunt! has been played by hand; my notes are below. Turn each note into a tuning change or a rule change,
-explain each in the spec's Playtest notes, apply them, and add what was learned to docs/implementation.md and
-docs/minigame-framework.md (especially about team support, bots and team placements). Tick the checklist.
-<notes>
-```
+**Script check:** `Tools/mp_test/shunt_round.py`, host and one client. `rules` goes through the split, rings, a client's ram, save, block, slow and false touches, full steam, a crash, the new wagon, the results, a second round and a leaver's filler. `round` plays one normal round.
 
 ## Checklist
 
-- [ ] Ticket on the board
-- [ ] Created with `new_minigame`; Teams module in place of Score; definition registered and enabled
-- [ ] Shared team support built and documented in the framework
-- [ ] Grey-box playable
-- [ ] Fun gate passed (numbers recorded below, including the best loser's place)
-- [ ] Returns a full finishing order; works in free play, showdown and board game
-- [ ] Playlist never puts two team games next to each other
-- [ ] Network test with clients at 150 ms, no corrections from rams, blocks or the lever; bot replaces a leaver
-- [ ] HUD mock-up picked; HUD, team bar, track strip, team markers and pops built
-- [ ] Art reviewed in the gallery; map rebuilt on real pieces
-- [ ] Sounds made and heard by Richard
-- [ ] Played by hand with real players
-- [ ] Lessons added to the docs
+- [x] Rules, sources, map script, installer, sounds, icon and test drafted and checked offline (25 December 2026)
+- [x] Art made and handed over
+- [x] Built in Unreal, compiles without warnings, rounds with a host and a client at 0 and 150 ms
+- [ ] Tried in a showdown and on the board
+- [x] Art looked at in the engine beside the concept
+- [ ] Sounds heard by Richard
+- [ ] Played by hand
+- [x] Enabled by Richard (25 December 2026)
 
 ## Open questions
 
-- Should Pins vs Balls and Zombie Tag get `TeamSetup` 3, so the playlist rule keeps them away from team games? The slate's rule 12 suggests yes; it changes built games, so ask Richard.
-- Do the banks get used, or does everyone run along the flat bed? If one route always wins, change the bank angle or the bed's length behind the wagon.
-- Is the lever a skill or a stall? Watch for players parking on the roof line.
-- With two wagons at 9 to 12, does each team split itself, or does everyone crowd one track?
-- Should teams in a showdown be kept the same across team games, or redrawn each time (the spec redraws)?
+- Should Pins vs Balls and Zombie Tag get `TeamSetup` 3, for a later playlist rule that keeps team games apart?
+
+Decided 25 December 2026: the big team boards, the fence along the crest and the team-coloured buffer stops stay. Any use of the lever or ram, even the wrong way, counts as having touched the wagon.
 
 ## Playtest notes
 
-None yet.
+**25 December 2026, tested by script only.** Host and one client on one computer. Nobody has played it by hand.
+
+| Check | Result |
+|---|---|
+| A normal 70 s round, both balls driven by script, nothing forced | 0 ms: ORANGE won 3-1. 150 ms: 2-2, decided for ORANGE by the rule for level scores. Both windows agreed on score, metres and places, and the next round started clean |
+| Honest touches by the client | All 30 taken at 0 ms and all 30 at 150 ms. An earlier 150 ms round had 2 of 11 refused. One was a boosted ball 412 from the host's copy, over the old 400 cap. The other is still unexplained and hasn't come back |
+| After the review fixes, 150 ms | A normal round: 29 of 29 taken, ended 2-2, won on metres. Six boosted rams from a full run-up: all taken. The host's copy was where the client said each time, so honest play did not reach the old cap again (largest gap 102). With the gap made by force, 450 was taken and 650 refused |
+| A touch just after a crash, asked of the host directly | Taken; no wagon moved and nobody was paid. The same claim on the new wagon was refused |
+| In front of a wagon stopped at 1285, 150 ms, asked directly | Believed 263 further on, where the client still drew it. The wagon stayed still |
+| A false claim, asked of the host directly | Refused; the wagon didn't move |
+| Client's ram after a run-up, start forced | Push 975 to 980. Both windows saw the wagon roll |
+| Lever, client put above it by force | Stopped dead on both windows, 5 m paid |
+| Client in the wagon's way, place forced | 987 down to about 735 at 0 ms, 670 at 150 ms, some of it drag |
+| A slow touch and the wagon's side | Moved nothing |
+| Full steam, a crash, the new wagon | On both windows. The new wagon came after 2.5 to 2.7 s and fell over its mark in the middle |
+| A client disconnects in play | A bot took its side, 0 cm from where the ball was, and reached the wagon. Put behind the buffers by force, it found its way out |
+| Rings and walls | Your own ring is 15% larger on each window. All 8 invisible walls stay hidden |
+| The large yard, sized by force with two players | A wagon on each track, only the outer walls stop balls |
+| `Accessed None`, script errors | 0 in every run |
+| Corrections | Normal round: 4 at 0 ms, 38 at 150 ms. Rules: 18 and 172, partly the test moving balls |
+
+**Fixed on the way:** a bot, or anybody driving straight at the wagon, could push against the back of the buffers for ever. Bots now go round.
+
+**Not tried:** more than two real players, the large yard with seven, showdowns, the board, how the sounds sound.
+
+**For Richard:** a ball called BLUE can be on team ORANGE, because ball names are colours. Should teams have other names? Do teams at 2-2 understand the second line of the title?
+
+**The camera (decided 25 December 2026):** every game starts it at -32 degrees. Here that left the wagon off the screen when you line up a ram, and close to it only the lower half showed, partly behind the clock. Now `startPitch` is -8 on `BP_SHU_PC` alone; the player can still turn the camera. Checked by script on host and client. The wagon is now in view for the whole run-up. The "PUSHED BY" tag and the lever still sit behind the clock and meter from far off. Compare `Saved/new_games/2026-12-25/shunt/game/shots/camera_now_and_proposed.png` (now, -14, -8).

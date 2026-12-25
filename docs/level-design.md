@@ -139,6 +139,13 @@ A level passes when each answer is yes:
 7. Does the end still decide places?
 8. Is it fun to play twice in a row?
 
+## Fixed cameras over stacks: what Crate Expectations taught us
+
+Measured in a Blender mock-up, 25 December 2026.
+
+- With stacks one jump high, the camera needs about 60 degrees of pitch. At 31 degrees a quarter of the tower tops were hidden; at 60 it was 2 in 38, and balls were no smaller.
+- A closer camera that follows your ball made it half as big again, but left about a third of the tops hidden or out of view. Where every player has to see the prize, keep the whole arena in view and mark the player's own ball with a ring and an arrow.
+
 ## Playtest log
 
 Playing by hand is the only real test. Each session, note:

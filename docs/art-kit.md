@@ -151,6 +151,7 @@ The first pass for six [minigame specs](minigames/README.md) supplied 80 meshes 
 | `assets/classroom.py` | Rock Paper Stampede | 4 `SM_Classroom_*` pieces. Chair, window with curtains and foliage, wall and plank floor. All are scenery. |
 | `assets/garden.py` | [Mole in One](minigames/mole-in-one.md) | 10 `SM_Garden_*`: lawn, pond, bed, molehill, ridge, clod, and the mole in four parts |
 | `assets/burrow.py` | [Mole in One](minigames/mole-in-one.md) | `SM_Garden_ClosedHill`, a low sealed mound at the last cup. Burrow materials for grass, oak, soil, lip and turf |
+| `assets/garden_putt.py` | [Mole in One](minigames/mole-in-one.md#putting-25-december-2026) | `SM_Garden_Putter` (origin at the top of the grip, so it swings by rotation), `SM_Garden_TeePeg`, `SM_Garden_TeeMat`. No collision |
 | `assets/balloon.py` | [Up and Away](minigames/up-and-away.md) | 24 `SM_Balloon_*` meshes including meadow, tiers, summit, three ramps, step, baskets, rigging, envelope, flame, tether, pips, sandbag, fence post, airborne pad, released tether and rolling surround. RampFoot, Ramp and RampTop run 400, 560 and 480 cm along +Y with 300 cm rise and a further 90 cm over the crest. Use at native scale. |
 | `assets/bazaar.py` | [Shade Parade](minigames/shade-parade.md) | 10 `SM_Bazaar_*`: floor, shade disc, parasol, mast, planter and its palm, cable, dust devil, star, arcade wall |
 | `Tools/shade_parade_shadow.py` | Shade Parade | The game puts `MI_SP_CanopyShadow` on all four slots of the stock 48-sided mesh. `MPC_SP_Shade` supplies each world's active footprints to `MI_SP_BallShade` on balls and hats. Both use unlit translucency after depth of field. The gallery retains the kit defaults. |
@@ -248,6 +249,8 @@ Build the rodeo module with the kit lock. Run await import_rodeo() from Tools/re
 
 ### Castle, Gate Crashers, 22 December 2026
 
+25 December 2026: the gate is now `SM_GC_ShapeWall` (8 m), `SM_GC_ShapeWallWide` (12 m) and eleven `SM_GC_Rim_*`, from `Tools/blender/assets/gate_crashers_shapes_kit.py`; import with `gate_materials()` then `import_shapes()`. `SM_GC_Frame*` and `SM_GC_Portcullis*` are no longer used in play. A rim is authored for a hole of size 1 m; scale it on Y and Z only.
+
 Use the locked castle build and await import_castle() from Tools/gate_crashers_import.py. The 15 SM_GC_ meshes reuse helpers from props_castle. Only BridgeDeck and Parapet have box collision. Five Castle instances colour stone, trim, slate and water. The second build rounds the arch above the straight jambs and darkens the stone behind the numbers. The first import warned about tower tangents. Refresh Gallery/Castle in KitGallery at X 190000 with Saved/new_games/gate-crashers/gallery.py.
 
 23 December 2026: the moving gate is dark timber with iron straps and an orange edge, so it stands out from the stone towers, and the towers reach the ground. The gate pieces use `MI_GC_Timber`, `MI_GC_Trim`, `MI_GC_Rim`, `MI_GC_Iron` and `MI_GC_Gold` in `Minigames/GateCrashers`, copies of kit materials on `M_Kit_SeeThrough` so the [see-through window](minigame-framework.md#see-through-window) can open in them.
@@ -257,3 +260,28 @@ Use the locked castle build and await import_castle() from Tools/gate_crashers_i
 ### Theatre, Hey Presto, 23 December 2026
 
 `Tools/blender/assets/presto_stage.py` and `presto_house.py` make 27 `SM_Presto_` pieces. Build both with the kit lock, then `await import_set()` from `Tools/hey_presto_set_import.py`, which also checks that no other kit material changed. Only the floor collides, as drawn: it is one flat surface cut into planks, runners and gold lines, so no layers can flicker. `Tools/hey_presto_set.py` says where each piece stands, for both the Blender mock-up (`preview_presto.py`) and the map script, so the set could be judged against the concept before the editor was free. Refresh `Gallery/Presto` at X 236000 with `gallery()` from the import script. The house shell is left out there because it would hide the rest.
+
+### Bathroom, Ducks in a Row, 25 December 2026
+
+`Tools/blender/assets/bathtub.py` makes 27 `SM_Bath_` meshes and 26 `Bath` colours; import with `Tools/ducks_import.py`. Only the water, soap, sponge and swim ring collide. `Tools/ducks_layout.py` says where each piece stands, for both the Blender mock-up (`Tools/blender/preview_ducks.py`) and the map script. Refresh `Gallery/Bath` at X 290000 with `ducks_build.gallery()`. Lessons:
+
+- A tinted part on a body of a similar colour needs a hem in a third colour. White round the duck's bandana makes all 12 ball colours readable on yellow.
+- Check that the edge of an arena hides no ball with rays from the play camera to points all round it, not by looking at a few renders.
+- Shiny water can hide a white ball. Roughness 0.55 kept the colour and lost the glare.
+- Chrome that looks right in Blender came out nearly white in Unreal. It is darker now (0.38, 0.42, 0.49), in the material and in the script.
+
+### Railway yard and team rings, Shunt!, 25 December 2026
+
+`Tools/blender/assets/railyard.py` makes 23 `SM_Rail_` pieces and `team_markers.py` the six shared `SM_Team_` rings. Build both with the kit lock, then `check()` and `await import_shunt()` from `Tools/shunt_import.py`. Placement is `Tools/shunt_layout.json`, written by `Tools/shunt_layout.py`. `gallery()` in the import script rebuilds `Gallery/Railyard` and `Gallery/TeamMarkers` at X 298000. Lessons:
+
+- A slope that is played on is one long hull, not tiles; drawn facets stay within 3 cm of it.
+- Shapes told apart by outline need a different number of points, because the camera's yaw and tilt hide turns and proportions.
+- `MI_Kit_Iron` reads as blue beside a blue team.
+- Make every module's materials before importing any mesh: a mesh in one may use a colour from another.
+
+### Dry dock, Crate Expectations, 25 December 2026
+
+`Tools/blender/assets/drydock.py` makes 36 `SM_DryDock_` pieces (dock, gates, water and foam, quay, crane in parts, gold lids with numbers and shards, drop square) and two shared pieces, `SM_Marker_YouRing` and `SM_Marker_YouArrow`: a ring and arrow for your own ball in any fixed-camera game (tint slot `Ring`). Six, `CrateBand1` to `5` and `WallNumbered`, are not imported. Import with `Tools/crate_expectations_import.py`. Only the floor collides. Places, crate paint, camera and the crane's pose are in `Tools/crate_expectations_layout.py`, used by both the Blender mock-up and the map script. Refresh `Gallery/DryDock` at X 306000 with `crate_expectations_build.gallery()`. Lessons:
+
+- Keep numbers and the reward colour for the reward. Level bands with numbers on every crate buried the gold lids.
+- A crane that would cross the picture can be hidden in play and still cast its shadow (Hidden Shadow on).

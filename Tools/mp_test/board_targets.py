@@ -23,6 +23,7 @@ try:
     await wait_until(lambda:gsv('Stage')==1)
     await asyncio.sleep(.6)
     g.call_method('StartPick',(7,))
+    await wait_until(lambda:gsv('Stage')==7)        # the die waits at stage 14 first; EventWait presses
     async def take(tag):
         for side,w in [('host',srv()),('client',cl)]:
             await shot(w,'pick%d_%s_%s'%(PLAYERS-1,tag,side),1280)

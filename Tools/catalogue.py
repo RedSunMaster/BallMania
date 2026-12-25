@@ -382,7 +382,7 @@ def previews():
     d=u.load_asset(DEF)
     variable(d,'CatalogueArt',B.get_member_variable_type(d,'Icon'))
     save(d)
-    for key in 'ZombieTag PinsVsBalls LightningRod HighAndDry Sumo CookieCrumble HotCookie ButtonIt RedRagRodeo RockPaperStampede GateCrashers PolarShuffle HeyPresto'.split():
+    for key in 'ZombieTag PinsVsBalls LightningRod HighAndDry Sumo CookieCrumble HotCookie ButtonIt RedRagRodeo RockPaperStampede GateCrashers PolarShuffle HeyPresto DucksInARow Shunt CrateExpectations'.split():
         name='T_Card_'+key
         folder=base+'UI/Previews'
         if os.path.isfile(root+'Imports/UI/Catalogue/'+name+'.png'):

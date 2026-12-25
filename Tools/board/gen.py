@@ -16,6 +16,8 @@ T = {"@ROW": "/Game/BallMania/Board/UI/WBP_JarRow", "@DIE": "/Game/BallMania/Boa
      "@JARC": "/Game/BallMania/Board/Core/BP_BoardJar.BP_BoardJar_C", "@CARTC": "/Game/BallMania/Board/Core/BP_BoardCart.BP_BoardCart_C",
      "@ARROWS": "/Game/BallMania/Board/Core/BP_BoardForkArrows", "@ARROWSC": "/Game/BallMania/Board/Core/BP_BoardForkArrows.BP_BoardForkArrows_C",
      "@ROUTE": "/Game/BallMania/Board/Core/BP_BoardRoute", "@ROUTEC": "/Game/BallMania/Board/Core/BP_BoardRoute.BP_BoardRoute_C",
+     "@LIFE": "/Game/BallMania/Board/Core/BP_BoardLife", "@LIFEC": "/Game/BallMania/Board/Core/BP_BoardLife.BP_BoardLife_C",
+     "@JAR": "/Game/BallMania/Board/Core/BP_BoardJar", "@WEAR": "/Game/BallMania/Customise/BP_BallWear",
      "@BPC": "/Game/BallMania/Board/Core/BP_Board_PC",
      "@SHARDS": "/Game/BallMania/Board/Core/BP_BoardShardBurst", "@SHARDSC": "/Game/BallMania/Board/Core/BP_BoardShardBurst.BP_BoardShardBurst_C"}
 GSB = "(bind _gs (cast `@GS` (`GameplayStatics.GetGameState`)))"

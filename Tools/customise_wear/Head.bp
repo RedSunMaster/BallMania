@@ -1,5 +1,49 @@
 (event `HeadAim`
   (params (Dt :type "Float (double-precision)"))
+  ; where the head (face and extra) looks, on every machine. A board piece has no player: the board's BP_BoardLife says
+  ; where (BrdFeed, every frame). A quarter of a second without that and it is a played ball's head again
+  (if (> (`self.BrdUntil`) (`GameplayStatics.GetTimeSeconds`))
+    (`self.BrdHead`)
+    (else
+      (`self.BrdDrop`)
+      (`self.HeadPlay` Dt))))
+
+(event `BrdFeed`
+  (params (Yaw :type "Float (double-precision)") (Pitch :type "Float (double-precision)") (Off :type "Vector Structure"))
+  ; the board only: the head's world yaw and pitch, and how far the ball and hat are drawn from the piece's place (cm).
+  ; The actor itself stays put: the camera, the die, the ring and the slots read its place
+  (set `self.BrdYaw` Yaw)
+  (set `self.BrdPitch` Pitch)
+  (set `self.BrdUntil` (+ (`GameplayStatics.GetTimeSeconds`) 0.25))
+  (set `self.bBrdOn` true)
+  (`SceneComponent.K2_SetWorldLocation` (`self.Ball`) (+ (`self.K2_GetActorLocation`) Off) false false)
+  (`SceneComponent.K2_SetWorldLocation` (`self.HatPivot`) (+ (`self.K2_GetActorLocation`) Off) false false))
+
+(event `BrdHead`
+  ; BP_BoardLife eases by itself, so only a dizzy head's wobble is added (as in HeadPlay)
+  (bind _t (`GameplayStatics.GetTimeSeconds`))
+  (bind _dizzy (`KismetMathLibrary.SelectFloat` 1.0 0.0 (< _t (`self.SpinUntil`))))
+  (set `self.HeadYawNow` (`KismetMathLibrary.NormalizeAxis` (+ (`self.BrdYaw`) (* (* 16.0 _dizzy) (`KismetMathLibrary.Sin` (* 13.0 _t))))))
+  (set `self.HeadPitchNow` (+ (`self.BrdPitch`) (* (* 12.0 _dizzy) (`KismetMathLibrary.Sin` (* 9.0 _t))))))
+
+(event `BrdDrop`
+  ; let go once: ball and hat back in their place
+  (if (`self.bBrdOn`)
+    (set `self.bBrdOn` false)
+    (`SceneComponent.K2_SetRelativeLocation` (`self.Ball`) (`self.FlatMeshHome`) false false)
+    (`SceneComponent.K2_SetRelativeLocation` (`self.HatPivot`) (0.0 0.0 0.0) false false)))
+
+(event `BrdDizzy`
+  (params (Seconds :type "Float (double-precision)"))
+  ; the board only: dizzy, as after three quick turns (HeadSpin). The hat runs on round by itself
+  (set `self.SpinUntil` (+ (`GameplayStatics.GetTimeSeconds`) Seconds))
+  (set `self.HatYawVel` 950.0)
+  (`@WEAR.SetMood` (`self.Wear`) 5 Seconds)
+  (`@WEAR.Pop` (`self.Wear`)))
+
+(event `HeadPlay`
+  (params (Dt :type "Float (double-precision)"))
+  ; a played ball's head, everywhere but on the board
   ; where the head (face and extra) looks, on every machine. For show only: nothing here steers, bumps or boosts
   (`self.HeadMouse` Dt)
   (`self.HeadRead` Dt)

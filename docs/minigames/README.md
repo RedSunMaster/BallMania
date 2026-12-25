@@ -11,30 +11,41 @@ Read [minigame-framework.md](../minigame-framework.md) before starting any of th
 | Lightning Rod | [lightning-rod.md](lightning-rod.md) | S | Build first |
 | High and Dry | [high-and-dry.md](high-and-dry.md) | S | Playable, scripted tests |
 | Rock Paper Stampede | [rock-paper-stampede.md](rock-paper-stampede.md) | S | Playable, scripted tests. Host advantage at 150 ms |
-| Mole in One | [mole-in-one.md](mole-in-one.md) | S | Playable, scripted only. Host advantage and corrections observed. Feel and split-screen checks open |
+| Mole in One | [mole-in-one.md](mole-in-one.md) | S | Playable, scripted only. Hold-to-putt from tees since 25 December 2026. Host advantage and corrections observed. Feel and split-screen checks open |
 | Up and Away | [up-and-away.md](up-and-away.md) | S | Playable and enabled, tested by script only. [Fairness, networking and fun gates remain open](up-and-away.md#playtest-notes) |
 | Shade Parade | [shade-parade.md](shade-parade.md) | S | Playable with common-time scoring, tested by script only. Network and fun gates open |
 | Meltdown | [meltdown.md](meltdown.md) | S | Playable and enabled, tested by script only. [Movement and two chase comparisons failed](meltdown.md#playtest-notes). Hand play due. |
-| Gate Crashers | [gate-crashers.md](gate-crashers.md) | M | Built. Enabled 24 December 2026. Tested by script only. Reviewed and fixed 23 December 2026: you can see your ball through the gate, and scenery redone. 24 December 2026, quick check by script only: gates come from a random end and crashed balls come back near the middle in time for the next gate. The gate-seven leader still usually wins. |
+| Gate Crashers | [gate-crashers.md](gate-crashers.md) | M | Built. Enabled. Rules redone 25 December 2026: gates from one side with small shaped holes, last ball wins. Quick check by script only, long tests pending. |
 | Red Rag Rodeo | [red-rag-rodeo.md](red-rag-rodeo.md) | M | Built. Enabled 24 December 2026. Tested by script only. 24 December 2026, quick check by script only: boost steals count for longer and the bull aims ahead of the holder. Not shown to be harder to dodge in whole rounds. Check crowded contacts under lag and late comebacks. |
 | Hey Presto | [hey-presto.md](hey-presto.md) | S | Rebuilt 24 December 2026 as musical chairs with spotlights. Enabled. Quick check by script only, long tests pending. Own-ball jumps in fights at 150 ms. |
 | Polar Shuffle | [polar-shuffle.md](polar-shuffle.md) | M | Built, reviewed and fixed 23 December 2026, with stones. Enabled 24 December 2026, tested by script only. The run-up speed bar, which showed where you would land, was removed the same day. Corrections after long frames remain. |
 | Button It | [button-it.md](button-it.md) | M | Built, reviewed 23 December 2026, enabled 24 December 2026, tested by script only. Rams now count at the touch. A point a second for having the yarn added 24 December 2026, quick check by script only, long tests pending. Check pace, lead changes and crowded jumps under lag. |
-| Shunt! | [shunt.md](shunt.md) | M | Strong |
-| Scrap Heap | [scrap-heap.md](scrap-heap.md) | M | Strong |
-| Ducks in a Row | [ducks-in-a-row.md](ducks-in-a-row.md) | M | Strong |
-| Light Sleeper | [light-sleeper.md](light-sleeper.md) | M | Strong |
-| Crate Expectations | [crate-expectations.md](crate-expectations.md) | M | Strong |
-| Demolition Day | [demolition-day.md](demolition-day.md) | M | Strong |
-| Wet Paint | [wet-paint.md](wet-paint.md) | M | Strong |
-| Buzzer Round | [buzzer-round.md](buzzer-round.md) | M | Strong |
-| Roll Up, Roll Up | [roll-up-roll-up.md](roll-up-roll-up.md) | M | Strong |
-| Order Up | [order-up.md](order-up.md) | M | Stretch |
-| Bale Out | [bale-out.md](bale-out.md) | M | Stretch |
-| Ball in Play | [ball-in-play.md](ball-in-play.md) | L | Stretch |
-| Glow Net | [glow-net.md](glow-net.md) | M | Stretch |
-| Leaf It Late | [leaf-it-late.md](leaf-it-late.md) | M | Stretch |
-| Drum Roll | [drum-roll.md](drum-roll.md) | M | Stretch |
+| Shunt! | [shunt.md](shunt.md) | M | Built 25 December 2026, tested by script only (host and one client, 0 and 150 ms). Enabled by Richard the same day, not hand-played yet. Not tried: more than two real players, showdowns, the board |
+| Scrap Heap | [scrap-heap.md](scrap-heap.md) | M | Strong. Not built. [Points rules](scrap-heap.md#scoring-25-december-2026) changed 25 December 2026, on paper only |
+| Ducks in a Row | [ducks-in-a-row.md](ducks-in-a-row.md) | M | Built 25 December 2026, tested by script only (host and one client, 0 and 150 ms). Enabled by Richard the same day, not hand-played yet. Not tried: more than two real players, showdowns, the board |
+| Light Sleeper | [light-sleeper.md](light-sleeper.md) | M | Strong. Not built. Rules revised 25 December 2026 against the built games. Closest to Cookie Run, so play the grey-box before any art |
+| Crate Expectations | [crate-expectations.md](crate-expectations.md) | M | Built, reviewed and fixed 25 December 2026, tested by script only (host and one client, 0 and 150 ms). Enabled by Richard the same day, not hand-played yet. Not tried: more than two real players (the large dock only with two balls), showdowns, the board |
+| Demolition Day | [demolition-day.md](demolition-day.md) | M | Strong. Not built. [Points rules](demolition-day.md#scoring-25-december-2026) changed 25 December 2026, on paper only |
+| Wet Paint | [wet-paint.md](wet-paint.md) | M | Strong. Not built. [Points rules](wet-paint.md#scoring-25-december-2026) changed 25 December 2026, on paper only |
+| Buzzer Round | [buzzer-round.md](buzzer-round.md) | M | Strong. Not built. [Points rules](buzzer-round.md#scoring-25-december-2026) changed 25 December 2026, on paper only |
+| Roll Up, Roll Up | [roll-up-roll-up.md](roll-up-roll-up.md) | M | Strong. Not built. [Points rules](roll-up-roll-up.md#scoring-25-december-2026) changed 25 December 2026, on paper only |
+| Order Up | [order-up.md](order-up.md) | M | Stretch. Not built. [Points rules](order-up.md#scoring-25-december-2026) changed 25 December 2026, on paper only |
+| Bale Out | [bale-out.md](bale-out.md) | M | Stretch. Not built. [Points rules](bale-out.md#scoring-25-december-2026) changed 25 December 2026, on paper only |
+| Ball in Play | [ball-in-play.md](ball-in-play.md) | L | Stretch. Not built. [Points rules](ball-in-play.md#scoring-25-december-2026) changed 25 December 2026, on paper only |
+| Glow Net | [glow-net.md](glow-net.md) | M | Stretch. Not built. [Points rules](glow-net.md#scoring-25-december-2026) changed 25 December 2026, on paper only |
+| Leaf It Late | [leaf-it-late.md](leaf-it-late.md) | M | Stretch. Not built. [Points rules](leaf-it-late.md#scoring-25-december-2026) changed 25 December 2026, on paper only |
+| Drum Roll | [drum-roll.md](drum-roll.md) | M | Stretch. Not built. [Points rules](drum-roll.md#scoring-25-december-2026) changed 25 December 2026, on paper only |
+
+### Points rules: what to avoid
+
+Learned from Richard's playtests and used to revise the unbuilt specs on 25 December 2026:
+
+- Don't pay for sitting somewhere (Lightning Rod, first version). Pay for doing something others can stop.
+- Don't make it a pure race to be first (Mole in One, first version). Give rivals a moment to fight for it.
+- A leader mustn't be able to get ahead and dodge (Button It). Taking something off a rival has to be easy.
+- One target for four or more balls leaves people idle. Offer at least two.
+- Don't put most of the points in the last 15 seconds, and don't stack several changes there. Double the last one only.
+- In team games the team result decides places, or somebody can win the match and come second.
 
 ## The stages
 
@@ -175,14 +186,14 @@ Several games need the same pieces. Build each one the first time a game needs i
 | Per-player pop | Lightning Rod | [lightning-rod.md](lightning-rod.md) | `BP_Minigame_PC` and a `UI/WBP_Pop` |
 | Zone pay helper. `PayForZ` handles height. Shade Parade added `RankDistances` and `RewindSeconds`. The game supplies eligible distances at each payment. | Lightning Rod | [lightning-rod.md](lightning-rod.md), [shade-parade.md](shade-parade.md) | A module, `BP_MGModule_ZonePay` |
 | Head-count scaling (`PlayersAtStart`, set in `StartMatch`) and the `MinPlayers` filter fixed for free play and a match's first game | Lightning Rod (bolts per player) | [high-and-dry.md](high-and-dry.md) | `BP_Minigame_GM`, `BP_MatchRules` |
-| Telegraph kit (ground shadow with a shrinking ring, horn, countdown) | High and Dry | [high-and-dry.md](high-and-dry.md) | `Minigames/Core/BP_Telegraph` and `Telegraph(...)` on `BP_Minigame_GM` |
+| Telegraph kit (ground shadow with a shrinking ring, horn, countdown) | High and Dry | [high-and-dry.md](high-and-dry.md) | Never built as a shared piece. Only the `SM_Telegraph_*` meshes exist; each game drives its own |
 | Pull as owner input. The owner records stick input before adding `GetPull` and uses it for boost aim. Shared steering is unchanged. | Meltdown | [meltdown.md](meltdown.md) | Local to `BP_MD_PC` and `BP_MD_GS` |
 | `BrakingFriction` movement property, so a coast or slide doesn't stop within a metre | Mole in One | [mole-in-one.md](mole-in-one.md) | Built on `BP_PlayerController_Base`, default -1 leaves braking unchanged |
 | Per-ball speed scale and boost mode (`SetSpeedScale`, `SetBoostMode`: normal, refused, replaced by a game action), lifted from Zombie Tag's ball | Red Rag Rodeo | [red-rag-rodeo.md](red-rag-rodeo.md) | Built in `BP_Character` and `BP_PlayerController_Base`. Opt in with `bUseBallSpeed`. |
 | Steal helper (a swept distance check inside the boost window, not a hit event; launch the thief clear, immunity, callout) | Red Rag Rodeo | [red-rag-rodeo.md](red-rag-rodeo.md) | Built in `BP_MGModule_Steal`. The game mode supplies the targets and pays the winner. |
 | Built, flattened state with immunity (`Flatten(Seconds, ImmuneAfter)`) | Button It | [button-it.md](button-it.md) | `BP_Character` |
 | Built, host-driven puck (swept contacts for Button It, position plus velocity, extrapolated on clients; a one-axis mode for Shunt!) | Button It | [button-it.md](button-it.md) | `Minigames/Core/BP_Puck` |
-| Team support (split in `StageBall`, `TeamIndex`, a ring per team that differs in shape, team totals for two to six sides, personal points plus a win bonus, AI filler, a playlist rule against back-to-back team games) | Shunt! | [shunt.md](shunt.md) | A module, `BP_MGModule_Teams` (a child of Score), so the bases still don't assume teams |
+| Built, team support for two sides: the split, a ring for each team that differs in shape, team scores, winners above losers, fillers. Not built: pairs, more than two teams, a playlist rule against back-to-back team games | Shunt! | [shunt.md](shunt.md#shared-team-support) | New classes a game picks: `BP_MGModule_Teams` (in Score's place), `BP_Team_GS`, `BP_TeamRing`, all in `Minigames/Core` |
 | Owner-judged result (`ReportResult` from the client, `JudgeResult` sanity check on the host) | Roll Up, Roll Up | [roll-up-roll-up.md](roll-up-roll-up.md) | `BP_Minigame_PC`, `BP_Minigame_GM` |
 | Owner-applied move (`ReportSnap`, `ClientMoveTo`): the host tells the owner where its ball now is, the owner moves it, with `TrustUntil` | Hey Presto (removed 24 December 2026; the old graphs are in `Saved/playtest24/hey-presto/backup`) | [hey-presto.md](hey-presto.md) | `BP_Minigame_PC`. Overlaps the owner-judged result: build them together if both are near |
 

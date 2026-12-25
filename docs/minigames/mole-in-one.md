@@ -1,5 +1,7 @@
 # Mole in One
 
+**Changed 25 December 2026 at Richard's request: balls no longer roll by themselves. Everyone starts on a tee, holds boost to power up a putt and lets go to swing.** Tested by script only. Read [Putting](#putting-25-december-2026) first. Notes from before that date about crawling, braking and fixed-power putts describe the old game.
+
 **Playable and enabled, 20 December 2026. Revised 21 December.** Tested by script only. The host still won more fixed-path races at all three lag settings after the timing change. The remote won every moving-cup chase at 50 and 150 ms one way. Fairness and the zero-correction gate remain open. The build uses the proposed handling values. Richard still needs to play the [feel test](#feel-test-first-stage-1-before-the-rules) and listen to the sounds. See [playtest notes](#playtest-notes) before tuning. From [minigame-ideas.md](../minigame-ideas.md#4-mole-in-one) and the [playbook](README.md).
 
 ## At a glance
@@ -16,26 +18,26 @@
 | Folder | `Content/BallMania/Minigames/MoleInOne` |
 | Theme | Back garden: a mown lawn inside a hedge, raised beds, a gnome, a pond, a shed, and a mole in a tiny hard hat |
 
-**The crawl and putt is the whole game, and can't be judged by script.** Stage 1 starts with a feel test (below) before any rules. If it isn't fun within a day, stop and build [Shade Parade](shade-parade.md) in this slot, as the ideas doc's build order says.
+**The putt is the whole game, and its feel can't be judged by script.**
 
 ## Rules
 
-1. Balls start spread round the lawn (12 `BP_MinigameSpawn` markers).
-2. **The ball crawls.** Rolling tops out at 260. Boost is the **putt**, a lunge at 1400 the way you press (or the way the camera looks, from a stop) that coasts about 28 m if you let go. Hold back during the coast to brake: from 0.1 s after the putt the ball stops in about 4 m, from 0.5 s in about 9 m. Putt cooldown 2 s.
+1. Every ball starts on its own tee: a mat and a peg, 12 of them spread round the lawn (`BP_MinigameSpawn` markers).
+2. **The ball only moves by putting.** The stick and WASD do nothing. Hold boost to power up, for up to 1.4 s, and let go to swing. The ball goes where the camera looks, which an arrow on the grass shows. A tap goes about 1.8 m and full power about 28.7 m, in even steps with the hold. You can putt again once the ball has nearly stopped (under 250 cm/s) and 0.6 s have passed. A hard knock while you power up puts the club away.
 3. **Moles.** `MoleCount` moles are surfaced at a time: ceil(players / `PlayersPerMole`), with `PlayersPerMole` 4, **at least 2** (since 21 December 2026) and at most 3. Each sits on a molehill, its cup.
-4. **Sinking.** A ball sinks into a cup when, on a host check every 0.05 s, its centre is within `CupRadius` (60) of the cup's centre and its flat speed is under `SinkSpeed` (420).
+4. **Sinking.** A ball sinks into a cup when, on a host check every 0.05 s, its centre is within `CupRadius` (60) of the cup's centre and its flat speed is under `SinkSpeed` (500; 420 until 25 December 2026, when braking went).
    - Leaving the rim too fast without sinking earns “TOO FAST!”. Slowing below the limit before leaving can still score. A ball 48 cm or more above the cup cannot sink.
    - A ball can sink into each opening of a cup only once.
 5. **Ripe cups, order pays.** A cup opens worth `CupBase` (3) to the first sinker and gains 1 every `RipenEvery` (3 s) while nobody has sunk in it, up to `CupCap` (8). The mole's sign shows the value and pops (with a soft pop sound) each time it rises. The places below first get `RipeShare` (1, 0.8, 0.6, 0.4, 0.2) of it, rounded, at least 1: a 7 cup pays 7, 6, 4, 3, 1. After the first sink the cup stays open `CupOpenSeconds` (4) for the rest. `CupPay` is no longer used.
    - **Long shot:** a sink whose last putt started `LongShotDist` (1200) or more from the cup, within 4 s, pays `LongShotBonus` (+2) and the pop says "LONG SHOT!".
-   - **The hard hat:** the unique score leader's ball wears the mole's hard hat (none on a tie). A ball that bumps the hat-wearer during its own putt (the shared `BoostHitUntil` window) steals `HatSteal` (3) points, is thrown clear (`StealOut` 600 out, `StealUp` 300 up) and both balls are safe from steals for `StealGuard` (2 s). Everyone sees "<COLOUR> TAKES THE HAT!" when the hat changes heads. Since the sink-payoff pass on 21 December 2026, every machine also sees a red "-3" over the victim, whose hard hat flies off, and a "+3 STEAL!" in the thief's colour that travels from the victim to the thief (`BP_MO_Ball.StealFX`).
+   - **The hard hat:** the unique score leader's ball wears the mole's hard hat (none on a tie). A ball that bumps the hat-wearer during its own putt (the shared `BoostHitUntil` window, now 0.45 s plus 1.5 s at full power) steals `HatSteal` (3) points, is thrown clear (`StealOut` 600 out, `StealUp` 300 up) and both balls are safe from steals for `StealGuard` (2 s). Everyone sees "<COLOUR> TAKES THE HAT!" when the hat changes heads. Since the sink-payoff pass on 21 December 2026, every machine also sees a red "-3" over the victim, whose hard hat flies off, and a "+3 STEAL!" in the thief's colour that travels from the victim to the thief (`BP_MO_Ball.StealFX`).
    - The server compares all balls and the cup at a common time. It interpolates rim entry and the speed and height thresholds. The earliest eligible crossing starts a 16.67 ms tie window. The server waits for the full window, then shuffles just that group before paying it. Entrants after the window compete for the next place. The fun log records `draw` with opening ID and group size.
 6. **Spat out.** A sunk ball waits in the hole, frozen, for `SpitDelay` (1.5 s). Then the mole spits it out: launched `SpitOut` (700) in a random direction away from the cup and `SpitUp` (500) up.
 7. **The mole moves on** when the cup's window ends, when five balls have sunk, or when nobody has sunk for `CupMaxWait` (15 s):
    - it dives, and a ridge of turf travels at `RidgeSpeed` (450) toward the next spot, showing everyone where it is heading;
    - the next spot is a random `BP_MO_CupSpot` between `HopMin` (1200) and `HopMax` (2400) away, and at least `MoleGap` (800) from other moles' spots;
    - it surfaces (0.8 s) and the cup opens.
-8. **Bumps.** The shared bounce, `BumpScale` 1.0. A ball arriving on a putt clears crawling balls off the rim.
+8. **Bumps.** The shared bounce, `BumpScale` 1.0. A ball arriving on a putt clears waiting balls off the rim.
 9. **The golden mole.** At `GoldAt` (50 s) every mole dives. One golden mole surfaces (two from 9 players) and wanders at `GoldSpeed` (150) between nearby spots while open. It follows the same order rule at double pay, `GoldPay` (10, 8, 6, 4, 2). After each window it does a short hop (800 to 1500) under a golden ridge and reopens.
 10. **The pond** triggers the shared fall respawn over the centre. There is no timed three-second penalty.
 
@@ -44,7 +46,7 @@
 - The first sinker gets 5 (the ideas doc only named 4, 3, 2, 1 for those who follow).
 - Sunk balls are spat out after 1.5 s, not held for the whole window, so nobody waits more than 3 s (the fun gate's rule).
 - A cup nobody sinks for 15 s moves anyway (`CupMaxWait`): no stale cup to camp beside.
-- The putt can be braked by holding back. Without it the putt's length is fixed and the only skill is where to putt from.
+- Putts have variable power instead of a fixed length with a brake (25 December 2026).
 - This is the game's one "the end pays double" (design rule 4 allows it in a quarter of games). Lightning Rod and Meltdown don't use it.
 
 ## Round timeline
@@ -52,7 +54,7 @@
 | Time | What happens |
 |---|---|
 | Intro | The shared sweep shows the lawn and the moles popping up with their pay signs; the first putt sound is heard during the countdown |
-| 0 to 8 s | Everyone putts toward the nearest mole. The first "TOO FAST!" teaches the braking |
+| 0 to 8 s | Everyone putts toward the nearest mole. The first "TOO FAST!" teaches using less power |
 | 8 to 50 s | About four cups per mole. Races to each new ridge, putt fights on the rims |
 | 50 s | Shout "GOLDEN MOLE!"; the music switches to its intense version |
 | 50 to 70 s | Chasing a wandering golden cup worth double |
@@ -67,7 +69,7 @@ All on `BP_MG_MoleInOne_GM`, category `Tune`, except movement (on `BP_MO_PC`). C
 | Variable | Default | Raise it to | Lower it to |
 |---|---|---|---|
 | `CupRadius` | 60 | Forgive near misses | Demand precision |
-| `SinkSpeed` | 420 | Make sinking easier (if putts never go in) | Force more braking |
+| `SinkSpeed` | 500 | Make sinking easier (if putts never go in) | Demand a better judged putt |
 | `CupBase`, `RipenEvery`, `CupCap` | 3, 3 s, 8 | Reward waiting for a ripe cup | Make the near cup the obvious choice |
 | `RipeShare` | 1, 0.8, 0.6, 0.4, 0.2 | | Flatten the reward for being first |
 | `GoldPay` | 10,8,6,4,2 | | |
@@ -78,13 +80,17 @@ All on `BP_MG_MoleInOne_GM`, category `Tune`, except movement (on `BP_MO_PC`). C
 | `CupMaxWait` | 15 | | Move stale cups sooner |
 | `SpitDelay`, `SpitOut`, `SpitUp` | 1.5 s, 700, 500 | | |
 | `RidgeSpeed` | 450 | Less time to get there first | More time to read the ridge |
-| `HopMin`, `HopMax`, `MoleGap` | 1200, 2400, 800 | Longer putts between cups | More crawling |
+| `HopMin`, `HopMax`, `MoleGap` | 1200, 2400, 800 | Longer putts between cups | Shorter putts |
 | `PlayersPerMole` | 4 | Fewer moles, more crowded rims | More moles |
 | `GoldAt`, `GoldSpeed` | 50 s, 150 | `GoldSpeed`: harder to sink | |
-| `maxRollSpeed` (controller) | 260 | Less crawl, less putting | More of a crawl |
-| `BoostFixedSpeed` (controller) | 1400 | Longer putts | Shorter |
+| `ChargeSeconds` (ball) | 1.4 | Finer control of power | Quicker putts |
+| `SwingSeconds` (ball) | 0.1 | A heavier swing, but a later ball | A snappier putt |
+| `MinPutt` (controller) | 220 | A tap goes further | Finer taps |
+| `SettleSpeed` (controller) | 250 | Putt again sooner, while still rolling | Wait for the ball to stop |
+| `KnockSpeed` (controller) | 420 | Harder to knock a player out of a putt | Easier |
+| `BoostFixedSpeed` (controller) | 1400 | Longer full-power putts | Shorter |
 | `Braking` (controller) | 350 | Shorter coasts | Longer coasts |
-| `BoostCooldown` (controller) | 2.0 | Fewer putts | Chain putts |
+| `BoostCooldown` (controller) | 0.6 | Fewer putts | Chain putts |
 
 ## Player counts
 
@@ -101,29 +107,38 @@ The Score module ranks by total. Ties share a place. `ResultText` is "`N` points
 
 ## Controls
 
-`BP_MO_PC` (child of `BP_Minigame_PC`), class defaults. Handling is changed only through these properties. The one exception is the shared brake below:
+`BP_MO_PC` (child of `BP_Minigame_PC`), class defaults. The putt itself is described under [Putting](#putting-25-december-2026). The other movement defaults:
 
 | Property | Value | Why |
 |---|---|---|
-| `maxRollSpeed` | 260 | The crawl. Under `SinkSpeed`, so crawling in always sinks |
-| `Acceleration` | 600 | Up to crawl speed in under half a second |
-| `Braking` | 350 | Sets the coast: (1400² - 260²) / (2 x 350) = about 2700 with forward held, 2800 with nothing held |
+| `bCustomMove` | on | The shared stick movement is switched off, and nothing replaces it |
+| `Braking` | 350 | Sets the coast: 1400² / (2 x 350) = 2800 at full power |
 | `BrakingFriction` | 0 | Separate braking friction. The live ball has `BrakingFrictionFactor` 1.0. Without the override it uses ground friction. |
-| `GroundFriction` | 2 | Steering during the coast is weak, so the putt's aim matters |
-| `bCanJump` | off | A crawling game; a jump would hop the rim at any speed |
+| `GroundFriction` | 2 | |
+| `bCanJump` | off | A jump would hop the rim at any speed |
 | `bCanBoost` | on, "PUTT" | |
-| `BoostFixedSpeed` | 1400 | A set putt, whatever the crawl speed |
+| `BoostFixedSpeed` | 1400 | The full-power putt |
 | `BoostCarry` | 0 | A lunge that coasts, not a raised top speed |
 | `BoostLift` | 0 | |
-| `bBoostSteer` | on | The putt goes the way you press; from a stop with nothing pressed, where the camera looks |
-| `BoostCooldown` | 2.0 | |
+| `bBoostSteer` | off | The putt goes where the camera looks |
+| `BoostCooldown` | 0.6 | The ball must also have nearly stopped |
 | `bCanDraft`, `bSlopeSpeed` | off | |
-
-**The braking estimates.** With nothing pressed the simple estimate is 1400² / 700 = 2800 cm. Forward to crawl speed is about 2700 cm. Adding 600 acceleration in reverse to 350 braking predicted about 1030 cm. That last estimate missed by more than half in PIE. Use the [measurements](#playtest-notes) and try delaying the brake on shorter approaches.
 
 **Shared property `BrakingFriction`** on `BP_PlayerController_Base` (Movement) defaults to -1, leaving existing movement alone. At 0 or above it turns on `bUseSeparateBrakingFriction` and sets `BrakingFriction` on the ball's movement component alongside `Braking`. See [controller defaults](../minigame-framework.md#what-the-bases-provide).
 
-**Holding a key during a coast** brakes and turns the ball with `BrakeGrip` (2.0, on `BP_MO_Ball`), scaled by how far the stick is pushed. Lower it for a longer stop. It runs inside every move on the owner and the host (`BrakeMove`), not in the ball's tick, so both machines agree. After a knock or a bank, the brake waits `BrakeWait` (0.3 s), so a key you were holding doesn't eat the knock. `KeepTurnSpeed` does nothing in this game while `bSharedBrake` is on. S held from 0, 0.05, 0.1, 0.2 and 0.5 s after a putt stops the ball in about 3.0, 3.4, 4.0, 5.3 and 9.0 m at any lag.
+**The brake is unused** since 25 December 2026, because holding a key does nothing. `BrakeMove` and `BrakeGrip` are still on `BP_MO_Ball`.
+
+## Putting (25 December 2026)
+
+Tested by script only. Wired by `Tools/mole_in_one_putt.py`; the club, peg and mat come from `Tools/blender/assets/garden_putt.py`.
+
+1. **Hold.** `BP_MO_PC.TryBoost` marks the button as held. Power starts to build as soon as `CanPutt` agrees, so a hold from before GO, or while the ball is still rolling, starts by itself.
+2. **The putter** (`SM_Garden_Putter`) appears beside the ball on every machine and pulls back as the power builds. The owner poses it from their own clock and other machines from replicated `bCharging` and `ChargeAt`.
+3. **Let go.** The aim and power are fixed at that moment. The putter slams down for `SwingSeconds` (0.1 s), and then `parent.TryBoost` fires the shared boost, so the host checks a putt just like any other boost. Speed is the square root of a blend between `MinPutt`² and 1400², which makes the distance grow evenly with the hold.
+4. **The tee.** `TeeUp` runs when the host places a ball for the round. The ball is only drawn 20 cm up (`TeeLift`), so nothing about its physics changes. The peg flips away on the first putt.
+5. **Effects** grow with the power. Below 0.4 there are no wind streaks or whoosh.
+
+**Test players** aim at a mole and pick a power (`DevPlan`). Test: `Tools/mp_test/mio_putt.py --part look|putt|rules|round --lag 150 --who host|client`. The older `mio_brake.py`, `mio_sink.py`, `mio_sink_round.py`, `mio_fixes.py` and `mole_in_one.py` rely on crawling or braking and need rework before they mean anything here.
 
 ## Arena
 
@@ -150,7 +165,7 @@ Units are cm, relative to the lawn (`FloorZ`; lawn at z 2000 like the template).
   - a gnome (60 tall), a birdbath (80 across, 100 tall), a watering can (50), a wheelbarrow (140 long).
 - **Cup spots:** 16 `BP_MO_CupSpot` markers on flat lawn, at least 300 from any obstacle, mound or the pond, and at least 400 from the hedge.
 - **Spawn markers:** 12, spread round the lawn at least 400 from any cup spot, 92 above the lawn.
-- **Scale check:** a full coast is 28 m, three quarters of the lawn's length, so a putt can reach any cup from almost anywhere; a crawl across the lawn takes about 14 s.
+- **Scale check:** a full coast is 28 m, three quarters of the lawn's length, so a putt can reach any cup from almost anywhere; a tap moves it about 1.8 m.
 
 ## Blueprints
 
@@ -197,25 +212,25 @@ The shared pieces this game needs (see the [playbook](README.md#shared-pieces)):
 
 - `DisplayName` MOLE IN ONE.
 - `Tagline` "Sink the molehill".
-- `HowToPlay` "Putt gently to drop into a hole." / "First ball in gets the most." / "Putt into the hard hat to steal 3." (22 December 2026, [format](../minigame-framework.md#help-text)). `WinRule` "Most points wins".
-- `Controls`: Move "Move", Boost "Putt".
+- Rules: "Hold to power up your putt. Let go to swing." / "Drop into a hole. First ball in gets the most." / "Putt into the hard hat to steal 3." (25 December 2026, [format](../minigame-framework.md#help-text)). `WinRule` "Most points wins".
+- `Controls`: Look "Aim", Boost "Hold to putt". Move is left out, so it isn't shown.
 - `AccentColour` lawn green (0.3, 0.75, 0.2).
 - `Icon`: a mole in a hard hat popping out of a molehill.
 
-**How-to card:** the shared card, with the boost row labelled Putt (from the definition's `Controls`), and a per-player `HowCardText` line under it: "Hold {move} back to brake" (a `WBP_PromptLine`).
+**Briefing picture and catalogue card** still show the old game, without tees or a putter.
 
 **HUD:** Built on the [shared HUD frame](../minigame-framework.md) on 23 December 2026 (`Tools/hud/games/MoleInOne.py`), tested by script only. `WBP_MO_HUD` still draws the cup signs and their edge pointers, which now keep clear of the score card and the alert zone. The brake prompt is gone. The golden mole's bar ends in a mole icon (`UI/T_UI_MoleGlyph`, drawn by `Tools/hud/games/party_glyphs.py`). Cup signs stay just under an alert and in line with their cup (`SignAside`); they don't use the frame's `KeepClear`, which moves a sign beside your ball, where it no longer points at a cup.
 
 - **Bar under the clock:** the last ten seconds before the golden mole. **Held warning:** "GOLDEN MOLE IN 3". Both use `GoldLeft` (20) on `BP_MO_PC`: change it with `GoldAt` or the round length.
 - **Alerts:** "YOU GOT THE HAT!", "HAT STOLEN!", "TOO FAST!". **Feed:** "TEAL TAKES THE HAT".
-- **Putt ring:** the shared boost ring, labelled PUTT. No status: you can see the hat you wear.
+- **Putt ring:** the shared boost ring, labelled HOLD TO PUTT. It fills with the power. No status: you can see the hat you wear.
 - Your own plain +N is the frame's; the pop over the cup is for everyone else.
 
 **In the world:**
 
 - **Pay sign.** A projected pill follows the mole on the owning screen. It shows the remaining award, OPENING, MOVING or DONE. A paid opening loses its off-screen pointer for that player.
 - **Ridge:** the travelling turf hump and flying clods show where the mole will surface.
-- **Aim arrow** (local only). It follows the shared boost’s stick, then velocity above 200 cm/s, then the camera. It honours `bBoostSteer`. The stick threshold of 0.5 and velocity threshold of 200 mirror shared constants. Keep them in sync.
+- **Aim arrow** (local only). It points where the camera looks, shows when you can putt or are powering up, and grows with the power. It doesn't show where the ball will stop.
 - **Numbers.** Since 21 December 2026, a world pop over the cup on every screen (`WBP_MO_SinkPop`, see the playtest notes). The floating number and shared scoreboard pop are suppressed here.
 - **Ripe ring** (`BP_MO_Mole.RipeRing`): a flat ring round an open cup. It grows from 1.0× to 1.5×, pulses faster and turns from green to orange as the cup ripens from 3 to 8 (the glow makes a ripe ring read yellow in captures), and is gold on a golden mole. The HUD pay sign turns orange and grows by up to 25% as it ripens.
 - **Your ball:** the follow camera keeps it in the middle.
@@ -228,7 +243,7 @@ The shared pieces this game needs (see the [playbook](README.md#shared-pieces)):
 
 **Shouts** (one at a time, global moments only): "GOLDEN MOLE!" at 50 s. Sinks use pops, never `Shout`.
 
-**Camera.** The follow camera now starts at −24° instead of −32°. Compare a higher framing on the same putts before changing power or braking.
+**Camera.** The follow camera now starts at −24° instead of −32°. Compare a higher framing on the same putts before changing power.
 
 **Results:** "`N` points".
 
@@ -476,14 +491,33 @@ docs/implementation.md and docs/minigame-framework.md. Tick the checklist.
 
 ## Open questions
 
-For the first hand test, use camera or stick aim, fixed power, braking, no extra immunity after a spit, flat cups and the current −24° follow camera (previously −32°). Compare a camera pitched 10 degrees higher before changing how the putt works.
+For the first hand test, use no extra immunity after a spit, flat cups and the current −24° follow camera (previously −32°). Compare a camera pitched 10 degrees higher before changing how the putt works.
 
-- Can a keyboard player aim a putt well enough by turning the camera, or does the putt need a finer aim (a held putt that turns the aim arrow)?
-- Should the putt's power vary (hold to charge)? That would need a new shared boost property; try braking first.
+- Can a keyboard player aim a putt well enough by turning the camera?
+- Is 1.4 s to full power right, and should holding on past full power do anything?
 - Does a sunk ball need a short immunity after the spit, so it isn't knocked straight into the pond?
 - Should cups ever sit on a mound, for a putt that must read the slope? Only after flat cups are fun.
 
 ## Playtest notes
+
+### 25 December 2026 · tees and a held putt
+
+**Tested by script only**, one computer, nobody has played it by hand.
+
+| Hold | Power | Distance | Top speed |
+|---|---|---|---|
+| 0.06 s | 0.03 | 1.8 m | 338 cm/s |
+| 0.5 s | 0.34 | 10.5 m | 841 cm/s |
+| 0.9 s | 0.63 | 18.4 m | 1119 cm/s |
+| 1.3 s | 0.91 | 26.2 m | 1337 cm/s |
+| 1.7 s | 1.0 | 28.7 m | 1400 cm/s |
+
+- **Lag:** putts on open lawn at 0, 50 and 150 ms (client) and 50 ms (host) had 0 corrections, 0 cm of jump and no refused putts. The ball left about 0.11 s after letting go. WASD moved it 0 cm.
+- **Rules:** a hold from before GO starts at GO, power doesn't build while the ball rolls, and a knock puts the club away (host and client at 150 ms, client at 50 ms).
+- **Four-player rounds** (three test players, 55 s): 18 to 24 putts each. 4 sinks each at 50 ms and 3 to 6 at 150 ms, one hat steal at 50 ms, no Blueprint errors.
+- **Open:** a client's ball still gets corrected as it drops into a cup and as it is spat out. The host stops or launches it first, and at 150 ms it can slide a metre or more past the hole and be pulled back. The sink and spit code is not part of this change. It wasn't measured against the old version.
+- **Not tried:** 12 players, showdowns, the board, the pond, pausing while powering up, a pad, sounds.
+- **Learned:** the engine's boost can carry a hold-to-charge game without a new network path. Override `TryBoost` to mark the press, call the parent when the swing lands, and send the charge separately, for show only.
 
 ### 24 December 2026 · holding S after a putt
 

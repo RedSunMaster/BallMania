@@ -54,22 +54,22 @@ def build():
         c.set_collision_response_to_channel(u.CollisionChannel.ECC_PAWN, u.CollisionResponseType.ECR_BLOCK)
 
 
-    for x in range(-1800,2000,400):
+    for x in range(-1000,1200,400):          # the deck is 24 m: layout.END at each end
         mesh("GC_BridgeDeck",x,0,scale=(1,2/3,1),solid=True)
         for side in (-1,1):
             mesh("GC_BridgeDeck",x,side*500,scale=(1,1/6,1),tags=("Extension",),solid=True)
             for width,tag in [(400,"NoExtension"),(600,"Extension")]:
                 mesh("GC_Parapet",x,side*(width-20),tags=(tag,),solid=True)
     for side in (-1,1):
-        mesh("GC_Gatehouse" if side>0 else "GC_Barbican",side*2000,0)
-        wall(side*2050,0,1,15,"Boundary")
+        mesh("GC_Gatehouse" if side>0 else "GC_Barbican",side*layout.END,0)
+        wall(side*(layout.END+50),0,1,15,"Boundary")
         for sign in (-1,1):
-            tower=mesh("GC_Tower",side*2180,sign*1100,-500).static_mesh_component
+            tower=mesh("GC_Tower",side*(layout.END+180),sign*1100,-500).static_mesh_component
             if side>0:   # blue at the castle end, red at the barbican, so you can tell which way you face
                 tower.set_material(tower.static_mesh.get_material_index("Red"),u.load_asset(KIT+"MI_Kit_DuelBlue"))
     scenery(actors)
-    gate=spawn(u.load_asset(GC+"BP_GC_Frame").generated_class(),"GC_Frame",2000,0)
-    gate.tags=[u.Name("SeeThrough")]
+    gate=spawn(u.load_asset(GC+"BP_GC_Frame").generated_class(),"GC_Frame",layout.END,0)
+    gate.tags=[u.Name("SeeThrough"),u.Name("FaceWatch")]   # it can hide a ball, and every face looks at it
     spawn(u.load_asset("/Game/BallMania/Effects/SeeThrough/BP_SeeThroughView").generated_class(),"SeeThroughView",0,0)
     ext=spawn(u.load_asset(ROOT+"Core/BP_ArenaExtension").generated_class(),"BridgeWidth",0,0)
     ext.set_editor_property("MinPlayers",7)
@@ -77,11 +77,6 @@ def build():
     for row in (-1,0,1):
         for col in range(4):
             spawn(marker,"Start_%s_%d"%(row,col),225*row,(col-1.5)*200+row*25,92)
-    for side in (-1,1):
-        for row in range(4):
-            for i in range(6):
-                spawn(u.TargetPoint,"Return_%s_%d_%d"%(side,row,i),side*(1025-row*125),(i-2.5)*118,92,
-                      tags=("GCSlot","CastleReturn" if side>0 else "BarbicanReturn"))
     zone=spawn(u.load_asset("/Game/BallMania/Placeables/BreakawayFloor/BP_BreakawayEliminationZone").generated_class(),
                "GC_Fall",0,0,-900)
     zone.set_actor_scale3d(V(60,45,1))
@@ -94,12 +89,6 @@ def build():
             actor.get_component_by_class(u.SkyLightComponent).set_editor_property("real_time_capture",False)
         if actor.get_actor_label() in layout.LIGHT:
             light(actor,layout.LIGHT[actor.get_actor_label()])
-    mode=u.load_asset(GC+"BP_MG_GateCrashers_GM")
-    defaults=u.get_default_object(mode.generated_class())
-    if any(list(defaults.get_editor_property(key))!=list(values) for key,values in PATTERNS.items()):
-        for key,values in PATTERNS.items():
-            defaults.set_editor_property(key,list(values))
-        u.EditorAssetLibrary.save_loaded_asset(mode)
     u.get_editor_subsystem(u.LevelEditorSubsystem).save_current_level()
 
 
@@ -158,13 +147,4 @@ def light(actor,v):
     c.set_light_color(u.LinearColor(*v["colour"],1))
     if actor.get_actor_label()=="FillLight":
         c.set_cast_shadows(False)
-
-
-# Signed codes encode Y+1000, negative for a window. Row-major, two or three per row.
-PATTERNS = {
-    "NarrowPatterns": (800,-1200, 800,1100, -900,1200, 800,1200,
-                       -800,1100, 900,-1200, -800,-1200, 900,1200),
-    "WidePatterns": (600,-1000,1400, 700,1000,-1300, -600,900,1300, 600,900,1200,
-                     -700,1000,-1400, 600,-900,1300, -600,1000,1400, 700,-1100,1400),
-}
 

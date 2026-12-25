@@ -38,7 +38,7 @@ Each player's result is on their `BP_Minigame_PS`:
 - `CookiesWon`: the cookies paid out for this game, set by the match rules from `ResolvedRank`.
 - `RollFace` (`0..6`) and `RollState` (`0` none, `1` rolling this round, `2` still tied, `3` settled; `4`, the old random draw, is no longer used), `bRollWaiting` (still has to press to throw) and `RollThrownAt`: replicated tie-breaker die state for the results screen.
 
-The match layer reads only the resolved order, so higher-wins, lower-wins and no score at all work the same way. `TeamIndex` exists but nothing uses it yet.
+The match layer reads only the resolved order, so higher-wins, lower-wins and no score at all work the same way. `TeamIndex` is -1 unless a game uses the [Teams module](#teams-25-december-2026-tested-by-script-only).
 
 `FinishMinigame` ends the modules and hands the places to `BP_ResultsRollOff` (host only). When the order is settled, at once if nobody is tied, it calls `FinishResults`, which names the winner, pays the match rules and schedules travel. It does nothing unless the game is in play, so calling it twice is harmless.
 
@@ -322,6 +322,7 @@ To opt in:
 2. **Material:** give the object see-through copies of its kit materials. In the editor's Python, with no PIE: exec `Tools/see_through.py`, then `st_kit_copy('/Game/.../MI_Kit_Wood', '/Game/.../MyGame/MI_MG_Wood')`. Use the copies on that object only. For a material that isn't from the kit, call `st_wire(material)` on your own copy of it.
 3. **Tag:** add the actor tag `SeeThrough` to the object. Use `SeeThroughRound` for a ball or egg shape. Spawned actors can add it in BeginPlay; the driver looks four times a second. Give a mesh the component tag `SeeThroughIgnore` to leave it out.
 4. **Holes you can see through (23 December 2026, first used by Gate Crashers' gates):** without this the window also opens when the ball is already in plain sight through a doorway. Under the mesh component add a `BoxComponent` with no collision and the component tag `SeeThroughOpening`. Make it as wide and tall as the hole less about a ball's radius, and deeper than the mesh (Gate Crashers uses 160 for a gate 64 thick). The window then stays shut while the ball and its hat are both seen cleanly through it. Bars that can shut the hole must be a separate mesh, so they still count. An object without such a box works as before.
+   - **More than one hole in a mesh (25 December 2026, Gate Crashers):** the driver knows one opening a mesh. Keep one box and move it on each screen, every frame, to the hole nearest the line from the camera to the ball.
 5. **Closed round shapes:** pass `hollow=True` to `st_kit_copy`, so their inside never shows. It needs the mesh's origin in the middle. Don't use it on gates, frames or walls.
 
 Good to know:
@@ -331,6 +332,7 @@ Good to know:
 - Only static mesh components count, and instanced meshes are treated as one mesh. Rivals behind the object but outside the window stay hidden.
 - Settings on the driver: `WindowRadius` 115 cm, `RimWidth` 9, `InkWidth` 3.5, `Lift` 14, `OpenSeconds` 0.14, `RimColour`. Sizes are measured at the ball, so the window keeps its size against the ball at any camera distance or screen shape.
 - It follows the player's own ball while the camera does. In the results it follows the winner, so an object can't cover the camera's shot. `bShowWinner` turns that off.
+- **A game with its own camera mode** (25 December 2026, Crate Expectations): the driver only opens during play in view mode 2. Make a child of `BP_SeeThroughView` that overrides `PickSubject`: call the parent, then set `Subject` to the player's ball in your own mode. `BP_CE_See` is the example.
 - `Hidden` on the driver says whether something is in the way, for example to show a YOU tag.
 - It changes the picture only: no collision, no judging, nothing networked. Shadows stay whole. The camera arm must ignore the object, or it will jump in front of it.
 - Masked materials cost a little more to draw than solid ones, so use the copies only on things that can hide a ball.
@@ -408,6 +410,24 @@ Actor components on the game mode (rules, host only). Each is a child of `BP_Min
 | Roles | Per-player role that can change mid-game | | Not built |
 
 Add a module when the first game needs it. Modules have no HUD of their own (a game can opt into the [HUD frame](#hud-frame)): the shared HUD shows the clock and the players left, and `WBP_ScoreHUD` shows a live scoreboard for any game with the Score module.
+
+### Teams (25 December 2026, tested by script only)
+
+For a two-team game. Nothing in the shared bases knows about teams; a game takes on three pieces:
+
+1. `BP_MGModule_Teams` in place of the Score module. `AddTeamScore(Team, Amount)`, `AddPoints(PlayerState or none, Team, Amount)`, `MarkActive(PlayerState)`.
+2. `BP_Team_GS`, or a child of it, as the game-state class. `TeamOf(Ball)` works for players and bots on every machine.
+3. A `BP_TeamRing` component called `TeamRing` on the game's ball. Call its `Refresh(bMine)` in the ball's tick, and set `Team` on the host.
+
+In the game mode: `AssignTeam` before `StageBall` picks a marker (tag markers `Team0` and `Team1`), `DraftTeams` in `OnPlayersKnown`, `DealTeams` in `ResetArena`. For fillers, ask `WeighTeams` and spawn or remove what it says, then `NoteBot` or `ForgetBot`. `BP_MG_Shunt_GM` is the example.
+
+The module does not handle comings and goings. The game itself must clear a leaver's `TeamIndex` (-1), fill the gap, and place a late joiner: see `K2_OnLogout`, `K2_OnRestartPlayer` and `FillTeams` in `BP_MG_Shunt_GM`.
+
+Free play adds up points between rounds, so its first round is dealt by lot and later ones partly by points.
+
+Winners always place above losers. Inside a team the module's points decide. Set `Lean` before `FinishMinigame` runs its modules for a tiebreak of your own.
+
+Words on the component, all optional: `Unit` (empty by default, Shunt! uses "m"), `LeanWords` and `TotalWords`, which `Decided` returns when a level score was settled that way. `TeamWinner` is 255 for a draw.
 
 ## Definition
 
@@ -510,6 +530,7 @@ To test by hand alone, use the dev menu and test players: [testing.md](testing.m
 - **Don't give a game its own copy of a shared ability.** Sumo's dash was a separate `DoBoost` override with its own sound, cooldown timer and server event. It drifted: different sound, no burst, and the shared input handler still ran the meter before the round. If a game needs the ability to behave differently, add a property to the shared code and set it on the game's controller.
 - To measure rubber-banding, set `NetEmulation.PktLag 50` and `p.NetShowCorrections 1` on both worlds and count `Server: Error for` lines added to `Saved/Logs/BallMania.log` during the move. Zero is the pass mark.
 - A marker's height is part of the test. `StageBall` puts the ball 65 below the marker, so a marker must sit 92 above the floor; one Sumo marker sat on the floor and started its ball inside the deck. Check every marker's height above a trace, not only that it is over ground.
+- **A client's server clock is one trip late.** `GetServerWorldTimeSeconds` allows nothing for the trip. If players time something by a countdown, take half of `PlayerState.GetPingInMilliseconds` off on clients, as `BP_DR_GS.ToBell` in Ducks in a Row does (measured within 0.01 s of the host at 0 and 150 ms).
 - **A game's timers outlive its map.** When the host leaves mid-round, Unreal keeps the game mode and game state while the next map loads, but destroys the arena's actors. Looping timers go on firing, the server clock keeps counting, and the game mode gets no End Play yet, so `ReceiveEndPlay` can't stop them. A looping timer that reads cached actors should first check they still exist, and clear itself if not (`CheckRing`, `CheckCourt` and `CheckGate` in Red Rag Rodeo, Button It and Gate Crashers). Test it by leaving mid-round with `servertravel`.
 - **A test that sets things up just before a timed moment must check it was in time.** Under load a frame can pass 0.11 s, and the ball was placed after Hey Presto's swap: the rules looked broken, but the swap was right. `Tools/mp_test/hey_presto.py` now compares where each ball really was and marks the case INVALID, to be run again.
 - **Red and green wire balls are a test display, not the game.** Many test scripts turn on `p.NetShowCorrections`, and it stays on in that editor after play stops. Type `p.NetShowCorrections 0` in the console before playing by hand or taking captures.
@@ -519,6 +540,7 @@ To test by hand alone, use the dev menu and test players: [testing.md](testing.m
 - **A hidden spawn is still a spawn.** `GetAllActorsOfClass` includes both sets of markers even after `BP_ArenaExtension` has hidden one. Give each marker a unique tag including layout and slot. Deal by rank in sorted `BallIndex` order, since the indices can have gaps and index zero can be a client. Repeat the deal when the roster closes.
 - **For simultaneous moving targets, sweep relative motion.** Find the closest point to the origin on the segment from `Aprevious - Bprevious` to `Anow - Bnow`. Checking two independent segments also counts paths that crossed at different times. Initialise both previous positions after staging.
 - **Bound movement trust and measure disagreement.** A packet can arrive before the next character tick. On the server, set both `bIgnoreClientMovementErrorChecksAndCorrection` and `bServerAcceptClientAuthoritativePosition` immediately for a specific launch or thaw, then clear both at expiry or rejection. Override any inherited renewable launch deadline. Stampede grants at most 0.8 s followed by 0.35 s of normal movement checks. Proximity cannot renew trust. Reject implausible speed and displacement before scoring. Log both ends of the window. Report correction counts, replay error and simultaneous owner/server position gaps separately. A gap includes transport delay and can grow even when corrections are suppressed.
+- **Hold to charge can use the shared boost.** Override `TryBoost` to mark the press and call the parent when the charge is let go. `BoostAim` and `BoostSpeedFor` give direction and speed, and the host still checks it ([Mole in One](minigames/mole-in-one.md#putting-25-december-2026)).
 - **Check the owner’s viewport for personal callouts.** The shared `Pop` event is local. Mole in One replicates skip count and sink time on the ball. Its controller waits until it belongs to a local player and retries until `AddToPlayerScreen` succeeds. Offset the root of each pop because the pill animates its own translation. A ball can still slow enough to score inside a cup, so count a skip only on exit.
 - **Test simultaneous arrivals and network timing separately.** Collect eligible players before paying anyone. Estimate entry time and shuffle exact ties on the server. Mirror the starts with identical owner inputs and record scores by machine. Server order can still favour the listen host. Record when Character Movement checks are disabled, compare positions during and after launches and count corrections after checks resume. Dev lag is one way.
 - **Copy positions used as test baselines.** A Vector returned by `get_editor_property` can refer to live Blueprint storage. Snapshot it with `unreal.Vector(*value.to_tuple())` before waiting for the next target.
@@ -579,7 +601,7 @@ Both calls to the ball's `ModifyLaunch` use the referee's selected `CVA`, `CVB` 
 - Spawn a child of `Minigames/Core/BP_Puck` on the host. Set `CentrePoint`, `SimPos`, `SimVel` and `RimRadius` (centre travel), then call `Publish`. Enable `ContactsLive` for play and give `ClosesAt` the absolute server deadline. Override `ComputePush`, `OnPuckHit`, `OnPuckOverrun` and `DrawPuck` for the game. Keep movement replication and mesh collision off. The host judges overlap, orders contacts by estimated entry time after shuffling and launches through `LaunchCharacter_Multicast`.
 - `Step` advances at most 1/60 s at a time. Only the host adds rim variation and exchanges normal velocity between pucks. Clients accept position, velocity and server time only when all three vector fields carry the same new sequence number. They advance from that sample for up to half a second. The host keeps 48 positions to compare an older ball with the yarn at its `BmpAge`. Button It sweeps consecutive relative positions and queues entries from all yarns. The game mode takes the oldest timestamp first, randomises exact ties and checks charge at entry. It drains for 340 ms at the buzzer. Set `Managed` only on children that implement `QueueContact` and handle pair swaps. A single segment can miss a turn between frames.
 - **Physics at the touch, scoring after the wait (23 December 2026).** Waiting to order contacts must not delay the kick, or the ball sinks into the puck first. `BP_Puck.TouchContact` gives the push and the kick back at once and stores the push. `JudgeContact` changes the glow or presses later, in time order, using that stored push. The wait is no longer a fixed 290 ms: `GM.MeasureWait` uses the age of the oldest ball near a yarn, and zero when no late ball is near.
-- For Shunt! use `bLockAxis`, a non-zero `Axis`, signed `AxisMin` and `AxisMax` about `CentrePoint`, `MinSpeed` zero and `bBox` with `HalfExtent`. The puck stops and calls `OnAxisEnd`. This mode has only had offline simulation.
+- For Shunt! use `bLockAxis`, a non-zero `Axis`, signed `AxisMin` and `AxisMax` about `CentrePoint`, `MinSpeed` zero and `bBox` with `HalfExtent`. The puck stops and calls `OnAxisEnd`. Shunt! uses it as it is: a host and one client agreed at 0 and 150 ms (25 December 2026, tested by script only).
 - Call `BP_Character.Flatten(Seconds, ImmuneAfter)` on the host. A frozen or immune ball refuses. It blocks new launches immediately, clears the outstanding launch queue when the stop commits, requests a stop independent of `Frozen` and leaves the current speed scale and boost mode alone. `OnFlatChanged` handles local art. `IsFlatImmune` covers the press and recovery. Call `ClearFlat` before the results freeze. No new movement trust interval. Check remote corrections separately from movement at spawn.
 
 ### Red Rag Rodeo, 22 December 2026, tested by script only
@@ -598,6 +620,37 @@ Review lessons, 23 December 2026:
 
 - **Bring a crashed ball back where the next chance comes from.** Returning at the far end made a crash cost two gates: 20% passed the next gate after a crash against 73% after a pass. Returning on the next gate's side made it 38% against 48%. Since 24 December 2026 the next end is random, so crashed balls come back near the middle instead, in time for the next gate.
 - **Judge a moving plane as late as the slowest player needs, not a fixed delay.** Gate Crashers uses 0.05 s plus the slowest measured delay.
+- **Holes cut by a material (25 December 2026).** One wall mesh and a masked material that tests each pixel against the holes' outlines, sent in as parameters. Any layout, size and sideways slide without new meshes, and the drawn hole is the judged hole because both come from the same list of points. Rims are one mesh a shape, scaled.
+- **Knock out a whole group before giving places** (25 December 2026). If the balls that fail one gate are put out one at a time, the order they are counted in decides the places.
 - **Sinking a ball under lag:** set `Frozen` and `TrustUntil` and stop the owner's controller. `DisableMovement` is undone by `BP_Character` on its next tick, and the two machines then argue about where the ball is.
 - **An effect that marks an outcome needs a reliable multicast.** An unreliable one on the game state arrived late or not at all.
 - **Test drivers must push the stick every frame.** Pushing it on every other frame made balls roll slowly and gave false results. Cap test windows with `t.MaxFPS 30` for comparable runs, and put it back afterwards.
+
+### Shunt!, 25 December 2026, tested by script only
+
+- **A slow, heavy thing everybody hits can be judged where the ball is rolled.** The machine rolling the ball finds the touch, launches its own ball at once and reports it. The host checks the report against where the wagon has been for the last two trips and 0.2 s, so nobody waits and nobody can ram from across the yard.
+- **When a test says an honest touch was refused, look at the test first.** It had forced the wagon back to the middle while a touch was on its way. Record the host's own numbers at each refusal before changing any slack.
+- **Forced places fight moves already on their way.** At 150 ms, check that the ball really is where it was put, on both machines, before going on.
+- **A bot that heads straight for its target gets stuck behind the scenery.** Put it there by force once and see that it comes out.
+- **In a component Blueprint, `self` has no `K2_GetActorLocation`.** Ask the owner through `Actor.K2_GetActorLocation`.
+- **`new_minigame.py` leaves the template's garden in the map.** Remove it before judging the scenery.
+
+### Ducks in a Row, 25 December 2026, tested by script only
+
+- **A line that follows a ball.** Store the ball's path as points a fixed distance apart, and "where was it 4 m ago" is one array lookup. Leave points out while a correction pulls the ball back, or the line folds. Only the length of the line is replicated.
+- **Judge what a player sees on their own machine, and give the host a path to check against.** A line lags along its own path, so the host compares the cutter with the last few metres of that path, not with one point.
+- **Calls that must stay in order go on one actor.** The boost and the cut are both on the controller.
+- **A leaver's ball is destroyed before `K2_OnLogout`,** where `GetPawn` then gives nothing. To drop what the ball carried, do it in the ball's `ReceiveDestroyed` and have the game mode ignore it when no round is running. Test it with a client that really disconnects: calling the logout event by hand hides the fault.
+- **A mesh drawn as instances needs a material marked for it.** `M_Kit_Master` isn't, and using it would change a shared asset. Copy it for the game.
+- **A picture that comes out plain white or black** (`Tools/catalogue_renders.py`) was never drawn before it was saved. Call `capture_scene()` about twelve times first.
+
+### Crate Expectations, 25 December 2026, tested by script only
+
+- **Something solid that appears among balls:** make every ball ignore it, turn it on, then let go of each ball that isn't inside, all in one step. Each ball's own machine decides, and tells the host with a reliable server event as it lets go. That arrives between the right two moves; a time worked out from the ping doesn't. The host checks it and has a time limit. At 150 ms balls landing within 0.03 s of the moment caused no corrections. Don't delay the collision and don't move it.
+- **A ball caught inside:** its own controller steers it out with movement input. A host launch would arrive a trip late.
+- **A part that has to vanish under a ball** gets its own thin collision and one server time a little ahead. Lowering is safe, raising isn't. Make everything ignore it; don't turn its collision off. A client's moves from just before give the ball's place from that part, and without a body the host reads them metres out.
+- **A fixed camera's height comes from its own aspect ratio**, on every screen. `SetViewMode` leaves 2.35: set your own after it, every frame, and check both arena sizes.
+- **A ball that comes back** goes in under 20 cm above the ground, or its owner sees it pulled down at 150 ms.
+- **Say why the host refused.** `BP_CE_Ball.WordLog` keeps the reason each time, for tests.
+- **Test the rules' graphs before the editor is free.** `logic_test.py` in `Saved/new_games/2026-12-25/crate/game/` runs the host's graph text in a small interpreter. It caught every fault planted in the graphs on purpose, before anything was in Unreal.
+- **`StartMatch` alone doesn't start a round in a test** when the dev menu's HOLD THE START is on: call `StartRound` once the countdown would have ended.

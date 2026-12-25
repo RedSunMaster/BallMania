@@ -42,7 +42,7 @@
 (event `DevBoard`
   (params (State :type "@GS Object Reference"))
   ; A test player (dev menu TEST PLAYERS, a client window) acts for itself on the board, 1.2 s after each new stage
-  ; and every second after: ready, the opening roll, its rolls, the best way at a fork, the jar if affordable.
+  ; and every second after: ready, the opening roll, its rolls (an event's die too), the best way at a fork, the jar if affordable.
   ; The server has no time limits, so without this a test player would hold the game up
   (if (and (> (`@MGS.DevAuto` State) 0) (not (`self.HasAuthority`)))
     (bind _now (`GameplayStatics.GetTimeSeconds`))
@@ -53,7 +53,7 @@
       (set `self.AutoAt` (+ _now 1.0))
       (bind _stage (`@GS.Stage` State))
       (bind _mine (== (`@GS.TurnPlayer` State) (`Controller.PlayerState` self)))
-      (if (or (or (== _stage 12) (== _stage 13)) (and _mine (== _stage 1)))
+      (if (or (or (== _stage 12) (== _stage 13)) (and _mine (or (== _stage 1) (== _stage 14))))
         (`self.Server_Roll`))
       (if (and _mine (== _stage 4))
         (`self.DevFork` State))
@@ -73,8 +73,8 @@
 
 (event `TurnKeys`
   (params (Stage :type Integer))
-  ; the turn player's keys: {jump} rolls; at a fork the arrows on the board are chosen (ForkInput)
-  (if (and (or (or (== Stage 1) (== Stage 12)) (== Stage 13)) (or (or (`self.WasInputKeyJustPressed` self (struct :`KeyName` SpaceBar)) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Gamepad_FaceButton_Bottom))) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Enter))))
+  ; the turn player's keys: {jump} rolls (stage 14: an event's die); at a fork the arrows on the board are chosen (ForkInput)
+  (if (and (or (or (== Stage 1) (== Stage 14)) (or (== Stage 12) (== Stage 13))) (or (or (`self.WasInputKeyJustPressed` self (struct :`KeyName` SpaceBar)) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Gamepad_FaceButton_Bottom))) (`self.WasInputKeyJustPressed` self (struct :`KeyName` Enter))))
     (`self.Server_Roll`))
   (if (== Stage 4)
     (`self.ForkInput`))

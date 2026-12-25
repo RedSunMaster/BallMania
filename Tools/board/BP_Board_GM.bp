@@ -646,13 +646,64 @@
   (if (== (`/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs) 13)
     (`self.DevOpening` Player 0))
   (if (and (and (== (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.Phase` _gs) 1) (== (`/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs) 1)) (== (`/Game/BallMania/Board/Core/BP_Board_GS.TurnPlayer` _gs) Player))
-    (`self.DoRoll`)))
+    (`self.DoRoll`))
+  (if (and (and (== (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.Phase` _gs) 1) (== (`/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs) 14)) (== (`/Game/BallMania/Board/Core/BP_Board_GS.TurnPlayer` _gs) Player))
+    (`self.EventRoll`)))
 
 (event `AutoRoll`
-  ; nobody rolled in time (an idle player, or a test player): the game rolls for them
+  ; test scripts only (RollWait or EventWait above 0): the game rolls for an idle player
   (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
   (if (== (`/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs) 1)
-    (`self.DoRoll`)))
+    (`self.DoRoll`))
+  (if (== (`/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs) 14)
+    (`self.EventRoll`)))
+
+(event `AskRoll`
+  (params (Die :type Integer))
+  ; an event's die is due (7 the player die, 8 the number die): it floats over the turn player until they press {jump}
+  ; (RequestRoll at stage 14), with no time limit. Nothing is drawn before the press. EventText names the event.
+  ; EventWait above 0 is only for test scripts, like RollWait, which also counts here
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.EventDie` _gs Die)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Dice` _gs 0)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.FocusPS` _gs null)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.ThrowLength` _gs 0.0)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.StageDeadline` _gs 0.0)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs 14)
+  (`KismetSystemLibrary.K2_ClearTimer` self "AutoRoll")
+  (bind _wait (`KismetMathLibrary.SelectFloat` (`self.EventWait`) (`self.RollWait`) (> (`self.EventWait`) 0.0)))
+  (if (> _wait 0.0)
+    (`KismetSystemLibrary.K2_SetTimer` self "AutoRoll" _wait false)))
+
+(event `EventRoll`
+  ; the turn player pressed: draw the result and throw. Stage 7 or 8 then plays the jump, the hit and the flight
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (`KismetSystemLibrary.K2_ClearTimer` self "AutoRoll")
+  (if (== (`/Game/BallMania/Board/Core/BP_Board_GS.EventDie` _gs) 7)
+    (`self.SpinPick`)
+    (elif (== (`self.PickKind`) 4)
+      (`self.ChanceRoll`)
+      (else
+        (`self.EruptRoll`)))))
+
+(event `EventLeaver`
+  (params (Player :type "PlayerState Object Reference"))
+  ; somebody else left while the board waits at stage 14. The player die is dealt again, so it never shows someone who
+  ; has gone (StartPick ends the turn if nobody is left). The number die of an eruption: its target gone, the turn ends
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (if (and (== (`/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs) 14) (!= (`/Game/BallMania/Board/Core/BP_Board_GS.TurnPlayer` _gs) Player))
+    (if (== (`/Game/BallMania/Board/Core/BP_Board_GS.EventDie` _gs) 7)
+      (`self.StartPick` (`self.PickKind`))
+      (elif (== (`self.PickPS`) Player)
+        (`self.NoTarget`)))))
+
+(event `NoTarget`
+  ; a swap or an eruption with nobody to hit: say so and end the turn
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (`KismetSystemLibrary.K2_ClearTimer` self "AutoRoll")
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs 5)
+  (`self.Shout` (`KismetMathLibrary.SelectString` "NOBODY TO SWAP WITH" "NOBODY TO ERUPT ON" (== (`self.PickKind`) 7)))
+  (`self.EventDone` 1.65))
 
 (event `DoRoll`
   (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
@@ -1207,12 +1258,18 @@
 
 (event `Chance`
   (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference"))
-  ; the number die says how far (or how many shards); trailing players are more likely to be lucky
+  ; the number die says how far (or how many shards). The turn player rolls it; the luck is drawn at the press (ChanceRoll)
   (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
   (set `self.EndWait` -2.0)
   (set `self.PickPS` Player)
-  (set `/Game/BallMania/Board/Core/BP_Board_GS.FocusPS` _gs null)
-  (set `self.bFwd` (< (`KismetMathLibrary.RandomFloat` :!pure false) (`self.FwdChance` Player)))
+  (set `self.PickKind` 4)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.EventText` _gs "CHANCE!")
+  (`self.AskRoll` 8))
+
+(event `ChanceRoll`
+  ; trailing players are more likely to be lucky
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `self.bFwd` (< (`KismetMathLibrary.RandomFloat` :!pure false) (`self.FwdChance` (`self.PickPS`))))
   (set `self.Amount` (`KismetMathLibrary.RandomIntegerInRange` 2 5 :!pure false))
   (set `/Game/BallMania/Board/Core/BP_Board_GS.EventText` _gs (`KismetMathLibrary.SelectString` (`KismetMathLibrary.SelectString` "CHANCE!  WIN" "CHANCE!  LOSE" (`self.bFwd`)) (`KismetMathLibrary.SelectString` "CHANCE!  FORWARD" "CHANCE!  BACK" (`self.bFwd`)) (== (`/Game/BallMania/Board/Core/BP_Board_GS.Mode` _gs) 1)))
   (`self.NumberDie` 4))
@@ -1275,16 +1332,19 @@
 
 (event `StartPick`
   (params (Kind :type Integer))
-  ; swap (7) and eruption (8): the player die picks another player, weighted to the leaders. Alone, nothing happens
+  ; swap (7) and eruption (8): the player die picks another player, weighted to the leaders. Alone, nothing happens.
+  ; The six faces are dealt now, so the waiting die shows them; who comes up is drawn at the press (SpinPick)
   (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
   (set `self.EndWait` -2.0)
   (set `self.PickKind` Kind)
   (`self.FillCands`)
   (if (< (`KismetArrayLibrary.Array_Length` (`self.Cands`)) 1)
-    (`self.Shout` (`KismetMathLibrary.SelectString` "NOBODY TO SWAP WITH" "NOBODY TO ERUPT ON" (== Kind 7)))
-    (`self.EventDone` 1.65)
+    (`self.NoTarget`)
     (else
-      (`self.SpinPick`))))
+      (set `/Game/BallMania/Board/Core/BP_Board_GS.PickResult` _gs -1)
+      (set `/Game/BallMania/Board/Core/BP_Board_GS.EventText` _gs (`KismetMathLibrary.SelectString` "SWAP!" "ERUPTION!" (== Kind 7)))
+      (`self.DealFaces`)
+      (`self.AskRoll` 7))))
 
 (event `FillCands`
   ; everyone else with a piece; a player's weight is (players - rank + 1) squared, so the leader comes up most
@@ -1310,20 +1370,19 @@
   (`KismetArrayLibrary.Array_Add` (`self.TmpBalls`) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` Player)))
 
 (event `SpinPick`
+  ; the press: a weighted draw among the players on the die (OnDie), then the throw
   (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
-  (set `/Game/BallMania/Board/Core/BP_Board_GS.PickResult` _gs -1)
-  (set `/Game/BallMania/Board/Core/BP_Board_GS.FocusPS` _gs null)
-  (set `/Game/BallMania/Board/Core/BP_Board_GS.EventText` _gs (`KismetMathLibrary.SelectString` "SWAP!" "ERUPTION!" (== (`self.PickKind`) 7)))
   (set `/Game/BallMania/Board/Core/BP_Board_GS.ThrowLength` _gs (`self.PickTime`))
   (set `/Game/BallMania/Board/Core/BP_Board_GS.StageDeadline` _gs (+ (`GameStateBase.GetServerWorldTimeSeconds` _gs) (`self.PickTime`)))
-  (set `/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs 7)
-  (set `self.PickRoll` (* (`KismetMathLibrary.RandomFloat` :!pure false) (`self.WeightSum`)))
+  ; never exactly 0: the first in the list may be someone who isn't on the die
+  (set `self.PickRoll` (`KismetMathLibrary.FMax` 0.001 (* (`KismetMathLibrary.RandomFloat` :!pure false) (`self.WeightSum`))))
   (set `self.PickPS` (`|GetArrayItem` (`self.Cands`) 0))
   (set `self.bLooking` true)
   (set `self.Better` 0)
   (for _c (`self.Cands`)
     (`self.PickStep` _c))
-  (`self.DealFaces`)
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.TargetFace` _gs (+ 1 (`KismetArrayLibrary.Array_Find` (`/Game/BallMania/Board/Core/BP_Board_GS.PickBalls` _gs) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` (`self.PickPS`)))))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs 7)
   (`KismetSystemLibrary.K2_SetTimer` self "PickReveal" (`self.PickTime`) false))
 
 (event `PickStep`
@@ -1353,7 +1412,8 @@
       (`self.EruptHit`)))))
 
 (event `EruptHit`
-  ; racing, the number die says how far back (3 to 5); with cookie jars the target drops 5 shards
+  ; racing, the turn player rolls the number die for how far back (EruptRoll, 3 to 5); with cookie jars the target
+  ; drops 5 shards
   (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
   (if (== (`/Game/BallMania/Board/Core/BP_Board_GS.Mode` _gs) 1)
     (set `/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs 5)
@@ -1361,9 +1421,14 @@
     (`self.Shout` (`KismetStringLibrary.Concat_StrStr` (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.BallName` _gs (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` (`self.PickPS`))) "  DROPPED 5 CRUMBS"))
     (`self.EventDone` 1.8)
     (else
-      (set `self.Amount` (`KismetMathLibrary.RandomIntegerInRange` 3 5 :!pure false))
-      (set `/Game/BallMania/Board/Core/BP_Board_GS.EventText` _gs "ERUPTION!  BACK")
-      (`self.NumberDie` 8))))
+      (set `/Game/BallMania/Board/Core/BP_Board_GS.EventText` _gs (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` "ERUPTION ON " (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.BallName` _gs (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` (`self.PickPS`)))) "!  HOW FAR BACK?"))
+      (`self.AskRoll` 8))))
+
+(event `EruptRoll`
+  (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  (set `self.Amount` (`KismetMathLibrary.RandomIntegerInRange` 3 5 :!pure false))
+  (set `/Game/BallMania/Board/Core/BP_Board_GS.EventText` _gs "ERUPTION!  BACK")
+  (`self.NumberDie` 8))
 
 (event `EruptGo`
   (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
@@ -1696,9 +1761,10 @@
   (if _ok
     (`self.SavePS` _ps)
     (`self.DropPiece` _ps)
-    (`self.LeaveOrder` _ps))
+    (`self.LeaveOrder` _ps)
+    (`self.EventLeaver` _ps))
   ; their turn: on to the next player, who now has their place in the order
-  (if (and (and (== (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.Phase` _gs) 1) (and (< (`/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs) 12) (!= (`/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs) 0))) (== (`/Game/BallMania/Board/Core/BP_Board_GS.TurnPlayer` _gs) (`Controller.PlayerState` ExitingController)))
+  (if (and (and (== (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.Phase` _gs) 1) (and (or (< (`/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs) 12) (== (`/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs) 14)) (!= (`/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs) 0))) (== (`/Game/BallMania/Board/Core/BP_Board_GS.TurnPlayer` _gs) (`Controller.PlayerState` ExitingController)))
     (`self.ClearTurnTimers`)
     (`KismetSystemLibrary.K2_SetTimer` self "TurnGone" 0.3 false))
   ; the player state is about to be destroyed: nothing replicated may still point at it
@@ -1754,11 +1820,10 @@
 
 (event `DealFaces`
   (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
-  ; Always include the weighted draw. Fill remaining seats without replacement,
-  ; then give repeats to the largest weight divided by the next seat number.
+  ; Six seats by weighted draws without replacement (up to six rivals: everyone is on the die), then
+  ; repeats to the largest weight divided by the next seat number. Nobody is picked yet
   (`KismetArrayLibrary.Array_Clear` (`self.TmpBalls`))
-  (`KismetArrayLibrary.Array_Add` (`self.TmpBalls`) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` (`self.PickPS`)))
-  (for _seat (range 1 6)
+  (for _seat (range 0 6)
     (set `self.BestWeight` -1.0)
     (set `self.Better` 0)
     (for _c (`self.Cands`)
@@ -1767,7 +1832,18 @@
     (`KismetArrayLibrary.Array_Add` (`self.TmpBalls`) (`self.BestIndex`)))
   (`KismetArrayLibrary.Array_Shuffle` (`self.TmpBalls`))
   (set `/Game/BallMania/Board/Core/BP_Board_GS.PickBalls` _gs (`self.TmpBalls`))
-  (set `/Game/BallMania/Board/Core/BP_Board_GS.TargetFace` _gs (+ 1 (`KismetArrayLibrary.Array_Find` (`self.TmpBalls`) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` (`self.PickPS`))))))
+  ; only someone on the die can come up
+  (set `self.Better` 0)
+  (set `self.WeightSum` 0.0)
+  (for _c (`self.Cands`)
+    (`self.OnDie` _c)))
+
+(event `OnDie`
+  (params (Player :type "/Game/BallMania/Board/Core/BP_Board_PS Object Reference"))
+  (if (not (`KismetArrayLibrary.Array_Contains` (`self.TmpBalls`) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` Player)))
+    (`KismetArrayLibrary.Array_Set` (`self.Weights`) (`self.Better`) 0.0 false))
+  (set `self.WeightSum` (+ (`self.WeightSum`) (`|GetArrayItem` (`self.Weights`) (`self.Better`))))
+  (set `self.Better` (+ (`self.Better`) 1)))
 
 (event `ScoreSeat`
   (params (Ball :type Integer))

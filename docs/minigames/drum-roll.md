@@ -1,14 +1,14 @@
 # Drum Roll
 
-**Status:** spec only, 20 December 2026. Not built, grey-boxed or played. Every number is a starting point to tune by playing. From [minigame-ideas.md](../minigame-ideas.md#27-drum-roll); build with the [playbook](README.md).
+**Status:** spec only, written 20 December 2026, scoring rewritten 25 December 2026 ([why](#scoring-25-december-2026)). Not built, grey-boxed or played. Every number is a starting point to tune by playing. From [minigame-ideas.md](../minigame-ideas.md#27-drum-roll); build with the [playbook](README.md).
 
 ## At a glance
 
 | | |
 |---|---|
-| Pitch | Giant drumsticks beat a giant drum: jump each red ring as it spreads, stay down for the gold ones, in time with the song |
-| Three words | Jump the rings |
-| Format | Free-for-all, score through one song, nobody goes out |
+| Pitch | Giant drumsticks beat a giant drum: be nearest the stick to own its ring, jump the red ones, stay down for gold, and take a point off everybody your ring catches |
+| Three words | Own the beat |
+| Format | Free-for-all, fight for each ring through one song, nobody goes out |
 | Length | 76 s (the song) |
 | Players | 2 to 12 (best 4 to 10) |
 | Cost | M. Rings are data from the server clock; each ball judged on its own machine (owner-judged result); a song authored with its strike table |
@@ -19,20 +19,41 @@
 ## Rules
 
 1. Balls start spread round the drum skin (12 `BP_MinigameSpawn` markers).
-2. **The song is the level.** Every strike is written in a table against the song's beats (see Sound). The host starts the song; every machine reads strikes from the server clock.
-3. **A strike:** a drumstick's shadow appears on the skin `TelegraphBeats` (2 beats, 1 s) before, with a ring shrinking onto the spot (the telegraph kit). On the beat the stick hits and a ring spreads from that spot at `RingSpeed` (800) until it passes the rim.
-4. **Red rings run along the skin.** As a red ring passes your ball:
-   - **Clean:** you are in the air (ball bottom at least `ClearZ`, 20, above the skin) **and** you took off between `CleanEarly` (0.7 s) and `CleanLate` (0.05 s) before it reached you. Pays `CleanPay` (1), or `NearPay` (2) if you were within `NearRadius` (600) of the strike spot.
-   - **Over:** in the air, but you took off earlier than that. No points, no penalty.
-   - **Bonk:** on the skin. You are shoved outward from the strike for `StaggerSeconds` (0.7) and your input is ignored meanwhile. No points lost.
-5. **Gold rings float at jump height** (ball bottom from `GoldLow` 50 to `GoldHigh` 230 above the skin). As one passes:
-   - on the skin, or above it at the very top of a jump: safe, no points;
-   - inside the band: bonk, and lose `GoldLoss` (1) point (not below 0).
+2. **The song is the level.** The time and colour of every strike are written in a table against the song's beats (see Sound). The host starts the song; every machine reads strikes from the server clock.
+3. **A strike:** a stick's shadow and a painted circle of radius `HubRadius` (250) show where it will hit, 2 s before (1.5 s in the fast part). On the beat the stick hits, and a ring spreads from the edge of that circle at `RingSpeed` (1200) until it passes the rim. One strike at a time; the two sticks take turns.
+4. **Own the ring:** the ball nearest the middle of the circle when the stick hits owns the ring and scores `OwnPay` (2). It must be inside the circle.
+   - Owners per ring (`RingOwners`): 1 with 2 to 4 players, the nearest 2 with 5 to 8, the nearest 3 with 9 to 12. Each scores 2.
+   - If nobody is in the circle, nobody owns the ring. It still spreads, still pays for a jump and still catches people.
+   - A ring never touches a ball that was inside its own circle at the beat. Owners, and those who fought them there, are safe from it and score nothing for jumping it.
+5. **Red rings run along the skin.** Be in the air as one passes (ball bottom at least `ClearZ`, 20, above the skin) and you score `JumpPay` (1). Any jump that clears it counts; there is no hidden timing.
+6. **Gold rings float at jump height** (ball bottom from `GoldLow` 50 to `GoldHigh` 230 above the skin, which covers the whole top of a jump). Stay down. Being safe pays nothing.
+7. **Caught** by either ring: you are shoved outward, can't jump for `StaggerSeconds` (1 s), and lose `CatchPay` (1) point, never below 0. That point goes to one of the ring's owners.
+   - With several owners the catches are dealt out in turn, starting with the nearest.
+   - A victim on 0 has nothing to give, so nobody is paid. If the ring has no owner the point is simply lost.
+8. **Contact:** ordinary bumps and boosts. Shoving a rival out of the circle before the beat is the fight.
+9. **Where the stick goes:** the circle's middle is the drum's centre or one of six spots round it. Each strike is at a spot next to the last one, at most 900 away (1000 on the large drum), and **never the same spot twice running**.
+   - The host picks among those neighbours `SpotLead` (0.5 s) before the shadow is due, and sends the spot with the time to show it, so every machine draws it at the same moment.
+   - On every second strike it leaves out the spot the leader would reach first. That is the catch-up, along with rivals taking points for the leader's mistakes.
+   - The last strike is always at the centre, so the one before it never is.
+10. **No impossible moments.** Strikes of one colour come every 2 s, then every 1.5 s from 40 s. A change of colour always gets a full 2 s. So a red and a gold are at least about 1.17 s apart when they reach you, longer than a jump (1.06 s).
+11. **The end:** from 70 to 74 s both sticks roll on the middle and start no new rings, while the last circle shows in the centre for the whole 4 s. "LAST BEAT! DOUBLE!" At 74 s one red ring starts there, and everything about it is double (`LastMult` 2): 4 to own it, 2 to jump it, 2 lost to an owner if it catches you (or 1, if that is all you have). The song ends at 76 s. Most points wins.
+12. **Nobody falls out.** The rim is walled with invisible Pawn-only walls (800 high).
 
-   A few gold rings come from 22 s; from 40 s every other strike is gold.
-6. **Slam:** ram a rival who is in the air (boosting, or closing faster than `SlamSpeed` 500) and they are slammed down onto the skin (`SlamDown` 900), so the next red ring bonks them.
-7. **The drum roll:** in the last 6 s the sticks roll from the centre: eight rings a quarter-beat apart, then one gold crash ring on the last beat.
-8. **Nobody falls out.** The rim is walled with invisible Pawn-only walls (800 high).
+**Why jumping all the time loses:** constant jumping clears about 9 red rings in 10, but gold catches it about 4 times in 5 and takes a point each time, and the second without a jump can cost the next red ring too.
+
+### Scoring, 25 December 2026
+
+In the first version every ball played the same song alone: 1 point for a cleanly timed jump, 2 near the strike, gold cost 1, and ramming a jumping rival slammed them down. A rival's mistake gave you nothing, a jump could clear a ring and still not pay, a red and a gold ring could arrive together, and it ended in eight rings a quarter of a beat apart, like the Lightning Rod barrage Richard had removed. Compared on paper only:
+
+| Option | Verdict |
+|---|---|
+| **Your ring** | **Chosen.** Everybody is always doing something: racing for the next strike while jumping the last ring. Mistakes pay a rival, so people care about each other |
+| Clean jumps and slams (the old rules) | Solo, hard to read, and a mess at the end |
+| Streaks that pay more | The best player pulls further ahead, and still plays alone |
+| Caught and you're out | Another last-ball-wins game, much like jumping gates in Gate Crashers |
+| Slam down to send your own ring | The most direct attack, but twelve players' rings at once can't be read, and the song stops mattering |
+
+After a second look, being caught costs a point. Without that, mashing jump paid well, and a ball that stood still was a free point for every owner. Each catch also pays only one owner, or the last ring could have been worth 22 in a full game; now it is 10 at most.
 
 ## Round timeline
 
@@ -41,16 +62,15 @@ The song is 120 beats a minute in 4/4: a bar is 2 s, a beat 0.5 s.
 | Time | Bars | What happens |
 |---|---|---|
 | Intro | | The shared sweep over the drum; the song's count-in plays during the countdown |
-| 0 to 4 s | 1 to 2 | Kick drum and hi-hat only, no strikes: the beat is learned |
-| 4 to 16 s | 3 to 8 | Verse 1: one red strike per bar, on beat 1, the spots in turn |
-| 16 to 28 s | 9 to 14 | Verse 2: red strikes on beats 1 and 3. From bar 12 (22 s) one gold strike every other bar, on beat 3 |
-| 28 to 40 s | 15 to 20 | Chorus: two sticks, red strikes from two spots on beats 1 and 3 |
-| 40 s | 21 | Shout "GOLD RINGS!" |
-| 40 to 56 s | 21 to 28 | Red on beat 1, gold on beat 3, one stick then two |
-| 56 to 70 s | 29 to 35 | Finale: beats 1, 2 and 3, red and gold mixed, two sticks |
-| 70 to 74 s | 36 to 37 | The drum roll: eight red rings from the centre, a quarter-beat apart. Shout "DRUM ROLL!" |
-| 74 to 76 s | 38 | The crash: one gold ring from the centre on beat 1, then the song's last hit at 76 s |
+| 0 to 4 s | 1 to 2 | Kick drum and hi-hat only: the beat is learned. The first circle shows at 2 s |
+| 4 to 40 s | 3 to 20 | One strike a bar, on beat 1. The first two are red, the third is gold, then two red for each gold (gold at 8, 14, 20, 26, 32 and 38 s) |
+| 40 s | 21 | Shout "FASTER!" |
+| 40 to 70 s | 21 to 35 | The same two reds and a gold, 1.5 s between two reds (3 beats) and 2 s at each change of colour (4 beats): strikes at 40, 41.5, **43.5**, 45.5, 47, **49**, 51, 52.5, **54.5**, 56.5, 58, **60**, 62, 63.5, **65.5**, 67.5 and 69 s, gold in bold |
+| 70 to 74 s | 36 to 37 | Both sticks roll on the middle, no new rings (the one from 69 s runs out by about 71 s). The last circle shows in the centre. Shout "LAST BEAT! DOUBLE!" |
+| 74 to 76 s | 38 | One red ring from the centre on beat 1, worth double, then the song's last hit at 76 s |
 | 76 s | | Results by score |
+
+That is 36 rings: 25 red and 11 gold.
 
 ## Tuning
 
@@ -58,33 +78,35 @@ All on `BP_MG_DrumRoll_GM`, category `Tune`, except the per-ball judging values,
 
 | Variable | Default | Raise it to | Lower it to |
 |---|---|---|---|
-| `RingSpeed` | 800 | Give less warning | Give more time to read rings |
-| `TelegraphBeats` | 2 | More warning | |
+| `RingSpeed` | 1200 | Give less warning | Give more time to read rings, but red and gold can then reach you too close together (rule 10) |
+| `TelegraphBeats`, `TelegraphBeatsFast` | 4, 3 | More warning | |
+| `HubRadius` | 250 | Easier to get in, less of a fight | More shoving |
+| `RingOwners` (2 to 4, 5 to 8, 9 to 12 players) | 1, 2, 3 | A calmer crowd at each strike | A rougher one |
+| `OwnPay`, `JumpPay`, `CatchPay` | 2, 1, 1 | Owning, jumping or catching matters more | |
+| `LastMult` | 2 | The last ring decides more rounds | 1 turns it off |
+| `SpotLead` | 0.5 s | | Late shadows for clients |
 | `ClearZ` (PC) | 20 | | |
-| `CleanEarly`, `CleanLate` (PC) | 0.7 s, 0.05 s | Make clean jumps easier (but mashing gains) | Make timing count more |
-| `CleanPay`, `NearPay`, `NearRadius` | 1, 2, 600 | Pull balls toward strikes | Let balls sit back |
-| `StaggerSeconds` (PC) | 0.7 s | Punish bonks | Forgive them |
-| `GoldLow`, `GoldHigh` | 50, 230 | | Narrow the gold band |
-| `GoldLoss` | 1 | Punish jumping at gold | |
-| `SlamSpeed`, `SlamDown` | 500, 900 | Make slams rarer, harder | |
-| `JumpZ` (PC) | 0 (keep 700) | | |
+| `StaggerSeconds` (PC) | 1 s | Punish being caught | Forgive it |
+| `ShoveSeconds` (PC) | 0.3 s | A longer shove outward | A shorter one |
+| `GoldLow`, `GoldHigh` | 50, 230 | | |
+| `JumpZ` (PC) | 520 | Above about 1.17 s in the air (570) red and gold can become impossible | Less time over a red ring |
 | `AudioOffset` (PC) | 0.03 s | Draw strikes later (if they look early against the sound) | Earlier |
 | `DriftMax` (PC) | 0.06 s | | Resync the song more often |
 
-Check against the ball: a jump is airborne about 1.43 s and clears 20 for about 1.38 s, so a ball that takes off 0.05 to 0.7 s before a ring is still well up when it passes. A clean window of 0.65 s out of every jump cycle is what makes timing count.
+Check against the ball: a jump at 520 is airborne about 1.06 s, reaches about 138, and is above 20 for about 0.98 s and above 50 for about 0.85 s. Between colours, 2 s minus 1000 / 1200 leaves 1.17 s.
 
 ## Player counts
 
-| Players | Drum | Sticks | Notes |
+| Players | Drum | Owners per ring | Notes |
 |---|---|---|---|
-| 2 | Small (radius 1600) | 1, 2 in the chorus | Slams are rare; it's a rhythm duel. No AI |
-| 3 to 4 | Small | 1, 2 in the chorus | Racing to the strike spot for the 2 |
-| 5 to 8 | Small | 2 from the chorus on | Crowds at the strike spots; slams matter |
-| 9 to 12 | Large (radius 2000, `BP_ArenaExtension`, `MinPlayers` 9) | 2, and a third in the finale | Spots move out to radius 1100 |
+| 2 | Small (radius 1600) | 1 | The race to each circle is a one-on-one shove. Losing it, you can still score 1 with a good jump, or give away a point. No AI |
+| 3 to 4 | Small | 1 | |
+| 5 to 8 | Small | 2 | Crowds at the circles |
+| 9 to 12 | Large (radius 2000, `BP_ArenaExtension`, `MinPlayers` 9) | 3 | Spots move out to radius 1000. If the crowd is too rough, raise the owners before adding a stick |
 
 ## Finishing order
 
-The Score module ranks by total. Ties share a place. `ResultText` is "`N` points". Check how the Score module breaks ties before building: if it doesn't share places, set placements yourself before calling the parent `FinishMinigame`.
+The Score module ranks by total. Ties share a place and go to the shared dice roll-off ([framework](../minigame-framework.md#tie-break-dice-roll-off)). `ResultText` is "`N` points". Scores go down as well as up: `AddScore` takes a negative amount (Lightning Rod already took points that way). Never take more than the victim has.
 
 ## Controls
 
@@ -92,9 +114,9 @@ The Score module ranks by total. Ties share a place. `ResultText` is "`N` points
 
 | Property | Value | Why |
 |---|---|---|
-| `maxRollSpeed` | 650 | Getting to the strike spot in time for the 2 |
-| `JumpZ` | 0 (keep 700) | The whole game is this jump; don't change it without re-tuning `GoldHigh` |
-| `bCanBoost` | on, "BOOST" | Rushing to a strike spot, and slams |
+| `maxRollSpeed` | 650 | Getting to the next circle in time |
+| `JumpZ` | 520 | About 1.06 s in the air and 138 high, so nobody clears a gold ring by jumping high and there is always time between colours. Don't change it without redoing the sums under Tuning |
+| `bCanBoost` | on, "BOOST" | Rushing to a circle, and shoving rivals out of it |
 | `BoostPower` | 3.0 | Default |
 | `bBoostSteer` | on | |
 | `bCanDraft`, `bSlopeSpeed` | off | |
@@ -117,46 +139,47 @@ Units are cm, relative to the skin at `FloorZ` 2000. `ArenaCentre` is the skin's
 
 - **Skin:** a flat disc of radius 1600 (large 2000). Flat, matte, pale: the safe floor. It never moves; the ring ripple is drawn on top and has no collision.
 - **Rim:** a hoop 60 above the skin and 100 wide round the edge (solid), with invisible Pawn-only walls 800 high on its outer edge.
-- **Strike spots:** the centre plus six at radius 900, every 60 degrees (large: radius 1100). The pattern table names them 0 (centre) to 6; "R" picks one from a seeded stream every machine shares.
+- **Strike spots:** the centre plus six at radius 900, every 60 degrees (large: radius 1000), numbered 0 (centre) to 6. Every spot is next to the centre and to the one on either side of it. The table gives the time and colour of a strike; the host picks the spot.
 - **Spawn markers:** 12 on a circle of radius 1300, 92 above the skin.
-- **The sticks** hang over the drum on a lighting truss 1800 up and swing down to the spot on each strike. They are visual only: no collision.
+- **The sticks** hang over the drum on a lighting truss 1800 up and swing down to the spot in turn. They are visual only: no collision.
 - **Around the drum:** the stage floor (z -300, off the drum, unreachable behind the walls), speaker stacks, cymbals, a lighting truss and a crowd of cheering balls in the dark. Nothing tall within 2200 x `ViewScale` of the centre except the truss, which must sit outside the intro sweep's path (check with captures).
 
 ## Blueprints
 
 | Asset | Parent | Holds |
 |---|---|---|
-| `BP_MG_DrumRoll_GM` | `BP_Minigame_GM` (from `new_minigame`, modules Score and Timer) | Tune variables; `StrikeTick` (0.05 s, telegraphs), `StartSong` (in `StartRound`: sets `SongStartAt` and `PatternSeed`), `JudgeResult` (see Networking), `GoldSweep` (0.1 s: fills in gold hits nobody reported), `OnBump` (slams); game-state class `BP_DRm_GS`, controller `BP_DRm_PC`, pawn `BP_DRm_Ball` |
-| `BP_DRm_GS` | `BP_Minigame_GS` | Replicated: `SongStartAt`, `PatternSeed`, `bBigDrum`. Builds the strike list (`Strikes`: id, time, spot, kind, stick) from `DT_DRm_Pattern` on every machine, identically. `bHideCount` on |
-| `BP_DRm_PC` | `BP_Minigame_PC` | Judging Tune values; `RingTick` (local: finds rings passing its own ball, judges, reports, staggers); the song player (`SongTick`: start, seek, resync); creates `WBP_DRm_HUD` when play starts (`AddToPlayerScreen`) |
-| `BP_DRm_Ball` | `BP_Character` | `LastTakeoffAt` (local), `StaggerUntil` (local), `ApproachRing` component (see UI), a blob shadow |
-| `BP_DRm_Rings` | Actor, placed once, not replicated | Draws every live ring on every machine from `Strikes` and the server clock: instanced arc segments for red rings on the skin and gold hoops in the air |
-| `BP_DRm_Stick` | Actor, placed 3 times, not replicated | Swings to each strike assigned to it (`Stick` column), from the clock. The shadow under it is the telegraph kit's, spawned by the host |
-| `DT_DRm_Pattern` | Data table of `S_DRm_Strike` (`Bar`, `Beat`, `Kind` red, gold or roll, `Spot` 0 to 6 or -1 for R, `Stick` 0 to 2, `MinPlayers`) | Imported from the CSV that `Tools/audio/drum_pattern.py` writes. Rows with `MinPlayers` above the head count are skipped (the third stick) |
-| `WBP_DRm_HUD` | UserWidget | See UI |
+| `BP_MG_DrumRoll_GM` | `BP_Minigame_GM` (from `new_minigame`, modules Score and Timer) | Tune variables; `StartSong` (in `StartRound`: sets `SongStartAt`), `PickSpot` (0.5 s before each shadow), `JudgeOwners` (about 0.35 s after each beat), `JudgeResult` and `SettleCatch` (see Networking), `RingSweep` (0.1 s: works out any ring nobody reported); game-state class `BP_DRm_GS`, controller `BP_DRm_PC`, pawn `BP_DRm_Ball` |
+| `BP_DRm_GS` | `BP_Minigame_GS` | Replicated: `SongStartAt`, `Spots` (the chosen spot for each strike so far, by id), `Owners` (up to three player states for each of the last few rings), `bBigDrum`. Builds the strike list (`Strikes`: id, time, colour, stick, when to show) from `DT_DRm_Pattern` on every machine, identically. `bHideCount` on |
+| `BP_DRm_PC` | `BP_Minigame_PC` | Judging Tune values; `RingTick` (local: finds rings passing its own ball, judges, reports, shoves); the song player (`SongTick`: start, seek, resync); `bUseHudFrame` and `FeedHud` |
+| `BP_DRm_Ball` | `BP_Character` | `StaggerUntil` (local), `ApproachRing` component (see UI), a blob shadow |
+| `BP_DRm_Rings` | Actor, placed once, not replicated | Draws every live ring on every machine from `Strikes`, `Spots` and the server clock: the painted circle and stick shadow before a strike, then instanced arc segments for red rings on the skin and gold hoops in the air, with a stripe in the owner's colour |
+| `BP_DRm_Stick` | Actor, placed twice, not replicated | Swings to every second strike, from the clock. Both roll on the middle from 70 to 74 s |
+| `DT_DRm_Pattern` | Data table of `S_DRm_Strike` (`Bar`, `Beat`, `Kind` red or gold, `Mult` 1 or 2) | Imported from the CSV that `Tools/audio/drum_pattern.py` writes. |
 | `DA_MG_DrumRoll` | `BP_MinigameDefinition` | See UI; `MinPlayers` 2, `MaxPlayers` 12 |
 
 The shared pieces (see the [playbook](README.md#shared-pieces)):
 
-- **Owner-judged result** (built by Roll Up, Roll Up; specified in [roll-up-roll-up.md](roll-up-roll-up.md#the-owner-judged-result-shared-piece)), with the position history part (built by Leaf It Late, or here if that isn't built).
-- **Telegraph kit** (built by High and Dry): the stick shadow with a shrinking ring. The host's `StrikeTick` (0.05 s) calls `Telegraph(Spot, Shape, 150, Lead, none, false)` when a strike is `TelegraphBeats` away: Shape 0 (disc) and red for a red strike, Shape 3 (ring only) and gold for a gold one, so the two differ in shape as well as colour. The kit draws from `StartAt` and `HitAt`, so it stays on the beat even though the spawn arrives late on clients.
-- **Fun log.** Events: `score`, `lead`, `ring` (value = result: 0 bonk, 1 over, 2 clean, 3 gold hit, 4 gold safe), `near`, `slam`, `resync`, `idle`.
-- **Per-player pop**, for "+2", "BONK!" and "-1".
+- **Owner-judged result** (built by Roll Up, Roll Up; specified in [roll-up-roll-up.md](roll-up-roll-up.md#the-owner-judged-result-shared-piece)), with the position history part (1.5 s). The bump referee already keeps a history of every ball, but only about 0.48 s of it (40 samples, 12 ms apart): enough for `JudgeOwners`, too short for `RingSweep`, which looks back a second.
+- **Warning circle:** the `SM_Telegraph_Disc` and `SM_Telegraph_Ring` meshes, drawn by `BP_DRm_Rings` itself from the server clock: a filled disc for red, a ring only for gold, so the two differ in shape as well as colour.
+- **Fun log.** Events: `score`, `lead`, `own`, `ring` (value = result: 0 caught, 1 jumped, 2 safe), `catch` (value = the owner's index), `resync`, `idle`.
+- **World pop** (`UI/Widgets/WBP_WorldPop`), for "+2", "+1" and "-1" over a ball.
 
 ## Networking
 
-- **Rings are data.** A ring is a strike from the table: centre, start time and kind. Its radius at any moment is `RingSpeed` x (server time - start). Nothing about a ring replicates; every machine computes the same list from `DT_DRm_Pattern`, `SongStartAt` and `PatternSeed`.
-- **Owner-judged.** Each machine judges its own ball against each ring as it passes, because a jump's timing against a ring is finer than the lag. The owner sees the ring where its own clock puts it, and judges against what it sees.
-- **What is sent** (`ReportResult`), once per ring per ball: `Kind` "ring", `Value` = result (0 to 4), `Data` = (ring id, distance from the strike spot, seconds since takeoff), `At` = when the ring reached the ball.
+- **Rings are data.** A ring is a strike from the table: start time and colour, plus the spot the host picked. Its radius at any moment is `HubRadius` + `RingSpeed` x (server time - start). Only `Spots` and `Owners` replicate; every machine computes the rest from `DT_DRm_Pattern` and `SongStartAt`.
+- **Spots are sent early.** The host adds a strike's spot to `Spots` 0.5 s before its shadow is due (`ForceNetUpdate`), and each machine shows it at the server time in the strike list. Nobody sees the next circle first.
+- **Owners are the host's.** About 0.35 s after the beat, when the news of every ball has arrived, `JudgeOwners` reads where each ball was at the beat from its history and writes the nearest `RingOwners` balls inside the circle to `Owners`. Equal distances go by lot. The stripe, "+2" and the pay come from that. Until then the ring is plain.
+- **Rings are owner-judged.** Each machine judges its own ball against each ring as it passes, because a jump's timing against a ring is finer than the lag. The player sees the ring where its own clock puts it, and is judged against what it sees.
+- **What is sent** (`ReportResult`), once per ring per ball: `Kind` "ring", `Value` = result (0 caught, 1 jumped, 2 safe), `Data` = (ring id, distance from the strike spot, ball height), `At` = when the ring reached the ball. A ball inside the circle at the beat sends 2.
 - **The host's sanity checks** in `JudgeResult` (each refusal logged with a code):
   1. The ring id exists and `At` is within its life (from its start to when it passes the rim); one report per ring per ball.
-  2. The host's `PosAt` for that ball, between `At` and `At` + ping + 0.2 s, is within `RingSlack` (250) of the ring's radius at `At`.
-  3. For a clean (2): in the same window, the host's history shows the ball's bottom above the skin + `ClearZ`.
-  4. For a near pay: the host's own distance to the spot is within `NearRadius` + 150.
-- **Gold hits can't be skipped.** A player who doesn't report a gold ring would dodge its penalty, so `GoldSweep` on the host checks each ball 1 s after a gold ring passed it (`PosAt` at the pass time): if there is no report and the ball was inside the gold band, the host applies the loss itself.
-- **The bonk is local.** The owner shoves its own ball outward by replacing its input for `StaggerSeconds` (input, so it is predicted like any other move). No launch, no correction.
-- **The slam is the host's.** `OnBump` on the host, with the victim in the air on the host's copy: `LaunchCharacter` downward through the shared launch path, so `TrustUntil` covers it. The victim is then on the skin for the next ring, as their own machine sees it.
-- **Corrections test:** at 150 ms, count `Server: Error for` lines through a whole song, with the host slamming a client four times. The pass mark is 0 outside the slams and 0 during them (trust covers them).
+  2. The host's `PosAt` for that ball, between `At` and `At` + ping + 0.2 s, is within `RingSlack` (250) of the ring's radius at `At`. For a ball that says it was in the circle: within `HubRadius` + 50 of the spot at the beat.
+  3. For a red ring jumped (1): in the same window, the ball's bottom is above the skin + `ClearZ`.
+  4. For a gold ring called safe (2): in the same window, the ball is at some moment below `GoldLow`.
+- **Catches wait for the owners.** `SettleCatch` holds a caught report until `Owners` is known, then takes the point (if the victim has one) and gives it to the next owner in turn, in the order the catches happened.
+- **Nothing can be skipped.** `RingSweep` on the host looks at each ball 1 s after a ring passed it. With no report, the host works out the result itself from the ball's history. At 76 s it settles the last ring at once, before the results.
+- **The shove is local.** The owner shoves its own ball outward by replacing its input for `ShoveSeconds` (0.3 s), and ignores its jump for `StaggerSeconds` (input, so it is predicted like any other move). No launch, no correction.
+- **Risk: shoves at the beat.** At 150 ms the ring may go to the ball that looked second on one screen. The host's answer is the same for everybody.
 
 ### The music sync plan
 
@@ -173,48 +196,49 @@ The shared pieces (see the [playbook](README.md#shared-pieces)):
 **Definition:**
 
 - `DisplayName` DRUM ROLL.
-- `Tagline` "Jump the rings".
-- `HowToPlay` "Jump red, stay down for gold!" (29 characters).
-- `ControlHints`: move, jump, boost.
+- `Tagline` "Own the beat".
+- `WinRule` "Most points wins".
+- `HowToPlay`, three lines: "Be nearest the stick to own its ring: 2 points." / "Jump red rings for 1 point. Stay down for gold." / "Get caught and its owner takes 1 point off you."
+- `Controls`: Move, Jump, Boost.
 - `AccentColour` stage red (0.9, 0.15, 0.25).
 - `Icon`: a ball jumping a red ring on a drum skin.
 
-**How-to card:** the shared card, with jump and boost rows. `HowCardText` for everyone: "Jump red, stay down for gold!".
+**Briefing:** the shared screen, with move, jump and boost rows.
 
 **Ring preview** (the depth and timing cues; all four must agree):
 
 1. **The ring itself**, drawn by `BP_DRm_Rings`:
    - Red: a ripple band on the skin, 60 wide and 40 tall at its crest, red with a white crest line. Built from instanced arc segments (`SM_Drum_RingSeg`, about 90 long each) placed round the current radius every frame.
    - Gold: a glowing gold hoop at the gold band's middle height (about 165 above the skin, 30 thick) from `SM_Drum_GoldSeg`, **with a thin dark line on the skin directly under it** so its position reads from above.
+   - A stripe in the owner's ball colour runs round it once the owner is known (up to three stripes). Your own ring is brighter on your screen.
 2. **Approach circle** (`BP_DRm_Ball.ApproachRing`, your own ball only): a ring on the skin round your ball for the next ring that will reach you.
    - Radius = 40 + 300 x clamp(`TimeToArrive` / 1.0, 0, 1), where `TimeToArrive` = (your distance from its strike spot - its radius) / `RingSpeed`. It closes onto your ball's outline as the ring arrives.
-   - A shaded band on it marks the clean take-off window for red (`TimeToArrive` 0.5 to 0.15 s, radius 190 to 85): jump while the circle is in it.
-   - Red ring coming: a solid red circle. Gold ring coming: a dashed gold circle with a down chevron, and no take-off band.
+   - Red ring coming: a solid red circle. Gold ring coming: a dashed gold circle with a down chevron. Nothing shows for a ring that can't touch you.
    - The ring after the next shows as a faint thin circle, so two close rings read as two.
 3. **Blob shadow** under every ball (a dark disc, radius 25 shrinking slightly with height) for reading who is in the air.
-4. **Beat lamp**, HUD top centre under the clock: a `WBP_Badge` that pulses on every beat (from the clock), white on beats 2 and 4, red on 1 and 3, gold when the next strike is gold.
+4. **Beat lamp:** the HUD frame's meter (below).
 
-**HUD (`WBP_DRm_HUD`, over the shared HUD):**
+**HUD:** the shared HUD frame (`bUseHudFrame`, filled in `FeedHud`). No HUD widget of this game's own.
 
-- **Section chip** beside the beat lamp: "VERSE", "CHORUS", "GOLD RINGS", "FINALE", "DRUM ROLL" on a `WBP_Pill`, changing with the song.
-- **Streak counter** beside your score: clean jumps in a row ("x4") on a `WBP_Pill`; it resets on a bonk. Display only, no points.
-- **Scoreboard:** the shared `WBP_ScoreHUD` with the Score module.
+- **Beat lamp:** `SetMeter`, filling up to the next strike in that ring's colour, with a drumstick icon that is full on the beat. The tag says "JUMP" for red and "STAY DOWN" for gold, and "x2" on the last ring.
+- **Your own state:** `SetStatus`, "YOUR RING!" in your colour while a ring you own is spreading, "NO JUMP" while you are staggered.
+- Clock, scores and the boost ring come from the frame itself.
 
 **In the world:**
 
-- **Stick shadow** (telegraph kit): a red disc with a shrinking ring for a red strike, a gold ring only (no disc) for a gold one, 1 s before.
+- **Strike circle:** radius 250, painted on the skin with the stick's shadow closing onto its middle, 2 s before (1.5 s in the fast part). Red and filled for a red strike, a gold ring only for a gold one.
 - **Your ball:** the approach circle is your ball's marker. Add the playbook's white arrow 80 above it too, since 12 balls jump at once.
-- **Numbers:** a white "+1" or gold "+2" rises over a ball on a clean jump, from the score change; a red "-1" for a gold hit.
+- **Numbers:** gold "+2" over a new owner, white "+1" on a jumped ring, red "-1" over a caught ball.
 
-**Per-player pops:**
+**Your own news:**
 
-- "+2 NEAR!" (gold), "+1" (white) on a clean jump.
-- "BONK!" (Slate) on a red bonk, "GOLD! -1" (red) on a gold hit.
-- "SLAMMED!" (Slate) for the slammed player.
+- "YOUR RING! +2" (gold, `PushAlert`).
+- "CAUGHT RED! +1" (gold, `PushFeed`) for an owner, with the victim's name.
+- "CAUGHT! -1" (red, `PushValue`) for the victim.
 
-**Shouts** (global moments only): "GOLD RINGS!" at 40 s, "DRUM ROLL!" at 70 s.
+**Shouts** (global moments only): "FASTER!" at 40 s, "LAST BEAT! DOUBLE!" at 70 s.
 
-**Camera:** the default follow camera, pitched down to 30 degrees so the rings around the ball show. The slammed player gets a short camera shake.
+**Camera:** the default follow camera, pitched down to 30 degrees so the rings around the ball show. A caught player gets a short camera shake.
 
 **Results:** "`N` points".
 
@@ -231,8 +255,8 @@ Script `Tools/blender/assets/drum_stage.py`; import with `Tools/drumroll_import.
 | `SM_Drum_Rim` | Hoop, inner radius 16 m, 1 m wide, 0.6 m above the skin, chamfered. Origin at the centre of the skin | `Chrome` | 24 box hulls (`UCX_`) round the ring |
 | `SM_Drum_RimLarge` | The same at radius 20 m | Same | 24 box hulls |
 | `SM_Drum_Stick` | Giant drumstick 12 m long, 0.5 m across, a round tip. Origin at the grip end (the pivot) | `Wood` (`MI_Kit_DrumStick`), `Tip` (`MI_Kit_Cream`; gold strikes swap it to `MI_Kit_DrumGold` by a material override) | None |
-| `SM_Drum_RingSeg` | A ripple segment: 0.9 m long along X, 0.6 m wide, 0.4 m tall at the crest, a white crest stripe. Origin at its bottom centre | `Ring` (`MI_Kit_DrumRing`), `Crest` (`MI_Kit_MilkWhite`) | None |
-| `SM_Drum_GoldSeg` | A hoop segment: 0.9 m long, 0.3 m thick round tube. Origin at its centre | `Gold` (`MI_Kit_DrumGold`) | None |
+| `SM_Drum_RingSeg` | A ripple segment: 0.9 m long along X, 0.6 m wide, 0.4 m tall at the crest, a white crest stripe. Origin at its bottom centre | `Ring` (`MI_Kit_DrumRing`), `Crest` (`MI_Kit_MilkWhite`; tinted to the owner's colour) | None |
+| `SM_Drum_GoldSeg` | A hoop segment: 0.9 m long, 0.3 m thick round tube with a thin stripe. Origin at its centre | `Gold` (`MI_Kit_DrumGold`), `Crest` (as above) | None |
 | `SM_Drum_Truss` | Square lighting truss 2 m section, 40 m long, for a square rig over the drum at 18 m. Origin at one end, centre | `Truss` (`MI_Kit_Iron`) | None |
 | `SM_Drum_Can` | Stage spotlight can, 0.8 m. Origin at the clamp | `Can` (`MI_Kit_DrumSpeaker`), `Lens` (`MI_Kit_DrumLens`) | None |
 | `SM_Drum_Speaker` | Speaker stack 3 x 2 x 6 m with two big cones. Origin at the foot | `Cab` (`MI_Kit_DrumSpeaker`), `Cone` (`MI_Kit_Iron`) | None |
@@ -254,7 +278,7 @@ Reused: `BP_PvB_NPC` (Kind 1, cheering) as the crowd of balls in front of the st
 | `MI_Kit_DrumSpeaker` | Near black (0.03, 0.03, 0.04) | |
 | `MI_Kit_DrumLens` | Warm white | Emissive strength 4 |
 
-**Map** (`Tools/drumroll_build.py`, safe to rerun): skin, shell and rim in both sizes tagged `NoExtension` / `Extension`, a `BP_ArenaExtension` with `MinPlayers` 9, `BP_DRm_Rings`, three `BP_DRm_Stick`s on the truss, the stage, speakers, cymbals, spotlight cans, the crowd, invisible walls for both sizes, 12 spawn markers, and a dark sky with coloured spotlights on the drum (the skin must stay bright: light it from above).
+**Map** (`Tools/drumroll_build.py`, safe to rerun): skin, shell and rim in both sizes tagged `NoExtension` / `Extension`, a `BP_ArenaExtension` with `MinPlayers` 9, `BP_DRm_Rings`, two `BP_DRm_Stick`s on the truss, the stage, speakers, cymbals, spotlight cans, the crowd, invisible walls for both sizes, 12 spawn markers, and a dark sky with coloured spotlights on the drum (the skin must stay bright: light it from above).
 
 Add a `Gallery/Drum` group to `KitGallery`.
 
@@ -267,78 +291,58 @@ The song is the level, so it is made first in stage 1 (a plain click-track versi
 | Bars | Section | Music |
 |---|---|---|
 | 1 to 2 | Intro | Kick on every beat, hi-hat on the off-beats. Played from the countdown so the beat is already going at GO |
-| 3 to 8 | Verse 1 | Bass enters. A big tom hit on every strike |
-| 9 to 14 | Verse 2 | Lead enters. A bell on each gold strike |
-| 15 to 20 | Chorus | Full kit, louder; two toms for two-stick strikes |
-| 21 to 28 | Gold | A new lead line, a bell on every gold strike |
-| 29 to 35 | Finale | The intense part: double-time hi-hat, rising lead |
-| 36 to 37 | Drum roll | A snare roll building over 4 s, a tom on each roll ring |
-| 38 | Crash | Cymbal crash on beat 1, ringing out to 76 s |
+| 3 to 8 | Verse 1 | Bass enters. A big tom hit on each red strike, a bell on each gold one |
+| 9 to 14 | Verse 2 | Lead enters |
+| 15 to 20 | Chorus | Full kit, louder |
+| 21 to 35 | Faster | The intense part: double-time hi-hat, rising lead, strikes on every third or fourth beat |
+| 36 to 37 | Drum roll | A snare roll building over 4 s. Sound only, no new rings |
+| 38 | Last beat | One huge drum hit and a cymbal crash on beat 1, ringing out to 76 s |
 
-There is no separate intense track: the song's own finale (from 56 s) is its intense version. That differs from the playbook's rule on purpose.
+There is no separate intense track: the song's own fast part (from 40 s) is its intense version. That differs from the playbook's rule on purpose.
 
 **How the strike table is authored against the song:**
 
-- One source: `Tools/audio/drum_pattern.py` lists every strike as (bar, beat, kind, spot, stick, min players). Beats can be fractions (2.5 is the off-beat) for the drum roll.
+- One source: `Tools/audio/drum_pattern.py` lists every strike as (bar, beat, kind, mult). The script checks that a change of colour always has 4 beats and that no two strikes are closer than 3.
 - `Tools/audio/make_drum_audio.py` imports that list, writes the song with a tom hit exactly on each red strike's beat and a bell on each gold one, and writes `Imports/Audio/drum_roll_pattern.csv`.
-- The CSV is imported as `DT_DRm_Pattern`. Change the pattern, rerun the script, reimport both: the song and the strikes can't drift apart.
-- Strike time = `SongStartAt` + (bar - 1) x 2 + (beat - 1) x 0.5. The stick starts its swing `TelegraphBeats` before.
+- The CSV is imported as `DT_DRm_Pattern`. Change the pattern, rerun the script, reimport both: the song and the strikes can't drift apart. The spot isn't in the table, because the host picks it live.
+- Strike time = `SongStartAt` + (bar - 1) x 2 + (beat - 1) x 0.5. The circle shows `TelegraphBeats` before (`TelegraphBeatsFast` from 40 s, 8 beats for the last strike), and the stick swings in time to land on the beat.
 
 **Other sounds:**
 
 | Sound | Source | Use |
 |---|---|---|
 | `S_Drum_Shadow` | New | A rising whoosh as a stick shadow appears. It is the warning; it must be heard |
-| `S_Drum_Clean` | New | A bright click on a clean jump, pitch rising with the streak |
-| `S_Drum_Bonk` | New | A dull boing on a bonk |
-| `S_Drum_GoldHit` | New | A harsh bell on a gold hit |
-| `S_Drum_Crowd` | New, 12 s loop | The crowd, louder in the finale |
+| `S_Drum_Own` | New | The ring is yours: a bright cymbal choke |
+| `S_Drum_Jumped` | New | A light click as you clear a red ring |
+| `S_Drum_Caught` | New | A dull boing when a ring catches you |
+| `S_Drum_Crowd` | New, 12 s loop | The crowd, louder in the fast part |
 | `S_Hit_Soft`, `S_Hit_Hard`, `S_Jump`, `S_Boost` | Existing | |
 | `S_Countdown_Tick`, `S_Countdown_Go`, `S_Win` | Existing | |
 
 Synthesise with `Tools/audio/make_drum_audio.py`, modelled on `make_zombie_audio.py`.
 
-## Fun test
+## What to check
 
-**What has to be true** (stage 1):
+Richard plays for feel and balance. The build only has to show that it works.
 
-1. Jumping in time with the rings feels like playing the song, and players can tell a clean jump from a lucky one.
-2. Gold rings make players stop and think, so mashing jump loses.
-3. Moving to the strike spot for the 2 is worth the risk of the crowd there.
+**When playing, look for:**
 
-**What to measure** (fun log over five rounds with 3 to 4 windows, the host playing by hand):
+1. Does jumping the rings feel like playing the song? Does each ring look as if it lands on the beat?
+2. Do you race for the next circle while jumping the last ring, or pick one and ignore the other?
+3. Is it clear whose ring it is, and who took your point?
+4. Is the shoving at the circle fun, or too rough with a full field? If so, raise `RingOwners`.
+5. Are the rings still the main thing, and not just standing on a spot?
+6. Mashing jump must be a bad plan. Try it: it should end well under half of what trying gets you.
 
-| Measure | Healthy | Unhealthy |
-|---|---|---|
-| Clean share of red rings, trying players | 50 to 85% | Over 90% (too easy) or under 35% (unreadable) |
-| Near pays as a share of clean jumps | 20 to 45% | Under 10%: nobody goes to the spots |
-| Gold hits per trying player, 40 s on | 1 to 4 | Over 6: gold doesn't read |
-| Slams per round (4 players) | 2 to 8 | 0: rule unused |
-| Leader at 75% still wins | Under 60% of rounds | Over 75% |
-| `resync` events | 0 to 1 per round | More: the song drifts |
-| `reject` events | 0 | Any |
+**Script:** `Tools/mp_test/drum_round.py`, host and one client.
 
-**Lazy tests:**
-
-- STAND STILL: every red ring bonks it, gold is safe. Last on 0.
-- **Mashing jump must lose.** A test player jumping again the moment it lands (and a host holding jump) gets a clean jump only when a take-off happens to fall in the window (about a third of rings), and is inside the gold band for most gold rings. Check its total is under half a trying player's, and below a player who only jumps red rings even badly.
-- Hold boost: no effect on scoring; it must score about as badly as WANDER.
-- WANDER: must finish below anyone trying.
-- Hide at the rim: every ring still reaches it; it can't earn near pays. Must not beat a player using the spots.
-
-**Kill criteria:** after two rounds of tuning (`CleanEarly` 0.5 to 0.9, gold density), either mashing scores more than 60% of a trying player, or Richard can't feel the beat in the rings (the song and the strikes don't agree on his machine). Then rework (judge the jump's take-off against the beat instead of the ring) or drop the game.
-
-**Script scenario:** `Tools/mp_test/drum_round.py`, with 3 windows.
-
-1. On a client, jump by script at the right time for each red ring reaching it (from the strike list and its own position), and stay down for gold.
-2. Check:
-   - the client's clean count and score are the same on every machine;
-   - the client never reported a gold hit and the host's `GoldSweep` added none;
-   - every machine drew each strike's stick at the same server time (log it).
-3. Make the second client mash jump: its score is under half the first client's.
-4. Make a client skip its gold reports (a test flag) and stand in the gold band: the host applies the loss.
-5. Measure the song against the clock on the client every 2 s for a whole round: no more than one `resync`.
-6. Repeat 1 to 3 at 150 ms of lag, with the host slamming the first client four times, and count `Server: Error for` lines (the pass mark is 0).
+1. The client stands in a circle at the beat with the host outside it: the client gets 2 and both windows show its stripe. With both inside, the nearer one owns it.
+2. The client jumps a red ring: 1. It stays down for a gold one: 0, and no penalty.
+3. The host's ring catches the client: 1 point moves from the client to the host, and the client can't jump for 1 s. A client on 0 loses nothing and pays nothing.
+4. The client skips its reports (a test flag) and stands in a red ring: the host works out the catch itself.
+5. The spot is never the same twice running, and both windows show each circle at the same server time.
+6. The client mashes jump for one whole song while the host jumps by the strike list: the client ends under half the host's score. Run this step again with four windows, one of them mashing.
+7. The last ring pays double, the song is still in time on both machines at the end, both windows agree on the results, and a second round starts clean.
 
 ## Prompts
 
@@ -348,28 +352,28 @@ Paste one per session, in order. Each assumes the editor is open and not playing
 
 ```
 Add a Minigame ticket for Drum Roll to the board with Tools/board.py (status Ready to build, priority Low,
-pitch "Jump the rings"). In its body link docs/minigames/drum-roll.md. Don't change any other card.
+pitch "Own the beat"). In its body link docs/minigames/drum-roll.md. Don't change any other card.
 ```
 
-**Stage 1: grey-box and the fun gate**
+**Stage 1: grey-box**
 
 ```
 Build the Drum Roll grey-box from docs/minigames/drum-roll.md, following docs/minigames/README.md (stage 1)
-and docs/minigame-framework.md. It needs the owner-judged result (docs/minigames/roll-up-roll-up.md) with its
-position history (docs/minigames/leaf-it-late.md) and the telegraph kit (High and Dry's spec); build any that
-aren't built yet exactly as those specs describe.
+and docs/minigame-framework.md. It needs the owner-judged result (docs/minigames/roll-up-roll-up.md) with a
+position history of 1.5 s (the bump referee's is too short for RingSweep). If either isn't built yet, build it
+first as that spec describes.
 - Create it with Tools/new_minigame.py ("DrumRoll", "DRUM ROLL", modules ["Score", "Timer"]), Timer Duration 76.
 - Write Tools/audio/drum_pattern.py with the strike table from the Round timeline, and a first
   Tools/audio/make_drum_audio.py that makes a plain 76 s click track (kick on every beat, a tom on each strike)
   and the pattern CSV; import both (DT_DRm_Pattern).
 - Build the drum from an engine cylinder at the sizes in the Arena section, the rim, invisible walls and 12
   spawn markers from a rerunnable Tools/drumroll_build.py. Draw rings with instanced cubes as segments.
-- Write the song start and resync, the strike list from the clock, the owner's ring judging, stagger and
-  reports, the host's checks and GoldSweep, and slams in OnBump, with every Tune variable as a default.
-- Build the approach circle now (it is the game's readability, so it belongs in the fun gate) as a plain
-  ring; use the shared HUD otherwise. Fill DA_MG_DrumRoll and enable it.
-Then run the fun gate: the lazy tests with dev-mode test players, mashing jump by hand and with a test
-player, and five rounds with 3 windows, and report the fun_report numbers against the spec's Fun test table.
+- Write the song start and resync, the strike list from the clock, the host's spots and ring owners, each
+  machine's own ring judging, shove and reports, the host's checks, catches and RingSweep, with every Tune
+  variable as a default.
+- Build the approach circle now (it is the game's readability, so it can't wait) as a plain
+  ring; use the shared HUD frame otherwise. Fill DA_MG_DrumRoll and leave it disabled until Richard has played it.
+Then play one full song with a host and one client and check every rule once, mashing jump included.
 Save as you go. Restart the editor before trusting a play test after editing graphs by script. Don't start
 art or custom UI.
 ```
@@ -377,24 +381,20 @@ art or custom UI.
 **Stage 2: network**
 
 ```
-Network-test Drum Roll (docs/minigames/drum-roll.md, Networking, music sync plan and Fun test sections). Write
-Tools/mp_test/drum_round.py as the spec describes and run it with 3 windows at 0 and 150 ms of lag, including
-the mashing client, the skipped gold reports and the slams. Check every ring result and score from the client
-side as well as the host, and log the song's drift on each client. Fix what fails, then record results and
+Network-test Drum Roll (docs/minigames/drum-roll.md, Networking, music sync plan and What to check sections). Write
+Tools/mp_test/drum_round.py as the spec describes and run it with a host and one client, including
+the mashing client and the skipped reports. Check every ring's owner, result and score from the client
+side as well as the host, and log the song's drift on the client. Fix what fails, then record results and
 lessons in the spec and in docs/minigame-framework.md.
 ```
 
 **Stage 3: UI**
 
 ```
-Design the Drum Roll HUD and ring preview from the UI section of docs/minigames/drum-roll.md and the UI style
-in docs/unreal/conventions-and-resources.md. First make an HTML mock-up with the real font
-(Imports/UI/LilitaOne-Regular.ttf) and prompt icons (Imports/UI/Prompts): three options for the approach
-circle (red and gold), the beat lamp and the section chip, shown over a screenshot of the grey-box with 8
-balls and two rings on the skin, and stop for me to pick.
-After I pick: build WBP_DRm_HUD from WBP_Pill, WBP_Badge and WBP_PromptLine (no new texture per colour), the
-approach circle, the gold ring's floor line, the numbers over balls and the pops. Check it by screenshot on
-host and client.
+Build the Drum Roll HUD and ring preview from the UI section of docs/minigames/drum-roll.md and the UI style
+in docs/unreal/conventions-and-resources.md, on the shared HUD frame: the beat lamp, the strike circle and
+stick shadow, the approach circle (red and gold), the owner's stripe, the gold ring's floor line, the numbers
+over balls and the alerts. Check it by screenshot on host and client.
 ```
 
 **Stage 4: art**
@@ -434,13 +434,13 @@ the checklist.
 ## Checklist
 
 - [ ] Ticket on the board
-- [ ] Created with `new_minigame`; definition registered and enabled
+- [ ] Created with `new_minigame`; definition registered; Richard enables it after playing
 - [ ] Pattern script, click track and data table made; song starts and resyncs from the clock
 - [ ] Grey-box playable with the approach circle
-- [ ] Fun gate passed, mashing loses (numbers recorded below)
+- [ ] Mashing jump ends under half of a trying player's score, with 2 and with 4 players
 - [ ] Returns a finishing order; works in free play, showdown and board game
-- [ ] Network test with clients at 150 ms, no corrections; gold sweep works
-- [ ] HUD mock-up picked; approach circle, beat lamp, chips and pops built
+- [ ] Host and one client agree on a full song; ring sweep works
+- [ ] HUD frame filled; strike circle, approach circle, beat lamp, stripes and alerts built
 - [ ] Art reviewed in the gallery; map rebuilt on real pieces
 - [ ] Song and sounds made and heard by Richard
 - [ ] Played by hand with real players
@@ -448,13 +448,9 @@ the checklist.
 
 ## Open questions
 
-- Changed from the ideas doc: a red ring pays only for a **clean** jump (take-off in a window before it arrives), not for being in the air. Being in the air was enough to score in the original, and mashing jump would have won.
-- Changed: a gold hit costs a point, and the host fills in gold hits nobody reported, so skipping reports doesn't help a cheat.
-- Changed: a bonk shoves the ball by replacing its input, not by a launch, so it predicts on the client. The ideas doc said "bounced toward the rim".
-- Changed: gold rings start at 22 s, a few at a time, not all at 40 s, so they are learned before they matter.
-- Is a quarter-beat drum roll at the end readable, or just noise? Cut it to half-beats if players can't tell the rings apart.
+- Is the race to the circle too close to Buzzer Round's BE ON RED or Hey Presto's spotlights? Only the instant of the beat counts here, and the rings have to stay the main thing. If they don't, lower `OwnPay` to 1 first.
+- Is "-1" for being caught too harsh for a beginner, who may sit on 0 for a while?
 - Does the dev menu need a way to skip to a song section for testing (a `DevSkipTo` on the game mode)?
-- Does the Score module share places on a tie?
 
 ## Playtest notes
 

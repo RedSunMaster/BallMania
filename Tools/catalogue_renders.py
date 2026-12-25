@@ -11,7 +11,7 @@ def prop(obj,**values):
     for key,value in values.items(): obj.set_editor_property(key,value)
 actors=u.get_editor_subsystem(u.EditorActorSubsystem)
 editor=u.get_editor_subsystem(u.UnrealEditorSubsystem)
-names='LightningRod HighAndDry Sumo CookieCrumble HotCookie PinsVsBalls ZombieTag ButtonIt RedRagRodeo RockPaperStampede GateCrashers PolarShuffle HeyPresto'.split()
+names='LightningRod HighAndDry Sumo CookieCrumble HotCookie PinsVsBalls ZombieTag ButtonIt RedRagRodeo RockPaperStampede GateCrashers PolarShuffle HeyPresto DucksInARow Shunt CrateExpectations'.split()
 def definition(key): return u.load_asset(base+'Minigames/Definitions/DA_MG_'+key)
 def loadmap(key):
  path=definition(key).get_editor_property('MapPath')
@@ -129,18 +129,72 @@ def stage(name,items):
         ball(-330,-300,2000,72,0)
         ball(235,-290,2000,72,1)
         ball(405,-215,2030,72,2)
+    if name=='DucksInARow':
+        # two lines: blue crosses at the back, red comes from the front with its own ducks, about to cut. Both balls keep inside the middle, as the briefing trims the sides
+        def duck(x,y,yaw,col=None):
+            c=piece('Bath_Duck',(x,y,2000),1,yaw)
+            if col:
+                mat=c.create_dynamic_material_instance(c.get_material_index('Tint'),u.load_asset(base+'Minigames/DucksInARow/MI_DR_Tint'))
+                mat.set_vector_parameter_value('Color',u.LinearColor(*col,1))
+            else: c.set_material(c.get_material_index('Tint'),u.load_asset(kit.replace('SM_','MI_Kit_')+'BathDuck'))
+        ball(-40,420,2000,50,1)
+        for i in range(5): duck(55+65*i,420+30*math.sin(i/1.6),180+12*math.cos(i/1.6),colours[1])
+        ball(310,150,2000,50,0)
+        for i in range(3): duck(310+.2*(92+65*i),150-.98*(92+65*i),102,colours[0])
+        for x,y,yaw in ((60,120,200),(-70,560,150),(400,560,-30),(170,590,60)): duck(x,y,yaw)
+    if name=='Shunt':
+        # orange hits the wagon at the end of a run-up, blue comes the other way for the lever
+        x,z=60,2002
+        for key,up,over in (('Rail_Wagon',0,'RailOrange'),('Rail_WagonArrows',0,'RailOrange'),('Rail_LeverPad',217,None),('Rail_Lever',219,None)):
+            c=piece(key,(x,0,z+up),1)
+            if over: c.set_material(c.get_material_index('Chevron'),u.load_asset(kit.replace('SM_','MI_Kit_')+over))
+        for bx,by,i,ring,paint in ((-350,30,2,'Team_Ring','RailOrange'),(-450,330,0,'Team_Ring','RailOrange'),(410,230,1,'Team_Spikes','RailBlue')):
+            ball(bx,by,2000,50,i)
+            c=piece(ring,(bx,by,2004),1.9)
+            c.set_material(c.get_material_index('Fill'),u.load_asset(kit.replace('SM_','MI_Kit_')+paint))
+    if name=='CrateExpectations':
+        # stairs of crates in a flooding dock: blue holds a gold lid, red is on the way to shove it off, and the crane is bringing the next one. +X is on the left
+        paint=lambda c,slot,m: c.set_material(c.get_material_index(slot),u.load_asset(kit.replace('SM_','MI_Kit_')+m))
+        def crate(x,y,z,kind='Wood'):
+            c=piece('Dock_Crate',(x,y,z),1)
+            c.get_owner().set_actor_scale3d(V(1.154,1.154,1.231))
+            for slot,dark in (('Wood',''),('Frame','Dark')): paint(c,slot,'DryDockCrate'+kind+dark)
+        def lid(x,y,z,n):
+            piece('DryDock_Lid',(x,y,z),1)
+            piece('DryDock_LidNumber%d'%n,(x,y,z),1)
+        for x,y,pile in ((300,0,['Wood']),(150,0,['Brick','Wood']),(0,0,['Wood','Teal','Wood']),(-150,0,['Teal','Wood','Brick','Wood']),(300,150,['Teal','Wood']),(150,150,['Wood','Brick']),(-300,0,['Wood','Teal'])):
+            for i,kind in enumerate(pile): crate(x,y,2000+160*i,kind)
+            piece('DryDock_FoamCell',(x,y,2071),1)
+        piece('DryDock_Water',(0,0,2070),1)
+        lid(-150,0,2640,4)
+        fill=piece('DryDock_LidFill',(-150,0,2640),1)
+        fill.get_owner().set_actor_scale3d(V(.72,.72,1))
+        mat=fill.create_dynamic_material_instance(0,fill.get_material(0))
+        for p in ('Color','EmissiveColor'): mat.set_vector_parameter_value(p,u.LinearColor(*colours[1],1))
+        piece('DryDock_DropMarker',(300,150,2322),1)
+        piece('DryDock_LidNumber3',(300,150,2316),1).get_owner().set_actor_scale3d(V(.72,.72,1))
+        crate(300,150,2510,'Wood')
+        lid(300,150,2670,3)
+        piece('DryDock_Hook',(300,150,2828),1)
+        c=piece('DryDock_Cable',(300,150,4828),1)
+        c.get_owner().set_actor_scale3d(V(1.6,1.6,20))
+        ball(-190,45,2648,38,1)
+        ball(0,-10,2540,42,0)
     if name=='GateCrashers':
-        # one gate across the bridge: an arch to roll through, a window to jump through, and a ball that has yet to choose
-        x=-300
-        for a,b in ((-400,-270),(-70,110),(270,400)):
-            wall=piece('GC_FrameWall',(x,(a+b)/2,2000),1)
-            wall.get_owner().set_actor_scale3d(V(1,(b-a)/100,1))
-        piece('GC_FrameArch',(x,-170,2000),1)
-        piece('GC_FrameWindow',(x,190,2000),1)
-        for k in range(8): piece('GC_FrameCap',(x,-350+k*100,2500),1)
-        ball(x+10,-170,2000,66,1)
-        ball(x+75,190,2172,60,2)
-        ball(60,10,2000,64,0)
+        # one gate on its way down the bridge, cut and rimmed as the game does it: yellow holes to roll through, blue ones to jump through
+        import sys,importlib
+        if root+'Tools' not in sys.path: sys.path.insert(0,root+'Tools')
+        G=importlib.reload(importlib.import_module('gate_crashers_shapes'))
+        x,size=150,52
+        holes=(('Arch',-273,0),('Star',-92,250),('House',106,0),('Circle',265,254))
+        wall=piece('GC_ShapeWall',(x,0,2000),1)
+        for slot in range(3):
+            mat=wall.create_dynamic_material_instance(slot,wall.get_material(slot))
+            for i,(shape,y,z) in enumerate(holes): mat.set_vector_parameter_value('Hole%d'%i,u.LinearColor(y,z,1000*G.NAMES.index(shape)+size,1))
+        for shape,y,z in holes: piece('GC_Rim_'+shape,(x,y,2000+z),1).get_owner().set_actor_scale3d(V(1,size/100,size/100))
+        ball(x-10,-92,2250-34,34,2)
+        ball(-20,-273,2000,44,1)
+        ball(-70,160,2000,48,0)
     if name=='RockPaperStampede':
         # rock beats scissors: orange chases purple
         for x,y,kind,col in ((185,470,'Rock',(1,.5,.1)),(-215,520,'Scissors',(.6,.3,.9))):
@@ -151,15 +205,15 @@ def stage(name,items):
             mat.set_vector_parameter_value('Secondary',u.LinearColor(1,1,1,1))
             cap=piece('Stampede_Cap'+kind,(x,y,hop),125/25,yaw=90)
             for a in (c.get_owner(),cap.get_owner()): a.add_actor_world_rotation(u.Rotator(pitch=16),False,False)   # both lean into the run, to the left
-shots.update(HeyPresto=((-150,-1900,2860),(20,-470,2060),48),PolarShuffle=((1470,-330,2400),(2330,70,2040),58),GateCrashers=((880,110,2420),(-300,0,2200),60),ButtonIt=((-1250,-260,2620),(0,40,2170),58),RedRagRodeo=((-1200,-10,2430),(0,20,2195),58),RockPaperStampede=((-20,1420,2700),(0,480,2125),58))
+shots.update(CrateExpectations=((-230,-1420,3330),(60,60,2470),52),Shunt=((-330,1330,2600),(20,-60,2160),60),DucksInARow=((170,-540,2420),(170,255,2015),54),HeyPresto=((-150,-1900,2860),(20,-470,2060),48),PolarShuffle=((1470,-330,2400),(2330,70,2040),58),GateCrashers=((-960,-150,2380),(150,0,2190),56),ButtonIt=((-1250,-260,2620),(0,40,2170),58),RedRagRodeo=((-1200,-10,2430),(0,20,2195),58),RockPaperStampede=((-20,1420,2700),(0,480,2125),58))
 # in the editor both sizes of an arena show at once, with the props the game moves; a card shows the small arena without them
 def unseen(name):
-    if name not in ('ButtonIt','RedRagRodeo','RockPaperStampede','GateCrashers','PolarShuffle','HeyPresto'): return []
+    if name not in ('ButtonIt','RedRagRodeo','RockPaperStampede','GateCrashers','PolarShuffle','HeyPresto','DucksInARow','Shunt','CrateExpectations'): return []
     return [a for a in actors.get_all_level_actors() if a.actor_has_tag('Extension') or a.actor_has_tag('ExtensionWall') or a.actor_has_tag('NoExtensionWall')
-            or a.get_class().get_name() in ('BP_RRR_Bull_C','BP_RRR_Rag_C','BP_HP_Stage_C') or a.get_actor_label()=='SM_Rodeo_Post' or 'SM_Stampede_Case' in a.get_actor_label()]
+            or a.get_class().get_name() in ('BP_RRR_Bull_C','BP_RRR_Rag_C','BP_HP_Stage_C','BP_GC_Frame_C','BP_DR_Tub_C','BP_CE_Dock_C') or a.get_actor_label()=='SM_Rodeo_Post' or 'SM_Stampede_Case' in a.get_actor_label()]
 shots.update(CookieCrumble=((-1820,790,1960),(0,0,440),71),PinsVsBalls=((-490,-570,2430),(1750,58,2130),62),ZombieTag=((-1880,920,2610),(-320,180,2190),69),HotCookie=((-2350,-1280,3130),(0,0,2230),65),LightningRod=((-1750,-250,2960),(0,400,2720),66))
-# places left over each opening of the gate: widgets in play, so they are drawn on the finished picture, in the same font
-numbers={'GateCrashers':(((-268,-170,2385),'2'),((-268,190,2430),'1'))}
+# words on the finished picture, in the game's font: name -> ((place, text), ...)
+numbers={}
 def write_numbers(world,rt,name,loc,rot,fov,width):
     if name not in numbers: return
     f,r,z=u.MathLibrary.get_forward_vector(rot),u.MathLibrary.get_right_vector(rot),u.MathLibrary.get_up_vector(rot)
@@ -198,6 +252,11 @@ async def capture(name,width=480,wait=.5):
     if name=='HeyPresto':                                        # a capture leaves out what is drawn after depth of field: the line, the rings, the footlights
         c.set_editor_property('show_flag_settings',[u.EngineShowFlagsSetting(show_flag_name=k,enabled=True) for k in ('SeparateTranslucency','DepthOfField')])
     await asyncio.sleep(wait)
+    if name in ('DucksInARow','Shunt','CrateExpectations'):                          # came out plain white or black without being asked for: draw it by hand until the exposure settles
+        prop(c,capture_every_frame=False,always_persist_rendering_state=True)
+        for i in range(12):
+            c.capture_scene()
+            await asyncio.sleep(.1)
     if name in numbers:
         c.set_editor_property('capture_every_frame',False)
         c.capture_scene()

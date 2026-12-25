@@ -1,68 +1,91 @@
 # Glow Net
 
-**Status:** spec only, 20 December 2026. Not built, grey-boxed or played. Every number is a starting point to tune by playing. From [minigame-ideas.md](../minigame-ideas.md#25-glow-net); build with the [playbook](README.md). **Build it after [Shunt!](shunt.md)**: it needs Shunt!'s shared team support, used here for pairs.
+**Status:** spec only, written 20 December 2026, points rules rewritten 25 December 2026 ([why](#scoring-25-december-2026)). Not built, grey-boxed or played. Every number is a starting point to tune by playing. From [minigame-ideas.md](../minigame-ideas.md#25-glow-net); build with the [playbook](README.md). **Build it after [Shunt!](shunt.md)**: it needs Shunt!'s shared team support, used here for pairs. **Play the grey-box with four real people before any art**: it only works if two strangers find each other.
 
 ## At a glance
 
 | | |
 |---|---|
-| Pitch | A glowing net stretches between you and your partner: sweep up fireflies, and trip every pair that rolls into it |
+| Pitch | A glowing net stretches between you and your partner: sweep up fireflies, then bump your partner to bag the glow |
 | Three words | Sweep the glow |
-| Format | Pairs (up to six), score on a timer; everyone ranked by personal catches plus a pair bonus |
+| Format | Pairs (up to six), score on a timer; pairs decide the places, partners are ordered inside their pair |
 | Length | 75 s |
 | Players | 4 to 12 (2 and 3 run with AI partners; best 6 to 10) |
 | Cost | M. Built on the team support from Shunt! (pairs mode), pull as owner input (first built by Meltdown) for the partner tether |
-| Modules | Teams (`BP_MGModule_Teams`, from Shunt!; `Unit` "points"), Timer (`Duration` 75) |
+| Modules | Teams (`BP_MGModule_Teams`, from Shunt!; `Unit` "fireflies"), Timer (`Duration` 75) |
 | Folder | `Content/BallMania/Minigames/GlowNet` |
 | Theme | A lakeside campsite at dusk: a mown meadow with a campfire, tents, lanterns on posts, reeds and a canoe at the water's edge, pines behind, the first stars |
 
 **Changes from the ideas doc**, and why:
 
-- **A full order, not shared places.** The ideas doc warns that shared places give the board a coarser order. Each catch is credited to the partner moving faster at that moment (the sweeping end), so partners get their own scores, plus a pair bonus by the pair's place.
+- **Bump to bag.** Swept fireflies only cling to the net. Partners must meet to bank them, so a pair has a job to do together, understood without talking. Until then the glow on the net is there to be lost.
+- **A full order, not shared places.** Pairs are placed first. Each half of the net belongs to one partner, so the two still get places of their own and the board a full order.
 - **The partner tether.** The ideas doc's main risk is strangers with no voice chat. Past 12 m the net goes slack and a gentle pull (pull as owner input) draws partners back together, so a pair can't drift apart for long without trying.
-- **Idle partners are driven by their own machine**, not the host. A client's ball can't be steered by the host without corrections, so the takeover runs on the owning controller, as dev-mode test players do. Catches made while driven go to the jar only, so a player who does nothing still scores nothing.
+- **Idle partners are driven by their own machine**, not the host. A client's ball can't be steered by the host without corrections, so the takeover runs on the owning controller, as dev-mode test players do. What it catches counts for the pair only.
 - **Jump over nets.** Nets are 1.5 m tall and a jump clears them. It gives a rival a skill answer to a net, and gives pairs a reason to sweep fast.
-- **The swarm.** For the last 15 s a cloud of fireflies drifts in from the lake. The game ends on a physical rush, not a "last 20 s pay double" rule.
+- **Clouds.** Fireflies come in clouds, not scattered over the meadow, so nets meet.
 
 ## Rules
 
 1. **Pairs.** Players are split into pairs as they arrive (shared team support with `TeamSize` 2). Partners start side by side. An odd player gets an AI partner.
-2. **The net** stretches between partners' balls: a glowing curtain from the ground to `NetTop` (150) high. It works (taut) while the partners are between `NetMin` (200) and `NetMax` (1200) apart, measured across the ground.
-   - Closer than 200 it is bunched; further than 1200 it is slack. Either way it catches and trips nothing.
+2. **The net** stretches between partners' balls: a glowing curtain from the ground to `NetTop` (150) high. It works while the partners are between `NetMin` (400) and `NetMax` (1200) apart, measured across the ground.
+   - Closer than 4 m it is furled; further than 12 m it is slack. Either way it catches and trips nothing, and what already clings to it stays on.
 3. **The tether.** Past `NetMax` each partner feels a pull toward the other (pull as owner input): `TetherPull` (0.3 of full input) at 1200, rising to `TetherPullMax` (0.6) at 1800.
-4. **Fireflies** drift over the meadow between 40 and 140 above the ground, so a taut net can always reach them.
-   - There are `FlyBase` (6) + `FlyPerPair` (3) x pairs alive at once: 12 for two pairs, 24 for six.
-   - A caught firefly respawns `FlyRespawn` (2 s) later at a random lantern or reed bed.
-5. **Catching.** A firefly whose position across the ground comes within `SweepRange` (50) of a taut net goes into that pair's jar (+1).
-   - It is credited to the partner moving faster at that moment (nearer if equal).
-   - A ball being driven by the AI takeover adds to the jar but earns no personal point.
-6. **Tripping.** A rival ball trips on a taut net when:
+4. **Fireflies come in clouds,** drifting between 40 and 140 above the ground, so a working net can always reach them.
+   - Clouds at once (`CloudCount`): 1 with two pairs, 2 with three or four, 3 with five or six.
+   - A cloud is `CloudFlies` (10) fireflies within `CloudRadius` (600), drifting at `CloudDrift` (120 a second). Ten is two full nets, so one pass can't empty it.
+   - When it has `CloudLow` (2) or fewer left, or after `CloudLife` (12 s), the rest fly off. A new cloud rises after a glow of `CloudWarn` (2 s) at the spot.
+   - It rises from a lantern or reed bed at least `CloudApart` (1200) from where the last one rose. Where there is a choice, not from one the leading pair is nearest to. That is the catch-up, and it needs no explaining.
+5. **Sweeping.** A firefly within `SweepRange` (50) of a working net clings to it and glows there. **It isn't yours yet.**
+   - A net holds `NetHold` (5). A full net catches nothing more until it is bagged, but it still trips rivals.
+   - The net is two halves. A firefly belongs to the partner whose half it landed on.
+6. **Bagging.** Get within `BagRange` (200, centre to centre) of your partner and everything on the net goes in the bag: 1 point each, never lost. It is a clear near-touch and needs no exact hit. The net works again once you are 4 m apart.
+7. **Tripping.** A rival ball trips on a working net when:
    - its centre comes within `TripRange` (40) of the net line, across the ground;
    - it is at least `NetEndGap` (60) from both partners (touching a partner is an ordinary bump);
    - its centre is lower than `TripHeight` (120) above the ground (a jump clears it);
    - it isn't trip-immune.
 
    It doesn't matter whether the rival rolled into the net or the net swept over the rival.
-7. **A tripped ball:**
+8. **A tripped ball:**
    - is bounced back to the side it came from (`TripLaunch` 800, `TripLift` 300 up);
    - is immune to tripping for `TripImmune` (1.5 s);
-   - its pair spills `SpillFraction` (a third) of its jar, rounded down, at least 1 if the jar isn't empty. The spilled fireflies burst out from the tripped ball, 200 to 500 away, and can't be caught for `SpillGrace` (0.6 s), then drift like any other.
-   - The pair whose net tripped it gets `TripPoints` (2) personal, credited like a catch.
-8. **The swarm.** At `SwarmAt` (60 s) a cloud of `SwarmBase` (10) + 2 per pair fireflies rises from the lake shore and drifts across the meadow at 80. A shimmer from 58 s warns of it.
-9. **Idle partners.** A player with no input for `IdleTakeover` (5 s) has their ball driven by the partner AI on their own machine, until they touch any input. An "AI" tag shows over the ball.
-10. **Nobody falls out.** Invisible Pawn-only walls (800 high) round the meadow; the lake is scenery beyond the wall.
+   - **makes its pair drop every firefly on their net**, at most five. Bagged fireflies are safe. The dropped ones scatter 2 to 5 m round the tripped ball, can't be caught for `DropGrace` (0.6 s), then anybody can sweep them. They belong to no cloud and fly off after `DropLife` (10 s).
+
+   The pair that owns the net scores nothing for the trip: the reward is lying on the grass. An empty net loses nothing. If two pairs trip each other in the same check, both drop.
+9. **The swarm.** No ordinary cloud rises after 58 s. At `SwarmAt` (60 s), after a 2 s shimmer, the last clouds rise from the lake, each from its own reed bed. There are as many as during the round (1, 2 or 3).
+   - Together they hold `SwarmBase` (10) + `SwarmPerPair` (2) x pairs, shared out evenly: 14 in one cloud for two pairs, 22 over three for six.
+   - They drift in from the lake over separate parts of the meadow and stay until the end.
+   - "BAG IT!" shows with 5 s left. **Fireflies still on a net at 75 s count for nothing.**
+10. **Idle partners.** A player with no input for `IdleTakeover` (5 s) has their ball driven by the partner AI on their own machine, until they touch any input. An "AI" tag shows over the ball. Fireflies that land on its half meanwhile count for the pair but not for the player.
+11. **Nobody falls out.** Invisible Pawn-only walls (800 high) round the meadow; the lake is scenery beyond the wall.
+
+### Scoring, 25 December 2026
+
+The first version paid 1 for every firefly the moment a net touched it, with fireflies all over the meadow. That was a collecting game with a net, close to the Cookie Run Richard scrapped, and each pair could sweep its own corner. Catches went to whichever partner was moving faster, which nobody could see. A trip took a third of the points already banked, and a player from a losing pair could come first. Five rules were compared on paper only:
+
+| Option | Verdict |
+|---|---|
+| **Bump to bag** (fireflies cling to the net until partners meet) | **Chosen.** Two strangers have a job to do together, greed shows as lights on the net, and banked points are safe |
+| Trips only, no fireflies | The safe play is to stand behind a parked net and wait |
+| One big moth per two pairs, paid to the net that holds it | Red Rag Rodeo in pairs |
+| Fireflies stay on the net and count at five bells | Ducks in a Row with a net in place of the line |
+| The first version unchanged | All the faults above |
+
+A second look added the limit of five a net, the 4 m gap before a net works and the wider cloud. Without them the first pair through takes the whole cloud, and the safest play is to twitch together and apart at 2 m. It also split the final swarm, which would have sent all twelve players to one spot.
 
 ## Round timeline
 
 | Time | What happens |
 |---|---|
-| Intro | The shared sweep over the lake and meadow, fireflies rising from the reeds; each player's card names their partner |
-| 0 to 5 s | Pairs start 500 apart, so the net is taut from the first second; the first sweep teaches the catch |
-| 5 to 58 s | Pairs sweep and crisscross; nets trip rivals; spills scatter and are swept up again |
-| 58 s | A rising shimmer from the lake |
+| Intro | The shared sweep over the lake and meadow, the first cloud glowing in the reeds; each player's card names their partner |
+| 0 to 5 s | Pairs start 500 apart, so the net works from the first second; the first full net and the "BUMP YOUR PARTNER" alert teach the bag |
+| 5 to 58 s | Clouds rise in new places; pairs sweep, meet and part again; nets trip rivals and dropped fireflies are swept up |
+| 58 s | A rising shimmer from the lake. No more ordinary clouds |
 | 60 s | Shout "THE SWARM!"; the music switches to its intense version |
-| 60 to 75 s | Every pair converges on the swarm; the most trips happen here |
-| 75 s | Results: the winning pair's names, then everyone ranked by personal catches plus the pair bonus |
+| 60 to 75 s | The last clouds drift in over separate parts of the meadow |
+| 70 s | "BAG IT!": find your partner |
+| 75 s | Results: the winning pair's names, then pairs in order with the partners ordered inside each |
 
 ## Tuning
 
@@ -70,54 +93,53 @@ All on `BP_MG_GlowNet_GM`, category `Tune` (team settings in category `Teams`). 
 
 | Variable | Default | Raise it to | Lower it to |
 |---|---|---|---|
-| `NetMin`, `NetMax` | 200, 1200 | Wider band: easier to keep taut, longer nets | Partners must stay closer |
+| `NetMin`, `NetMax` | 400, 1200 | A higher `NetMin` makes partners spread further after bagging; a higher `NetMax` allows longer nets | Below 400 a pair can sweep and bag by twitching |
 | `NetTop` | 150 | | Easier to jump |
+| `NetHold` | 5 | More to lose, fewer meetings, and one pass empties a cloud | Partners meet all the time |
+| `BagRange` | 200 | Bagging easier | Partners must nearly touch (keep well above the 50 of a real touch) |
 | `TetherPull`, `TetherPullMax` | 0.3, 0.6 | Pairs stay together more | More freedom |
-| `FlyBase`, `FlyPerPair` | 6, 3 | More catches, less fighting over them | Scarcer, more trips |
-| `FlyRespawn` | 2 s | | |
+| `CloudCount` (2, 3 to 4, 5 to 6 pairs) | 1, 2, 3 | More to sweep, fewer fights | Every net at one cloud |
+| `CloudFlies`, `CloudRadius` | 10, 600 | More catches; a wider cloud leaves more behind on each pass | Scarcer, more trips |
+| `CloudDrift`, `CloudLife`, `CloudLow` | 120, 12 s, 2 | | |
+| `CloudWarn`, `CloudApart` | 2 s, 1200 | More time and further to go | Clouds follow each other closely |
 | `SweepRange` | 50 | Easier catches | Sweeping needs aim |
 | `TripRange`, `NetEndGap` | 40, 60 | Nets more dangerous | |
 | `TripHeight` | 120 | Jumps must be higher to clear | Jumps clear easily |
 | `TripLaunch`, `TripLift` | 800, 300 | Longer setback | |
 | `TripImmune` | 1.5 s | | |
-| `SpillFraction` | 0.333 | Leaders more exposed | Jars safer |
-| `SpillGrace` | 0.6 s | Spills scatter further before anyone sweeps them | The tripping net gets them |
-| `TripPoints` | 2 | Pairs hunt rivals more | Pairs sweep more |
-| `SwarmAt`, `SwarmBase` | 60 s, 10 | Bigger finale | |
+| `TripProof` | 200 | The host believes more of what the tripped player's machine saw | Trips are refused under lag |
+| `DropGrace`, `DropLife` | 0.6 s, 10 s | Dropped fireflies scatter further, and lie longer | The tripping net gets them |
+| `SwarmAt`, `SwarmBase`, `SwarmPerPair` | 60 s, 10, 2 | Bigger finale | |
 | `IdleTakeover` | 5 s | | |
-| `PairBonusTop` (category Teams) | 4 | Pair place matters more | A good player in a losing pair places higher |
-| `BonusMinPersonal` (category Teams) | 3 | | |
+| `bTeamFirst` (category Teams) | on | Pairs always decide the places. | |
 | `BotSkill` (category Teams) | 0.6 | AI partners better | |
 
 ## Player counts
 
-| Players | Pairs | Meadow | Notes |
-|---|---|---|---|
-| 2 | 2: each player with an AI partner | Small | Leans on AI; `MinPlayers` 4 keeps it out of the playlist at 2, but free play and the dev menu still run |
-| 3 | 2: one human pair, one player with AI | Small | Same |
-| 4 | 2 | Small | The smallest real game |
-| 5, 7 | 3, 4 (one AI partner) | Small | Odd counts always get one AI partner |
-| 6, 8 | 3, 4 | Small | |
-| 9, 11 | 5, 6 (one AI partner) | Large (`BP_ArenaExtension`, `MinPlayers` 9) | |
-| 10, 12 | 5, 6 | Large | Six nets crisscrossing; check readability |
+| Players | Pairs | Clouds | Meadow | Notes |
+|---|---|---|---|---|
+| 2 | 2: each player with an AI partner | 1 | Small | Leans on AI; `MinPlayers` 4 keeps it out of the playlist at 2, but free play and the dev menu still run |
+| 3 | 2: one human pair, one player with AI | 1 | Small | Same |
+| 4 | 2 | 1 | Small | The smallest real game |
+| 5, 7 | 3, 4 (one AI partner) | 2 | Small | Odd counts always get one AI partner |
+| 6, 8 | 3, 4 | 2 | Small | |
+| 9, 11 | 5, 6 (one AI partner) | 3 | Large (`BP_ArenaExtension`, `MinPlayers` 9) | |
+| 10, 12 | 5, 6 | 3 | Large | Six nets crisscrossing; check readability |
 
-- **A player who leaves mid-game:** their partner gets an AI partner at the leaver's ball within 1 s. The jar is kept. The leaver is unranked.
+- **A player who leaves mid-game:** their partner gets an AI partner at the leaver's ball within 1 s. The bag and what is on the net are kept. The leaver is unranked.
 - **A late joiner** replaces an AI partner if there is one (the bot is removed), or else waits for the next round as a spectator (there is no one to pair with).
-- **Idle players** are driven on their own machine after 5 s (rule 9).
+- **Idle players** are driven on their own machine after 5 s (rule 10).
 
 ## Finishing order
 
-From the shared Teams module (see [Shunt!](shunt.md#shared-team-support)) in pairs mode:
+From the shared Teams module (see [Shunt!](shunt.md#shared-team-support)) in pairs mode, with `bTeamFirst` on:
 
-1. **Pairs are ranked** by jar. Ties share. The title is "`NAME` & `NAME` WIN!" (`WinnerName`), or "DRAW!" if the top pairs tie. Nobody gets the single winner lift.
-2. **Each player's final score** = personal points (catches credited to them + trip points) + their pair's bonus:
-   - bonus = round(`PairBonusTop` x (pairs - rank) / (pairs - 1)): with two pairs [4, 0]; four pairs [4, 3, 1, 0]; six pairs [4, 3, 2, 2, 1, 0];
-   - tied pairs share the average of their ranks' bonuses, rounded down;
-   - under `BonusMinPersonal` (3) personal points, no bonus.
-3. **Everyone is placed by final score** in one list. Ties share a place. `ResultText` "`N` points (+4 pair)" or "`N` points".
-4. AI partners have no placement; their catches count for the jar.
-
-Why this is fair: the bonus (at most 4) is small next to a typical round's 10 to 25 personal catches, so a player who swept hard with a weak partner still places above the passenger in a winning pair. Partners also get different places, which gives the board a full roll order.
+1. **Pairs are ranked** by bagged fireflies. The title is "`NAME` & `NAME` WIN!" (`WinnerName`), or "DRAW!" if the top pairs tie. Nobody gets the single winner lift.
+2. **Both partners place above everybody in a lower pair.** Inside a pair, whoever has more bagged fireflies from their own half of the net comes first. A partner on 0 is second in their own pair.
+3. **Tied pairs** are put in one list together, by the same personal numbers.
+4. **An idle player** places last of all, whatever their pair did. Idle means they never moved enough to keep the computer from taking over their ball: it drove from the first seconds and they never took it back. Somebody who played and then stopped isn't idle.
+5. Equal numbers inside a pair, or among tied pairs, share a place, and the shared [dice roll-off](../minigame-framework.md#tie-break-dice-roll-off) settles it. `ResultText` is "Pair bagged 38, you 21".
+6. AI partners have no placement; what they catch counts for the pair.
 
 ## Controls
 
@@ -127,7 +149,7 @@ Why this is fair: the bonus (at most 4) is small next to a typical round's 10 to
 |---|---|---|
 | `maxRollSpeed` | 680 | Sweeps need to outpace drifting fireflies but stay steerable in pairs |
 | `JumpZ` | 0 (keep 700) | A jump (apex about 250) clears a 150 net |
-| `bCanBoost` | on, "BOOST" | A fast sweep, an escape from a net, or a shove into one |
+| `bCanBoost` | on, "BOOST" | A fast sweep, a dash to your partner, an escape from a net, or a shove into one |
 | `BoostPower` | 3.0 | Default |
 | `bCanDraft`, `bSlopeSpeed` | off | Flat meadow |
 
@@ -156,11 +178,11 @@ Units are cm, relative to the meadow (`FloorZ`; put it at z 2000 like the templa
   - two log benches, 300 long, at (+/-900, -600);
   - three rocks, radius 80.
   They break up straight sweeps and give a ball something to hide a net behind.
-- **Firefly spawns:** eight lanterns on posts round the edge and six reed beds along the lake side (y +1550). Fireflies drift inward from them.
+- **Cloud spots:** eight lanterns on posts round the edge and six reed beds along the lake side (y +1550). Clouds rise there and drift inward. The spot glows for 2 s first.
 - **Spawn markers:** 12, in six pairs (`Team` 0 to 5), each pair 500 apart on a ring of radius 1300, 92 above the ground.
 - **Large meadow** (9 to 12 players, tagged `Extension`; the small walls `NoExtensionWall`): x -2800 to +2800, y -2000 to +2000, two more rocks, 12 spawn markers on radius 1700.
-- **The lake** lies beyond the +Y wall, its surface 30 below the meadow, so the swarm visibly rises from the water.
-- **Colour language:** meadow mid sage (safe), fireflies bright lime glow (score), nets glowing in their pair's colour (hazard to rivals, always moving with their pair).
+- **The lake** lies beyond the +Y wall, its surface 30 below the meadow, so the last clouds visibly rise from the water.
+- **Colour language:** meadow mid sage (safe), fireflies bright lime glow (score), on the grass or on a net, nets glowing in their pair's colour (hazard to rivals, always moving with their pair).
 - **Dusk lighting:** a low warm sun at the horizon behind the lake, a cool sky, lanterns and the campfire with warm point lights. Check that balls and rings still read: if the meadow goes too dark, lift its emissive rather than the sun.
 - **Scenery** beyond the walls: tents, pines, a canoe on the shore, a jetty. Keep the pines over 6 m at least 2800 from the centre for the intro sweep.
 
@@ -168,34 +190,35 @@ Units are cm, relative to the meadow (`FloorZ`; put it at z 2000 like the templa
 
 | Asset | Parent | Holds |
 |---|---|---|
-| `BP_MG_GlowNet_GM` | `BP_Minigame_GM` (from `new_minigame`, modules Teams and Timer) | Tune variables; `bTeams` on, `TeamSize` 2, `BotClass` `BP_GN_Bot`; sets `TeamRankBonus` from the pair count at `StartMatch`; `NetTick` (0.05 s: catches and trips by distance), `Trip(Ball, Net)`, `Spill(Pair, Count, Where)`, `SpawnFly`, `Swarm` (60 s), `ResetArena`; game-state class `BP_GN_GS`, controller `BP_GN_PC`, pawn `BP_GN_Ball` |
-| `BP_GN_GS` | `BP_Minigame_GS` | Replicated `SwarmAt` (server time, for the shimmer and HUD) |
-| `BP_GN_PC` | `BP_Minigame_PC` | Movement defaults; per-player how-to card (partner's name); the tether: `bUsePull` on, and `GetPull(Pawn)` returns the direction to the partner scaled from `TetherPull` to `TetherPullMax` past `NetMax` (zero inside it), with `PullMax` 0.6 (Meltdown's piece; the owning machine adds it as input); idle takeover: after `IdleTakeover` with no input, runs the partner AI locally and injects movement through Enhanced Input (`InjectInputVectorForAction`, as `DevDrive` does), setting the replicated `bAIDriven` on its ball through a server event; creates `WBP_GN_HUD` when play starts (`AddToPlayerScreen`) |
+| `BP_MG_GlowNet_GM` | `BP_Minigame_GM` (from `new_minigame`, modules Teams and Timer) | Tune variables; `bTeams` and `bTeamFirst` on, `TeamSize` 2, `BotClass` `BP_GN_Bot`; `NetTick` (0.05 s: catches, bags, and trips of the host's own and AI balls, by distance), `NetTouch` (trips reported by a client), `Bag(Pair)`, `Trip(Ball, Net)`, `Drop(Pair, Where)`, `CloudTick` (when a cloud ends, where the next rises), `Swarm` (60 s), `ResetArena`; game-state class `BP_GN_GS`, controller `BP_GN_PC`, pawn `BP_GN_Ball` |
+| `BP_GN_GS` | `BP_Minigame_GS` | Replicated `SwarmAt` (server time, for the shimmer and HUD) and, per pair, the number on the net |
+| `BP_GN_PC` | `BP_Minigame_PC` | Movement defaults; per-player how-to card (partner's name); the tether: `bUsePull` on, and `GetPull(Pawn)` returns the direction to the partner scaled from `TetherPull` to `TetherPullMax` past `NetMax` (zero inside it), with `PullMax` 0.6 (Meltdown's piece; the owning machine adds it as input); idle takeover: after `IdleTakeover` with no input, runs the partner AI locally and injects movement through Enhanced Input (`InjectInputVectorForAction`, as `DevDrive` does), setting the replicated `bAIDriven` on its ball through a server event; reports its own ball's trips; `bUseHudFrame` and `FeedHud`; the ground arrow to the partner |
 | `BP_GN_Ball` | `BP_Character` | `NetPole` (a 1.7 m pole held upright over the ball, absolute rotation, band in the pair colour); replicated `bAIDriven` |
-| `BP_GN_Net` | Actor, replicated, one per pair | `PairIndex` (expose on spawn). Every machine finds the pair's two balls and stretches `SM_Camp_Net` between them each frame (scaled on X to the distance), taut or slack from the same distance rule; colour from `TeamColours`; hum volume from length. Visual only; the host's `NetTick` does the judging |
-| `BP_GN_Firefly` | Actor, replicated | `Seed`, `BornAt`, `StartPos`, `bSpilled`, `GraceUntil` (expose on spawn). Every machine computes its position from the server clock: a home point drifting at 40 a second, turning to a seeded new heading every 4 s and turning back from the walls, plus a wobble of 120 and a height of 40 to 140. Caught: the host sets `CaughtBy` (pair), every machine flies it to the catcher's pole over 0.3 s, then the host destroys it |
-| `BP_GN_Bot` | `BP_GN_Ball` | AI partner with no controller. Host only, in `BotTick` (0.1 s): keep 700 from its partner, on the side whose net line would cover more fireflies within 1000; stay level with the partner when it moves, so the net sweeps; jump when a rival's taut net is within 150 ahead. Speed 600 x (0.7 + 0.3 x `BotSkill`). The same logic, as a function, drives idle players on their own machines |
-| `WBP_GN_HUD` | UserWidget | See UI |
+| `BP_GN_Net` | Actor, replicated, one per pair | `PairIndex` (expose on spawn). Every machine finds the pair's two balls and stretches `SM_Camp_Net` between them each frame (scaled on X to the distance), taut, slack or furled from the same distance rule; colour from `TeamColours`; hum volume from length. No collision |
+| `BP_GN_Cloud` | Actor, replicated | `Seed`, `RiseAt`, `StartPos`, `Heading`, `EndsAt` (expose on spawn). Glows at its spot for `CloudWarn`, then every machine moves its centre from the server clock, turning it back from the walls |
+| `BP_GN_Firefly` | Actor, replicated | Replicated state: in a cloud (cloud, `Seed`), clinging (pair, place along the net from 0 to 1, whose it is), or dropped (`StartPos`, `DroppedAt`). Every machine computes its position: round its cloud's centre from the seed and the server clock, with a wobble of 120 and a height of 40 to 140; or at its place on the net, from the two balls; or scattering from the tripped ball. Bagged: it flies up its owner's pole over 0.3 s, then the host destroys it |
+| `BP_GN_Bot` | `BP_GN_Ball` | AI partner with no controller. Host only, in `BotTick` (0.1 s): keep 700 from its partner, on the side whose net line would cover more fireflies within 1000; stay level with the partner when it moves, so the net sweeps; jump when a rival's working net is within 150 ahead. Come in to bag when the net is full, when the partner turns towards it with anything on the net, or in the last 5 s. Speed 600 x (0.7 + 0.3 x `BotSkill`). The same logic, as a function, drives idle players on their own machines |
 | `DA_MG_GlowNet` | `BP_MinigameDefinition` | See UI; `MinPlayers` 4, `MaxPlayers` 12, `TeamSetup` 2 |
 
 Shared pieces this game uses (see the [playbook](README.md#shared-pieces)); build any that don't exist yet as the playbook describes:
 
-- **Team support** (Shunt!), in pairs mode: `TeamSize` 2, six team shapes and colours, the pair list on the scoreboard (more than two teams), bots, title and playlist rule. Required: don't start without it. If Shunt! built the team bar for two teams only, extend it to the column layout the Shunt! spec describes for more.
-- **Pull as owner input** (Meltdown; see [its spec](meltdown.md)): `bUsePull`, `GetPull(Pawn)` and `PullVector` on `BP_Minigame_PC`, here pointing at the partner. Meltdown's boost-aim fix (the boost aims from the stick, not stick plus pull) matters here too: a boost with nothing held must not fire the ball at its partner.
-- **Head-count scaling** (High and Dry): `PlayersAtStart` for the fly count and the large meadow.
+- **Team support** (Shunt!), in pairs mode: `TeamSize` 2, six team shapes and colours, a total for every pair, `bTeamFirst`, bots, title and playlist rule. Required: don't start without it. If Shunt! built the totals for two teams only, extend them to the list its spec describes for more.
+- **Pull as owner input** (Meltdown; see [its spec](meltdown.md#shared-piece-pull-as-owner-input)): `bUsePull`, `GetPull(Pawn)` and `PullVector`, here pointing at the partner. It was built inside `BP_MD_PC` and `BP_MD_GS`, not in the shared bases, so copy it from there into `BP_GN_PC`. Meltdown's boost-aim fix (the boost aims from the stick, not stick plus pull) matters here too: a boost with nothing held must not fire the ball at its partner.
+- **Head-count scaling** (High and Dry): `PlayersAtStart` for the clouds and the large meadow.
 - **Fun log** and **per-player pop** (Lightning Rod).
 
-**Fun log** events: `score`, `lead` (value = pair), `catch` (value = pair), `trip` (player = tripped ball's player, value = fireflies spilled), `jumpnet` (a rival cleared a taut net by jumping), `taut` (once a second per pair: 1 taut, 0 not), `idle` (takeover started), `swarm`, `filler`.
+**Fun log** events: `score`, `lead` (value = pair), `cloud` (a cloud rises), `sweep` (value = number on the net), `bag` (value = fireflies bagged), `trip` (player = tripped ball's player, value = fireflies dropped), `jumpnet` (a rival cleared a working net by jumping), `idle` (takeover started), `swarm`, `filler`.
 
 ## Networking
 
-- The host decides every catch, trip and spill, by distance in `NetTick`, using the balls as the host sees them. Nothing is judged on a client.
-- **Fireflies** don't replicate movement: every machine computes the path from `Seed`, `BornAt` and `StartPos` against `GetServerWorldTimeSeconds` (Lightning Rod's sparks pattern), so all machines agree and the host's check matches what players see.
-- **Nets** are drawn on every machine from the balls' replicated positions. A client sees its partner about one round trip late, so the net it draws can sit up to 100 off the host's at 150 ms when the partner moves fast. `SweepRange` (50) and `TripRange` (40) are the dead zones. If clients often see a sweep miss that looked good, show catches only when the host confirms them (already the case) and widen `SweepRange` before anything else.
-- **Jumping a net** is a height judgement on a client's ball (the slate's rule 9). `TripHeight` (120, against a resting centre of 25) is the generous dead zone: a ball is clear for most of a jump. Check from a client at 150 ms that a jump that clears on screen clears on the host.
-- **Trips** launch through the shared launch path, so `TrustUntil` covers them. Count corrections at 150 ms.
+- The host decides every catch, bag, trip and drop. Catches and bags are distance checks in `NetTick`, from the balls as the host sees them.
+- **Clouds and fireflies** don't replicate movement: every machine computes the path from the replicated start, seed and server clock (Lightning Rod's sparks pattern), so the host's check matches what players see. Clients run about one trip late, so add half the ping, as Gate Crashers and Hey Presto do.
+- **Nets** are drawn on every machine from the balls' replicated positions. A client sees its partner about one round trip late, so the net it draws can sit up to 100 off the host's at 150 ms when the partner moves fast. Show a catch only when the host confirms it. If clients often see a sweep miss that looked good, widen `SweepRange` before anything else.
+- **Bagging** needs no exact hit, which is why `BagRange` is four times a real touch. Try it at 150 ms with two client partners rolling at each other. Show the count leaving the net only on the host's answer.
+- **Trips are reported by the tripped player's own machine:** its ball met a net as drawn there, lower than `TripHeight` on its own copy, so a jump that clears on screen clears. The host accepts it if that net was working and within `TripProof` (200) of the ball in the last 0.5 s, and the ball wasn't immune. The host judges its own and AI balls. Test this at 150 ms before any art. With at most five fireflies on a net and the bag safe, one bad call costs little.
+- **Trip launches** go through `LaunchCharacter_Multicast`, which hands a client's launch to its owner first ([networking](../unreal/networking.md#movement-and-bouncing)).
 - **The tether** is a pull added as owner input, so it predicts like normal input. **Idle takeover** runs on the owning machine for the same reason; the host never moves a client's ball.
-- Jars replicate as `TeamScores`; call `ForceNetUpdate` on the game state at each catch and spill.
+- Bags replicate as `TeamScores`; call `ForceNetUpdate` on the game state at each bag and drop.
 
 ## UI
 
@@ -203,46 +226,49 @@ Shared pieces this game uses (see the [playbook](README.md#shared-pieces)); buil
 
 - `DisplayName` GLOW NET.
 - `Tagline` "Sweep the glow".
-- `HowToPlay` "Net fireflies with your pal!" (28 characters).
-- `ControlHints`: move, jump, boost.
+- `WinRule` "Most bagged wins".
+- `HowToPlay`, three lines: "Sweep fireflies with the net between you." / "Net full? Bump your partner to bag it." / "Hit a rival net and you drop your fireflies."
+- `Controls`: Move, Jump, Boost.
 - `AccentColour` firefly lime (0.7, 0.95, 0.3).
 - `Icon`: two balls with a glowing net between them and three fireflies.
 
 **How-to card, per player** (shared hook on the controller):
 
 - `HowCardTitle` "PARTNER: `NAME`" (or "PARTNER: AI").
-- `HowCardText` "Keep the net taut and sweep!" (28).
-- Jump and boost rows shown. Shown in the ready check, the intro and the first 3 s of play.
+- `HowCardText` "Sweep together, then bump to bag."
+- Jump and boost rows shown.
 
-**HUD (`WBP_GN_HUD`, over the shared HUD and team bar):**
+**HUD:** the shared [HUD frame](../minigame-framework.md#hud-frame) (`bUseHudFrame`, filled in `FeedHud`). No widget of this game's own.
 
-- **Net chip**, bottom centre:
-  - a `WBP_Pill` bar showing the distance to your partner against the 2 to 12 m band, with the band marked;
-  - the label reads "NET ON" on your pair colour while taut, "TOO FAR" or "TOO CLOSE" on Slate, pulsing, when it isn't.
-  - It is the main teaching element: a pair must always know whether their net works.
-- **Partner pointer:** when your partner is off screen, a pair-colour arrow at the screen edge with their pair glyph.
-- **Jars:** the shared team bar in its column form (more than two teams), one pill per pair with its glyph and jar count, sorted, your pair with the yellow focus rim.
-- **Swarm warning:** "THE SWARM IN 2" under the clock from 58 s.
-- **AI tag:** while your own ball is being driven, "AI DRIVING: MOVE TO TAKE OVER" with the `{move}` icon (`WBP_PromptLine`).
+- **Net meter** (`SetMeter`, in your pair's colour): how full the net is, with the count as its tag, "3/5". It is the main teaching element, with the alert below.
+- **"BUMP YOUR PARTNER"** (`SetHeldAlert`) while the net is full.
+- **"BAG IT!"** (`SetHeldAlert`, urgent) in the last 5 s.
+- **Status** (`SetStatus`), bottom right: "NET ON" in your pair's colour while the net works, "TOO FAR" in Slate past 12 m, "NET OFF" in Slate under 4 m. While your own ball is being driven: "AI IS DRIVING. MOVE TO PLAY".
+- **Pair totals:** bagged fireflies, from the shared team support's list for more than two teams, sorted, your pair marked.
+- **Swarm warning:** a held alert, "THE SWARM IN 2", from 58 s.
 
 **In the world:**
 
+- **Ground arrow** in front of your own ball, on your screen only, in your pair's colour, towards your partner when they are off screen or the net is full.
 - **Pair rings** under every ball (shared team support: six shapes), and the band on each ball's pole in the pair colour.
-- **Nets** glow in the pair colour while taut, and hang dim and sagging when slack. The net's colour is the pair's, never the balls', so it doesn't fight customised colours.
-- **Numbers:** a small "+1" rises over the credited ball at each catch.
+- **Nets** glow in the pair colour while they work, and hang dim when slack or furled. The net's colour is the pair's, never the balls', so it doesn't fight customised colours.
+- **Fireflies on a net** sit where they landed and keep glowing, so every rival sees how much there is to knock off.
+- **Next cloud:** its lantern or reed bed glows lime for 2 s before it rises.
+- **Numbers:** "+5" rises over both partners when they bag.
 - **Trip immune shimmer** on a tripped ball (the shared shimmer).
 
 **Per-player pops:**
 
-- For the credited player of a tripping pair: "TRIPPED `NAME`! +2" (pair colour).
-- For a tripped player: "TRIPPED! -`N`" (red), with the spilled count.
-- For a player who jumps a taut net: "HOPPED IT!" (Slate).
+- For both partners: "BAGGED 5!" (pair colour).
+- For both players of a tripped pair: "TRIPPED! 4 DROPPED" (red), or "TRIPPED!" with an empty net.
+- For the pair whose net it was: "TRIPPED `NAME`!" (pair colour), with no points.
+- For a player who jumps a working net: "HOPPED IT!" (Slate).
 
 **Shouts** (global only): "THE SWARM!" at 60 s.
 
 **Camera:** the default follow camera, pulled back a little (`ViewScale` 1.5) so a 12 m net fits on screen more often.
 
-**Results:** the title from `WinnerName`; rows "`N` points (+4 pair)" or "`N` points".
+**Results:** the title from `WinnerName`; rows "Pair bagged 38, you 21".
 
 ## Art
 
@@ -254,7 +280,7 @@ Script `Tools/blender/assets/campsite.py` (`-- campsite`); import with `Tools/gl
 | `SM_Camp_MeadowLarge` | 62 x 46 m | Same | One flat box |
 | `SM_Camp_Lake` | Lake sheet 70 x 30 m with a faceted shoreline and a sand strip. Origin at the middle of the shore edge, water at -0.3 m | `Water` (`MI_Kit_CampWater`), `Shore` (`MI_Kit_Sand`) | None |
 | `SM_Camp_Net` | Unit net 1 m along X, 1.5 m tall: a cord frame with two crossing diagonals (a diamond pattern), a rope top edge. Origin at the bottom of the start end. Scaled on X to length at run time | `Cord` (`MI_Kit_CampNet`, recoloured per pair), `Rope` (`MI_Kit_Rope`) | None |
-| `SM_Camp_NetSlack` | The same, sagging 0.5 m in the middle | Same | None |
+| `SM_Camp_NetSlack` | The same, sagging 0.5 m in the middle. Also used while furled | Same | None |
 | `SM_Camp_NetPole` | Bamboo pole 1.7 m, 0.06 m thick, with a band near the top. Origin at the foot | `Pole` (`MI_Kit_CampBamboo`), `Tint` (pair colour, through `MI_Kit_TeamMarker`) | None |
 | `SM_Camp_Firefly` | Glowing bead 0.15 m with two small wings. Origin at the centre | `Glow` (`MI_Kit_CampFirefly`), `Wing` (`MI_Kit_Glass`) | None |
 | `SM_Camp_Campfire` | Stone ring 2.4 m across with crossed logs; the flame is a separate low-poly cone. Origin at the foot centre | `Stone` (`MI_Kit_GraveStone`), `Log` (`MI_Kit_DockWoodDark`) | One cylinder-like hull (`UCX_`) |
@@ -287,7 +313,7 @@ Script `Tools/blender/assets/campsite.py` (`-- campsite`); import with `Tools/gl
 - meadow, campfire with flame and a warm point light, two logs, three rocks;
 - the large meadow and its extra rocks tagged `Extension`, a `BP_ArenaExtension` with `MinPlayers` 9;
 - invisible walls (Pawn only, 800 high; `ExtensionWall` / `NoExtensionWall`), 24 spawn markers in pairs with `Team` set;
-- lake, shore, reeds (firefly spawns, tagged `FlySpawn`), lanterns (also `FlySpawn`) with warm lights, tents, pines, canoe and jetty;
+- lake, shore, reeds (cloud spots, tagged `FlySpawn`), lanterns (also `FlySpawn`) with warm lights, tents, pines, canoe and jetty;
 - a low warm sun behind the lake, a cool dusk sky, light fog.
 
 Add a `Gallery/Campsite` group to `KitGallery`.
@@ -296,61 +322,43 @@ Add a `Gallery/Campsite` group to `KitGallery`.
 
 | Sound | Source | Use |
 |---|---|---|
-| `S_Camp_Hum` | New, about 2 s, loopable | On each taut net, 3D, louder with length: you hear a rival net sweeping toward you. It must be heard |
-| `S_Camp_Catch` | New | A catch: a soft glass chime, pitch rising for catches within 2 s of each other |
+| `S_Camp_Hum` | New, about 2 s, loopable | On each working net, 3D, louder with length: you hear a rival net sweeping toward you. It must be heard |
+| `S_Camp_Catch` | New | A firefly clinging to the net: a soft glass chime, higher for each one up to five |
+| `S_Camp_Bag` | New | A bag: the chimes run together into one warm chord |
 | `S_Camp_Trip` | New | A trip: a net twang and a bounce |
-| `S_Camp_Spill` | New | Spilled fireflies: a tinkling burst |
-| `S_Camp_Snap` | New | Your net going slack or taut: a soft twang (local only) |
-| `S_Camp_Swarm` | New | A rising shimmer from 58 s: the swarm's warning. It must be heard |
+| `S_Camp_Drop` | New | Dropped fireflies: a tinkling burst |
+| `S_Camp_Snap` | New | Your net starting or stopping to work: a soft twang (local only) |
+| `S_Camp_Swarm` | New | A rising shimmer from 58 s: the swarm's warning. A quieter version for each ordinary cloud's 2 s glow. It must be heard |
 | `S_Camp_Crickets` | New, 20 s loop | Ambient: crickets, water lapping, the fire |
 | `S_Music_Camp`, `S_Music_CampIntense` | New, 38 s loops | Music; intense from 60 s |
 | Bumps, jump, boost, countdown, win | Existing (`S_Hit_Soft`, `S_Hit_Hard`, `S_Jump`, `S_Boost`, `S_Countdown_Tick`, `S_Countdown_Go`, `S_Win`) | |
 
 Synthesise with `Tools/audio/make_camp_audio.py`, modelled on `make_zombie_audio.py`.
 
-## Fun test
+## What to check
 
-**What has to be true** (stage 1):
+Richard plays for feel and balance. The build only has to show that it works.
 
-1. Strangers keep their net taut without talking (the chip and the tether are enough).
-2. Trips feel fair: the tripped player saw the net.
-3. Leading pairs are exposed: a third of a big jar is a real loss, so the lead changes.
-4. Both partners feel they played; one strong partner doesn't carry a passenger to first place.
+**First, with four real people on the grey-box, before any art:** do two strangers find each other to bag without being told twice? If they don't bump on purpose within the first 20 s, drop the game.
 
-**What to measure** (fun log over five rounds with 4 windows and test players where needed, the host playing by hand; also two rounds where the host pairs with an AI partner):
+**When playing, look for:**
 
-| Measure | Healthy | Unhealthy |
-|---|---|---|
-| Share of time each human pair's net is taut | Over 60% | Under 40%: widen the band or raise the tether |
-| Catches per pair per minute | 12 to 30 | Under 8: too few fireflies or too small a `SweepRange` |
-| Trips per round (4 pairs) | 4 to 12 | Under 2: nets never meet. Over 20: chaos, lower `TripRange` |
-| Leading pair tripped at least once | 70% of rounds | Under 40%: leaders are safe |
-| Leader at 75% still wins | Under 60% of rounds | Over 75% |
-| One partner's share of their pair's catches | 35 to 65% | Over 80% in most rounds: one strong player decides it, the other is a passenger |
-| Best player in a losing pair places in the top half | 40% of rounds or more | Under 25%: raise personal weight or lower `PairBonusTop` |
-| Pairs with an AI partner | Mid-table | Always first (AI too good) or always last (too weak) |
-| Jumps that cleared a taut net | Some each round | None: the counterplay isn't found or doesn't work |
+1. Does a pair always have something to do, or does the first pair to a cloud take the lot?
+2. Do trips feel fair: did you see the net?
+3. Is there time to knock fireflies off a full net before it is bagged?
+4. Does it still feel like a collecting game? That is the kind Richard has rejected.
+5. Do the last seconds send you to your partner?
 
-**Lazy tests:**
+**Script:** `Tools/mp_test/glownet_round.py`, host and one client, with a dev-only `ForcePair` (off) that puts the two in one pair against two AI partners.
 
-- STAND STILL: last, or tied for last, on 0. Idle takeover drives the ball after 5 s, but its catches give no personal points, and under `BonusMinPersonal` no pair bonus.
-- WANDER: below anyone trying.
-- Holding boost mustn't win: boosting wherever the ball rolls snaps the net slack.
-- Sitting still as a "net post" while your partner sweeps round you mustn't pay the post: catches are credited to the faster partner.
-- A pair parking a taut net across the middle mustn't win: check that fireflies drift past it too rarely to beat a sweeping pair.
+1. As two pairs: both windows show the same pairs, rings, partner names and cloud.
+2. Sweep a cloud with the client and its partner. Five fireflies cling, both windows show 5/5, and the sixth isn't caught.
+3. Roll the client into the host's working net. It bounces, its pair drops everything, and both windows show the same fireflies on the grass. Bagged ones stay. Again with a jump over the net: no trip.
+4. With `ForcePair` on: sweep, then roll the two balls at each other. The net empties into the bag on both windows, and catches nothing until they are 4 m apart.
+5. Stop the client's input for 6 s. Its own machine drives it, and what lands on its half counts for the pair only.
+6. Play the round out: the swarm rises, a net still loaded at 75 s pays nothing, and both windows agree on pairs first, then partners. A second round starts clean.
 
-**Kill criteria:** after two rounds of tuning (`NetMax` 1000 to 1600, `TetherPull` 0.2 to 0.5, `FlyPerPair` 2 to 5), either human pairs still keep the net taut under 40% of the time, or pairs with an AI partner beat all-human pairs in most rounds (coordination is worse than a bot), or one partner takes over 80% of the catches in most pairs. Then rework (a fixed-length net, or one player steering and the other only boosting) or drop the game.
-
-**Script scenario:** `Tools/mp_test/glownet_round.py`, with 3 windows (two pairs: one human pair, one player with an AI partner).
-
-1. In the ready check, check the pairs, rings and partner names on every machine.
-2. Hold a client pair 600 apart. Check the net is taut on every machine; move them 1300 apart and check it is slack and the tether pull is felt (input added on the owner).
-3. Sweep a firefly. Check the jar is +1 on every machine and the faster partner got the point.
-4. Roll a client through the other pair's taut net. Check the trip, the bounce, the spill count and the same spilled fireflies on every machine. Repeat with a jump over the net: no trip.
-5. Stop a client's input for 6 s. Check its own machine drives it, `bAIDriven` is set on every machine, and its catches go to the jar only.
-6. Disconnect a client. Check its partner gets an AI partner within 1 s.
-7. End the round. Check `WinnerName`, the placements (personal plus pair bonus) and nobody lifted, on every machine.
-8. Repeat 4 at 150 ms of lag and count `Server: Error for` lines during the trip launch and the tether pull (the pass mark is 0).
+Then once at 150 ms with two clients as partners: step 3, and step 4 with the clients rolling at each other.
 
 ## Prompts
 
@@ -364,55 +372,51 @@ pitch "Sweep the glow"). In its body link docs/minigames/glow-net.md and say it 
 team support exists (it uses it in pairs mode). Don't change any other card.
 ```
 
-**Stage 1: grey-box and the fun gate**
+**Stage 1: grey-box, played before any art**
 
 ```
 Build the Glow Net grey-box from docs/minigames/glow-net.md, following docs/minigames/README.md (stage 1) and
 docs/minigame-framework.md. Build this only after Shunt!'s shared team support exists (split in StageBall,
-TeamIndex, team rings, TeamBar, BP_MGModule_Teams, bots, WinnerName, the TeamSetup playlist rule); check
+TeamIndex, team rings and totals, BP_MGModule_Teams with bTeamFirst, bots, the TeamSetup playlist rule); check
 docs/minigame-framework.md and the playbook's shared pieces table, and if it isn't built, stop and tell me.
-- Add pairs mode to the team support if it isn't there (TeamSize 2, six shapes and colours, the team bar's
-  column layout for more than two teams).
-- Use pull as owner input (PullVector), head-count scaling, the fun log and per-player pop if they exist; if
-  not, build them as the playbook describes.
+- Add pairs mode to the team support if it isn't there (TeamSize 2, six shapes and colours, totals for
+  more than two teams).
+- Copy pull as owner input (GetPull and the stick-aimed boost) from BP_MD_GS and BP_MD_PC into BP_GN_PC. Use
+  head-count scaling, the fun log and per-player pop from the shared bases.
 - Create it with Tools/new_minigame.py ("GlowNet", "GLOW NET", modules ["Score", "Timer"]), then swap Score
-  for BP_MGModule_Teams, turn on bTeams with TeamSize 2 and BotClass BP_GN_Bot, and set the Timer to 75 s.
+  for BP_MGModule_Teams, turn on bTeams and bTeamFirst with TeamSize 2 and
+  BotClass BP_GN_Bot, and set the Timer to 75 s.
 - Build the meadow from engine cubes, cylinders and existing kit pieces at the sizes in the Arena section,
   small and large behind BP_ArenaExtension, with invisible walls, 24 paired spawn markers and FlySpawn points,
   from a rerunnable Tools/glow_net_build.py.
 - Write every rule in the Rules section with the Tune variables as game mode defaults, plus BP_GN_GS, BP_GN_PC
   (how-to card, tether, idle takeover on the owning machine), BP_GN_Ball (a thin cylinder as the pole),
-  BP_GN_Net (a stretched thin cube), BP_GN_Firefly (a small glowing sphere on its deterministic path) and
-  BP_GN_Bot.
-- Use only the shared HUD, team bar and a plain text net state ("NET ON", "TOO FAR") for now.
+  BP_GN_Net (a stretched thin cube), BP_GN_Cloud, BP_GN_Firefly (a small glowing sphere, in a cloud, on a net
+  or dropped) and BP_GN_Bot.
+- Use only the shared HUD frame for now: the net meter "3/5", "BUMP YOUR PARTNER" and "NET ON" / "TOO FAR".
 - Fill DA_MG_GlowNet (MinPlayers 4, TeamSetup 2) and enable it.
-Then run the fun gate: the lazy tests with dev-mode test players, and five rounds with 4 windows plus two with
-the host paired with an AI partner, and report the fun_report numbers against the spec's Fun test table,
-including the taut share and each partner's share of catches. Save as you go. Restart the editor before
-trusting a play test after editing graphs by script. Don't start art or custom UI.
+Then run the script in the spec's What to check section, with its 150 ms pass, and tell me it's ready to try
+with four real people. Save as you go. Restart the editor before trusting a play test after editing graphs by
+script. Don't start art or custom UI: if strangers don't bump to bag, the game is dropped.
 ```
 
 **Stage 2: network**
 
 ```
-Network-test Glow Net (docs/minigames/glow-net.md, Networking and Fun test sections). Write
-Tools/mp_test/glownet_round.py as the spec describes and run it with 3 windows at 0 and 150 ms of lag. Check
-pairs, nets, every catch, trip, spill, jump-over, idle takeover and AI partner from the client side as well as
-the host, compare firefly positions across machines at the same server time, and count movement corrections
-during trips and the tether pull. Fix what fails, then record results and lessons in the spec and in
+Network-test Glow Net (docs/minigames/glow-net.md, Networking and What to check sections). Run
+Tools/mp_test/glownet_round.py with the host and one client, then its 150 ms pass with two clients as partners.
+Check pairs, clouds, every catch, bag, trip, drop, jump-over, idle takeover and AI partner from the client side
+as well as the host, compare firefly positions across machines at the same server time, and look for movement
+corrections during trips and the tether pull. Fix what fails, then record results and lessons in the spec and in
 docs/minigame-framework.md.
 ```
 
 **Stage 3: UI**
 
 ```
-Design the Glow Net HUD from the UI section of docs/minigames/glow-net.md and the UI style in
-docs/unreal/conventions-and-resources.md. First make an HTML mock-up with the real font
-(Imports/UI/LilitaOne-Regular.ttf) and prompt icons (Imports/UI/Prompts): three options for the net chip, the
-partner pointer and the column of pair jars, shown over a screenshot of the grey-box at 8 balls in four
-pairs, and stop for me to pick. After I pick: build WBP_GN_HUD from WBP_Pill, WBP_Badge and WBP_PromptLine (no
-new texture per colour), finish the team bar's column layout if needed, and add the pops and numbers. Check
-it by screenshot on host and client, at dusk lighting, with the net taut, slack and too close.
+Fill the shared HUD frame for Glow Net from the UI section of docs/minigames/glow-net.md: bUseHudFrame and FeedHud
+on BP_GN_PC, no widget of its own. Add the ground arrow to the partner, the pops and the numbers. Show me captures
+from the host and the client, at dusk lighting, with the net empty, full, too far apart and furled.
 ```
 
 **Stage 4: art**
@@ -423,9 +427,10 @@ Tools/blender/assets/campsite.py (kit_lib helpers, TUNE values at the top, seede
 collision as listed), build it with build_kit.py, import with a new Tools/glow_net_import.py (Nanite off,
 materials from manifest.json, create the listed MI_Kit_ instances after checking the names are free), and add
 a Gallery/Campsite group to KitGallery. Show me captures of each piece in the lit gallery and under the dusk
-lighting, with nets in three pair colours taut and slack and a cloud of fireflies, before placing them. After
-I approve, switch Tools/glow_net_build.py from grey-box to the real pieces, set the dusk sun, sky, fog and
-lights, and check the intro sweep has open sky with captures along its path.
+lighting, with nets in three pair colours (taut and slack, empty and holding five fireflies) and a cloud of
+ten, before placing them.
+After I approve, switch Tools/glow_net_build.py from grey-box to the real pieces, set the dusk sun, sky, fog
+and lights, and check the intro sweep has open sky with captures along its path.
 ```
 
 **Stage 5: sound**
@@ -433,8 +438,8 @@ lights, and check the intro sweep has open sky with captures along its path.
 ```
 Make the Glow Net sounds from the Sound section of docs/minigames/glow-net.md with a new
 Tools/audio/make_camp_audio.py modelled on make_zombie_audio.py (loops without clicks), import them, and wire
-them: the net hum in 3D from its length, catch chimes rising in a streak, trip, spill, the local snap, the
-swarm shimmer from 58 s, the crickets and the intense music from 60 s. Tell me which ones I need to listen to.
+them: the net hum in 3D from its length, chimes rising to five, bag, trip, drop, the local snap, the cloud and
+swarm shimmers, the crickets and the intense music from 60 s. Tell me which ones I need to listen to.
 ```
 
 **Stage 6: playtest and docs**
@@ -449,13 +454,14 @@ docs/minigame-framework.md (especially about pairs, AI partners and idle takeove
 ## Checklist
 
 - [ ] Ticket on the board
-- [ ] Shunt!'s team support confirmed built; pairs mode added
+- [ ] Shunt!'s team support confirmed built, with `bTeamFirst`; pairs mode added
 - [ ] Created with `new_minigame`; Teams module in place of Score; definition registered and enabled
-- [ ] Grey-box playable; tether and idle takeover working
-- [ ] Fun gate passed (numbers recorded below, including taut share and partner shares)
+- [ ] Playable: clouds, clinging, bagging, trips, drops, swarm, tether and idle takeover
+- [ ] Trips and bags checked at 150 ms
+- [ ] Four real people have played the grey-box, and strangers bump to bag
 - [ ] Returns a full finishing order; works in free play, showdown and board game
-- [ ] Network test with clients at 150 ms, no corrections from trips or the tether; fireflies match across machines
-- [ ] HUD mock-up picked; HUD, net chip, partner pointer, pair jars and pops built
+- [ ] Host and one client agree on a full round; fireflies match across machines
+- [ ] HUD frame filled; ground arrow and pops built
 - [ ] Art reviewed in the gallery; map rebuilt on real pieces
 - [ ] Sounds made and heard by Richard
 - [ ] Played by hand with real players
@@ -463,10 +469,10 @@ docs/minigame-framework.md (especially about pairs, AI partners and idle takeove
 
 ## Open questions
 
-- Is crediting catches to the faster partner readable, or does it feel arbitrary? The alternative is splitting each catch evenly and ranking partners by trips caused.
+- Should playlists allow it with 2 or 3 players? `MinPlayers` stays at 4 because smaller games lean on AI partners. Bumping makes a bot partner work better, since it comes in when you turn towards it.
 - Should a late joiner with nobody to pair with get an AI partner and play, rather than spectate?
 - Do six nets at 12 players stay readable, or does the large meadow need to be larger still?
-- Should a partner be able to "call" the other (a ping on the jump button when standing still)? Only if playtests show pairs drifting despite the tether.
+- Should a partner be able to "call" the other (a ping on the jump button when standing still)? Only if pairs still drift apart when you play, despite the tether.
 
 ## Playtest notes
 

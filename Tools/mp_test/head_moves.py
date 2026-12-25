@@ -14,7 +14,7 @@ R = pc(c).get_control_rotation(); Y, P = R.yaw, norm(R.pitch)
 OUT, bad = {}, []
 def ok(n, v, x): OUT[n] = x; (v or bad.append(n))
 def read(b): return [round(norm(gp(b, k)), 1) for k in ('HeadYawNow', 'HatYawNow', 'HeadPitchNow')]
-look(Y, P); await asyncio.sleep(.6); a = read(me), read(far)
+look(Y + 20, P); await asyncio.sleep(.3); look(Y, P); await asyncio.sleep(.6); a = read(me), read(far)      # the turn ends its look back at you, which starts after 3 s of standing still
 look(Y, P + 25); await asyncio.sleep(.5); b = read(me), read(far)
 ok('nod up', b[0][2] - a[0][2] > 15 and b[1][2] - a[1][2] > 15, (a, b)); await shot(h, 'head_nod', 1500)
 look(Y, P); await asyncio.sleep(.5)

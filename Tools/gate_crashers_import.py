@@ -1,5 +1,7 @@
-"""Editor MCP Python, PIE stopped. await import_castle() for the bridge, gate and towers (Tools/blender/assets/castle.py),
-await import_env() for the scenery (gate_crashers_env.py), env_gallery() for its KitGallery bay."""
+"""Editor MCP Python, PIE stopped. await import_castle() for the bridge and towers (Tools/blender/assets/castle.py),
+await import_env() for the scenery (gate_crashers_env.py), env_gallery() for its KitGallery bay.
+gate_materials(), then await import_shapes(), for the gate with the shaped holes (gate_crashers_shapes.py, 25 December 2026).
+These two don't save: Saved/playtest25/gate-crashers/install.py does that last."""
 import asyncio
 import json
 import unreal
@@ -65,7 +67,7 @@ async def import_castle():
     manifest = json.load(open(ROOT + "manifest.json"))
     meshes = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
     done = []
-    for name in sorted(n for n in manifest if n.startswith("SM_GC_")):
+    for name in sorted(n for n, e in manifest.items() if n.startswith("SM_GC_") and e.get("module") != "gate_crashers_shapes_kit"):
         await call_tool("EditorToolset.StaticMeshToolset.ImportFile", folderPath=KIT, assetName=name,
                         sourceFile=ROOT + name + ".fbx", bImportMaterials=False, bImportTextures=False,
                         bRecomputeNormals=False, bReplaceExisting=True, bSave=False)
@@ -96,12 +98,12 @@ async def import_castle():
     return done
 
 
-async def import_env():
-    """The eleven SM_GCE_* scenery meshes and their ten colours. Nothing here collides."""
+async def import_env(only=None, save=True):
+    """The eleven SM_GCE_* scenery meshes and their ten colours. Nothing here collides. only: a list of mesh names, colours left alone."""
     if unreal.EditorLevelLibrary.get_pie_worlds(False):
         raise RuntimeError("Stop PIE first")
     lib = unreal.MaterialEditingLibrary
-    for name, (colour, variation, size, glow) in ENV_COLOURS.items():
+    for name, (colour, variation, size, glow) in ({} if only else ENV_COLOURS).items():
         mi = _instance(name)
         for key in ("Color", "EmissiveColor"):
             lib.set_material_instance_vector_parameter_value(mi, key, unreal.LinearColor(*colour, 1.0))
@@ -112,7 +114,7 @@ async def import_env():
     manifest = json.load(open(ROOT + "manifest.json"))
     meshes = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
     done = []
-    for name in sorted(n for n, e in manifest.items() if e.get("module") == "gate_crashers_env"):
+    for name in sorted(n for n, e in manifest.items() if e.get("module") == "gate_crashers_env" and (not only or n in only)):
         await call_tool("EditorToolset.StaticMeshToolset.ImportFile", folderPath=KIT, assetName=name,
                         sourceFile=ROOT + name + ".fbx", bImportMaterials=False, bImportTextures=False,
                         bRecomputeNormals=False, bReplaceExisting=True, bSave=False)
@@ -126,7 +128,112 @@ async def import_env():
         settings.enabled = False
         meshes.set_nanite_settings(mesh, settings, True)
         meshes.remove_collisions(mesh)
-        unreal.EditorAssetLibrary.save_loaded_asset(mesh)
+        if save:
+            unreal.EditorAssetLibrary.save_loaded_asset(mesh)
+        done.append(name)
+        await asyncio.sleep(0)
+    return done
+
+
+def gate_materials():
+    """M_GC_Gate: the see-through kit material with the gate's holes cut out of it. Holes come in as parameters Hole0 to Hole5
+    (across, up, shape * 1000 + size) and Slide; with none set it is a plain see-through kit material. Run again after a change
+    in gate_crashers_shapes.py: only the code changes. Not saved."""
+    import importlib
+    import sys
+    sys.path.insert(0, unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()) + "Tools")
+    import gate_crashers_shapes as shapes
+    shapes = importlib.reload(shapes)
+    mel, lib, prop = unreal.MaterialEditingLibrary, unreal.EditorAssetLibrary, unreal.MaterialProperty.MP_OPACITY_MASK
+    base = GATE.replace("MI_GC_", "M_GC_Gate")
+    see = "/Game/BallMania/Effects/SeeThrough/M_Kit_SeeThrough"
+    mat = unreal.load_asset(base) if lib.does_asset_exist(base) else lib.duplicate_asset(see, base)
+    own = [unreal.find_object(None, "%s.M_GC_Gate:MaterialExpressionCustom_%d" % (base, i)) for i in range(20)]
+    own = [c for c in own if c and c.get_editor_property("description") == "Gate holes"]
+
+    def node(cls, x, y, **kw):
+        e = mel.create_material_expression(mat, cls, x, y)
+        for k, v in kw.items():
+            e.set_editor_property(k, v)
+        return e
+
+    def link(a, b, pin="", out=""):
+        if not mel.connect_material_expressions(a, out, b, pin):
+            raise RuntimeError("M_GC_Gate: no link from %s to %s %s" % (a.get_name(), b.get_name(), pin))
+    if own:
+        own[0].set_editor_property("code", shapes.hole_mask())
+    else:
+        window, pin = mel.get_material_property_input_node(mat, prop), mel.get_material_property_input_node_output_name(mat, prop)
+        if not isinstance(window, unreal.MaterialExpressionMaterialFunctionCall) or pin != "OpacityMask":
+            raise RuntimeError("M_Kit_SeeThrough is not wired as expected: %s %s" % (window, pin))
+        code = node(unreal.MaterialExpressionCustom, -300, 1500, description="Gate holes", code=shapes.hole_mask(),
+                    output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+        names, pins = ["P", "Slide"] + ["H%d" % i for i in range(shapes.MOST_HOLES)], []
+        for n in names:
+            q = unreal.CustomInput()
+            q.set_editor_property("input_name", n)
+            pins.append(q)
+        code.set_editor_property("inputs", pins)
+        here = node(unreal.MaterialExpressionSubtract, -700, 1400)      # from the gate's own point on the deck
+        link(node(unreal.MaterialExpressionWorldPosition, -950, 1350), here, "A")
+        link(node(unreal.MaterialExpressionActorPositionWS, -950, 1450), here, "B")
+        link(here, code, "P")
+        link(node(unreal.MaterialExpressionScalarParameter, -700, 1550, parameter_name="Slide", default_value=0.0, group="7 Gate holes"), code, "Slide")
+        for i in range(shapes.MOST_HOLES):
+            link(node(unreal.MaterialExpressionVectorParameter, -700, 1650 + 200 * i, parameter_name="Hole%d" % i,
+                      default_value=unreal.LinearColor(0, 0, 0, 1), group="7 Gate holes"), code, "H%d" % i)
+        both = node(unreal.MaterialExpressionMultiply, 0, 1300)
+        link(window, both, "A", pin)
+        link(code, both, "B")
+        if not mel.connect_material_property(both, "", prop):
+            raise RuntimeError("M_GC_Gate: the mask is not connected")
+    mel.recompile_material(mat)
+    for n in ("Timber", "Iron", "Trim"):
+        mi = unreal.load_asset(GATE + n)
+        mel.set_material_instance_parent(mi, mat)
+        mel.update_material_instance(mi)
+    for n, (colour, glow, light) in RIMS.items():
+        path = GATE + n
+        mi = unreal.load_asset(path) if lib.does_asset_exist(path) else lib.duplicate_asset(GATE + "Rim", path)
+        mel.set_material_instance_parent(mi, unreal.load_asset(see))
+        mel.set_material_instance_vector_parameter_value(mi, "Color", unreal.LinearColor(*colour, 1.0))
+        mel.set_material_instance_vector_parameter_value(mi, "EmissiveColor", unreal.LinearColor(*light, 1.0))
+        mel.set_material_instance_scalar_parameter_value(mi, "EmissiveStrength", glow)
+        mel.set_material_instance_scalar_parameter_value(mi, "Variation", 0.04)
+        mel.update_material_instance(mi)
+    cost = mel.get_statistics(mat).get_editor_property("num_pixel_shader_instructions")
+    if not cost:
+        raise RuntimeError("M_GC_Gate does not compile: open it and read the error")
+    return cost
+
+
+# holes you roll through are yellow, holes you jump through are blue: colour, glow, colour of the glow
+RIMS = dict(RimFloor=((1.0, .62, .03), .7, (1.0, .55, .03)), RimAir=((.02, .5, 1.0), .85, (.02, .45, 1.0)))
+
+
+async def import_shapes():
+    """The two gate walls and the eleven rims. Nothing here collides: the host judges with the outlines. gate_materials() first. Not saved."""
+    if unreal.EditorLevelLibrary.get_pie_worlds(False):
+        raise RuntimeError("Stop PIE first")
+    manifest = json.load(open(ROOT + "manifest.json"))
+    meshes = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+    done = []
+    for name in sorted(n for n, e in manifest.items() if e.get("module") == "gate_crashers_shapes_kit"):
+        await call_tool("EditorToolset.StaticMeshToolset.ImportFile", folderPath=KIT, assetName=name,
+                        sourceFile=ROOT + name + ".fbx", bImportMaterials=False, bImportTextures=False,
+                        bRecomputeNormals=False, bReplaceExisting=True, bSave=False)
+        mesh = unreal.load_asset("%s/%s" % (KIT, name))
+        if not mesh or not mesh.get_num_sections(0):
+            raise RuntimeError(name + " came in empty: import it again")
+        for slot, material in manifest[name]["slots"].items():
+            idx, mat = mesh.get_material_index(slot), unreal.load_asset(material)
+            if idx < 0 or not mat:
+                raise RuntimeError("%s: no slot %s or material %s" % (name, slot, material))
+            mesh.set_material(idx, mat)
+        settings = meshes.get_nanite_settings(mesh)
+        settings.enabled = False
+        meshes.set_nanite_settings(mesh, settings, True)
+        meshes.remove_collisions(mesh)
         done.append(name)
         await asyncio.sleep(0)
     return done

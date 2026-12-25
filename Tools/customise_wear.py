@@ -359,6 +359,7 @@ async def head():
         'HatLooseNow', 'HatNod', 'HeadPushX', 'HeadPushY', 'HeadViewYaw', 'HeadViewPitch', 'HeadOffYaw', 'HeadOffPitch', 'HeadOffAt', 'HeadSentAt', 'HeadSentYaw', 'HeadSentPitch',
         'WatchNext', 'WatchReach', 'WatchTurn', 'WatchWeight', 'WatchMost')}), 'Head')
     add_vars(CHAR, dict(HeadPitch='real'), 'Head', net=True)
+    add_vars(CHAR, dict(BrdUntil='real', BrdYaw='real', BrdPitch='real', bBrdOn='bool'), 'Head')      # fed by the board's BP_BoardLife
     t = (await call_tool(DSL + '.Read', assetPath=CHAR, scope='EventGraph/UpdateHat'))['dsl']
     if 'self.HeadAim' not in t:
         a, b = t.index('  (if (`self.HasAuthority`)'), t.index('  (set `self.HatTiltVel`')

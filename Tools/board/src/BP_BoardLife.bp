@@ -1,0 +1,615 @@
+(event `Begin`
+  (params (Game :type "@GS Object Reference") (Player :type "@PS Object Reference"))
+  ; One board piece's head and heart: where it looks, what its face shows and its small hops. BP_Board_GS.LifeTick makes
+  ; one for each player on every machine and calls Live after DrawPiece has placed the piece. Everything here is worked
+  ; out from what is already replicated, and only for show: the piece's real place, rolling and slot are never touched
+  ; Topic (what it looks at): 0 the camera, 1 the die, 2 where it rolls, 3 a fork's arrow, 4 the cookie jar, 5 the piece
+  ; whose moment it is (LookAct), 6 the nearest neighbour (Mate), 8 the flying cookie, 9 its own opening die,
+  ; 10 the winner, 11 any spot
+  (set `self.State` Game)
+  (set `self.Who` Player)
+  (set `self.Seed` (`KismetMathLibrary.RandomFloatInRange` 0.0 6.28)))
+
+(event `Live`
+  (params (Delta :type "Float (double-precision)") (Count :type Integer))
+  ; nothing runs while the player is leaving or the map is changing
+  (if (`KismetSystemLibrary.IsValid` (`self.Who`))
+    (if (`KismetSystemLibrary.IsValid` (`self.State`))
+      (set `self.Players` (`KismetMathLibrary.Conv_IntToDouble` Count))
+      (`self.Meet`)
+      (if (`KismetSystemLibrary.IsValid` (`self.Piece`))
+        (`self.LiveTick` Delta)))))
+
+(event `Meet`
+  ; a new piece (a rejoin, the next board) starts afresh
+  (bind _piece (`@PS.Piece` (`self.Who`)))
+  (if (!= _piece (`self.Piece`))
+    (set `self.Piece` _piece)
+    (set `self.bReady` false)))
+
+(event `LiveTick`
+  (params (Delta :type "Float (double-precision)"))
+  (set `self.Dt` (`KismetMathLibrary.FClamp` Delta 0.001 0.1))
+  (set `self.Now` (`GameplayStatics.GetTimeSeconds`))
+  (`self.Facts`)
+  (if (not (`self.bReady`))
+    (`self.WakeUp`))
+  (`self.Feel`)
+  (`self.Attend`)
+  (`self.Point`)
+  (`self.AimAt`)
+  (`self.Hop`)
+  (`self.Show`))
+
+; ---- what is going on
+
+(event `Facts`
+  (set `self.Stage` (`@GS.Stage` (`self.State`)))
+  (`self.FactsAct`)
+  (`self.FactsCam`)
+  (`self.FactsThings`)
+  (`self.FactsMove`)
+  (`self.FactsThrow`))
+
+(event `FactsAct`
+  ; LookAct is the player everybody watches: whose turn it is, or an event's target (FocusPS)
+  (bind (_turn _tok) (cast `@PS` (`@GS.TurnPlayer` (`self.State`)) :!pure true))
+  (bind (_focus _fok) (cast `@PS` (`@GS.FocusPS` (`self.State`)) :!pure true))
+  (set `self.LookAct` _turn)
+  (set `self.bFocus` (and _fok (`KismetSystemLibrary.IsValid` _focus)))
+  (if (and (`self.bFocus`) (or (== (`self.Stage`) 7) (or (== (`self.Stage`) 8) (== (`self.Stage`) 10))))
+    (set `self.LookAct` _focus))
+  ; remembered for the swap, when nobody is in focus and both fly
+  (if (and (`self.bFocus`) (and (== (`self.Stage`) 7) (>= (`@GS.PickResult` (`self.State`)) 0)))
+    (set `self.Picked` _focus))
+  (set `self.bSwap` (and (== (`self.Stage`) 10) (not (`self.bFocus`))))
+  (set `self.bMine` (== (`@GS.TurnPlayer` (`self.State`)) (`self.Who`)))
+  ; in a swap the two that fly look at each other
+  (if (and (`self.bSwap`) (`self.bMine`))
+    (set `self.LookAct` (`self.Picked`))))
+
+(event `FactsCam`
+  ; this machine's own camera. The board's camera is the same shot for everybody, so faces read on every screen
+  (if (`KismetSystemLibrary.IsValid` (`@GS.ViewPC` (`self.State`)))
+    (bind _cam (`PlayerController.PlayerCameraManager` (`@GS.ViewPC` (`self.State`))))
+    (if (`KismetSystemLibrary.IsValid` _cam)
+      (set `self.Cam` (`PlayerCameraManager.GetCameraLocation` _cam)))))
+
+(event `FactsThings`
+  (set `self.bDie` false)
+  (set `self.bCookie` false)
+  (set `self.bBounce` false)
+  (if (`KismetSystemLibrary.IsValid` (`@GS.Die` (`self.State`)))
+    (set `self.bDie` (`@DIE.Shown` (`@GS.Die` (`self.State`)))))
+  (if (`KismetSystemLibrary.IsValid` (`@GS.Jar` (`self.State`)))
+    (set `self.bCookie` (> (`@GS.CookieUntil` (`self.State`)) 0.0))
+    (set `self.bBounce` (and (`self.bMine`) (< (- (`self.Now`) (`@JAR.CatchAt` (`@GS.Jar` (`self.State`)))) 0.4)))))
+
+(event `FactsMove`
+  ; how fast this piece and the watched one are carried, from where DrawPiece shows them
+  (set `self.Step` (- (`@PS.DrawPos` (`self.Who`)) (`self.MyPos`)))
+  (set `self.MyPos` (`@PS.DrawPos` (`self.Who`)))
+  (set `self.MySpeed` (`KismetMathLibrary.FInterpTo` (`self.MySpeed`) (`KismetMathLibrary.FMin` (/ (`KismetMathLibrary.VSize` (`self.Step`)) (`self.Dt`)) 2500.0) (`self.Dt`) 12.0))
+  (if (not (`self.bReady`))
+    (set `self.MySpeed` 0.0)
+    (set `self.Step` (0.0 0.0 0.0)))
+  (if (> (`KismetMathLibrary.VSizeXY` (`self.Step`)) 1.0)
+    (set `self.Ahead` (`KismetMathLibrary.Normal` (`KismetMathLibrary.MakeVector` (.x (`self.Step`)) (.y (`self.Step`)) 0.0) 0.0001)))
+  (`self.FactsActMove`))
+
+(event `FactsActMove`
+  (if (`KismetSystemLibrary.IsValid` (`self.LookAct`))
+    (set `self.bLook` true)
+    (set `self.ActStep` (- (`@PS.DrawPos` (`self.LookAct`)) (`self.ActPos`)))
+    (set `self.ActPos` (`@PS.DrawPos` (`self.LookAct`)))
+    (else
+      (set `self.bLook` false)
+      (set `self.ActStep` (0.0 0.0 0.0))
+      (set `self.ActPos` (`self.MyPos`))))
+  (set `self.ActSpeed` (`KismetMathLibrary.FInterpTo` (`self.ActSpeed`) (`KismetMathLibrary.FMin` (/ (`KismetMathLibrary.VSize` (`self.ActStep`)) (`self.Dt`)) 2500.0) (`self.Dt`) 12.0))
+  ; somebody else to watch: no speed until they are seen to move
+  (if (!= (`self.LookAct`) (`self.ActSeen`))
+    (set `self.ActSeen` (`self.LookAct`))
+    (set `self.ActSpeed` 0.0))
+  (set `self.ActGap` (`KismetMathLibrary.Vector_Distance2D` (`self.MyPos`) (`self.ActPos`))))
+
+(event `FactsThrow`
+  ; the same clock as DrawPiece: its jump runs from 0 to 0.74 s, and no small hop may play over it
+  (bind _victim (and (== (`self.Stage`) 8) (`self.bFocus`)))
+  (set `self.bThrower` (or (and _victim (== (`@GS.FocusPS` (`self.State`)) (`self.Who`))) (and (not _victim) (`self.bMine`))))
+  (set `self.ThrowT` (`KismetMathLibrary.SelectFloat` (`@PS.OpeningClock` (`self.Who`)) (`KismetMathLibrary.SelectFloat` (* 2.1 (`@GS.ThrowAlpha` (`self.State`))) 0.0 (`self.bThrower`)) (== (`self.Stage`) 13)))
+  (bind _roll (or (or (== (`self.Stage`) 1) (== (`self.Stage`) 14)) (or (or (== (`self.Stage`) 11) (== (`self.Stage`) 2)) (or (== (`self.Stage`) 7) (== (`self.Stage`) 8)))))
+  (set `self.bOverhead` (or (== (`self.Stage`) 13) (and (`self.bThrower`) _roll)))
+  (set `self.bBusy` (or (or (`self.bOverhead`) (`self.bBounce`)) (> (`self.MySpeed`) 120.0))))
+
+(event `WakeUp`
+  ; first sight of this piece: take what is there as already seen, so nothing goes off
+  (set `self.bReady` true)
+  (set `self.Born` (`self.Now`))
+  (set `self.RelNow` (`KismetMathLibrary.NormalizeAxis` (- (`@CHAR.HeadYawNow` (`self.Piece`)) (.yaw (`KismetMathLibrary.FindLookAtRotation` (`self.MyPos`) (`self.Cam`))))))
+  (set `self.PitchNow` (`@CHAR.HeadPitchNow` (`self.Piece`)))
+  (set `self.SeenStage` (`self.Stage`))
+  (set `self.SeenPick` (`@GS.PickResult` (`self.State`)))
+  (set `self.SeenShard` (`@PS.ShardSeen` (`self.Who`)))
+  (set `self.SeenJars` (`@PS.Jars` (`self.Who`)))
+  (set `self.Topic` 0)
+  (set `self.ReKind` -1)
+  (set `self.HopsLeft` 0)
+  (set `self.Lift` 0.0)
+  (set `self.Squash` 0.0)
+  (set `self.Flown` 0.0)
+  (set `self.EndAt` -1.0)
+  (set `self.GlanceUntil` 0.0)
+  (set `self.NextGlance` (+ (`self.Now`) (`KismetMathLibrary.RandomFloatInRange` 0.5 4.0)))
+  (set `self.NextFidget` (+ (`self.Now`) (`KismetMathLibrary.RandomFloatInRange` 4.0 20.0))))
+
+; ---- feelings: each notices one change and plans one reaction (React)
+
+(event `Feel`
+  (`self.FeelStage`)
+  (`self.FeelPick`)
+  (`self.FeelJars`)
+  (`self.FeelCrumbs`)
+  (`self.FeelFlight`)
+  (`self.FeelPass`)
+  (`self.LeanAway`)
+  (`self.FeelEnd`)
+  (if (and (>= (`self.ReKind`) 0) (>= (`self.Now`) (`self.ReAt`)))
+    (`self.Leap` (`self.ReHops`) (`self.ReHigh`))
+    (`self.ShowMood` (`self.ReKind`) (`self.ReFor`))
+    (set `self.ReKind` -1)))
+
+(event `React`
+  (params (Kind :type Integer) (Seconds :type "Float (double-precision)") (Wait :type "Float (double-precision)") (Hops :type Integer) (High :type "Float (double-precision)"))
+  ; one planned reaction at a time; a newer one takes its place. Kinds are BP_BallWear's faces: 2 effort, 3 ouch, 4 happy, 5 dizzy
+  (set `self.ReKind` Kind)
+  (set `self.ReFor` Seconds)
+  (set `self.ReAt` (+ (`self.Now`) Wait))
+  (set `self.ReHops` Hops)
+  (set `self.ReHigh` High))
+
+(event `ShowMood`
+  (params (Kind :type Integer) (Seconds :type "Float (double-precision)"))
+  ; set at once, whatever face shows now; only a dizzy one is left to finish
+  (if (== Kind 5)
+    (set `self.DizzyUntil` (+ (`self.Now`) Seconds))
+    (`@CHAR.BrdDizzy` (`self.Piece`) Seconds)
+    (elif (>= (`self.Now`) (`self.DizzyUntil`))
+      (if (`KismetSystemLibrary.IsValid` (`@CHAR.Wear` (`self.Piece`)))
+        (set `@WEAR.Mood` (`@CHAR.Wear` (`self.Piece`)) Kind)
+        (set `@WEAR.MoodUntil` (`@CHAR.Wear` (`self.Piece`)) (+ (`self.Now`) Seconds))))))
+
+(event `FeelStage`
+  (if (!= (`self.Stage`) (`self.SeenStage`))
+    (set `self.SeenStage` (`self.Stage`))
+    (set `self.bRated` false)
+    (set `self.GlanceUntil` 0.0)
+    (set `self.NextGlance` (+ (`self.Now`) (`KismetMathLibrary.SelectFloat` (`self.WaitGlance`) (`KismetMathLibrary.RandomFloatInRange` 1.5 4.0) (`self.bThrower`))))
+    (`self.NewStage`))
+  ; the opening contest: each looks pleased or not with its own die once it lies still. A tie rolls again at the same
+  ; stage: OpeningClock is then back at 0
+  (if (and (== (`self.Stage`) 13) (< (`@PS.OpeningClock` (`self.Who`)) 0.1))
+    (set `self.bRated` false))
+  (if (and (== (`self.Stage`) 13) (and (not (`self.bRated`)) (> (`@PS.OpeningClock` (`self.Who`)) 2.2)))
+    (set `self.bRated` true)
+    (`self.Rated` (`@PS.OpeningFace` (`self.Who`)))))
+
+(event `NewStage`
+  (if (and (== (`self.Stage`) 10) (and (`self.bFocus`) (== (`self.LookAct`) (`self.Who`))))
+    ; sent back
+    (`self.React` 3 1.6 0.1 1 16.0))
+  (if (`self.bMine`)
+    (if (== (`self.Stage`) 1)
+      ; my turn
+      (`self.React` 4 0.6 0.1 0 0.0)
+      (elif (== (`self.Stage`) 2)
+        (`self.Rated` (`@GS.Dice` (`self.State`)))
+      (elif (== (`self.Stage`) 9)
+        (`self.Offered` (>= (`@MPS.MatchPoints` (`self.Who`)) (`@GS.Price` (`self.State`)))))))))
+
+(event `Rated`
+  (params (Number :type Integer))
+  (if (>= Number 5)
+    (`self.React` 4 1.1 0.15 0 0.0)
+    (elif (== Number 1)
+      (`self.React` 3 1.0 0.15 0 0.0))))
+
+(event `Offered`
+  (params (Able :type Boolean))
+  ; at the cookie jar: a hop of longing, or a long face without the crumbs for it
+  (if Able
+    (`self.React` 4 1.2 0.3 1 14.0)
+    (else
+      (`self.React` 3 1.2 0.4 0 0.0))))
+
+(event `FeelPick`
+  ; the player die has stopped on somebody (PickResult is their ball's number)
+  (if (!= (`@GS.PickResult` (`self.State`)) (`self.SeenPick`))
+    (set `self.SeenPick` (`@GS.PickResult` (`self.State`)))
+    (if (and (== (`self.Stage`) 7) (>= (`self.SeenPick`) 0))
+      (`self.PickedOne` (== (`@MPS.BallIndex` (`self.Who`)) (`self.SeenPick`))))))
+
+(event `PickedOne`
+  (params (Me :type Boolean))
+  (if Me
+    (`self.React` 3 1.4 0.05 1 26.0)
+    (else
+      ; phew, each in its own time
+      (set `self.Roll` (`KismetMathLibrary.RandomFloatInRange` 0.25 0.7))
+      (`self.React` 4 0.9 (`self.Roll`) 0 0.0))))
+
+(event `FeelJars`
+  ; a cookie bought. The crumbs it cost are no loss, so they count as seen
+  (if (!= (`@PS.Jars` (`self.Who`)) (`self.SeenJars`))
+    (set `self.bMore` (> (`@PS.Jars` (`self.Who`)) (`self.SeenJars`)))
+    (set `self.SeenJars` (`@PS.Jars` (`self.Who`)))
+    (set `self.SeenShard` (`@PS.ShardSeen` (`self.Who`)))
+    (if (and (`self.bMore`) (> (`self.Now`) (+ (`self.Born`) 1.5)))
+      (`self.React` 4 3.2 0.45 3 (`self.JoyHop`))
+      (for _other (`@GS.Lives` (`self.State`))
+        (if (`KismetSystemLibrary.IsValid` _other)
+          (if (!= _other self)
+            (`@LIFE.Envy` _other)))))))
+
+(event `Envy`
+  ; somebody else got a cookie: glad for them or not
+  (set `self.Roll` (`KismetMathLibrary.RandomFloatInRange` 0.0 1.0))
+  (if (< (`self.Roll`) 0.5)
+    (`self.React` 4 1.3 (+ 0.3 (`self.Roll`)) 1 14.0)
+    (else
+      (`self.React` 3 1.1 (- (`self.Roll`) 0.2) 0 0.0))))
+
+(event `FeelCrumbs`
+  ; ShardSeen moves on when WatchShards shows the crumbs fly, so face and crumbs go together
+  (if (!= (`@PS.ShardSeen` (`self.Who`)) (`self.SeenShard`))
+    (set `self.Change` (- (`@PS.ShardSeen` (`self.Who`)) (`self.SeenShard`)))
+    (set `self.SeenShard` (`@PS.ShardSeen` (`self.Who`)))
+    (if (> (`self.Now`) (+ (`self.Born`) 1.5))
+      (if (> (`self.Change`) 0)
+        ; not all in one frame when a minigame pays everybody
+        (`self.React` 4 1.3 (+ 0.4 (* 0.05 (`self.Seed`))) 1 14.0)
+        (else
+          (`self.React` 3 1.3 0.05 1 10.0))))))
+
+(event `FeelFlight`
+  ; through the air in a swap, or down the lava chute: wide eyes on the way, dizzy once it stops
+  (bind _flies (or (and (`self.bSwap`) (or (`self.bMine`) (== (`self.Picked`) (`self.Who`)))) (and (`self.bMine`) (and (== (`self.Stage`) 3) (== (`@GS.EdgeType` (`self.State`)) 5)))))
+  (if (and _flies (> (`self.MySpeed`) 150.0))
+    (set `self.Flown` (+ (`self.Flown`) (* (`self.MySpeed`) (`self.Dt`))))
+    (`self.ShowMood` 3 0.2)
+    (elif (and (> (`self.Flown`) 0.0) (< (`self.MySpeed`) 80.0))
+      (`self.FlightDone`))))
+
+(event `FlightDone`
+  (if (> (`self.Flown`) (`self.DizzyAfter`))
+    (`self.React` 5 (`self.DizzyFor`) 0.0 0 0.0))
+  (set `self.Flown` 0.0))
+
+(event `FeelPass`
+  ; the watched piece rolls by. bPassed: this visit is dealt with, or it was standing here already
+  (if (or (not (`self.bLook`)) (== (`self.LookAct`) (`self.Who`)))
+    (set `self.bPassed` true)
+    (elif (> (`self.ActGap`) (+ (`self.JumpReach`) 230.0))
+      (set `self.bPassed` false)
+    (elif (and (< (`self.ActSpeed`) 100.0) (< (`self.ActGap`) (+ (`self.JumpReach`) 60.0)))
+      (set `self.bPassed` true)
+    (elif (and (not (`self.bPassed`)) (and (> (`self.ActSpeed`) 300.0) (< (`self.ActGap`) (`self.JumpReach`))))
+      (`self.Startle`))))))
+
+(event `Startle`
+  ; more often than not a little hop, else only the lean
+  (set `self.bPassed` true)
+  (set `self.Roll` (`KismetMathLibrary.RandomFloatInRange` 0.0 1.0))
+  (if (and (< (`self.Roll`) (`self.StartleShare`)) (not (`self.bBusy`)))
+    (`self.ShowMood` 3 0.4)
+    (`self.Leap` 1 (`self.PassHop`))))
+
+(event `LeanAway`
+  (bind _far (`KismetMathLibrary.FClamp` (- 1.0 (/ (`self.ActGap`) (+ (`self.JumpReach`) 60.0))) 0.0 1.0))
+  (bind _on (and (and (`self.bLook`) (not (`self.bBusy`))) (and (!= (`self.LookAct`) (`self.Who`)) (> (`self.ActSpeed`) 200.0))))
+  (bind _away (`KismetMathLibrary.Normal` (`KismetMathLibrary.MakeVector` (- (.x (`self.MyPos`)) (.x (`self.ActPos`))) (- (.y (`self.MyPos`)) (.y (`self.ActPos`))) 0.0) 0.0001))
+  (bind _much (`KismetMathLibrary.SelectFloat` (* (* 1.6 (`self.LeanMost`)) _far) 0.0 _on))
+  (set `self.Lean` (`KismetMathLibrary.VInterpTo` (`self.Lean`) (* _away (`KismetMathLibrary.FMin` _much (`self.LeanMost`))) (`self.Dt`) 10.0)))
+
+(event `FeelEnd`
+  ; the win: everybody cheers, the winner most, for CheerFor seconds
+  (if (== (`@MGS.Phase` (`self.State`)) 2)
+    (if (< (`self.EndAt`) 0.0)
+      (set `self.EndAt` (`self.Now`))
+      (set `self.NextCheer` (+ (`self.Now`) (`KismetMathLibrary.RandomFloatInRange` 0.1 1.2))))
+    (if (and (> (`self.Now`) (`self.NextCheer`)) (< (`self.Now`) (+ (`self.EndAt`) (`self.CheerFor`))))
+      (`self.Cheer` (== (`@MGS.WinnerBall` (`self.State`)) (`self.Piece`))))
+    (else
+      (set `self.EndAt` -1.0))))
+
+(event `Cheer`
+  (params (Won :type Boolean))
+  (if Won
+    (set `self.NextCheer` (+ (`self.Now`) (`KismetMathLibrary.RandomFloatInRange` 0.9 1.4)))
+    (`self.React` 4 1.5 0.0 2 (`self.JoyHop`))
+    (else
+      (set `self.NextCheer` (+ (`self.Now`) (`KismetMathLibrary.RandomFloatInRange` 1.6 4.0)))
+      (`self.React` 4 1.1 0.0 1 14.0))))
+
+; ---- attention
+
+(event `Attend`
+  (if (> (`self.Now`) (`self.NextMate`))
+    (set `self.NextMate` (+ (`self.Now`) (`KismetMathLibrary.RandomFloatInRange` 0.15 0.25)))
+    (`self.FindMate`))
+  (`self.Decide`)
+  ; a change of what to look at is taken up after a moment of its own, so heads don't all turn in one frame. The one
+  ; whose moment it is, and whoever is being rolled past, turn at once
+  (if (!= (`self.Want`) (`self.WantSeen`))
+    (set `self.WantSeen` (`self.Want`))
+    (set `self.WantAt` (+ (`self.Now`) (`self.Lag`)))
+    (set `self.Lag` (`KismetMathLibrary.RandomFloatInRange` (`self.LagLeast`) (`self.LagMost`))))
+  (if (and (!= (`self.Want`) (`self.Topic`)) (or (`self.bQuick`) (>= (`self.Now`) (`self.WantAt`))))
+    (set `self.Topic` (`self.Want`))
+    (set `self.GlanceUntil` 0.0))
+  (`self.Glance`)
+  (`self.Fidget`))
+
+(event `FindMate`
+  ; the nearest other piece
+  (set `self.Mate` null)
+  (set `self.MateGap` 100000.0)
+  (for _other (`@GS.Lives` (`self.State`))
+    (if (`KismetSystemLibrary.IsValid` _other)
+      (if (and (!= _other self) (`@LIFE.bReady` _other))
+        (`self.TryMate` _other)))))
+
+(event `TryMate`
+  (params (Other :type "@LIFE Object Reference"))
+  ; a brain whose player has left stays behind without a piece
+  (if (and (`KismetSystemLibrary.IsValid` (`@LIFE.Who` Other)) (`KismetSystemLibrary.IsValid` (`@LIFE.Piece` Other)))
+    (if (< (`KismetMathLibrary.Vector_Distance` (`self.MyPos`) (`@LIFE.MyPos` Other)) (`self.MateGap`))
+      (set `self.MateGap` (`KismetMathLibrary.Vector_Distance` (`self.MyPos`) (`@LIFE.MyPos` Other)))
+      (set `self.Mate` Other))))
+
+(event `Decide`
+  (set `self.Want` 0)
+  (set `self.bQuick` (and (`self.bLook`) (== (`self.LookAct`) (`self.Who`))))
+  (if (== (`@MGS.Phase` (`self.State`)) 2)
+    (set `self.Want` (`KismetMathLibrary.SelectInt` 0 10 (== (`@MGS.WinnerBall` (`self.State`)) (`self.Piece`))))
+    (elif (== (`self.Stage`) 13)
+      (set `self.Want` 9)
+    (elif (not (`self.bLook`))
+      (set `self.Want` 0)
+    (elif (`self.bCookie`)
+      (set `self.Want` 8)
+    (elif (== (`self.LookAct`) (`self.Who`))
+      (`self.DecideMine`)
+    (else
+      (`self.DecideWatch`))))))))
+
+(event `DecideMine`
+  ; my moment: the die while it waits and tumbles, then the way ahead, a fork's arrow, the jar
+  (bind _roll (or (or (== (`self.Stage`) 1) (== (`self.Stage`) 14)) (or (== (`self.Stage`) 11) (or (== (`self.Stage`) 2) (== (`self.Stage`) 8)))))
+  (if (or _roll (and (== (`self.Stage`) 7) (< (`@GS.PickResult` (`self.State`)) 0)))
+    (set `self.Want` (`KismetMathLibrary.SelectInt` 1 0 (`self.bDie`)))
+    (elif (== (`self.Stage`) 4)
+      (set `self.Want` 3)
+    (elif (== (`self.Stage`) 9)
+      (set `self.Want` 4)
+    (elif (or (== (`self.Stage`) 3) (== (`self.Stage`) 10))
+      (`self.DecideRoll`))))))
+
+(event `DecideRoll`
+  ; rolling: eyes ahead, with a look at each piece it comes up to
+  (set `self.Want` (`KismetMathLibrary.SelectInt` 2 0 (> (`self.MySpeed`) 40.0)))
+  (if (and (`KismetSystemLibrary.IsValid` (`self.Mate`)) (and (< (`self.MateGap`) (`self.PassReach`)) (> (`self.MySpeed`) 200.0)))
+    (`self.DecideMeet` (`@LIFE.MyPos` (`self.Mate`)))))
+
+(event `DecideMeet`
+  (params (At :type "Vector Structure"))
+  ; not once it is behind
+  (if (> (`KismetMathLibrary.Dot_VectorVector` (`self.Ahead`) (`KismetMathLibrary.Normal` (- At (`self.MyPos`)) 0.0001)) -0.1)
+    (set `self.Want` 6)))
+
+(event `DecideWatch`
+  (bind _dice (or (== (`self.Stage`) 11) (or (== (`self.Stage`) 2) (or (== (`self.Stage`) 8) (and (== (`self.Stage`) 7) (< (`@GS.PickResult` (`self.State`)) 0))))))
+  (if (or (`self.bSwap`) (and (> (`self.ActSpeed`) 200.0) (< (`self.ActGap`) (`self.PassReach`))))
+    ; in the air together, or rolling past me
+    (set `self.Want` 5)
+    (set `self.bQuick` true)
+    (elif _dice
+      (set `self.Want` (`KismetMathLibrary.SelectInt` 1 5 (`self.bDie`)))
+    (elif (or (== (`self.Stage`) 0) (== (`self.Stage`) 12))
+      (set `self.Want` 0)
+    (else
+      (set `self.Want` 5))))))
+
+(event `Glance`
+  ; with nothing pressing, a short look at a neighbour, the camera, the jar or just about
+  (bind _wait (and (== (`self.Topic`) 1) (or (== (`self.Stage`) 1) (== (`self.Stage`) 14))))
+  (set `self.bFree` (or (== (`self.Topic`) 0) (or _wait (and (== (`self.Topic`) 5) (< (`self.ActSpeed`) 100.0)))))
+  (if (and (`self.bFree`) (> (`self.Now`) (`self.NextGlance`)))
+    (set `self.Roll` (`KismetMathLibrary.RandomFloatInRange` 0.0 1.0))
+    (set `self.GlanceUntil` (+ (`self.Now`) (`KismetMathLibrary.RandomFloatInRange` 0.8 1.6)))
+    (set `self.NextGlance` (+ (`self.GlanceUntil`) (`KismetMathLibrary.RandomFloatInRange` (`self.GlanceLeast`) (`self.GlanceMost`))))
+    (`self.NewGlance` _wait)))
+
+(event `NewGlance`
+  (params (Waiting :type Boolean))
+  ; whoever should press looks at the player ("well?"), then back at the die
+  (if (or Waiting (== (`self.Topic`) 1))
+    (set `self.GlanceKind` 0)
+    (elif (and (< (`self.Roll`) 0.45) (< (`self.MateGap`) 420.0))
+      (`self.GlanceMate`)
+    (elif (and (< (`self.Roll`) 0.6) (!= (`self.Topic`) 0))
+      (set `self.GlanceKind` 0)
+    (elif (and (< (`self.Roll`) 0.75) (and (== (`@GS.Mode` (`self.State`)) 1) (`KismetSystemLibrary.IsValid` (`@GS.JarSpace` (`self.State`)))))
+      (set `self.GlanceKind` 4)
+    (else
+      (set `self.GlanceKind` 11)
+      (set `self.SpotYaw` (`KismetMathLibrary.RandomFloatInRange` -75.0 75.0))
+      (set `self.SpotPitch` (`KismetMathLibrary.RandomFloatInRange` -5.0 35.0))))))))
+
+(event `GlanceMate`
+  ; two side by side look at each other
+  (set `self.GlanceKind` 6)
+  (if (`KismetSystemLibrary.IsValid` (`self.Mate`))
+    (`@LIFE.LookBack` (`self.Mate`) self)))
+
+(event `LookBack`
+  (params (Other :type "@LIFE Object Reference"))
+  (if (and (`self.bFree`) (> (`self.Now`) (`self.GlanceUntil`)))
+    (if (!= (`self.Topic`) 1)
+      (set `self.Mate` Other)
+      (set `self.MateGap` (`KismetMathLibrary.Vector_Distance` (`self.MyPos`) (`@LIFE.MyPos` Other)))
+      (set `self.GlanceKind` 6)
+      (set `self.GlanceUntil` (+ (`self.Now`) 1.3))
+      (set `self.NextGlance` (+ (`self.Now`) (`KismetMathLibrary.RandomFloatInRange` 3.0 6.0))))))
+
+(event `Fidget`
+  ; now and then a small hop or a wiggle. The more pieces, the less often each
+  (if (and (`self.bFree`) (and (not (`self.bBusy`)) (> (`self.Now`) (`self.NextFidget`))))
+    (set `self.Roll` (`KismetMathLibrary.RandomFloatInRange` 0.0 1.0))
+    (set `self.NextFidget` (+ (`self.Now`) (* (`KismetMathLibrary.RandomFloatInRange` (`self.FidgetLeast`) (`self.FidgetMost`)) (`KismetMathLibrary.FMax` 1.0 (/ (`self.Players`) 5.0)))))
+    (if (< (`self.Roll`) 0.5)
+      (`self.Leap` 1 (`self.IdleHop`))
+      (else
+        (set `self.WiggleAt` (`self.Now`))))))
+
+; ---- turning the head
+
+(event `Point`
+  ; where the thing it looks at is. Toward pulls the look to the camera (cm), so that what is overhead isn't looked at
+  ; with the back of the head
+  (set `self.Spot` (`self.Cam`))
+  (set `self.Toward` 1.0)
+  (set `self.Shown` (`KismetMathLibrary.SelectInt` (`self.GlanceKind`) (`self.Topic`) (< (`self.Now`) (`self.GlanceUntil`))))
+  (set `self.Rate` (`self.LookRate`))
+  (if (== (`self.Shown`) 1)
+    (`self.PointDie`)
+    (elif (== (`self.Shown`) 2)
+      (set `self.Rate` (`self.FollowRate`))
+      (set `self.Spot` (+ (`self.MyPos`) (+ (* (`self.Ahead`) 400.0) (0.0 0.0 40.0))))
+    (elif (== (`self.Shown`) 3)
+      (`self.PointFork`)
+    (elif (or (== (`self.Shown`) 4) (== (`self.Shown`) 8))
+      (`self.PointJar`)
+    (elif (== (`self.Shown`) 5)
+      (set `self.Rate` (`self.FollowRate`))
+      (set `self.Spot` (+ (`self.ActPos`) (0.0 0.0 25.0)))
+    (elif (== (`self.Shown`) 6)
+      (`self.PointMate`)
+    (elif (== (`self.Shown`) 9)
+      (`self.PointOpening`)
+    (elif (== (`self.Shown`) 10)
+      (`self.PointWinner`))))))))))
+
+(event `PointDie`
+  (set `self.Rate` (`self.FollowRate`))
+  (if (`KismetSystemLibrary.IsValid` (`@GS.Die` (`self.State`)))
+    (set `self.Toward` (`KismetMathLibrary.SelectFloat` 90.0 1.0 (`self.bThrower`)))
+    (set `self.Spot` (`Actor.K2_GetActorLocation` (`@GS.Die` (`self.State`))))))
+
+(event `PointFork`
+  ; the highlighted arrow; with none yet, one after the other
+  (set `self.Fork` (`@GS.ForkPick` (`self.State`)))
+  (if (< (`self.Fork`) 0)
+    (set `self.Fork` (`KismetMathLibrary.SelectInt` 1 0 (> (`KismetMathLibrary.Sin` (* 2.0 (`self.Now`))) 0.0))))
+  (if (`KismetSystemLibrary.IsValid` (`@GS.ForkSpace` (`self.State`)))
+    (set `self.Spot` (+ (`self.MyPos`) (* (`@SPACE.ArrowDir` (`@GS.ForkSpace` (`self.State`)) (`self.Fork`)) 300.0)))))
+
+(event `PointJar`
+  (if (`KismetSystemLibrary.IsValid` (`@GS.Jar` (`self.State`)))
+    ; it hangs right over whoever is at it
+    (set `self.Toward` (`KismetMathLibrary.SelectFloat` 60.0 1.0 (`self.bMine`)))
+    (if (== (`self.Shown`) 8)
+      (set `self.Rate` (`self.FollowRate`))
+      (set `self.Spot` (`SceneComponent.K2_GetComponentLocation` (`@JAR.Cookie` (`@GS.Jar` (`self.State`)))))
+      (else
+        (set `self.Spot` (`SceneComponent.K2_GetComponentLocation` (`@JAR.Mesh` (`@GS.Jar` (`self.State`)))))))))
+
+(event `PointMate`
+  (if (`KismetSystemLibrary.IsValid` (`self.Mate`))
+    (set `self.Rate` (`self.FollowRate`))
+    (set `self.Spot` (+ (`@LIFE.MyPos` (`self.Mate`)) (0.0 0.0 15.0)))))
+
+(event `PointOpening`
+  (set `self.Rate` (`self.FollowRate`))
+  (if (`KismetSystemLibrary.IsValid` (`@PS.OpeningDie` (`self.Who`)))
+    (set `self.Toward` 90.0)
+    (set `self.Spot` (`Actor.K2_GetActorLocation` (`@PS.OpeningDie` (`self.Who`))))))
+
+(event `PointWinner`
+  (if (`KismetSystemLibrary.IsValid` (`@MGS.WinnerBall` (`self.State`)))
+    (set `self.Spot` (`Actor.K2_GetActorLocation` (`@MGS.WinnerBall` (`self.State`))))))
+
+(event `AimAt`
+  ; RelWant is measured from the way to the camera: 0 looks into it. What lies behind the ball is looked at only part of
+  ; the way (BackShare), so there is always some face to see, and the head never turns round by the back
+  (set `self.View` (`KismetMathLibrary.Normal` (`KismetMathLibrary.MakeVector` (- (.x (`self.Cam`)) (.x (`self.MyPos`))) (- (.y (`self.Cam`)) (.y (`self.MyPos`))) 0.0) 0.0001))
+  (set `self.CamYaw` (`KismetMathLibrary.DegAtan2` (.y (`self.View`)) (.x (`self.View`))))
+  (set `self.Gaze` (- (`self.Spot`) (`self.MyPos`)))
+  (set `self.Flat` (+ (`KismetMathLibrary.MakeVector` (.x (`self.Gaze`)) (.y (`self.Gaze`)) 0.0) (* (`self.View`) (`self.Toward`))))
+  (set `self.Turn` (`KismetMathLibrary.NormalizeAxis` (- (`KismetMathLibrary.DegAtan2` (.y (`self.Flat`)) (.x (`self.Flat`))) (`self.CamYaw`))))
+  ; straight behind: stay on the side it is on already
+  (if (and (> (`KismetMathLibrary.Abs` (`self.Turn`)) 150.0) (> (`KismetMathLibrary.Abs` (`self.RelNow`)) 20.0))
+    (set `self.Turn` (* (`KismetMathLibrary.Abs` (`self.Turn`)) (`KismetMathLibrary.SignOfFloat` (`self.RelNow`)))))
+  (set `self.RelWant` (* (`KismetMathLibrary.SignOfFloat` (`self.Turn`)) (+ (`KismetMathLibrary.FMin` (`KismetMathLibrary.Abs` (`self.Turn`)) 90.0) (* (`self.BackShare`) (`KismetMathLibrary.FMax` 0.0 (- (`KismetMathLibrary.Abs` (`self.Turn`)) 90.0))))))
+  (set `self.PitchWant` (`KismetMathLibrary.FClamp` (`KismetMathLibrary.DegAtan2` (.z (`self.Gaze`)) (`KismetMathLibrary.VSizeXY` (`self.Flat`))) (`self.DownMost`) (`self.UpMost`)))
+  (if (== (`self.Shown`) 11)
+    (set `self.RelWant` (`self.SpotYaw`))
+    (set `self.PitchWant` (`self.SpotPitch`)))
+  (`self.TurnHead`))
+
+(event `TurnHead`
+  ; never quite still, each to its own beat
+  (bind _calm (`KismetMathLibrary.SelectFloat` 7.0 2.0 (== (`self.Shown`) 0)))
+  (set `self.RelWant` (+ (`self.RelWant`) (* _calm (`KismetMathLibrary.Sin` (+ (`self.Seed`) (* 0.9 (`self.Now`)))))))
+  (set `self.PitchWant` (+ (`self.PitchWant`) (* (* 0.5 _calm) (`KismetMathLibrary.Sin` (+ (* 2.0 (`self.Seed`)) (* 1.3 (`self.Now`)))))))
+  (if (< (- (`self.Now`) (`self.WiggleAt`)) 0.6)
+    (set `self.RelWant` (+ (`self.RelWant`) (* 24.0 (`KismetMathLibrary.DegSin` (* 1200.0 (- (`self.Now`) (`self.WiggleAt`))))))))
+  (bind _share (`KismetMathLibrary.FClamp` (* (`self.Rate`) (`self.Dt`)) 0.0 1.0))
+  (bind _most (* (`self.TurnMost`) (`self.Dt`)))
+  (set `self.RelNow` (+ (`self.RelNow`) (`KismetMathLibrary.FClamp` (* (- (`self.RelWant`) (`self.RelNow`)) _share) (* -1.0 _most) _most)))
+  (set `self.PitchNow` (+ (`self.PitchNow`) (`KismetMathLibrary.FClamp` (* (- (`self.PitchWant`) (`self.PitchNow`)) _share) (* -1.0 _most) _most))))
+
+; ---- small hops: the ball mesh and the hat only
+
+(event `Leap`
+  (params (Count :type Integer) (High :type "Float (double-precision)"))
+  (if (> Count 0)
+    (set `self.HopsLeft` Count)
+    (set `self.HopTop` High)
+    (set `self.HopAsked` (`self.Now`))
+    (set `self.HopAt` (`self.Now`))))
+
+(event `Hop`
+  (set `self.Squash` (* (`self.Squash`) (- 1.0 (`KismetMathLibrary.FClamp` (* 16.0 (`self.Dt`)) 0.0 1.0))))
+  (if (and (> (`self.HopsLeft`) 0) (not (`self.bBusy`)))
+    (`self.HopRun`)
+    (else
+      (set `self.Lift` (* (`self.Lift`) (- 1.0 (`KismetMathLibrary.FClamp` (* 18.0 (`self.Dt`)) 0.0 1.0))))
+      (set `self.HopAt` (+ (`self.Now`) 0.05))
+      ; under the die or on the move a hop waits a moment, then is dropped
+      (if (> (`self.Now`) (+ (`self.HopAsked`) 1.5))
+        (set `self.HopsLeft` 0)))))
+
+(event `HopRun`
+  (set `self.HopT` (/ (- (`self.Now`) (`self.HopAt`)) (`self.HopTime`)))
+  (if (>= (`self.HopT`) 1.0)
+    (set `self.HopsLeft` (- (`self.HopsLeft`) 1))
+    (set `self.HopTop` (* 0.85 (`self.HopTop`)))
+    (set `self.HopAt` (+ (`self.Now`) 0.09))
+    (set `self.HopAsked` (`self.Now`))
+    (set `self.Lift` 0.0)
+    (set `self.Squash` 0.12)
+    (elif (>= (`self.HopT`) 0.0)
+      (set `self.Lift` (* (* 4.0 (`self.HopTop`)) (* (`self.HopT`) (- 1.0 (`self.HopT`)))))
+      (set `self.Squash` (* -0.07 (`KismetMathLibrary.DegSin` (* 180.0 (`self.HopT`))))))))
+
+(event `Show`
+  ; hands it to the piece. Without this call for a quarter of a second the ball is an ordinary one again
+  (if (and (> (`self.ThrowT`) 0.0) (< (`self.ThrowT`) 0.76))
+    (`self.ShowMood` 2 0.12))
+  (if (> (`KismetMathLibrary.Abs` (`self.Squash`)) 0.003)
+    ; DrawPiece sets the size afresh every frame, so this never adds up
+    (bind _size (`Actor.GetActorScale3D` (`self.Piece`)))
+    (bind _wide (* (.x _size) (+ 1.0 (* 0.5 (`self.Squash`)))))
+    (`Actor.SetActorScale3D` (`self.Piece`) (`KismetMathLibrary.MakeVector` _wide _wide (* (.z _size) (- 1.0 (`self.Squash`))))))
+  (`@CHAR.BrdFeed` (`self.Piece`) (+ (`self.CamYaw`) (`self.RelNow`)) (`self.PitchNow`) (+ (`self.Lean`) (`KismetMathLibrary.MakeVector` 0.0 0.0 (- (`self.Lift`) (* 45.0 (`self.Squash`)))))))

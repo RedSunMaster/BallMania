@@ -56,6 +56,9 @@ Script checks passed for ready and unready, host guest removal and rejoin, and t
 | Invite friends | I | D-pad up |
 | Force start (host, hold 0.8 s) | Enter | Left face button |
 | Use a station (on its pad) | E | R1 (right shoulder) |
+| Boost | Left Shift | Right face button |
+
+Boost works in the lobby since 25 December 2026 (Richard), with the shared boost settings (about 1000 cm/s from a top speed of 500). `bCanBoost` is on for `BP_Lobby_PC`, and its `CanUseBoost` refuses while the pause menu, the host menu or customise is open. Tested by script only, host and one client: `Tools/mp_test/lobby_boost.py`.
 
 ## Stations
 

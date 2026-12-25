@@ -42,6 +42,7 @@ CART = CORE + "/BP_BoardCart"
 FORKARROWS = CORE + "/BP_BoardForkArrows"
 ROUTE = CORE + "/BP_BoardRoute"
 SHARDS = CORE + "/BP_BoardShardBurst"
+LIFE = CORE + "/BP_BoardLife"
 RULES = MG + "/BP_MatchRules"
 HUD = UI + "/WBP_BoardHUD"
 CRATER = "/Game/BallMania/Board/DA_Board_MagmaLoop"
@@ -56,6 +57,7 @@ CLASSES = [
     (FORKARROWS, "/Script/Engine.Actor"),
     (ROUTE, "/Script/Engine.Actor"),
     (SHARDS, "/Script/Engine.Actor"),
+    (LIFE, "/Script/Engine.Actor"),
     (PS, MG + "/BP_Minigame_PS.BP_Minigame_PS_C"),
     (GS, MG + "/BP_Minigame_GS.BP_Minigame_GS_C"),
     (GM, MG + "/BP_Minigame_GM.BP_Minigame_GM_C"),
@@ -91,7 +93,9 @@ VARIABLES = {
         ("Opening", "Boolean", False, False, None),
         ("Flight", "Float", False, False, None),
         ("StartRot", "Rotator", False, False, None),
-        ("Painted", "Boolean", False, False, None),
+        ("Painted", "Boolean", False, False, None),       # unused since 25 December 2026
+        ("FaceKey", "Integer", False, False, "0"),        # the six faces of the player die as one number (0: number die)
+        ("PaintedKey", "Integer", False, False, "0"),     # the FaceKey last painted
         ("Extra", "Boolean", False, False, None),
         ("Subject", "PlayerState Object Reference", False, False, None),
         ("Gold", "StaticMesh Object Reference", False, False, None),
@@ -191,7 +195,126 @@ VARIABLES = {
         ("ShardSince", "Float", False, False, "-1"),
         ("Piece", "/Game/BallMania/Core/Characters/BP_Character Object Reference", True, False, None),
     ],
+    LIFE: [        # one piece's look, moods and hops (Saved/playtest25/board-life/plan.md); all local
+        ("State", "/Game/BallMania/Board/Core/BP_Board_GS Object Reference", False, False, None),
+        ("Who", "/Game/BallMania/Board/Core/BP_Board_PS Object Reference", False, False, None),
+        ("Piece", "/Game/BallMania/Core/Characters/BP_Character Object Reference", False, False, None),
+        ("LookAct", "/Game/BallMania/Board/Core/BP_Board_PS Object Reference", False, False, None),
+        ("ActSeen", "/Game/BallMania/Board/Core/BP_Board_PS Object Reference", False, False, None),
+        ("Picked", "/Game/BallMania/Board/Core/BP_Board_PS Object Reference", False, False, None),
+        ("Mate", "/Game/BallMania/Board/Core/BP_BoardLife Object Reference", False, False, None),
+        ("Cam", "Vector", False, False, None),
+        ("MyPos", "Vector", False, False, None),
+        ("ActPos", "Vector", False, False, None),
+        ("Step", "Vector", False, False, None),
+        ("ActStep", "Vector", False, False, None),
+        ("Ahead", "Vector", False, False, None),
+        ("Lean", "Vector", False, False, None),
+        ("Spot", "Vector", False, False, None),
+        ("View", "Vector", False, False, None),
+        ("Gaze", "Vector", False, False, None),
+        ("Flat", "Vector", False, False, None),
+        ("bReady", "Boolean", False, False, None),
+        ("bFocus", "Boolean", False, False, None),
+        ("bSwap", "Boolean", False, False, None),
+        ("bMine", "Boolean", False, False, None),
+        ("bDie", "Boolean", False, False, None),
+        ("bCookie", "Boolean", False, False, None),
+        ("bBounce", "Boolean", False, False, None),
+        ("bLook", "Boolean", False, False, None),
+        ("bThrower", "Boolean", False, False, None),
+        ("bOverhead", "Boolean", False, False, None),
+        ("bBusy", "Boolean", False, False, None),
+        ("bRated", "Boolean", False, False, None),
+        ("bMore", "Boolean", False, False, None),
+        ("bPassed", "Boolean", False, False, None),
+        ("bQuick", "Boolean", False, False, None),
+        ("bFree", "Boolean", False, False, None),
+        ("Stage", "Integer", False, False, "0"),
+        ("SeenStage", "Integer", False, False, "0"),
+        ("SeenPick", "Integer", False, False, "0"),
+        ("SeenShard", "Integer", False, False, "0"),
+        ("SeenJars", "Integer", False, False, "0"),
+        ("Topic", "Integer", False, False, "0"),
+        ("Want", "Integer", False, False, "0"),
+        ("WantSeen", "Integer", False, False, "0"),
+        ("ReHops", "Integer", False, False, "0"),
+        ("Change", "Integer", False, False, "0"),
+        ("HopsLeft", "Integer", False, False, "0"),
+        ("GlanceKind", "Integer", False, False, "0"),
+        ("Shown", "Integer", False, False, "0"),
+        ("Fork", "Integer", False, False, "0"),
+        ("ReKind", "Integer", False, False, "-1"),
+        ("EndAt", "Float", False, False, "-1"),
+        ("WiggleAt", "Float", False, False, "-10"),
+        ("MateGap", "Float", False, False, "100000"),
+        ("Players", "Float", False, False, "1"),
+        ("Lag", "Float", False, False, "0.3"),
+        ("Seed", "Float", False, False, "0"),
+        ("Dt", "Float", False, False, "0"),
+        ("Now", "Float", False, False, "0"),
+        ("Born", "Float", False, False, "0"),
+        ("MySpeed", "Float", False, False, "0"),
+        ("ActSpeed", "Float", False, False, "0"),
+        ("ActGap", "Float", False, False, "0"),
+        ("ThrowT", "Float", False, False, "0"),
+        ("CamYaw", "Float", False, False, "0"),
+        ("RelNow", "Float", False, False, "0"),
+        ("PitchNow", "Float", False, False, "0"),
+        ("RelWant", "Float", False, False, "0"),
+        ("PitchWant", "Float", False, False, "0"),
+        ("Turn", "Float", False, False, "0"),
+        ("Toward", "Float", False, False, "0"),
+        ("Rate", "Float", False, False, "0"),
+        ("Roll", "Float", False, False, "0"),
+        ("ReFor", "Float", False, False, "0"),
+        ("ReAt", "Float", False, False, "0"),
+        ("ReHigh", "Float", False, False, "0"),
+        ("DizzyUntil", "Float", False, False, "0"),
+        ("Flown", "Float", False, False, "0"),
+        ("NextCheer", "Float", False, False, "0"),
+        ("NextMate", "Float", False, False, "0"),
+        ("WantAt", "Float", False, False, "0"),
+        ("GlanceUntil", "Float", False, False, "0"),
+        ("NextGlance", "Float", False, False, "0"),
+        ("SpotYaw", "Float", False, False, "0"),
+        ("SpotPitch", "Float", False, False, "0"),
+        ("NextFidget", "Float", False, False, "0"),
+        ("HopAt", "Float", False, False, "0"),
+        ("HopAsked", "Float", False, False, "0"),
+        ("HopTop", "Float", False, False, "0"),
+        ("HopT", "Float", False, False, "0"),
+        ("Lift", "Float", False, False, "0"),
+        ("Squash", "Float", False, False, "0"),
+        ("LookRate", "Float", False, False, "6.0"),
+        ("FollowRate", "Float", False, False, "11.0"),
+        ("TurnMost", "Float", False, False, "420.0"),
+        ("BackShare", "Float", False, False, "0.3"),
+        ("UpMost", "Float", False, False, "50.0"),
+        ("DownMost", "Float", False, False, "-25.0"),
+        ("LagLeast", "Float", False, False, "0.1"),
+        ("LagMost", "Float", False, False, "0.6"),
+        ("GlanceLeast", "Float", False, False, "2.5"),
+        ("GlanceMost", "Float", False, False, "6.0"),
+        ("WaitGlance", "Float", False, False, "3.5"),
+        ("FidgetLeast", "Float", False, False, "14.0"),
+        ("FidgetMost", "Float", False, False, "30.0"),
+        ("PassReach", "Float", False, False, "320.0"),
+        ("JumpReach", "Float", False, False, "190.0"),
+        ("StartleShare", "Float", False, False, "0.6"),
+        ("LeanMost", "Float", False, False, "14.0"),
+        ("HopTime", "Float", False, False, "0.34"),
+        ("PassHop", "Float", False, False, "20.0"),
+        ("IdleHop", "Float", False, False, "12.0"),
+        ("JoyHop", "Float", False, False, "28.0"),
+        ("DizzyAfter", "Float", False, False, "250.0"),
+        ("DizzyFor", "Float", False, False, "2.0"),
+        ("CheerFor", "Float", False, False, "8.0"),
+    ],
     GS: [
+        ("LifeWho", "Array of PlayerState Object Reference", False, False, None),
+        ("Lives", "Array of /Game/BallMania/Board/Core/BP_BoardLife Object Reference", False, False, None),
+        ("LifeRow", "Integer", False, False, "0"),
         ("Distances", "Array of Integer", True, False, None),
         ("EdgeType", "Integer", True, False, None),
         ("EdgeStart", "Vector", True, False, None),
@@ -205,6 +328,7 @@ VARIABLES = {
         ("Route", ROUTE + " Object Reference", False, False, None),
         ("ViewPC", "PlayerController Object Reference", False, False, None),   # whose camera the pucks face
 
+        ("EventDie", "Integer", True, False, "0"),        # which die waits at stage 14: 7 the player die, 8 the number die
         ("TargetFace", "Integer", True, False, None),
         ("TieRound", "Integer", True, False, None),
         ("TourSpot", SPACE_REF, True, False, None),
@@ -216,7 +340,7 @@ VARIABLES = {
         ("ThrowLength", "Float", True, False, "2.1"),
         ("ThrowAlpha", "Float", False, False, "0"),
         ("TurnPlayer", "PlayerState Object Reference", True, False, None),
-        ("Stage", "Integer", True, False, "0"),          # 0 between turns, 1 roll, 2 reveal, 3 move, 4 fork, 5 land, 6 goal, 7 pick, 8 amount, 9 jar, 10 forced, 11 throw, 12 tour
+        ("Stage", "Integer", True, False, "0"),          # 0 between turns, 1 roll, 2 reveal, 3 move, 4 fork, 5 land, 6 goal, 7 pick, 8 amount, 9 jar, 10 forced, 11 throw, 12 tour, 13 opening rolls, 14 an event's die waits for the press
         ("Dice", "Integer", True, False, "0"),
         ("MovesLeft", "Integer", True, False, "0"),
         ("BoardRound", "Integer", True, False, "0"),
@@ -317,6 +441,7 @@ VARIABLES = {
         # 0: no time limit (21 Dec 2026). Above 0 only for test scripts: the game then acts for an idle player
         ("RollWait", "Float", False, True, "0"),
         ("ForkWait", "Float", False, True, "0"),
+        ("EventWait", "Float", False, True, "0"),         # the same for an event's die (stage 14); 0: RollWait counts there too
         ("HopTime", "Float", False, False, "0.47"),  # legacy, speed now controls travel
         ("HopHeight", "Float", False, True, "0"),
         ("bMinigames", "Boolean", False, True, "true"),   # a minigame after each round sets the next turn order
@@ -427,7 +552,7 @@ FUNCTIONS = {GM: ["SpotFor", "RouteAngle", "LaneSlot", "ToGoalOf", "RankOf", "Sh
 # Run on Server events: (blueprint, event name)
 SERVER_EVENTS = [(PC, "Server_Tour"), (PC, "Server_Roll"), (PC, "Server_Fork"), (PC, "Server_ForkHover"), (PC, "Server_Jar")]
 # graph files, in the order they can be written (a graph may only name classes that exist)
-GRAPHS = [SPACE, DIE, JAR, CART, FORKARROWS, ROUTE, SHARDS, GS, GM, HUD, PC]
+GRAPHS = [SPACE, DIE, JAR, CART, FORKARROWS, ROUTE, SHARDS, LIFE, GS, GM, HUD, PC]
 
 
 def _ref(path):
@@ -778,7 +903,7 @@ def defaults():
     gm.set_editor_property("MaxRounds", 9)
     gm.set_editor_property("HopTime", 0.47)
     gm.set_editor_property("HopHeight", 0)
-    for wait in ("RollWait", "ForkWait", "JarWait"):    # no time limits on decisions
+    for wait in ("RollWait", "EventWait", "ForkWait", "JarWait"):    # no time limits on decisions
         gm.set_editor_property(wait, 0.0)
     unreal.get_default_object(_cls(PS)).set_editor_property("net_update_frequency", 60)
     gm.set_editor_property("game_state_class", _cls(GS))

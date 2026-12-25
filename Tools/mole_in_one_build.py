@@ -136,6 +136,8 @@ def layout(legacy=False):
         rows[-1]["end"] = (*SPOTS[mate or k], FLOOR)
     for i, (x, y) in enumerate(STARTS):
         spawn("start", "Tee_%02d"%(i+1), "Starts", x, y, 92, math.degrees(math.atan2(-y, -x)))
+        # a flat patch to look at; the peg belongs to the ball (BP_MO_Ball.TeePose)
+        place("Garden_TeeMat", x, y, yaw=math.degrees(math.atan2(-y, -x)), folder="Starts")
 
     def wall(x, y, sx, sy):
         place("/Engine/BasicShapes/Cube", x, y, 200, scale=(sx, sy, 4), folder="Limits")

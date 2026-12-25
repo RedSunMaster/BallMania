@@ -1,88 +1,107 @@
 # Wet Paint
 
-**Status:** spec only, 20 December 2026. Not built, grey-boxed or played. Every number is a starting point to tune by playing. From [minigame-ideas.md](../minigame-ideas.md#19-wet-paint); build with the [playbook](README.md).
+**Status:** spec only, written 20 December 2026, rules rewritten 25 December 2026 ([why](#scoring-25-december-2026)). Not built, grey-boxed or played. Every number is a starting point to tune by playing. From [minigame-ideas.md](../minigame-ideas.md#19-wet-paint), whose version is older; build with the [playbook](README.md).
 
 ## At a glance
 
 | | |
 |---|---|
-| Pitch | Grab the varnish and vanish: you score while unseen, but you leave wet footprints |
-| Three words | Hide your tracks |
-| Format | One hidden ball (two from 7 players) against the pack, score on a timer, nobody goes out |
+| Pitch | Everybody is invisible: follow the wet footprints, and boost into whoever is making them |
+| Three words | Splat the unseen |
+| Format | Free-for-all, everybody hunts and is hunted, nobody goes out |
 | Length | 75 s |
-| Players | 2 to 12 (best 2 to 6) |
-| Cost | M. Per-view invisibility; uses the steal helper and the per-ball speed scale from Red Rag Rodeo |
-| Modules | Score (`Unit` "points"), Timer (`Duration` 75), Steal (`BP_MGModule_Steal`) |
+| Players | 2 to 12 (best 3 to 8) |
+| Cost | M. Hides every other ball on each player's screen; uses the boosted touch from Red Rag Rodeo |
+| Modules | Score (`Unit` "points"), Timer (`Duration` 75) |
 | Folder | `Content/BallMania/Minigames/WetPaint` |
 | Theme | An art studio in afternoon light: pale floorboards, easels, plaster busts, paint tins, a big sink, skylights |
 
 ## Rules
 
-1. Balls start round the studio walls (12 `BP_MinigameSpawn` markers). A varnish pot stands on a low plinth in the middle (two pots, on side plinths, from 7 players).
-2. **Taking a pot:** the first ball whose centre comes within `PotReach` (90, horizontal) of a free pot takes it, with a puff of sparkles everyone sees. A ball holds one pot at most.
-3. **The holder is invisible** to everyone else: no ball, hat, name or rolling dust on any other player's screen. On their own screen they see themselves as a see-through ghost.
-4. **Holding pays** `HoldPay` (1) every 1 s. The holder rolls at `HolderSpeedScale` (0.92) times normal speed (wet varnish is sticky), so a hunter who reads the trail can catch up.
-5. **Footprints.** The host lays a splat under each holder every `SplatEvery` (0.8 s) while it is on the ground and moving faster than `StillSpeed` (80):
-   - a splat is `SplatSize` (80) across, in its pot's colour and shape, and lasts `SplatLife` (3 s): full colour for 2 s, then it fades to the floor colour and shrinks;
-   - **jumping leaves a gap:** no splats while airborne, and one on landing;
-   - **standing still grows a puddle:** after 1 s under `StillSpeed`, each new splat lands on the same spot `PuddleGrow` (40) wider, up to `PuddleMax` (220);
-   - **bumping a holder splashes:** whenever any ball's centre comes within 60 of a holder, the host lays a `BumpSplat` (160) splat between them (once per 0.5 s per pair). The bump itself also happens, since the holder still has a body.
-6. **The sink washes paint off.** A holder whose centre enters a sink basin lays no splats for `CleanSeconds` (4 s), but makes a big splash everyone sees and hears. A ball can wash once every `SinkCooldown` (8 s).
-7. **Stealing:** a ball inside its boost window (`BoostHitUntil`) that comes within `StealRange` (70, swept) of a holder takes the pot. The steal helper decides it.
-   - The thief is paid `StealPay` (3), turns invisible, is launched clear along its travel (`ClearOut` 700, `ClearUp` 350) and is immune to steals for `StealImmune` (3.0 s, longer than the 2.5 s boost cooldown).
-   - The robbed ball fades back into view over 0.3 s. It keeps its points.
-   - A holder can't steal a second pot.
-8. **Boosting shows you.** A holder can boost, but the boost's ghost trail (`BP_BoostGhost`, already spawned on every machine) shows on every screen. It is the price of escaping.
-9. **The last 20 s** (from `ExtraPotAtLeft`, 20 s left): one more pot rises on a free plinth. The trigger reads the clock's time left.
-10. **Nobody leaves the studio.** Invisible Pawn-only walls, 800 high, inside the walls. There is no fall zone.
-11. **A holder who leaves** puts their pot back on its plinth. When the round ends, every holder becomes visible before the results (clear the pots first, then call the parent `FinishMinigame`), so the winner shot shows a ball.
+1. Balls start round the studio walls (12 `BP_MinigameSpawn` markers), all visible until GO.
+2. **Everybody vanishes at GO.** From then on nobody sees any other ball, hat, face, name or dust. You see yourself as a see-through ghost.
+3. **Wet footprints.** Every ball that is rolling on the ground leaves a print every `PrintEvery` (0.4 s), pointing the way it is going.
+   - A print lasts `PrintLife`: 3 s, or 2 s from 7 players so trails don't pile up.
+   - All rivals' prints are the same varnish blue. Your own are faint white.
+   - **Jumping leaves a gap,** then a print where you land.
+   - **Standing still grows a puddle:** after 1 s under `StillSpeed` (80), a puddle spreads under you, up to `PuddleMax` (220) across.
+4. **Splat.** For `SplatWindow` (0.8 s) after your boost starts, coming within `SplatRange` of a rival splats it: **1 point**. `SplatRange` is 90 between centres with up to 6 players, and 70 from 7.
+   - One boost can splat more than one rival, but each only once.
+   - An ordinary bump scores nothing, but makes a splash everybody can see.
+   - If two balls splat each other at the same time, both score.
+5. **Splatted.** You are thrown clear (`SplatOut` 700, `SplatUp` 350) and covered in paint. You lose no points.
+   - For `PaintedTime` (2 s) everybody sees you. You can't boost and can't be splatted.
+   - Then you vanish, and for `FreshTime` (1 s) more you still can't be splatted and leave no prints. So nobody can wait beside you for the paint to dry.
+6. **Boosting shows you.** From the press, everybody sees your ball. Hit somebody and you vanish again at once. Hit nobody and you stay in view for `MissShow` (2 s) from the press. Touching a ball that is still safe counts as hitting nobody. The boost cooldown is 3 s.
+7. **No farming.** With 3 or more players, a ball can't score off the same rival again for `SameRivalWait` (6 s). The splat still paints that rival, and still hides the attacker. With 2 players this is off.
+8. **Gold footprints.** The leader's prints are gold and last 5 s (`GoldLife`), its landing prints are 160 across (`GoldLanding`), and splatting it pays **2** (`LeaderPay`).
+   - Tied leaders are all gold. Nobody is gold on 0 points.
+   - It is a colour on the floor, never a marker over the ball. On its own screen the leader's prints are faint gold instead of faint white.
+9. **The last 20 s: "WETTER PAINT!"** After a 2 s chime, every new print lasts 2 s longer (`WetterBonus`), gold ones too. Everybody gets easier to find. Splats still pay the same.
+10. **The end.** At 75 s everybody reappears, then the results come up.
+11. **Nobody leaves the studio.** Invisible Pawn-only walls, 800 high, inside the walls. There is no fall zone.
+
+### Scoring, 25 December 2026
+
+In the first version one ball held a pot of varnish that made it invisible and paid a point a second, and the others boosted into it to steal the pot. That was [Red Rag Rodeo](red-rag-rodeo.md) with the holder hidden, and Richard found those steals hard even when he could see the holder. Hiding paid steadily, and with 6 players one had the fun while five looked at the floor. The replacements were compared on paper only:
+
+| Option | Verdict |
+|---|---|
+| **Everybody's invisible** | **Chosen.** Everybody hunts and is hunted from the first second, only hits pay, and nothing else here plays like it |
+| Hidden holder (the first version) | A harder Red Rag Rodeo, with most players hunting one ball they can't see |
+| Last one unseen (a splat puts you out) | Tense, but last ball standing again, and the best plan is to creep and never attack |
+| Cover the floor in your colour | Players paint separate corners and rarely meet; 12 colours are hard to tell apart |
+| Take turns to hide | With 12 players each hides for about 6 s and waits the rest |
+
+Several limits came out of the comparison: the safe second after the paint dries and the 6 s wait stop two balls farming each other; the longer show after a miss and the 70 reach in a crowd stop blind boosting; the longer gold trail stops a leader hiding.
 
 ## Round timeline
 
 | Time | What happens |
 |---|---|
-| Intro | The sweep passes the sink, then settles on the glowing pot on its plinth |
-| 0 to 3 s | Everyone rushes the plinth; the first touch vanishes in sparkles |
-| 3 to 55 s | Hunts. Trails, jumps, puddles, sink splashes, missed boosts, steals |
-| 53 s | A chime and the new plinth glows: the warning |
-| 55 s (20 s left) | Shout "MORE VARNISH!"; the extra pot rises; the music turns intense |
-| 75 s | Holders reappear; results by score |
+| Intro | The sweep passes the easels and the sink, then settles over the open floor with every ball in view |
+| GO | Everybody vanishes. The first prints appear |
+| 0 to 53 s | Hunts: trails, jumps, puddles, splashes, missed boosts, painted balls running for cover. Gold footprints from the first splat |
+| 53 s | A chime: the warning |
+| 55 s (20 s left) | "WETTER PAINT!" Prints last 2 s longer; the music turns intense |
+| 72 to 75 s | The last three seconds tick aloud |
+| 75 s | Everybody reappears; results by score |
 
 ## Tuning
 
-All on `BP_MG_WetPaint_GM`, category `Tune`. Change the defaults, not the graph. Steal numbers are on the Steal module's component.
+All on `BP_MG_WetPaint_GM`, category `Tune`. Change the defaults, not the graph. The print values are copied to `BP_WP_GS` at the start, because every machine draws the prints.
 
 | Variable | Default | Raise it to | Lower it to |
 |---|---|---|---|
-| `HoldPay` | 1 | Make holding the main way to score | |
-| `StealPay` | 3 | Reward hunting more | |
-| `HolderSpeedScale` | 0.92 | Make holds last longer | Help hunters catch up |
-| `SplatEvery` | 0.8 s | Sparser trail, longer holds | Denser trail, shorter holds |
-| `SplatLife` | 3 s | Easier to follow | Harder to follow |
-| `SplatSize`, `BumpSplat` | 80, 160 | Easier to spot | Harder to spot |
-| `StillSpeed` | 80 | Punish slow creeping as standing | Only true stops make puddles |
-| `PuddleGrow`, `PuddleMax` | 40, 220 | Punish standing still more | |
-| `CleanSeconds`, `SinkCooldown` | 4 s, 8 s | Make the sink a real escape | Make the sink a trap |
-| `PotReach` | 90 | | |
-| `StealRange` (module) | 70 | Easier steals on a guess | Demand a read |
-| `StealImmune` (module) | 3.0 s | | Keep above `BoostCooldown` |
-| `TwoPotsFrom` | 7 players | Keep one hidden ball longer | |
-| `ExtraPotAtLeft` | 20 s | | |
+| `SplatWindow` | 0.8 s | Easier splats | Demand better timing |
+| `SplatRange` (up to 6, from 7 players) | 90, 70 | Easier splats, more lucky ones | Demand a read |
+| `SplatPay`, `LeaderPay` | 1, 2 | Pull hunters onto the leader (`LeaderPay`) | 1 and 1 makes every target equal |
+| `PrintEvery` | 0.4 s | Sparser trails | Denser trails |
+| `PrintLife` (up to 6, from 7 players) | 3 s, 2 s | Easier to follow | Harder to follow |
+| `GoldLife`, `GoldLanding` | 5 s, 160 | Make the leader easier to hunt | Harder |
+| `WetterAtLeft`, `WetterBonus` | 20 s, 2 s | A longer or busier ending | |
+| `StillSpeed`, `PuddleMax` | 80, 220 | Punish creeping and standing still more | Less |
+| `PaintedTime`, `FreshTime` | 2 s, 1 s | A splatted ball stays out of it longer | Back in the hunt sooner |
+| `MissShow` | 2 s | Punish blind boosts more | Less |
+| `SameRivalWait` | 6 s | Force hunters to change target | Let duels run on |
+| `SplatOut`, `SplatUp` | 700, 350 | Throw a splatted ball further | Less far |
+| `BumpSplash` | 160 | Make a bump easier to spot | Harder |
+
+If fewer than about one boost in five lands, make prints last longer first, then widen `SplatRange`.
 
 ## Player counts
 
 Read from `PlayersAtStart` (the head-count scaling piece). There are no AI balls: hunting a trail is only fun against a person.
 
-| Players | Pots | Studio | Notes |
-|---|---|---|---|
-| 2 | 1 (2 in the last 20 s) | Small (2000 x 1600) | **Designed for this first.** One hides, one reads the trail. In the last 20 s both can be invisible, and then both trails are the game |
-| 3 to 4 | 1 (2) | Small | Two or three hunters spread out to cut off the sink |
-| 5 to 8 | 1 to 6 players, 2 from 7 (+1 at the end) | Small to 6, large (3200 x 2400) from 7 | About three hunters per hidden ball |
-| 9 to 12 | 2 (3) | Large | Two trails at once, told apart by colour and shape |
+| Players | Studio | Print life | `SplatRange` | Notes |
+|---|---|---|---|---|
+| 2 | Small (2000 x 1600) | 3 s | 90 | A duel of reading trails, with both hunting at once. `SameRivalWait` is off. The leader is worth 2, so a one-splat lead is never safe |
+| 3 to 6 | Small | 3 s | 90 | Hunting one trail puts you on somebody else's screen |
+| 7 to 12 | Large (3200 x 2400) | 2 s | 70 | Many trails at once. Check the floor is still readable at 12 |
 
 ## Finishing order
 
-The Score module ranks by total. Ties share a place. `ResultText` is "`N` points". Check how the Score module breaks ties before building; if it doesn't share places, set placements yourself before calling the parent `FinishMinigame`.
+The Score module ranks by total. Ties go to the shared dice roll-off ([framework](../minigame-framework.md#tie-break-dice-roll-off)). `ResultText` is "`N` points".
 
 ## Controls
 
@@ -90,148 +109,129 @@ The Score module ranks by total. Ties share a place. `ResultText` is "`N` points
 
 | Property | Value | Why |
 |---|---|---|
-| `maxRollSpeed` | 600 | Holders at 0.92x (552) are a little slower than hunters |
+| `maxRollSpeed` | 600 | The same for everybody |
 | `JumpZ` | 600 | A hop of about 180 and about 0.9 s in the air: a gap of about 5 m in the trail |
-| `bCanBoost` | on, "BOOST" | Steals need it; a holder can use it to escape, at the cost of the ghost trail |
+| `bCanBoost` | on, "BOOST" | The only way to splat, and it gives you away |
 | `BoostPower` | 3.0 | About 1260 |
-| `BoostCooldown` | 2.5 | `StealImmune` must stay above it |
+| `BoostCooldown` | 3.0 | A miss should cost something |
 | `bCanDraft`, `bSlopeSpeed` | off | |
 
 `BumpScale` on the game mode: 1.0.
 
 **Every state against every button:**
 
-| State | Move | Jump | Boost | Can take or steal | Can be stolen from |
+| State | Seen by others | Move | Jump | Boost | Can be splatted |
 |---|---|---|---|---|---|
-| Frozen (before the round) | No | No | No (shared rule) | No | No |
-| Hunter | Yes, 600 | Yes | Yes: a steal inside the boost window | Yes | n/a |
-| Holder | Yes, 552 (`SpeedScale` 0.92) | Yes: a gap in the trail | Yes, but its ghost trail shows to all | No (one pot each) | Yes, unless immune |
-| Holder, immune after a steal | Yes, 552 | Yes | Yes, ghost trail shows | No | No, for 3.0 s |
-| Holder in the sink | Yes | Yes | Yes | No | Yes |
+| Frozen (before GO) | Yes | No | No | No (shared rule) | No |
+| Hidden | No, only its prints | Yes | Yes: a gap in the trail | Yes | Yes |
+| Boosting | Yes, until it hits or for 2 s | Yes | Yes | No (cooldown) | Yes |
+| Painted (2 s) | Yes | Yes | Yes | No (boost mode 1) | No |
+| Fresh (the next 1 s) | No, and no prints | Yes | Yes | Yes, and it shows the ball as usual | No |
 
-Boost mode stays normal for everyone; only the speed scale changes. Check each row with a test player and from a client, while turning, reversing and with nothing held.
+Check each row with a test player and from a client, while turning, reversing and with nothing held.
 
 ## Arena
 
-Units are cm, relative to the studio floor (`FloorZ`; put it at z 2000 like the template). `ArenaCentre` is the centre plinth at floor height. `ViewScale` 1.1 (1.4 with the large studio).
+Units are cm, relative to the studio floor (`FloorZ`; put it at z 2000 like the template). `ArenaCentre` is the middle of the floor. `ViewScale` 1.1 (1.4 with the large studio).
 
 ```
             top view, large studio 3200 x 2400 (small 2000 x 1600 inside it)
    +-------------------------[ SINK ]----------------------------+
    |  easel        tins                  easel          bust      |
    |        +----------------------------------------+            |
-   |  bust  |  easel      [small sink]     tins       |   easel   |
-   | (W)    |                                         |    (E)    |
-   | plinth |  tins        ( CENTRE PLINTH )    bust   | plinth    |
+   |  bust  |  easel         bust        tins        |   easel   |
    |        |                                         |           |
-   |  easel |  bust          easel           easel    |   tins    |
+   |        |  tins                          easel    |   tins    |
+   |        |            open floor                   |           |
+   |  easel |  bust          easel           tins     |   bust    |
    |        +----------------------------------------+            |
    |  tins          easel                 bust            easel   |
-   +-------------------------[ SINK ]----------------------------+
+   +--------------------------------------------------------------+
       dashed inner box = canvas-flat screens 140 high (NoExtension)
 ```
 
-- **Floor:** a floorboard slab 3600 x 2800 with dried paint spots kept muted and few, so fresh splats read.
+- **Floor:** a floorboard slab 3600 x 2800 with dried paint spots kept muted and few, so fresh prints read.
 - **Small studio:** 2000 x 1600, fenced by a ring of canvas flats on stands, 140 high (`SM_Studio_Flat`, tag `NoExtension`), with invisible walls on their inner face (`NoExtensionWall`). `BP_ArenaExtension` with `MinPlayers` 7 opens the large studio (3200 x 2400), walled at its edge (`ExtensionWall`). About 320 m² small, 770 m² large.
-- **Plinths:** `SM_Studio_Plinth`, a round step 120 across and 30 high (under the 45 step height, so a ball rolls up). Centre plinth at the middle; side plinths at x -1200 and +1200 (large only, tag `Extension`) and at x -700 and +700 (small, tag `NoExtension`). One-pot games use the centre; two-pot games the sides; the extra pot rises on the first free plinth (centre).
-- **Sinks:** a basin 300 x 200, its floor 15 below the studio floor with gentle 30-degree lips, against a wall's middle: one on the small studio's north fence (inside it), two on the large studio's north and south walls. The wash zone is the basin's footprint, judged on the host by position.
-- **Props** (things to circle and to break up a trail, never a wall a holder can sit behind for long):
+- **Sink:** a china basin against the middle of the north wall, outside the play walls. Scenery only, and visible over the flats from the small studio.
+- **Props** (things to circle and to break up a trail, never a wall to sit behind for long):
   - easels: footprint 100 x 80, 240 high (block view);
   - plaster busts on stands: 60 x 60, 150 high;
   - paint tin stacks: 80 x 80, 50 high (hop over).
-  - Small: 4 easels, 2 busts, 3 tin stacks. Large: 8 easels, 4 busts, 5 tin stacks. Keep 300 clear round each plinth and sink.
-- **Spawn markers:** 12, round the walls, 92 above the floor, at least 300 from any plinth.
-- **Trail check:** at 552 a holder covers 440 between splats, and 3 s of life leaves about four live splats over 13 m. The small studio's diagonal is 25.6 m, so a trail always points somewhere useful. Re-measure after tuning.
-- **Colour language:** pale floor; splats and pots in bright, glowing varnish colours (they score); the sink is white china (safe, but it gives you away).
+  - Small: 3 easels, 2 busts, 3 tin stacks. Large: 9 easels, 6 busts, 6 tin stacks. Keep the middle 600 x 600 clear.
+- **Spawn markers:** 12, round the walls, 92 above the floor.
+- **Trail check:** at 600 a ball covers 240 between prints, so 3 s of life leaves about seven prints over 18 m, and 2 s about five over 12 m. The small studio's diagonal is 25.6 m, so a trail always points somewhere useful. Re-measure after tuning.
+- **Colour language:** pale floor; prints in bright, glowing varnish blue, or gold for the ball worth 2.
 
 ## Blueprints
 
 | Asset | Parent | Holds |
 |---|---|---|
-| `BP_MG_WetPaint_GM` | `BP_Minigame_GM` (from `new_minigame`, modules Score and Timer, plus a `BP_MGModule_Steal` component) | Tune variables; `FloorZ`, `PotCount`; `PayTick` (1 s), `TrailTick` (0.1 s: splats, puddles, bump splashes, sinks), `TakePot`, `SetHolder(Pot, Pawn)`, `ReturnPot`, `AddSplat(Location, Size, Pot)`, `RaiseExtraPot`, `ClearHolders` (before finishing), `ResetArena`. Implements `BPI_StealRules`. Game-state class `BP_WP_GS`, controller `BP_WP_PC`, pawn `BP_WP_Ball` |
-| `BP_WP_GS` | `BP_Minigame_GS` | Replicated: `Pots` (array of `BP_WP_Pot`), `Splats` (ring buffer of 24 entries: `Location`, `Born` server time, `Size`, `Pot`), `SplatSerial` (counts every splat ever added) |
-| `BP_WP_PC` | `BP_Minigame_PC` | Movement defaults; `HowCardTitle` / `HowCardText` from its ball's role; spawns local splats (below); creates `WBP_WP_HUD` when play starts (`AddToPlayerScreen`) |
-| `BP_WP_Ball` | `BP_Character` | Replicated `PotIndex` (-1 none; RepNotify calls `ApplyHidden`), `CleanUntil`. Component `GhostMesh` (the ball mesh with `M_BoostGhost`, `bOnlyOwnerSee` on, hidden unless holding). Immune shimmer from `StealImmuneUntil` |
-| `BP_WP_Pot` | Actor, replicated | `Index` (0, 1, 2: colour and splat shape), `Plinth`, `Holder`. Shows itself on its plinth when free, glowing and bobbing; hidden while held |
-| `BP_WP_Splat` | Actor, local only (`SetReplicates false` in `BeginPlay`) | `Born`, `Size`, `Pot`. A flat mesh with a dynamic material instance: colour lerps to the floor colour and the mesh shrinks over the last second of `SplatLife`, from the server clock. Destroys itself after |
-| `WBP_WP_HUD` | UserWidget | See UI |
+| `BP_MG_WetPaint_GM` | `BP_Minigame_GM` (from `new_minigame`, modules Score and Timer) | Tune variables; `OfferSplat(Attacker, Victim, TouchTime)` (checks and pays), `StateTick` (0.05 s: who is showing, painted, fresh), `LastSplat` (attacker and victim to time, for `SameRivalWait`), `OnBump` override (the splash), `WetterPaint`, `RevealAll` (before finishing), `ResetArena`; game-state class `BP_WP_GS`, controller `BP_WP_PC`, pawn `BP_WP_Ball` |
+| `BP_WP_GS` | `BP_Minigame_GS` | Replicated: `LeaderIds` (player states on the top score, empty at 0), `bVanished` (on at GO, off at the end), `bWetter`, and the print values. `bHideCount` on |
+| `BP_WP_PC` | `BP_Minigame_PC` | Movement defaults; `PrintTick` (local: lays every ball's prints on this machine); `SplatTick` (local: watches for touches during its own boost), `Server_Splat(Victim, TouchTime)` (Run on Server, reliable); `bUseHudFrame` and `FeedHud` |
+| `BP_WP_Ball` | `BP_Character` | Replicated: `ShowUntil`, `PaintedUntil`, `SafeUntil` (server times). RepNotifies and the ball's tick call `ApplyHidden`. Components: `GhostMesh` (the ball mesh with `M_BoostGhost`, on its owner's machine only), `Coat` (the paint) |
+| `BP_WP_Print` | Actor, local only, pooled | `Born`, `Life`, `Kind` (rival, own, leader), `Size`. A flat mesh with a dynamic material instance: it fades to the floor colour and shrinks over its last second, from the server clock |
 | `DA_MG_WetPaint` | `BP_MinigameDefinition` | See UI; `MinPlayers` 2, `MaxPlayers` 12 |
 
-**Invisibility, per machine and per view.** `ApplyHidden` runs on every machine when `PotIndex` changes:
+**Hiding, on each machine.** `ApplyHidden` runs on every machine for every ball. A ball shows if the round hasn't vanished yet, or `ShowUntil` or `PaintedUntil` is still ahead.
 
-- holding: hide the ball mesh, the hat, the floating name, the rolling dust and the impact pop; set the rolling sound to 0.35 volume; show `GhostMesh`;
-- not holding: the reverse, fading the ball in over 0.3 s.
+- **Somebody else's ball, hidden:** hide the ball mesh, hat, face, face extras, floating name, shadow, boost trail, rolling dust, jump and landing puffs, wind streaks, speed lines and the bump arc. Set its rolling sound to 0.35 volume.
+- **Showing again:** the reverse, fading the ball in over 0.3 s.
+- **Your own ball:** draw `GhostMesh` instead of the ball while you are hidden, and the solid ball while others can see you. So your own screen always tells you the truth.
+- **Heads:** faces follow the camera and watch things tagged `FaceWatch`. Never tag a ball here, and turn off any watching of other balls, or a painted ball's head would turn toward a hidden one.
+- Check nothing else draws a hidden ball: a new cosmetic, an edge arrow, or a marker the HUD adds for every ball.
 
-`GhostMesh` has `bOnlyOwnerSee`, so it is drawn only in a view whose view target is this ball: the holder's own view. In split screen, the holder's half shows the ghost and the partner's half shows nothing. This must be checked in split screen with a screenshot before stage 2. If `bOnlyOwnerSee` doesn't follow each view, the fallback is a small Blueprint-callable C++ function in `Plugins/BallSession` that adds a component to one local player's `APlayerController.HiddenPrimitiveComponents` (built with the editor closed, as for any change to that plugin).
-
-The boost's ghost trail is left alone on purpose (rule 8). Check nothing else draws a holder: the shared impact burst (`BP_ImpactBurst`, which is fine: it shows a bump happened), the spectator camera (nobody is out), and any edge arrow or marker another HUD draws for every ball.
-
-**Splats.** The host appends each splat to `Splats` and bumps `SplatSerial`. Each machine's local player controller (the first local one, so split screen draws each splat once) spawns a `BP_WP_Splat` for every entry it hasn't seen whose `Born + SplatLife` is still ahead, so late joiners see live splats too. Splats aren't hidden from anyone, the holder included: they see what the hunters see.
+**Prints.** Each machine lays the prints itself from where it sees each ball, visible or not, so there is no list of prints to send. The game state says who leads and whether the paint is wetter. A print keeps the colour it was laid with. A machine that joins late sees only prints laid after it joined.
 
 The shared pieces needed here (see the [playbook](README.md#shared-pieces)):
 
-- **Fun log** (Lightning Rod). Events: `score`, `lead`, `take`, `steal` (value = points), `hold` (at the end of each hold, value = seconds), `splat` (value = size), `puddle`, `wash`, `reveal` (a bump splash), `ghost` (a holder boosted).
-- **Per-player pop** (Lightning Rod).
-- **Head-count scaling** (High and Dry): `PlayersAtStart` sets `PotCount` and the studio.
-- **Per-ball speed scale** (Red Rag Rodeo): `SetSpeedScale(HolderSpeedScale)` on taking, 1.0 on losing.
-- **Steal helper** (Red Rag Rodeo): targets are the holders; `CanSteal` refuses thieves who already hold a pot; `OnSteal` moves the pot and pays.
-
-If Red Rag Rodeo isn't built yet, build the speed scale and steal helper exactly as [red-rag-rodeo.md](red-rag-rodeo.md#shared-piece-per-ball-speed-scale-and-boost-mode) specifies, with their tests.
+- **Boosted touch** ([Red Rag Rodeo](red-rag-rodeo.md#boost-steals-count-at-the-touch-24-december-2026-tested-by-script-only)): the same idea, seen by the attacker's machine and checked by the host, but by distance instead of a real hit.
+- **Boost mode** (`SetBoostMode`, from Red Rag Rodeo): mode 1 refuses the boost while painted.
+- **Head-count scaling** (High and Dry): `PlayersAtStart` sets the studio, the print life and the reach.
+- **Fun log.** Events: `score`, `lead`, `boost`, `splat` (value = points, 0 for a repeat inside the 6 s), `miss`, `puddle`, `bump`.
 
 ## Networking
 
-- The host decides takes, steals, pay, splats, puddles, bump splashes and sink washes. Nothing is judged on a client.
-- Stillness is judged on the host from the holder's speed with a generous dead zone (`StillSpeed` 80 for over 1 s), not a precise reading.
-- Steals are the steal helper's swept distance check on the host, which knows where an invisible ball is. Bump splashes are a distance check too.
-- Visibility is local: each machine hides the holder from `PotIndex`, and `bOnlyOwnerSee` decides per view. The holder's position still replicates to everyone (it has to, for bumps).
-- Splats are local actors made from the host's replicated ring buffer and the server clock; none is replicated as an actor.
-- The thief's launch uses `LaunchCharacter`, so `TrustUntil` covers it. `SetSpeedScale` sets `TrustUntil` too. Count corrections at 150 ms during a steal.
-- `PotIndex`, the speed scale and the pot's `Holder` change together in `SetHolder`; call `ForceNetUpdate` on the ball and the pot.
+- **The attacker's machine sees the splat; the host decides it.** The prints a player follows are drawn from where that machine sees the balls, so the touch has to be judged there too: what you see is what is judged.
+  - `SplatTick` checks the distance between its own ball and every other during its own boost window, and sends `Server_Splat` with the time.
+  - The host accepts it if the attacker's boost really was running then, the victim wasn't safe, and the victim was within `SplatRange` + 80 of the attacker's place at some moment in the last 0.5 s.
+- **Two balls splatting each other:** if the second claim reaches the host within 0.35 s of the first, and its touch was inside that ball's own boost window, both score. Being painted by the first claim doesn't cancel the second.
+- **The throw** goes through `LaunchCharacter_Multicast`, the shared launch hand-off ([networking](../unreal/networking.md#movement-and-bouncing)). A splat is often a bump as well: if the bump referee has already launched the pair, don't launch the victim a second time.
+- **What a player sees:** your own hit shows a small splash at once. The paint, the points and your vanishing come from the host.
+- `ShowUntil` is set by the host when the boost arrives. The booster's own ball turns solid at the press.
+- Hidden balls' positions still replicate to everybody. They have to, for bumps and prints. A cheat could read them; that is accepted for a party game.
+- Prints are local actors: about 80 at once in the small studio and about 130 in the large one at the end. Pool them.
+- Call `ForceNetUpdate` on a ball when its times change.
 
 ## UI
 
 **Definition:**
 
 - `DisplayName` WET PAINT.
-- `Tagline` "Hide your tracks".
-- `HowToPlay` "Grab the varnish, vanish!" (25 characters).
-- `ControlHints`: move, jump, boost.
-- `AccentColour` varnish cyan (0.1, 0.75, 0.85).
-- `Icon`: a varnish pot with a trail of three splats.
+- `Tagline` "Splat the unseen".
+- `WinRule` "Most points wins".
+- `HowToPlay`, three lines: "Balls vanish. Follow their wet footprints." / "Boost into a hidden ball to splat it." / "Gold footprints? The leader is worth 2."
+- `Controls`: Move, Jump, Boost.
+- `AccentColour` varnish blue (0.1, 0.5, 0.95).
+- `Icon`: a trail of three wet prints ending in a splat.
 
-**How-to card:** the shared card, with jump and boost rows. Per player, set on `BP_WP_PC` when the ball's role changes:
+**HUD:** the shared [HUD frame](../minigame-framework.md#hud-frame) (`bUseHudFrame`, filled in `FeedHud`). No widget of this game's own.
 
-| Role | `HowCardTitle` | `HowCardText` |
-|---|---|---|
-| Hunter | FIND THE VARNISH | Follow the splats. Boost to steal. |
-| Holder | YOU'RE INVISIBLE! | Keep moving. Your paint shows. |
-
-`bHowCardShow` turns on for 2.5 s the first time a player takes a pot in a round, then off. The ready check and intro show the hunter card.
-
-**HUD (`WBP_WP_HUD`, over the shared HUD):**
-
-- **Pot chips**, top centre under the clock: one `WBP_Pill` per pot, in the pot's colour with its splat shape as a `WBP_Badge` glyph, then either "ON THE PLINTH" or the holder's colour badge and name ("RED IS HIDING").
-- **Holder banner** (while you hold), bottom centre: a cyan `WBP_Pill` "YOU'RE INVISIBLE! +1 a second", and under it a `WBP_PromptLine` "{jump} leaves a gap" and a second line "Sink washes you clean" with a small sink glyph. A dripping edge on the screen's border (a thin vignette in the pot's colour) reminds the holder all the time.
-- **Puddle warning** (holder, standing still): "YOU'RE MAKING A PUDDLE!" in pink, pulsing. **The most important element for the holder**: standing still must never give them away without warning.
-- **Sink chip** (holder): a small badge that empties over `SinkCooldown` after a wash, and shows "CLEAN" while `CleanUntil` is ahead.
-- **Scoreboard:** the shared `WBP_ScoreHUD` with the Score module.
+- **Status**, bottom right, your own state: "HIDDEN" (blue), "YOU'RE SHOWING!" (pink), "PAINTED! SAFE" (white), then "SAFE" for the last second.
+- **Held alert:** "MAKING A PUDDLE!" in pink, urgent, while you stand still. **The most important element here:** standing still must never give you away without a warning.
+- **Row note:** "x2" on the leaders' rows.
+- **Feed:** "TEAL SPLATTED RED".
+- **Alerts:** "SPLAT!" for the attacker, "SPLATTED!" for the victim. "+1" and "+2" come by themselves. A repeat inside the 6 s says "TOO SOON: +0".
 
 **In the world:**
 
-- **Splats:** pot 0 round and cyan, pot 1 a star and magenta, pot 2 a teardrop and lime. Shape as well as colour, so two trails can be told apart by colour-blind players.
-- **Your own ghost:** the holder sees their ball as `M_BoostGhost` (see-through with a bright rim) in their own view only.
-- **Immune shimmer:** the ghost flashes white at 6 Hz on the holder's screen while immune. Others see nothing (it is invisible).
-- **Numbers:** a white "+3" over a thief, shown before it vanishes.
+- **Prints:** one shape, pointing the way the ball was going. Blue for rivals, gold for the leader, faint white for your own.
+- **Your own ghost:** `M_BoostGhost`, see-through with a bright rim. It turns solid while others can see you.
+- **Painted ball:** dripping varnish over its top half, its own colour below, and its name showing.
+- **Fresh ball:** its ghost flashes white at 6 Hz on its own screen only.
+- **Bump splash:** 160 across, seen by everybody.
 
-**Per-player pops:**
-
-- Taking a free pot: "YOU VANISHED!" (cyan).
-- Thief: "STOLE IT! +3" (gold).
-- Robbed: "ROBBED! YOU'RE VISIBLE" (red).
-- Wash: "WASHED CLEAN" (white).
-- A holder bumped: "SPLASHED! THEY SAW YOU" (pink).
-
-**Shouts** (global only): "MORE VARNISH!" at 20 s left.
+**Shouts** (global only): "WETTER PAINT!" at 20 s left.
 
 **Camera:** the default follow camera.
 
@@ -250,10 +250,10 @@ Script `Tools/blender/assets/studio.py`; import with `Tools/studio_import.py`; m
 | `SM_Studio_Easel` | Easel with a painting, 2.4 m high, footprint 1.0 x 0.8 m. Origin at the foot centre | `Frame`, `Canvas`, `Paint` (`MI_Kit_StudioDried`) | Box over the legs' footprint, 1.8 m high |
 | `SM_Studio_Bust` | Plaster bust on a square stand, 0.6 x 0.6 m, 1.5 m high. Origin at the foot centre | `Plaster` (`MI_Kit_Sugar`) | Box |
 | `SM_Studio_Tins` | Stack of three paint tins with drips, 0.8 x 0.8 m, 0.5 m high. Origin at the foot centre | `Tin` (`MI_Kit_Silver`), `Drip` (`MI_Kit_StudioDried`) | Box |
-| `SM_Studio_Plinth` | Round step 1.2 m across, 0.3 m high, a chamfered edge. Origin at the foot centre | `Plaster` | One cylinder hull |
-| `SM_Studio_Pot` | Varnish tin 0.4 m across, 0.5 m high, lid ajar, drip down one side, drop icon on the label. Origin at the foot centre | `Tin`, `Tint` (the pot's varnish material, set per pot), `Label` (`MI_Kit_StudioCanvas`) | None |
-| `SM_Studio_Sink` | China basin 3 x 2 m, floor 0.15 m below the studio floor with 30-degree lips, a tap and a little standing water. Origin at the studio floor level, basin centre | `China` (`MI_Kit_China`), `Tap` (`MI_Kit_Silver`), `Water` (an existing water instance: `MI_Kit_MagmaShallow` or `MI_Kit_MagmaWater`, whichever reads better indoors) | `UCX_` hulls: basin floor and four lip wedges |
-| `SM_Studio_SplatRound`, `SM_Studio_SplatStar`, `SM_Studio_SplatDrop` | Flat splats 1 m across (scaled to size), one-sided (`Mesh.one_sided`), 1 cm above the floor, irregular edges and two satellite drops. Origin at the centre of the bottom | `Tint` (dynamic instance of the pot's varnish) | None |
+| `SM_Studio_Sink` | China basin 3 x 2 m on a tiled stand, 0.9 m high, with a tap and paint stains. Scenery outside the play walls. Origin at the foot, centre of the back | `China` (`MI_Kit_China`), `Tap` (`MI_Kit_Silver`), `Paint` (`MI_Kit_StudioDried`) | None |
+| `SM_Studio_Print` | Flat wet footprint 0.8 m long: a fat blob with a tail of drops that shows the direction, one-sided (`Mesh.one_sided`), 1 cm above the floor. Points along +X. Origin at the centre of the bottom | `Tint` (dynamic instance: varnish blue, gold or white) | None |
+| `SM_Studio_Splat` | Flat splat 1 m across (scaled to size) with irregular edges and two satellite drops, one-sided, 1 cm above the floor. For puddles, landings, bumps and hits. Origin at the centre of the bottom | `Tint` | None |
+| `SM_Studio_Coat` | A coat of varnish over the top half of a ball, 0.52 m across, with five drips. Origin at the ball's centre | `Tint` | None |
 
 The ghost uses the ball's own mesh with `M_BoostGhost`; nothing new is modelled for it.
 
@@ -266,75 +266,58 @@ The ghost uses the ball's own mesh with `M_BoostGhost`; nothing new is modelled 
 | `MI_Kit_StudioDried` | Muted dried paint (0.72, 0.64, 0.62) | `Variation` 0.3, `VariationScale` 120 (patches of hue) |
 | `MI_Kit_StudioWall` | Warm white plaster (0.92, 0.9, 0.84) | |
 | `MI_Kit_StudioCanvas` | Canvas (0.97, 0.95, 0.9) | |
-| `MI_Kit_StudioVarnishA` | Cyan (0.1, 0.8, 0.9) | Emissive strength 0.8 |
-| `MI_Kit_StudioVarnishB` | Magenta (0.95, 0.15, 0.6) | Emissive strength 0.8 |
-| `MI_Kit_StudioVarnishC` | Lime (0.6, 0.95, 0.15) | Emissive strength 0.8, red kept below green so it doesn't read yellow |
+| `MI_Kit_StudioVarnish` | Varnish blue (0.1, 0.5, 0.95) | Emissive strength 0.8 |
+| `MI_Kit_StudioVarnishGold` | Gold (1.0, 0.65, 0.05) | Emissive strength 0.8. Must read as gold, not as sunlight on the boards |
+| `MI_Kit_StudioOwnPrint` | White (1.0, 1.0, 1.0) | Faint. If it is lost on the pale boards, give it a thin grey edge |
 
 **Map** (`Tools/wetpaint_build.py`, safe to rerun):
 
 - floor, walls with windows, skylights, the canvas-flat fence and invisible walls with extension tags, a `BP_ArenaExtension` with `MinPlayers` 7;
-- plinths (tagged), sinks (tagged), easels, busts and tins as laid out above;
+- the sink, easels, busts and tins as laid out above;
 - 12 spawn markers round the walls;
 - warm afternoon sun through the windows in long shafts, soft sky light from the skylights.
 
-Add a `Gallery/Studio` group to `KitGallery`, with the three splat shapes laid in a trail.
+Add a `Gallery/Studio` group to `KitGallery`, with a trail of prints in each colour ending in a splat.
 
 ## Sound
 
 | Sound | Source | Use |
 |---|---|---|
-| `S_WP_Squelch` | New, short, three variants by pitch | Each splat, played at the splat by every machine, quiet and short range (about 10 m). **A clue for hunters; it must be heard and tuned so it helps without giving the holder away from across the room** |
-| `S_WP_Vanish` | New | Taking a pot: a shimmer and a soft pop |
-| `S_WP_Steal` | New | A steal: a wet slap and a rising sparkle |
-| `S_WP_Reveal` | New | A bump splash: a bigger splat |
-| `S_WP_Chime` | New | The extra pot's warning at 22 s left: a rising three-note chime. **A warning; it must be heard** |
-| `S_WP_Puddle` | New, 1 s loop | A drip under a still holder, for the holder's ears only, getting faster as the puddle grows |
-| Sink wash | Existing `S_Splash` | Everyone hears it |
+| `S_WP_Squelch` | New, short, three variants by pitch | Each print, played there by every machine, quiet and short range (about 10 m). **A clue for hunters; it must be heard and tuned so it helps without giving a ball away from across the room** |
+| `S_WP_Vanish` | New | GO, and a ball vanishing again: a shimmer and a soft pop |
+| `S_WP_Splat` | New | A splat: a fat wet slap and a rising sparkle |
+| `S_WP_Reveal` | New | Two hidden balls bumping: a smaller splash |
+| `S_WP_Chime` | New | The warning at 22 s left: a rising three-note chime. **It must be heard** |
+| `S_WP_Puddle` | New, 1 s loop | A drip under a still ball, for its own player only, getting faster as the puddle grows |
 | `S_Music_Studio`, `S_Music_StudioIntense` | New, 38 s loops | Music; intense from 20 s left |
 | Bumps, jump, boost, countdown, win | Existing (`S_Hit_Soft`, `S_Hit_Hard`, `S_Jump`, `S_Boost`, `S_Countdown_Tick`, `S_Countdown_Go`, `S_Win`) | |
 
 Synthesise with `Tools/audio/make_studio_audio.py`, modelled on `make_zombie_audio.py`.
 
-## Fun test
+## What to check
 
-**What has to be true** (stage 1):
+Richard plays for feel and balance. The build only has to show that it works.
 
-1. A hunter can follow a trail and catch the holder: reading splats is a skill that works.
-2. Holding feels sneaky, not safe: the holder makes choices (jump, wash, keep moving, risk a boost).
-3. The two-player round is fun on its own, with no AI.
+**When playing, look for:**
 
-**What to measure** (fun log over five rounds with 2 windows, then five with 3 to 4, the host playing by hand both as holder and as hunter):
+1. Can you follow a trail and hit the ball making it, or are most splats luck?
+2. Does boosting blindly into a crowd do as well as following a trail? It must not: following should land about twice as often.
+3. Can a leader hide by hopping about and never boosting?
+4. Does being splatted feel funny, and do you get back into it quickly?
+5. With many balls, is the floor still readable? Can you see your own faint prints on the pale boards?
 
-| Measure | Healthy | Unhealthy |
-|---|---|---|
-| Median hold | 6 to 15 s | Under 4 s: invisibility is worthless; lower `SplatLife` or raise `SplatEvery`. Over 25 s: hunters are lost; the reverse |
-| Steals per minute (2 players) | 2 to 6 | Under 1.5 |
-| Steals within 3 m of a live splat | Over 60% | Under 40%: steals are lucky guesses, not reads |
-| Missed boosts per steal | 1 to 3 | Over 5: raise `StealRange` or `SplatSize` |
-| Washes per hold | 0.2 to 0.8 | Over 1.5: the sink is too good. 0: it's a trap |
-| Leader at 75% still wins | Under 60% of rounds | Over 75% |
-| Leader changes per round | 3 or more | Under 2 |
+**Script:** `Tools/mp_test/wetpaint_round.py`, host and one client.
 
-**Lazy tests:**
+1. Start the round. On each window the other ball, its hat, face and name are gone, and its own ball is a ghost. Take a screenshot of both.
+2. Roll the client for 5 s. The host's window shows its prints about 240 apart, pointing the way it went.
+3. Stand the client still for 3 s. A puddle grows on the host's window.
+4. Boost the client into the host. The host is painted on both windows and the client scores 1. The client vanishes again at once.
+5. Boost the client into nothing. It stays in view for 2 s on the host's window.
+6. Boost at the host while it is painted, and again in the second after it vanishes. Nothing scores.
+7. The leader's prints are gold on both windows, and splatting it pays 2.
+8. Play the round out: both balls reappear before the results, both windows agree, and a second round starts clean.
 
-- STAND STILL: last on 0.
-- WANDER: may stumble onto the pot at the start; it must still finish below anyone trying (a wandering invisible ball leaves a trail anyone can follow).
-- A holder that stands still in a corner must be robbed within 10 s by two hunters (the puddle shows it).
-- A holder that sits in the sink must lose: check the splash and cooldown give it away.
-- A holder that boosts on every cooldown must lose (the ghost trail shows it).
-
-**Kill criteria:** after two rounds of tuning (`SplatLife` 2 to 4 s, `SplatEvery` 0.6 to 1.0 s, `HolderSpeedScale` 0.85 to 1.0), either the median hold is still under 4 s or over 25 s, or Richard as a hunter in the two-player round can't follow a trail he can see. Then rework (the holder flickers into view every few seconds) or drop the game.
-
-**Script scenario:** `Tools/mp_test/wetpaint_round.py`, with 3 windows.
-
-1. Drive client A to the centre plinth: it takes the pot on every machine (`PotIndex` 0).
-2. On the host and client B, check A's ball mesh, hat and name are hidden; on A's own machine, check `GhostMesh` is visible. Screenshot all three.
-3. Roll A for 5 s: the splat count on every machine matches within one, and the splats are at the same places within 30 cm.
-4. Hold A still for 4 s: puddle sizes grow on every machine.
-5. Steer the host at A (from A's position on the server) and boost while turning toward it: the pot moves to the host on every machine, A fades in everywhere, the host vanishes on the clients, the host is paid 3.
-6. Repeat 5 at 150 ms of lag and count `Server: Error for` lines during the steal launch (the pass mark is 0).
-
-Split screen can't be scripted with `Tools/mp_test`. Check the per-view ghost by hand with two local players (Open questions).
+`SameRivalWait` needs three players: check it with a third window once.
 
 ## Prompts
 
@@ -344,56 +327,51 @@ Paste one per session, in order. Each assumes the editor is open and not playing
 
 ```
 Add a Minigame ticket for Wet Paint to the board with Tools/board.py (status Ready to build, priority Medium,
-pitch "Hide your tracks"). In its body link docs/minigames/wet-paint.md and note that it needs the steal helper
-and per-ball speed scale from Red Rag Rodeo. Don't change any other card.
+pitch "Splat the unseen"). In its body link docs/minigames/wet-paint.md. Don't change any other card.
 ```
 
-**Stage 1: grey-box and the fun gate**
+**Stage 1: grey-box**
 
 ```
 Build the Wet Paint grey-box from docs/minigames/wet-paint.md, following docs/minigames/README.md (stage 1)
 and docs/minigame-framework.md.
-- If the steal helper and per-ball speed scale aren't built, build them first exactly as
-  docs/minigames/red-rag-rodeo.md specifies, with their tests. If the fun log, per-player pop or head-count
-  scaling (PlayersAtStart) aren't built, build them as the playbook describes.
-- Create the game with Tools/new_minigame.py ("WetPaint", "WET PAINT", modules ["Score", "Timer"]), add the
-  Steal module component to the game mode, and set the Timer to 75.
+- Create the game with Tools/new_minigame.py ("WetPaint", "WET PAINT", modules ["Score", "Timer"]) and set the
+  Timer to 75.
 - Build the studio from engine cubes and cylinders and existing kit pieces at the sizes in the Arena section
-  (both studios, canvas-flat fence, invisible walls with extension tags, plinths, sinks, easels, busts, tins,
-  spawn markers), from a rerunnable Tools/wetpaint_build.py.
+  (both studios, canvas-flat fence, invisible walls with extension tags, easels, busts, tins, spawn markers),
+  from a rerunnable Tools/wetpaint_build.py.
 - Write every rule in the Rules section with the Tune variables as game mode defaults, plus BP_WP_GS,
-  BP_WP_PC, BP_WP_Ball (with ApplyHidden and the bOnlyOwnerSee GhostMesh), BP_WP_Pot and BP_WP_Splat
-  (flat engine discs for now).
-- Before anything else in play, check the per-view ghost: with two local players in split screen, screenshot
-  that the holder sees its ghost and the partner sees nothing. Report if it fails; don't build the C++
-  fallback without asking me.
-- Use only the shared HUD plus plain text for the holder banner and puddle warning for now.
+  BP_WP_PC, BP_WP_Ball (with ApplyHidden and the GhostMesh) and BP_WP_Print (flat engine shapes for now).
+- Before anything else in play, check the hiding: with a host and one client, screenshot that each window shows
+  its own ghost and nothing at all of the other ball, hat, face, name, trail and dust included.
+- Launch only through LaunchCharacter_Multicast. Judge splats on the attacker's machine and check them on the
+  host, as the Networking section says.
+- Use the shared HUD frame, with the status line and the puddle warning.
 - Fill DA_MG_WetPaint and enable it.
-Then run the fun gate: the lazy tests with dev-mode test players, five rounds with 2 windows and five with 3,
-and report the fun_report numbers against the spec's Fun test table. Save as you go. Restart the editor before
-trusting a play test after editing graphs by script. Don't start art or custom UI.
+Then run the lazy tests in docs/minigames/README.md with dev-mode test players and play one full round with a
+client. Report what you saw against the spec's What to check list. Save as you go. Restart the editor before
+trusting a play test after editing graphs by script. Don't start art.
 ```
 
 **Stage 2: network**
 
 ```
-Network-test Wet Paint (docs/minigames/wet-paint.md, Networking and Fun test sections). Write
-Tools/mp_test/wetpaint_round.py as the spec describes and run it with 3 windows at 0 and 150 ms of lag.
-Check every take, steal, splat, puddle and the hiding from the client side as well as the host. Fix what fails,
-then record results and lessons in the spec and in docs/minigame-framework.md.
+Network-test Wet Paint (docs/minigames/wet-paint.md, Networking and What to check sections). Write
+Tools/mp_test/wetpaint_round.py as the spec describes and run it with a host and one client, once at 0 and once
+at 150 ms of lag. Check every splat, miss, print, puddle and the hiding from the client side as well as the
+host. Fix what fails, then record results and lessons in the spec and in docs/minigame-framework.md.
 ```
 
 **Stage 3: UI**
 
 ```
-Design the Wet Paint HUD from the UI section of docs/minigames/wet-paint.md and the UI style in
+Design the Wet Paint prints and states from the UI section of docs/minigames/wet-paint.md and the UI style in
 docs/unreal/conventions-and-resources.md. First make an HTML mock-up with the real font
-(Imports/UI/LilitaOne-Regular.ttf) and prompt icons (Imports/UI/Prompts): three options for the pot chips, the
-holder banner with its border, and the puddle warning, shown over grey-box screenshots from a hunter's and a
-holder's view at 6 balls, and stop for me to pick.
-After I pick: build WBP_WP_HUD from WBP_Pill, WBP_Badge and WBP_PromptLine (no new texture per colour), draw
-the three splat-shape glyphs and a sink glyph with Tools/action_icons.py, and build the pops and numbers.
-Check it by screenshot on host and client, as holder and as hunter.
+(Imports/UI/LilitaOne-Regular.ttf) and prompt icons (Imports/UI/PromptsKenney): three options for the print
+shape and its three colours, and for the "you're showing" and puddle warnings in the shared HUD frame, shown
+over grey-box screenshots at 6 balls, and stop for me to pick.
+After I pick: build them, filling the frame from FeedHud (no widget of this game's own). Check it by screenshot
+on host and client, hidden, showing, painted and leading.
 ```
 
 **Stage 4: art**
@@ -401,12 +379,12 @@ Check it by screenshot on host and client, as holder and as hunter.
 ```
 Make the Wet Paint art from the Art section of docs/minigames/wet-paint.md, following docs/art-kit.md. Write
 Tools/blender/assets/studio.py (kit_lib helpers, TUNE values at the top, seeded, coarse facets, collision as
-listed, splats one-sided), build it with build_kit.py, import with a new Tools/studio_import.py (Nanite off,
+listed, prints and splats one-sided), build it with build_kit.py, import with a new Tools/studio_import.py (Nanite off,
 materials from manifest.json, create the listed MI_Kit_ instances after checking the names are free), and add
-a Gallery/Studio group to KitGallery. Show me captures of each piece in the lit gallery, and a trail of each
-splat shape on the floor, before placing them.
+a Gallery/Studio group to KitGallery. Show me captures of each piece in the lit gallery, and a trail of
+prints in each colour on the floor, before placing them.
 After I approve, switch Tools/wetpaint_build.py from grey-box to the real pieces, set the sun shafts and
-lighting, check fresh splats still read against the floor at 12 balls, and check the intro sweep has open sky
+lighting, check fresh prints still read against the floor at 12 balls, and check the intro sweep has open sky
 through the skylights with captures along its path.
 ```
 
@@ -415,8 +393,8 @@ through the skylights with captures along its path.
 ```
 Make the Wet Paint sounds from the Sound section of docs/minigames/wet-paint.md with a new
 Tools/audio/make_studio_audio.py modelled on make_zombie_audio.py (loops without clicks), import them, and
-wire them: the squelch at each splat with a short range, vanish, steal, reveal, the chime before the extra pot,
-the puddle drip for the holder only, S_Splash at the sink and the intense music from 20 s left. Tell me which
+wire them: the squelch at each print with a short range, vanish, splat, the bump splash, the chime before the
+last 20 s, the puddle drip for that player only and the intense music from 20 s left. Tell me which
 ones I need to listen to, and play the squelch at three distances so I can judge its range.
 ```
 
@@ -433,12 +411,11 @@ docs/minigame-framework.md. Tick the checklist.
 
 - [ ] Ticket on the board
 - [ ] Created with `new_minigame`; definition registered and enabled
-- [ ] Per-view ghost checked in split screen
-- [ ] Grey-box playable
-- [ ] Fun gate passed with 2 players and with 3 to 4 (numbers recorded below)
-- [ ] Returns a finishing order; works in free play, showdown and board game; holders visible on the results
-- [ ] Network test with clients at 150 ms, no corrections from steals
-- [ ] HUD mock-up picked; HUD, splats and pops built
+- [ ] Playable: hiding, prints, puddles, splats, paint, gold footprints
+- [ ] Nothing gives a hidden ball away except its prints, splashes and quiet rolling
+- [ ] Returns a finishing order; works in free play, showdown and board game; every ball visible on the results
+- [ ] Host and one client agree on a full round
+- [ ] HUD frame filled; prints and paint built
 - [ ] Art reviewed in the gallery; map rebuilt on real pieces
 - [ ] Sounds made and heard by Richard
 - [ ] Played by hand with real players
@@ -446,16 +423,9 @@ docs/minigame-framework.md. Tick the checklist.
 
 ## Open questions
 
-- **Split screen leaks.** A partner on the same monitor can look at the holder's half. Nothing in the game can stop that. `SupportsSplitScreen` on the definition is reserved and nothing reads it; when the match layer reads it, set it off here, or let a split-screen pair play and accept it.
-- **Does `bOnlyOwnerSee` work per view in split screen?** Stage 1 checks it first. The C++ fallback needs Visual Studio Build Tools and the editor closed.
-- **Changed from the ideas doc:**
-  - The holder is 8% slower (`HolderSpeedScale` 0.92). With equal speed, a holder that keeps running can't be caught even on a perfect read.
-  - Bumping a holder splashes a big splat, and boosting shows the ghost trail. Both are clues the ideas doc didn't have; they keep a holder from sitting on top of a hunter.
-  - The sink wash makes a splash everyone sees, so it is a trade, not a free reset.
-  - The steal is 3 points as in the ideas doc; immunity is 3.0 s so it outlasts the boost cooldown.
-- Should the squelch be heard at all? It may make the trail too easy in a quiet room. Decide by ear at stage 5.
-- Does the Score module share places on a tie?
-- Keep it away from Red Rag Rodeo in playlists (both keep-away; design rule 12).
+- Should the squelch be heard at all? It may make trails too easy in a quiet room, or too noisy with 12. Decide by ear at stage 5.
+- Two hidden balls bouncing off each other may feel odd. Is the splash enough to explain it?
+- **Split screen is on hold.** When it comes back, remember that two players on one screen can see each other's ghosts.
 
 ## Playtest notes
 

@@ -129,6 +129,9 @@
                 (`self.JarPrompt` State Mine))))))))
   (if (and (== Stage 7) (>= (`@GS.PickResult` State) 0))
     (set `self.Line` ""))
+  ; an event's die waits for the turn player: the event's name, then the same prompt as a normal roll
+  (if (== Stage 14)
+    (set `self.Line` (`KismetStringLibrary.Concat_StrStr` (`@GS.EventText` State) (`KismetMathLibrary.SelectString` "     {jump} ROLL" (`KismetStringLibrary.Concat_StrStr` "  " (`KismetStringLibrary.Concat_StrStr` (`self.Who`) " is rolling...")) Mine))))
   (if (== Stage 12)
     (`self.SetVisibility` (`self.Card`) "Collapsed")
     (`self.SetVisibility` (`self.TopPill`) "Collapsed")

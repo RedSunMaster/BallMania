@@ -7,7 +7,8 @@
 (event `DieTick`
   (params (DeltaSeconds :type "Float (single-precision)"))
   ; The ring follows the piece even while both die meshes are hidden.
-  ; Stage 7 is the player die (ball colours) and stage 8 the number die of an event
+  ; Stage 7 is the player die (ball colours) and stage 8 the number die of an event. At stage 14 the event's die
+  ; (GS EventDie, 7 or 8) floats and turns over the turn player, as at stage 1, until they press
   (set `self.Shown` false)
   (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
   (bind _stage (`/Game/BallMania/Board/Core/BP_Board_GS.Stage` _gs))
@@ -21,7 +22,8 @@
       (`StaticMeshComponent.SetStaticMesh` (`self.Mesh`) (`self.Gold`))
       (else
         (`StaticMeshComponent.SetStaticMesh` (`self.Mesh`) (`self.Silver`)))))
-  (bind _normal (or (or (== _stage 1) (== _stage 2)) (or (== _stage 11) (or (== _stage 7) (== _stage 8)))))
+  (bind _wait (or (== _stage 1) (== _stage 14)))
+  (bind _normal (or (or _wait (== _stage 2)) (or (== _stage 11) (or (== _stage 7) (== _stage 8)))))
   (if (`self.Opening`)
     (if (and (== _stage 13) (`KismetSystemLibrary.IsValid` (`self.Subject`)))
       (`self.Follow` _ps _stage (`/Game/BallMania/Board/Core/BP_Board_PS.OpeningFace` _ps) (> (`/Game/BallMania/Board/Core/BP_Board_PS.OpeningFace` _ps) 0) DeltaSeconds)
@@ -30,8 +32,8 @@
         (`self.SetLifeSpan` 0.05)))
     (else
       (if (and _ok (and _normal (or _pair (not (`self.Extra`)))))
-        (`self.Follow` _ps _stage (`self.FaceValue` _gs _stage) (!= _stage 1) DeltaSeconds))))
-  (`self.PickFace` (and (`self.Shown`) (== _stage 7)) _gs)
+        (`self.Follow` _ps _stage (`self.FaceValue` _gs _stage) (not _wait) DeltaSeconds))))
+  (`self.PickFace` (and (`self.Shown`) (or (== _stage 7) (and (== _stage 14) (== (`/Game/BallMania/Board/Core/BP_Board_GS.EventDie` _gs) 7)))) _gs)
   (if (not (`self.Shown`))
     (set `self.Flight` 0.0)
     (set `self.WasAir` false))
@@ -122,11 +124,16 @@
 
 (event `PickFace`
   (params (bPlayerDie :type Boolean) (State :type "/Game/BallMania/Board/Core/BP_Board_GS Object Reference"))
-  ; the player die is the same actor with the colour die shown instead of the number die
+  ; the player die is the same actor with the colour die shown instead of the number die. FaceKey sums up the six
+  ; faces: they are painted again when it changes (a new deal because somebody left during the wait)
   (`SceneComponent.SetVisibility` (`self.PlayerDie`) (and (`self.Shown`) bPlayerDie) false)
   (`SceneComponent.SetVisibility` (`self.Mesh`) (and (`self.Shown`) (not bPlayerDie)) false)
-  (if (and (!= bPlayerDie (`self.Painted`)) (or (not bPlayerDie) (== (`KismetArrayLibrary.Array_Length` (`/Game/BallMania/Board/Core/BP_Board_GS.PickBalls` State)) 6)))
-    (set `self.Painted` bPlayerDie)
+  (set `self.FaceKey` 0)
+  (if (and bPlayerDie (== (`KismetArrayLibrary.Array_Length` (`/Game/BallMania/Board/Core/BP_Board_GS.PickBalls` State)) 6))
+    (for _ball (`/Game/BallMania/Board/Core/BP_Board_GS.PickBalls` State)
+      (set `self.FaceKey` (+ (* (`self.FaceKey`) 13) (+ _ball 1)))))
+  (if (and (!= (`self.FaceKey`) (`self.PaintedKey`)) (or (not bPlayerDie) (> (`self.FaceKey`) 0)))
+    (set `self.PaintedKey` (`self.FaceKey`))
     (if (and bPlayerDie (not (`KismetSystemLibrary.IsValid` (`self.DieMat`))))
       (set `self.DieMat` (`PrimitiveComponent.CreateDynamicMaterialInstance` (`self.PlayerDie`) 0 null "None"))
       (`PrimitiveComponent.SetMaterial` (`self.PlayerDie`) 1 (`self.DieMat`))

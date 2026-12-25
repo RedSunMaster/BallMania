@@ -8,6 +8,7 @@
 import json
 import os
 import sys
+import time
 
 import requests
 
@@ -26,8 +27,12 @@ rpc("initialize", protocolVersion="2025-03-26", capabilities={}, clientInfo=dict
 
 
 def call(ts, tool, **a):
-    r = rpc("tools/call", name="call_tool", arguments=dict(toolset_name=ts, tool_name=tool, arguments=a))
-    t = r.get("result", {}).get("content", [{}])[0].get("text", json.dumps(r))
+    for _ in range(60):          # an autosave blocks the tools for a moment; the reply says the call made no changes, so ask again
+        r = rpc("tools/call", name="call_tool", arguments=dict(toolset_name=ts, tool_name=tool, arguments=a))
+        t = r.get("result", {}).get("content", [{}])[0].get("text", json.dumps(r))
+        if not t.startswith("Not run: the Unreal Editor is running a slow task"):
+            break
+        time.sleep(1)
     try:
         return json.loads(t)
     except ValueError:

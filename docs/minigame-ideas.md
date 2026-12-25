@@ -22,7 +22,7 @@ Cost is S (days on what exists), M (one or two new systems) or L (a new art kit 
 | 5 | Up and Away | Balloon fair | Fight for seats; the best balloon leaves last | Micro-game | 40 | S | 4 / 4 / 4 |
 | 6 | Shade Parade | Desert bazaar | Hold the middle of a drifting shadow | Free-for-all | 70 | S | 4 / 5 / 3 |
 | 7 | Meltdown | Volcano foundry | Score near a drain that pulls everyone in | Free-for-all | 60 | S | 4 / 5 / 3 |
-| 8 | Gate Crashers | Castle bridge | Pick a gateway before it fills up | Free-for-all | 70 | M | 4 / 4 / 3 |
+| 8 | Gate Crashers | Castle bridge | Get through a hole or go out | Free-for-all | 70 | M | 4 / 4 / 3 |
 | | **Strong** | | | | | | |
 | 9 | Red Rag Rodeo | Wild west | Keep the rag; the bull charges the holder | Free-for-all | 75 | M | 4 / 4 / 3 |
 | 10 | Hey Presto | Magician's stage | Musical chairs with spotlights: one light too few, fight for a place | Elimination | 17 to 121 | S | 4 / 4 / 5 |
