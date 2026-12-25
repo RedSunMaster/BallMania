@@ -1,0 +1,66 @@
+(event `self.Construct`
+  ; the menu focuses this widget (WBP_MenuBase.NavFocus); it hands the focus to its button
+  (`self.SetDesiredFocusWidget` (`self.Btn`)))
+
+(event `self.PreConstruct`
+  (params (IsDesignTime :type Boolean))
+  (`self.Paint`))
+
+(event `self.Btn.OnClicked`
+  (`self.OnClicked`))
+
+(event `self.Btn.OnPressed`
+  (`self.SetRenderTranslation` (`self.Body`) (`@KM.MakeVector2D` 0.0 3.0)))
+
+(event `self.Btn.OnReleased`
+  (`self.SetRenderTranslation` (`self.Body`) (`@KM.MakeVector2D` 0.0 0.0)))
+
+(event `SetChoice`
+  (params (NewWords :type String) (bNewOn :type Boolean) (bNewView :type Boolean))
+  ; bOn: the value that counts, blue with a tick. bView: a guest is looking, so what isn't chosen is flat and grey
+  (set `self.Words` NewWords)
+  (set `self.bOn` bNewOn)
+  (set `self.bView` bNewView)
+  (`self.Paint`))
+
+(event `SetFocused`
+  (params (bNow :type Boolean))
+  ; the yellow rim round it, and a little bigger. Called by WBP_HostMenu.NavShow. Focus never changes a value
+  (set `self.bFocused` bNow)
+  (`self.ShowPart` (`self.FocusRim`) (`self.bFocused`))
+  (`self.SetRenderScale` self (`@KM.MakeVector2D` (`@KM.SelectFloat` (`self.Grow`) 1.0 (`self.bFocused`)) (`@KM.SelectFloat` (`self.Grow`) 1.0 (`self.bFocused`)))))
+
+(event `Paint`
+  ; Kind 0: a mode, with an icon and the tick at the right. 1: a value. 2: PICK GAMES
+  (set `self.Face` (`|GetArrayItem` (`|MakeArray` C#F0F0F8 C#FFFFFF C#454A5C) (`self.Kind`)))
+  (set `self.Edge` (`|GetArrayItem` (`|MakeArray` C#F0F0F8 C#D3D6E6 C#2F3342) (`self.Kind`)))
+  (set `self.Ink` (`|GetArrayItem` (`|MakeArray` C#2B1A4D C#2B1A4D C#FFFFFF) (`self.Kind`)))
+  (if (`self.bView`)
+    (set `self.Face` (make `LinearColor` 0.0 0.0 0.0 0.0))
+    (set `self.Edge` (make `LinearColor` 0.0 0.0 0.0 0.0))
+    (set `self.Ink` C#6E7289))
+  (if (`self.bOn`)
+    (set `self.Face` C#2F6FE4)
+    (set `self.Edge` (`@KM.SelectColor` C#2F6FE4 C#1F4FAB (== (`self.Kind`) 0)))
+    (set `self.Ink` C#FFFFFF))
+  (set `@PILL.CornerRadius` (`self.Body`) (`self.Corner`))
+  (set `@PILL.RimColour` (`self.Body`) (`self.Face`))
+  (set `@PILL.ShadowColour` (`self.Body`) (`self.Edge`))
+  (set `@PILL.ShadowDrop` (`self.Body`) (`@KM.SelectFloat` 0.0 4.0 (== (`self.Kind`) 0)))
+  (`@PILL.SetColour` (`self.Body`) (`self.Face`))
+  (`Image.SetBrush` (`self.FocusRim`) (`@UI.MakePillLayer` C#FFC800 1.0 (`@KM.SelectFloat` (+ (`self.Corner`) 8.0) 0.0 (> (`self.Corner`) 0.0))))
+  (`self.Font` (`self.Label`) (`self.Px`))
+  (`TextBlock.SetText` (`self.Label`) (`@TXT.Conv_StringToText` (`self.Words`)))
+  (`TextBlock.SetColorAndOpacity` (`self.Label`) (make `SlateColor` (`self.Ink`)))
+  (`self.ShowPart` (`self.IconBox`) (== (`self.Kind`) 0))
+  ; the words of a mode start at the left; the others are in the middle, PICK GAMES with a little more room
+  (`self.ShowPart` (`self.FillerLeft`) (!= (`self.Kind`) 0))
+  (`Spacer.SetSize` (`self.FillerLeft`) (`@KM.MakeVector2D` (`@KM.SelectFloat` 12.0 0.0 (== (`self.Kind`) 2)) 1.0))
+  (`Spacer.SetSize` (`self.Filler`) (`@KM.MakeVector2D` (`@KM.SelectFloat` 12.0 0.0 (== (`self.Kind`) 2)) 1.0))
+  (`self.ShowPart` (`self.TickLeft`) (and (`self.bOn`) (== (`self.Kind`) 1)))
+  (`self.ShowPart` (`self.TickRight`) (and (`self.bOn`) (== (`self.Kind`) 0)))
+  (`self.SetRenderOpacity` (`self.IconBox`) (`@KM.SelectFloat` 0.6 1.0 (and (`self.bView`) (not (`self.bOn`)))))
+  (if (`@SYS.IsValid` (`self.Picture`))
+    (`Image.SetBrushFromTexture` (`self.Icon`) (`self.Picture`) false)))
+
+@COMMON

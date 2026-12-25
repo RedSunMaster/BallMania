@@ -1,0 +1,420 @@
+(event `Reset`
+  (`self.Clear`)
+  (set `self.bDev` false)
+  (set `self.Stage` 0)
+  (set `self.Slide` 1.0)
+  (set `self.Shown` 0))
+
+(event `Clear`
+  (set `self.Why` "")
+  (`@KA.Array_Clear` (`self.Names`))
+  (`@KA.Array_Clear` (`self.Texts`))
+  (`@KA.Array_Clear` (`self.Seats`))
+  (`@KA.Array_Clear` (`self.Places`))
+  (`@KA.Array_Clear` (`self.Gains`))
+  (`@KA.Array_Clear` (`self.Pts`))
+  (`@KA.Array_Clear` (`self.Mine`)))
+
+(event `AddPlayer`
+  (params (Who :type String) (Seat :type Integer) (Place :type Integer) (Result :type String) (Gain :type Integer) (Pts1 :type Integer) (bMine :type Boolean))
+  ; one player, in this game's order, whoever joined late last. Place 0 is a late joiner
+  (`@KA.Array_Add` (`self.Names`) Who)
+  (`@KA.Array_Add` (`self.Seats`) Seat)
+  (`@KA.Array_Add` (`self.Places`) Place)
+  ; the game says "1 points": one of something loses its S
+  (set `self.S1` (`@KS.ToUpper` Result))
+  (if (and (and (`@KS.StartsWith` (`self.S1`) "1 ") (`@KS.EndsWith` (`self.S1`) "S")) (not (`@KS.Contains` (`self.S1`) ",")))
+    (set `self.S1` (`@KS.LeftChop` (`self.S1`) 1)))
+  (if (`@KS.StartsWith` (`self.S1`) "TEAM ")
+    (set `self.S1` (`@KS.RightChop` (`self.S1`) 5)))
+  (`@KA.Array_Add` (`self.Texts`) (`self.S1`))
+  (`@KA.Array_Add` (`self.Gains`) Gain)
+  (`@KA.Array_Add` (`self.Pts`) Pts1)
+  (`@KA.Array_Add` (`self.Mine`) bMine))
+
+(event `Gather`
+  (params (Player :type "Controller Object Reference") (State :type "/Game/BallMania/Minigames/Core/BP_Minigame_GS Object Reference"))
+  ; reads the finished game from the game state. The order is the host's (FinalOrder), everything else is worked out here on each machine
+  (bind (_board _isboard) (cast `/Game/BallMania/Board/Core/BP_Board_GS` State :!pure true))
+  (if (not (`self.bDev`))
+    (`self.Clear`)
+    (for _one (`@GS.FinalOrder` State)
+      (bind (_ps _ok) (cast `@PS` _one :!pure true))
+      (if _ok
+        (`self.AddPlayer` (`@GS.BallName` State (`@PS.BallIndex` _ps)) (`@PS.BallIndex` _ps) (`@KM.SelectInt` (`@PS.ResolvedRank` _ps) (`@PS.Placement` _ps) (> (`@PS.ResolvedRank` _ps) 0)) (`@PS.ResultText` _ps) (`@PS.CookiesWon` _ps) (`@PS.MatchPoints` _ps) (== _ps (`Controller.PlayerState` Player)))))
+    (if (> (`@KA.Array_Length` (`self.Names`)) 0)
+      (for _two (`GameStateBase.PlayerArray` State)
+        (bind (_late _ok2) (cast `@PS` _two :!pure true))
+        (if _ok2
+          (if (and (not (`@KA.Array_Contains` (`@GS.FinalOrder` State) _two)) (>= (`@PS.BallIndex` _late) 0))
+            (`self.AddPlayer` (`@GS.BallName` State (`@PS.BallIndex` _late)) (`@PS.BallIndex` _late) 0 "" 0 (`@PS.MatchPoints` _late) (== _late (`Controller.PlayerState` Player)))))))
+    ; a team game that was level says on the title's second line what settled it: "2-2, ON THE DICE"
+    (if (`@KS.StartsWith` (`@GS.WinnerName` State) "TEAM ")
+      (bind (_title _second _two) (`@KS.Split` (`@GS.WinnerName` State) "
+"))
+      (bind (_score _why _has) (`@KS.Split` _second ", "))
+      (if (and _two _has)
+        (set `self.Why` _why)))
+    (set `self.GameName` "")
+    (if (`@SYS.IsValid` (`@GS.Definition` State))
+      (set `self.GameName` (`@KS.ToUpper` (`@DEF.DisplayName` (`@GS.Definition` State)))))
+    ; Mode: 0 one game, 1 a game of a showdown or First to Cookies, 2 a game from the board, 3 the end of a showdown, 4 the end of Cookie Grab, 5 the end of the board race
+    (set `self.Target` (`@GS.MatchTarget` State))
+    (set `self.MatchKind` (`@GS.MatchType` State))
+    (set `self.Mode` (`@KM.SelectInt` 2 (`@KM.SelectInt` (`@KM.SelectInt` 3 1 (`@GS.MatchOver` State)) 0 (or (== (`self.MatchKind`) 1) (== (`self.MatchKind`) 2))) (== (`self.MatchKind`) 4)))
+    (if _isboard
+      (set `self.Mode` (`@KM.SelectInt` 4 5 (== (`/Game/BallMania/Board/Core/BP_Board_GS.Mode` _board) 1)))
+      (set `self.Target` (`/Game/BallMania/Board/Core/BP_Board_GS.JarTarget` _board)))))
+
+(event `Work`
+  ; ranks, headline and value column from the arrays
+  (set `self.Num` (`@KA.Array_Length` (`self.Names`)))
+  (set `self.Ranked` 0)
+  (for _p (`self.Places`)
+    (if (> _p 0)
+      (set `self.Ranked` (+ (`self.Ranked`) 1))))
+  (set `self.LateNum` (- (`self.Num`) (`self.Ranked`)))
+  (`self.RankMatch`)
+  ; a game of the board race pays no crumbs: the column shows the results instead
+  (set `self.bNoPay` (and (== (`self.Mode`) 2) (== (`self.GainSum`) 0)))
+  (`self.ReadUnits`)
+  (`self.FindMine`)
+  (`self.MakeHeadline`))
+
+(event `RankMatch`
+  ; the match order after this game (MatchPoints) and before it (MatchPoints - CookiesWon). Level totals keep this game's order, before as well as after,
+  ; so every machine gets the same list. Order is the list of players, best first
+  (`@KA.Array_Clear` (`self.After`))
+  (`@KA.Array_Clear` (`self.Before`))
+  (`@KA.Array_Clear` (`self.Order`))
+  (set `self.BestBefore` 0)
+  (set `self.LeadersBefore` 0)
+  (set `self.GainSum` 0)
+  ; the top total after this game, and how many share it
+  (set `self.TopPts` -1)
+  (set `self.TopCount` 0)
+  (for _i (range 0 (`self.Num`))
+    (set `self.A` 1)
+    (set `self.B` 1)
+    (set `self.MyPts` (`|GetArrayItem` (`self.Pts`) _i))
+    (set `self.MyOld` (- (`self.MyPts`) (`|GetArrayItem` (`self.Gains`) _i)))
+    (set `self.GainSum` (+ (`self.GainSum`) (`|GetArrayItem` (`self.Gains`) _i)))
+    (if (< _i (`self.Ranked`))
+      (set `self.TopCount` (`@KM.SelectInt` 1 (`@KM.SelectInt` (+ (`self.TopCount`) 1) (`self.TopCount`) (== (`self.MyPts`) (`self.TopPts`))) (> (`self.MyPts`) (`self.TopPts`))))
+      (set `self.TopPts` (`@KM.Max` (`self.TopPts`) (`self.MyPts`))))
+    (for _j (range 0 (`self.Ranked`))
+      (set `self.OtherPts` (`|GetArrayItem` (`self.Pts`) _j))
+      (set `self.OtherOld` (- (`self.OtherPts`) (`|GetArrayItem` (`self.Gains`) _j)))
+      (if (or (> (`self.OtherPts`) (`self.MyPts`)) (and (== (`self.OtherPts`) (`self.MyPts`)) (< _j _i)))
+        (set `self.A` (+ (`self.A`) 1)))
+      (if (or (> (`self.OtherOld`) (`self.MyOld`)) (and (== (`self.OtherOld`) (`self.MyOld`)) (< _j _i)))
+        (set `self.B` (+ (`self.B`) 1))))
+    (`@KA.Array_Add` (`self.After`) (`@KM.SelectInt` (`self.A`) (+ _i 1) (< _i (`self.Ranked`))))
+    (`@KA.Array_Add` (`self.Before`) (`self.B`))
+    (`@KA.Array_Add` (`self.Order`) _i)
+    (if (> (`self.MyOld`) (`self.BestBefore`))
+      (set `self.BestBefore` (`self.MyOld`))
+      (set `self.LeadersBefore` 0))
+    (if (== (`self.MyOld`) (`self.BestBefore`))
+      (set `self.LeadersBefore` (+ (`self.LeadersBefore`) 1))))
+  (for _k (range 0 (`self.Num`))
+    (`@KA.Array_Set` (`self.Order`) (- (`|GetArrayItem` (`self.After`) _k) 1) _k false)))
+
+(event `ReadUnits`
+  ; "5 points": if everybody's result is a number and the same word, the number goes in the column and the word over it. Otherwise the result is shown as it is
+  (set `self.Unit` "")
+  (set `self.bNumbers` (> (`self.Ranked`) 0))
+  (`@KA.Array_Clear` (`self.Nums`))
+  (for _i (range 0 (`self.Ranked`))
+    (bind (_left _right _split) (`@KS.Split` (`|GetArrayItem` (`self.Texts`) _i) " "))
+    (set `self.S1` _left)
+    (set `self.S2` (`@KM.SelectString` _right "" _split))
+    (if (`@KS.EndsWith` (`self.S2`) "S")
+      (set `self.S2` (`@KS.LeftChop` (`self.S2`) 1)))
+    (if (== _i 0)
+      (set `self.Unit` (`self.S2`)))
+    (if (or (or (not (`@KS.IsNumeric` (`self.S1`))) (`@KS.IsEmpty` (`self.S2`))) (or (`@KS.Contains` (`self.S2`) " ") (not (`@KS.EqualEqual_StrStr` (`self.S2`) (`self.Unit`)))))
+      (set `self.bNumbers` false))
+    (`@KA.Array_Add` (`self.Nums`) (`@KS.Conv_StringToInt` (`self.S1`)))))
+
+(event `FindMine`
+  (set `self.Me` -1)
+  (for _i (range 0 (`self.Num`))
+    (if (`|GetArrayItem` (`self.Mine`) _i)
+      (set `self.Me` _i)))
+  (set `self.MyRank` 0)
+  (if (>= (`self.Me`) 0)
+    (if (> (`|GetArrayItem` (`self.Places`) (`self.Me`)) 0)
+      (set `self.MyRank` (`@KM.SelectInt` (`|GetArrayItem` (`self.After`) (`self.Me`)) (`|GetArrayItem` (`self.Places`) (`self.Me`)) (or (== (`self.Mode`) 3) (and (== (`self.Mode`) 1) (> (`self.Stage`) 0))))))))
+
+(fn `Nth`
+  (params (N :type Integer))
+  (returns (Words :type String))
+  (return (`@KS.Concat_StrStr` (`@KS.Conv_IntToString` N) (`|GetArrayItem` (`|MakeArray` "TH" "ST" "ND" "RD" "TH") (`@KM.Clamp` N 0 4)))))
+
+(event `MakeHeadline`
+  ; the pink line. For places 10 to 12 it is about you, with your numbers: a camera in the corner may hide your row
+  (set `self.Headline` "")
+  (set `self.bRepeat` (and (>= (`self.MyRank`) 10) (or (and (== (`self.Mode`) 2) (not (`self.bNoPay`))) (and (== (`self.Mode`) 1) (and (> (`self.Stage`) 0) (< (`self.TopCount`) 2))))))
+  (if (and (> (`self.Num`) 0) (> (`self.Ranked`) 0))
+    (if (== (`self.Mode`) 2)
+      (if (> (`self.MyRank`) 0)
+        (set `self.Headline` (`@KS.Concat_StrStr` (`@KS.Concat_StrStr` "YOU ROLL " (`self.Nth` (`self.MyRank`))) "!"))
+        (else
+          (set `self.Headline` "BACK TO THE BOARD!")))
+      (else
+        (if (>= (`self.Mode`) 3)
+          (`self.FinalHeadline`)
+          (else
+            (if (and (== (`self.Mode`) 1) (> (`self.Stage`) 0))
+              (`self.LeadHeadline`)
+              (else
+                (`self.GameHeadline`))))))))
+  (if (and (== (`self.MyRank`) 0) (and (>= (`self.Me`) 0) (<= (`self.Mode`) 1)))
+    (set `self.Headline` (`@KM.SelectString` "YOU JOINED LATE!" (`self.Headline`) (`@KS.IsEmpty` (`self.Headline`))))))
+
+(event `GameHeadline`
+  ; while the rows show this game: what settled a level team game, by how much it was won, or how you did
+  (set `self.Diff` 0)
+  (if (and (`self.bNumbers`) (>= (`self.Ranked`) 2))
+    (set `self.Diff` (`@KM.Abs_Int` (- (`|GetArrayItem` (`self.Nums`) 0) (`|GetArrayItem` (`self.Nums`) 1)))))
+  (if (not (`@KS.IsEmpty` (`self.Why`)))
+    (set `self.Headline` (`@KS.Concat_StrStr` (`@KS.Concat_StrStr` "WON " (`self.Why`)) "!"))
+    (elif (> (`self.Diff`) 0)
+      (set `self.Headline` (`@KS.Concat_StrStr` (`@KS.Concat_StrStr` "WON BY " (`@KS.Conv_IntToString` (`self.Diff`))) (`@KS.Concat_StrStr` (`@KS.Concat_StrStr` " " (`self.Unit`)) (`@KM.SelectString` "!" "S!" (== (`self.Diff`) 1)))))
+      (elif (> (`self.MyRank`) 0)
+        (set `self.Headline` (`@KM.SelectString` "YOU WON!" (`@KS.Concat_StrStr` (`@KS.Concat_StrStr` "YOU CAME " (`self.Nth` (`self.MyRank`))) "!") (== (`self.MyRank`) 1)))))))
+
+(event `LeadHeadline`
+  (set `self.S1` (`@KS.ToUpper` (`|GetArrayItem` (`self.Names`) (`|GetArrayItem` (`self.Order`) 0))))
+  ; two or more share the top total: nobody leads, whoever stands first among them
+  (if (>= (`self.TopCount`) 2)
+    (set `self.Headline` "ALL LEVEL AT THE TOP!")
+    (elif (== (`self.GainSum`) 0)
+      (set `self.Headline` "NOBODY GETS COOKIES!")
+      (elif (`self.bRepeat`)
+        (set `self.Headline` (`@KS.Concat_StrStr` (`@KS.Concat_StrStr` "YOU ARE " (`self.Nth` (`self.MyRank`))) "!"))
+        (else
+          (if (and (and (> (`self.BestBefore`) 0) (== (`self.LeadersBefore`) 1)) (== (`|GetArrayItem` (`self.Before`) (`|GetArrayItem` (`self.Order`) 0)) 1))
+            (set `self.Headline` (`@KS.Concat_StrStr` (`@KS.Concat_StrStr` "STILL " (`self.S1`)) (`@KM.SelectString` "' LEAD!" "'S LEAD!" (`@KS.EndsWith` (`self.S1`) "S"))))
+            (else
+              (set `self.Headline` (`@KS.Concat_StrStr` (`self.S1`) " TAKES THE LEAD!")))))))))
+
+(event `FinalHeadline`
+  (if (== (`self.Mode`) 3)
+    (set `self.Diff` 0)
+    (if (>= (`self.Ranked`) 2)
+      (set `self.Diff` (- (`|GetArrayItem` (`self.Pts`) (`|GetArrayItem` (`self.Order`) 0)) (`|GetArrayItem` (`self.Pts`) (`|GetArrayItem` (`self.Order`) 1)))))
+    (set `self.Headline` (`@KM.SelectString` (`@KS.Concat_StrStr` (`@KS.Concat_StrStr` "WON BY " (`@KS.Conv_IntToString` (`self.Diff`))) (`@KM.SelectString` " COOKIE!" " COOKIES!" (== (`self.Diff`) 1))) "WON BY THE LAST GAME!" (> (`self.Diff`) 0)))
+    (else
+      ; the board's end, in the words the old screen used
+      (if (== (`self.Mode`) 4)
+        (set `self.Headline` (`@KM.SelectString` (`@KS.Concat_StrStr` (`@KS.Concat_StrStr` "FIRST TO " (`@KS.Conv_IntToString` (`self.Target`))) " COOKIES!") "MOST COOKIES!" (and (> (`self.Target`) 0) (>= (`|GetArrayItem` (`self.Nums`) 0) (`self.Target`)))))
+        (else
+          (set `self.Headline` (`@KM.SelectString` "FIRST TO THE TEMPLE!" "CLOSEST TO THE TEMPLE!" (`@KS.EqualEqual_StrStr` (`|GetArrayItem` (`self.Texts`) 0) "AT THE TEMPLE"))))))))
+
+(event `Paint`
+  (params (Since :type "Float (double-precision)") (Dt :type "Float (double-precision)"))
+  ; Since: seconds since the results began, or since the last die of a tie-break. The card itself comes in at 1.0
+  (`self.Work`)
+  (if (> (`self.Num`) 0)
+    ; first this game's order while the cookies count up, then the showdown's, the rows sliding to their new places
+    (if (and (== (`self.Mode`) 1) (and (== (`self.Stage`) 0) (> Since (`self.SlideAt`))))
+      (set `self.Stage` 1)
+      (set `self.Slide` 0.0)
+      (`self.FindMine`)
+      (`self.MakeHeadline`))
+    (set `self.Slide` (`@KM.FMin` 1.0 (+ (`self.Slide`) (/ Dt 0.45))))
+    (set `self.bMatch` (or (== (`self.Mode`) 3) (and (== (`self.Mode`) 1) (> (`self.Stage`) 0))))
+    ; a row size that fits the number of players: 0 tall, 1 middle, 2 low
+    (set `self.Kind` (`@KM.SelectInt` 0 (`@KM.SelectInt` 1 2 (<= (`self.Num`) 8)) (and (<= (`self.Ranked`) 4) (and (<= (`self.LateNum`) 2) (< (`self.Mode`) 4)))))
+    (set `self.Width` (`@KM.SelectFloat` (`self.FinalWidth`) (`self.CardWidth`) (or (>= (`self.Mode`) 4) (and (== (`self.Mode`) 3) (> (`self.Kind`) 0)))))
+    (`Spacer.SetSize` (`self.Ruler`) (`@KM.MakeVector2D` (- (`self.Width`) 48.0) 0.0))
+    (set `self.CountUp` (`@KM.FFloor` (* (- Since 1.8) 10.0)))
+    (`self.PaintHead`)
+    (`self.WidestValues`)
+    (for _r (range 0 12)
+      (`self.PaintRow` _r))))
+
+(event `PaintHead`
+  (`TextBlock.SetText` (`self.HeadName`) (`@TXT.Conv_StringToText` (`@KM.SelectString` (`|GetArrayItem` (`|MakeArray` "SHOWDOWN" "COOKIE GRAB" "BOARD RACE") (`@KM.Clamp` (- (`self.Mode`) 3) 0 2)) (`self.GameName`) (>= (`self.Mode`) 3))))
+  (set `self.S1` "")
+  (if (== (`self.Mode`) 0)
+    (set `self.S1` "ONE GAME"))
+  (if (== (`self.Mode`) 3)
+    (set `self.S1` (`@KM.SelectString` (`@KS.Concat_StrStr` (`@KS.Conv_IntToString` (`self.Target`)) (`@KM.SelectString` " GAME" " GAMES" (== (`self.Target`) 1))) (`@KS.Concat_StrStr` "FIRST TO " (`@KS.Conv_IntToString` (`self.Target`))) (== (`self.MatchKind`) 1))))
+  (`TextBlock.SetText` (`self.HeadFact`) (`@TXT.Conv_StringToText` (`self.S1`)))
+  (set `self.S2` (`|GetArrayItem` (`|MakeArray` "PLACE" (`@KM.SelectString` "PLACE IN SHOWDOWN" (`@KS.Concat_StrStr` "PLACE IN " (`self.GameName`)) (`self.bMatch`)) "NEXT TURN ORDER" "FINAL PLACE" "FINAL PLACE" "FINAL PLACE") (`@KM.Clamp` (`self.Mode`) 0 5)))
+  (`TextBlock.SetText` (`self.ColLeft`) (`@TXT.Conv_StringToText` (`self.S2`)))
+  (`TextBlock.SetText` (`self.ColRight`) (`@TXT.Conv_StringToText` (`|GetArrayItem` (`|MakeArray` (`@KM.SelectString` (`@KS.Concat_StrStr` (`self.Unit`) "S") "RESULT" (`self.bNumbers`)) "COOKIES" "CRUMBS" "COOKIES" "COOKIES   CRUMBS" "SPACES TO GO") (`@KM.SelectInt` 0 (`@KM.Clamp` (`self.Mode`) 0 5) (`self.bNoPay`)))))
+  (`self.PaintStory`)
+  ; a long game name shrinks to leave room for the words at the right
+  (`self.Shrink` (`self.HeadName`) (`self.HeadRow`) 42.0 26.0 (- (`self.Width`) 96.0))
+  (`self.Shrink` (`self.ColLeft`) (`self.Columns`) 26.0 18.0 (- (`self.Width`) 80.0)))
+
+(event `PaintStory`
+  (`TextBlock.SetText` (`self.Story`) (`@TXT.Conv_StringToText` (`self.Headline`)))
+  (`self.ShowPart` (`self.StoryLine`) (not (`@KS.IsEmpty` (`self.Headline`))))
+  (`self.ShowPart` (`self.StoryGain`) (`self.bRepeat`))
+  (`self.ShowPart` (`self.StoryCookie`) (and (`self.bRepeat`) (== (`self.Mode`) 1)))
+  (`self.ShowPart` (`self.StoryCrumb`) (and (`self.bRepeat`) (== (`self.Mode`) 2)))
+  (`self.ShowPart` (`self.StoryTotal`) (and (`self.bRepeat`) (== (`self.Mode`) 1)))
+  (if (`self.bRepeat`)
+    (`TextBlock.SetText` (`self.StoryGain`) (`@TXT.Conv_StringToText` (`@KS.Concat_StrStr` "+" (`@KS.Conv_IntToString` (`|GetArrayItem` (`self.Gains`) (`self.Me`))))))
+    (`TextBlock.SetText` (`self.StoryTotal`) (`@TXT.Conv_StringToText` (`@KS.Conv_IntToString` (`|GetArrayItem` (`self.Pts`) (`self.Me`))))))
+  (`self.Shrink` (`self.Story`) (`self.StoryLine`) (`@KM.SelectFloat` 46.0 52.0 (== (`self.Kind`) 1)) 30.0 (- (`self.Width`) 62.0)))
+
+(event `Shrink`
+  (params (Words :type "TextBlock Object Reference") (Around :type "Widget Object Reference") (Px :type "Float (double-precision)") (Least :type "Float (double-precision)") (Room :type "Float (double-precision)"))
+  ; makes Words smaller until the line Around fits into Room; the other parts of the line keep their size
+  (set `self.Key` (`@KS.Concat_StrStr` (`@KS.Concat_StrStr` (`@TXT.Conv_TextToString` (`TextBlock.GetText` Words)) (`@KS.Conv_DoubleToString` Px)) (`@KS.Conv_DoubleToString` Room)))
+  (`self.Font` Words Px)
+  (`self.ForceLayoutPrepass` Around)
+  (bind (_line _h1) (`@KM.BreakVector2D` (`self.GetDesiredSize` Around)))
+  (set `self.LineWide` _line)
+  (bind (_words _h2) (`@KM.BreakVector2D` (`self.GetDesiredSize` Words)))
+  (set `self.WordsWide` _words)
+  (if (> (`self.LineWide`) Room)
+    (`self.Font` Words (`@KM.FMax` Least (/ (* Px (- (`self.WordsWide`) (+ 4.0 (- (`self.LineWide`) Room)))) (`@KM.FMax` 1.0 (`self.WordsWide`)))))))
+
+(event `WidestValues`
+  ; the longest number of each column: every row keeps that much room, so the columns line up and nothing moves while the cookies count up
+  (set `self.GainWide` "")
+  (set `self.TotalWide` "")
+  (set `self.ExtraWide` "")
+  (for _i (range 0 (`self.Num`))
+    (`self.ValuesOf` _i)
+    (if (> (`@KS.Len` (`self.VGain`)) (`@KS.Len` (`self.GainWide`)))
+      (set `self.GainWide` (`self.VGain`)))
+    (if (and (`@KS.IsNumeric` (`self.VTotal`)) (> (`@KS.Len` (`self.VTotal`)) (`@KS.Len` (`self.TotalWide`))))
+      (set `self.TotalWide` (`self.VTotal`)))
+    (if (> (`@KS.Len` (`self.VExtra`)) (`@KS.Len` (`self.ExtraWide`)))
+      (set `self.ExtraWide` (`self.VExtra`)))))
+
+(event `ValuesOf`
+  (params (I :type Integer))
+  (set `self.VGain` "")
+  (set `self.VExtra` "")
+  (set `self.VTotal` "")
+  (if (> (`|GetArrayItem` (`self.Places`) I) 0)
+    (if (or (== (`self.Mode`) 0) (`self.bNoPay`))
+      (set `self.VTotal` (`|GetArrayItem` (`self.Texts`) I))
+      (if (`self.bNumbers`)
+        (set `self.VTotal` (`@KS.Conv_IntToString` (`|GetArrayItem` (`self.Nums`) I))))
+      (elif (== (`self.Mode`) 1)
+        (set `self.VGain` (`@KS.Concat_StrStr` "+" (`@KS.Conv_IntToString` (`|GetArrayItem` (`self.Gains`) I))))
+        (set `self.VTotal` (`@KS.Conv_IntToString` (`|GetArrayItem` (`self.Pts`) I)))
+        (elif (== (`self.Mode`) 2)
+          (set `self.VTotal` (`@KS.Concat_StrStr` "+" (`@KS.Conv_IntToString` (`|GetArrayItem` (`self.Gains`) I))))
+          (elif (== (`self.Mode`) 3)
+            (set `self.VTotal` (`@KS.Conv_IntToString` (`|GetArrayItem` (`self.Pts`) I)))
+            (else
+              (`self.BoardValues` I))))))
+    (else
+      (set `self.VTotal` (`@KM.SelectString` "PLAYS NEXT GAME" "" (== (`self.Mode`) 1))))))
+
+(event `BoardValues`
+  (params (I :type Integer))
+  ; "3 cookies, 4 crumbs" gives both numbers of Cookie Grab; "13 spaces to go" the race's
+  (set `self.VTotal` (`@KM.SelectString` "FINISHED!" (`@KS.Conv_IntToString` (`|GetArrayItem` (`self.Nums`) I)) (`@KS.EqualEqual_StrStr` (`|GetArrayItem` (`self.Texts`) I) "AT THE TEMPLE")))
+  (if (== (`self.Mode`) 4)
+    (bind (_a _b _split) (`@KS.Split` (`|GetArrayItem` (`self.Texts`) I) ", "))
+    (if _split
+      (set `self.VExtra` (`@KS.Conv_IntToString` (`@KS.Conv_StringToInt` _b))))))
+
+(event `PaintRow`
+  (params (R :type Integer))
+  (bind _row (cast `@ROW` (`PanelWidget.GetChildAt` (`self.Rows`) R)))
+  (`self.ShowPart` _row (< R (`self.Num`)))
+  (if (< R (`self.Num`))
+    (set `self.I` R)
+    (if (`self.bMatch`)
+      (set `self.I` (`|GetArrayItem` (`self.Order`) R)))
+    (`self.ValuesOf` (`self.I`))
+    (set `self.bRow` (> (`|GetArrayItem` (`self.Places`) (`self.I`)) 0))
+    ; level with the top (a showdown's game only; the end of a match has a champion): all of them are 1st, and nobody leads. Whoever was level with
+    ; the top before counts as 1st then too, so nobody goes up or down for the order in which level players are listed
+    (set `self.bLevelTop` (and (and (== (`self.Mode`) 1) (`self.bRow`)) (and (>= (`self.TopCount`) 2) (== (`|GetArrayItem` (`self.Pts`) (`self.I`)) (`self.TopPts`)))))
+    (set `self.Was` (`@KM.SelectInt` 1 (`|GetArrayItem` (`self.Before`) (`self.I`)) (and (`self.bLevelTop`) (== (- (`|GetArrayItem` (`self.Pts`) (`self.I`)) (`|GetArrayItem` (`self.Gains`) (`self.I`))) (`self.BestBefore`)))))
+    (set `self.Is` (`@KM.SelectInt` 1 (`|GetArrayItem` (`self.After`) (`self.I`)) (`self.bLevelTop`)))
+    (set `@ROW.Kind` _row (`@KM.SelectInt` 3 (`@KM.SelectInt` 4 (`self.Kind`) (and (== (`self.Kind`) 0) (not (`self.bRow`)))) (and (and (== (`self.Mode`) 2) (== R 0)) (> (`self.Kind`) 0))))
+    (set `@ROW.Ball` _row (`|GetArrayItem` (`self.Seats`) (`self.I`)))
+    (set `@ROW.Who` _row (`|GetArrayItem` (`self.Names`) (`self.I`)))
+    (set `@ROW.bYou` _row (`|GetArrayItem` (`self.Mine`) (`self.I`)))
+    (set `@ROW.bLate` _row (not (`self.bRow`)))
+    (set `@ROW.Place` _row (`@KM.SelectInt` (`self.Is`) (`|GetArrayItem` (`self.Places`) (`self.I`)) (and (`self.bMatch`) (`self.bRow`))))
+    ; the first one of a turn order gets the gold die and, with three or more, the second one the silver die
+    (set `@ROW.Rolls` _row (`@KM.SelectInt` (+ R 1) 0 (and (and (== (`self.Mode`) 2) (`self.bRow`)) (or (and (== R 0) (> (`self.Ranked`) 1)) (and (== R 1) (> (`self.Ranked`) 2))))))
+    (set `@ROW.Move` _row (`@KM.SelectInt` (- (`self.Was`) (`self.Is`)) 0 (and (and (== (`self.Mode`) 1) (`self.bMatch`)) (and (`self.bRow`) (> (`self.BestBefore`) 0)))))
+    (set `@ROW.bLead` _row (and (== (`self.Is`) 1) (not (`self.bLevelTop`))))
+    (set `@ROW.Words` _row (`@KM.SelectString` (`|GetArrayItem` (`self.Texts`) (`self.I`)) (`@KM.SelectString` "ROLLS 1ST" "" (== (`@ROW.Kind` _row) 3)) (and (and (or (== (`self.Mode`) 1) (== (`self.Mode`) 2)) (not (`self.bNoPay`))) (== (`@ROW.Kind` _row) 0))))
+    ; beside ROLLS 1ST there is only room for a short result
+    (if (and (> (`@ROW.Rolls` _row) 0) (> (`@KS.Len` (`@ROW.Words` _row)) 13))
+      (set `@ROW.Words` _row ""))
+    (set `@ROW.Icon` _row (`@KM.SelectInt` (`|GetArrayItem` (`|MakeArray` 0 1 2 1 1 0) (`@KM.Clamp` (`self.Mode`) 0 5)) 0 (and (`self.bRow`) (not (`self.bNoPay`)))))
+    (set `@ROW.Gain` _row (`self.VGain`))
+    (set `@ROW.Total` _row (`self.VTotal`))
+    (if (and (and (== (`self.Mode`) 1) (`self.bRow`)) (== (`self.Stage`) 0))
+      (set `@ROW.Total` _row (`@KS.Conv_IntToString` (- (`|GetArrayItem` (`self.Pts`) (`self.I`)) (`@KM.Max` 0 (- (`|GetArrayItem` (`self.Gains`) (`self.I`)) (`@KM.Max` 0 (`self.CountUp`))))))))
+    (set `@ROW.Extra` _row (`self.VExtra`))
+    (set `@ROW.GainWide` _row (`self.GainWide`))
+    (set `@ROW.TotalWide` _row (`self.TotalWide`))
+    (set `@ROW.ExtraWide` _row (`self.ExtraWide`))
+    (set `@ROW.Room` _row (- (`self.Width`) 48.0))
+    (set `@ROW.ValueMax` _row (* (`self.Width`) 0.42))
+    (`@ROW.Apply` _row)
+    (`self.SetPadding` _row (make `Margin` 0.0 0.0 0.0 (`@KM.SelectFloat` 10.0 5.0 (== (`self.Kind`) 0))))
+    (`self.SlideRow` _row R)))
+
+(event `SlideRow`
+  (params (Row :type "Widget Object Reference") (R :type Integer))
+  (bind (_w _h) (`@KM.BreakVector2D` (`self.GetDesiredSize` Row)))
+  (set `self.Ease` (- 1.0 (`self.Slide`)))
+  (`self.SetRenderTranslation` Row (`@KM.MakeVector2D` 0.0 (* (* (`@KM.Conv_IntToDouble` (- (`self.I`) R)) _h) (* (`self.Ease`) (`self.Ease`))))))
+
+(event `Champion`
+  ; whoever is on top of the card now: Best is their name, BestSeat their ball
+  (set `self.Best` "")
+  (set `self.BestSeat` -1)
+  (if (> (`@KA.Array_Length` (`self.Names`)) 0)
+    (set `self.I` 0)
+    (if (== (`self.Mode`) 3)
+      (set `self.I` (`|GetArrayItem` (`self.Order`) 0)))
+    (set `self.Best` (`|GetArrayItem` (`self.Names`) (`self.I`)))
+    (set `self.BestSeat` (`|GetArrayItem` (`self.Seats`) (`self.I`)))))
+
+(event `DevFill`
+  (params (Count :type Integer) (InMode :type Integer) (You :type Integer) (bLong :type Boolean))
+  ; made-up players for a picture: Count of them, Mode as in Gather, You the number of your row (0 is the first), bLong gives the first two 16 letters.
+  ; Reset, or the next game, goes back to the real ones
+  (`self.Clear`)
+  (set `self.bDev` true)
+  (set `self.Mode` InMode)
+  (set `self.Stage` 0)
+  (set `self.GameName` "SUMO SMASH")
+  (set `self.MatchKind` 1)
+  (set `self.Target` (`@KM.SelectInt` 3 5 (== InMode 4)))
+  (for _i (range 0 Count)
+    (set `self.Key` (`|GetArrayItem` (`|MakeArray` "MIA" "SAM" "GRANDAD JOE" "PRIYA" "OLLIE" "CHLOE" "DAD" "ZED" "TOM" "AUNTIE BEV" "MAX" "GUS") _i))
+    (if (and bLong (< _i 2))
+      (set `self.Key` (`@KM.SelectString` "CAPTAIN MUSHROOM" "BigBallBrian2009" (== _i 0))))
+    (set `self.S2` (`|GetArrayItem` (`|MakeArray` "3 knockouts" "2 knockouts" "1 knockouts" "0 knockouts" "0 knockouts" "0 knockouts" "0 knockouts" "0 knockouts" "0 knockouts" "0 knockouts" "0 knockouts" "0 knockouts") _i))
+    (if (== InMode 4)
+      (set `self.S2` (`|GetArrayItem` (`|MakeArray` "3 cookies, 4 crumbs" "2 cookies, 13 crumbs" "2 cookies, 6 crumbs" "1 cookies, 12 crumbs" "1 cookies, 9 crumbs" "0 cookies, 14 crumbs" "0 cookies, 3 crumbs" "0 cookies, 2 crumbs" "0 cookies, 2 crumbs" "0 cookies, 2 crumbs" "0 cookies, 1 crumbs" "0 cookies, 0 crumbs") _i)))
+    (if (== InMode 5)
+      (set `self.S2` (`|GetArrayItem` (`|MakeArray` "At the temple" "4 spaces to go" "9 spaces to go" "13 spaces to go" "21 spaces to go" "30 spaces to go" "31 spaces to go" "33 spaces to go" "34 spaces to go" "36 spaces to go" "38 spaces to go" "40 spaces to go") _i)))
+    (`self.AddPlayer` (`self.Key`) (mod _i 2) (+ _i 1) (`self.S2`) (`|GetArrayItem` (`|MakeArray` 10 7 5 4 3 3 2 2 1 1 1 1) _i) (`|GetArrayItem` (`|MakeArray` 24 22 20 13 16 11 9 14 7 8 4 5) _i) (== _i You))))
+
+(event `DevLevel`
+  (params (Level :type Integer) (Gone :type Integer))
+  ; after DevFill: the first Level players end level at the top with 24, and Gone of them were level at the top before this game as well
+  (for _i (range 0 Level)
+    (`@KA.Array_Set` (`self.Pts`) _i 24 false)
+    (if (< _i Gone)
+      (`@KA.Array_Set` (`self.Gains`) _i 1 false))))
+
+(event `DevLate`
+  ; after DevFill: the last one came during the game
+  (`@KA.Array_Set` (`self.Places`) (- (`@KA.Array_Length` (`self.Places`)) 1) 0 false))
+
+@COMMON

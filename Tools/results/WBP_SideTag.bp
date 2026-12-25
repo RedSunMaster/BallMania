@@ -1,0 +1,12 @@
+(event `SetTag`
+  (params (Words :type String) (Col :type "LinearColor Structure") (Px :type "Float (double-precision)") (Tri :type Integer))
+  ; a small full round tag: YOU, UP 2, ROLLED A 5. Tri: 1 a triangle up in front, -1 down, 0 none. Everything grows with Px, the letter size
+  (`self.Font` (`self.Label`) Px)
+  (`TextBlock.SetText` (`self.Label`) (`@TXT.Conv_StringToText` Words))
+  (`Image.SetDesiredSizeOverride` (`self.Tri`) (`@KM.MakeVector2D` (* Px 0.62) (* Px 0.62)))
+  (`self.SetRenderTransformAngle` (`self.Tri`) (`@KM.SelectFloat` -90.0 90.0 (> Tri 0)))
+  (`self.ShowPart` (`self.Tri`) (!= Tri 0))
+  (set `@PILL.ContentPadding` (`self.Pill`) (make `Margin` (* Px 0.8) (* Px 0.2) (* Px 0.8) (* Px 0.24)))
+  (`@PILL.SetColour` (`self.Pill`) Col))
+
+@COMMON

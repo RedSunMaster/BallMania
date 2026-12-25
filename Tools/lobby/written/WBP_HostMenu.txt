@@ -1,0 +1,1016 @@
+(event `Refresh`
+  ; the whole screen from what the host has set (BP_Lobby_GS, the same on every machine), and the list the pad and keys walk through
+  (`self.ReadState`)
+  (set `self.ShownSig` (`self.StateSig`))
+  (`self.PaintModes`)
+  (`self.PaintAbout`)
+  (`self.PaintRows`)
+  (`self.PaintGames`)
+  (`self.PaintTop`)
+  (`self.PaintFoot`)
+  (`self.ListControls`))
+
+(event `ChooseMode`
+  (params (Choice :type Integer))
+  (bind _asbp_ball_mania_gi (cast `/Game/BallMania/Minigames/Core/BP_BallMania_GI` (`GameplayStatics.GetGameInstance`) :!pure true))
+  ; pressed, not just focused. The race and Cookie Grab each remember their own rounds
+  (if (and (`self.bHost`) (!= Choice (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi)))
+    (if (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 3)
+      (set `/Game/BallMania/Minigames/Core/BP_BallMania_GI.RaceRounds` _asbp_ball_mania_gi (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardRounds` _asbp_ball_mania_gi)))
+    (if (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 4)
+      (set `/Game/BallMania/Minigames/Core/BP_BallMania_GI.JarRounds` _asbp_ball_mania_gi (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardRounds` _asbp_ball_mania_gi)))
+    (if (== Choice 3)
+      (set `/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardRounds` _asbp_ball_mania_gi (`KismetMathLibrary.SelectInt` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.RaceRounds` _asbp_ball_mania_gi) 9 (> (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.RaceRounds` _asbp_ball_mania_gi) 0))))
+    (if (== Choice 4)
+      (set `/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardRounds` _asbp_ball_mania_gi (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.JarRounds` _asbp_ball_mania_gi)))
+    (set `/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi Choice)
+    (`self.NoTwoLimits`)
+    (`self.Changed`)))
+
+(event `self.Construct`
+  (bind (_asbp_lobby_pc _bsuccess) (cast `/Game/BallMania/Lobby/BP_Lobby_PC` (`self.GetOwningPlayer` self) :!pure true))
+  (if _bsuccess
+    (`/Game/BallMania/Lobby/BP_Lobby_PC.ShowLobbyWidgets` _asbp_lobby_pc false))
+  (set `self.GridLoop` false)
+  (set `self.GridCount` 0)
+  (set `self.GridCommand` 0)
+  (set `self.CatalogueOpen` false)
+  ; only the host's machine has the game mode. Everybody else looks
+  (set `self.bHost` (`KismetSystemLibrary.IsValid` (`GameplayStatics.GetGameMode`)))
+  (if (`self.bHost`)
+    (`self.MendValues`)
+    (`self.MakeSig`)
+    (set `self.ToldSig` (`self.NewSig`)))
+  (`self.SetVisibility` (`self.Panel`) "Collapsed")
+  (`self.SetVisibility` (`self.Catalogue`) "Collapsed")
+  (`self.SetVisibility` (`self.Setup`) "SelfHitTestInvisible")
+  (`self.ShowPart` (`self.Dim`) true)
+  (`self.Refresh`)
+  (`self.NavFocus` (`KismetMathLibrary.SelectInt` (`self.Mode`) 0 (not (`self.bView`)))))
+
+(event `CloseSetup`
+  (bind (_asbp_lobby_pc _bsuccess) (cast `/Game/BallMania/Lobby/BP_Lobby_PC` (`self.GetOwningPlayer` self) :!pure true))
+  (if _bsuccess
+    (`/Game/BallMania/Lobby/BP_Lobby_PC.ToggleHostMenu` _asbp_lobby_pc)))
+
+(event `self.Destruct`
+  (bind _asbp_lobby_pc (cast `/Game/BallMania/Lobby/BP_Lobby_PC` (`self.GetOwningPlayer` self)))
+  (if (`KismetSystemLibrary.IsValid` _asbp_lobby_pc)
+    (`/Game/BallMania/Lobby/BP_Lobby_PC.ShowLobbyWidgets` _asbp_lobby_pc true)))
+
+(event `EnterRules`
+  ; from the modes into the settings: the value that counts, in the top row
+  (`self.RowHome` (`KismetMathLibrary.SelectInt` 2 0 (== (`self.Mode`) 0)))
+  (`self.NavFocus` (`self.Want`)))
+
+(event `CloseShelf`
+  ; every pick was announced when it was made
+  (set `self.GridLoop` false)
+  (set `self.GridCount` 0)
+  (set `self.GridCommand` 0)
+  (set `self.CatalogueOpen` false)
+  (`self.SetVisibility` (`self.Catalogue`) "Collapsed")
+  (`self.SetVisibility` (`self.Setup`) "SelfHitTestInvisible")
+  (`self.ShowPart` (`self.Dim`) true)
+  (`self.Refresh`)
+  (`self.NavFocus` 18))
+
+(event `OpenShelf`
+  (set `self.CatalogueOpen` true)
+  (set `self.FilterIndex` 0)
+  (set `self.Slide` 0.0)
+  (`self.AnimateShelf` 0.0)
+  (set `self.PageIndex` 0)
+  (`self.SetVisibility` (`self.Setup`) "Collapsed")
+  (`self.ShowPart` (`self.Dim`))
+  (`self.SetVisibility` (`self.Catalogue`) "SelfHitTestInvisible")
+  (`self.DrawShelf`))
+
+(event `self.Tick`
+  (params (MyGeometry :type "Geometry Structure") (InDeltaTime :type "Float (single-precision)"))
+  (bind (_asbp_player_controller_base _bsuccess) (cast `/Game/BallMania/Core/Engine/BP_PlayerController_Base` (`self.GetOwningPlayer` self) :!pure true))
+  (`self.FitPage` MyGeometry)
+  ; the pointer jumps when the game lets go of it: for the first moments that is not a mouse move, or a mouse resting over DONE would take the focus from the chosen mode
+  (if (< (`self.Age`) 0.4)
+    (set `self.Age` (+ (`self.Age`) InDeltaTime))
+    (set `self.NavMouseTime` 0.0)
+    (set `self.bKeyNav` true))
+  (`self.NavTick`)
+  (if _bsuccess
+    (set `self.bPad` (`/Game/BallMania/Core/Engine/BP_PlayerController_Base.bUsingGamepad` _asbp_player_controller_base)))
+  (`self.TickSettings` InDeltaTime)
+  (`self.TickShelf` InDeltaTime))
+
+(event `self.BrowseGames.OnClicked`
+  (`self.OpenShelf`))
+
+(event `self.Finish.OnClicked`
+  (`self.CloseShelf`))
+
+(event `ShowPreview`
+  (params (SlotIndex :type Integer))
+  (bind _output (`|GetArrayItem` (`self.FilteredGames`) (`KismetMathLibrary.SelectInt` (mod (+ (+ (`self.PageIndex`) (+ (* (mod SlotIndex 3) 2) (/ SlotIndex 3))) (`KismetMathLibrary.Max` 1 (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)))) (`KismetMathLibrary.Max` 1 (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)))) SlotIndex (> (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)) 6))))
+  (bind _asbp_ball_mania_gi (cast `/Game/BallMania/Minigames/Core/BP_BallMania_GI` (`GameplayStatics.GetGameInstance`)))
+  (set `self.PreviewIndex` SlotIndex)
+  (if (< SlotIndex (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)))
+    (if (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.CatalogueArt` _output))
+      (`self.SetVisibility` (`self.Preview`) "HitTestInvisible")
+      (`Image.SetBrushFromTexture` (`self.Preview`) (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.CatalogueArt` _output) true)
+      (elif (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.Icon` _output))
+        (`self.SetVisibility` (`self.Preview`) "HitTestInvisible")
+        (`Image.SetBrushFromTexture` (`self.Preview`) (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.Icon` _output) true)
+        (else
+          (`self.SetVisibility` (`self.Preview`) "Hidden"))))
+    (`TextBlock.SetText` (`self.GameName`) (`KismetTextLibrary.Conv_StringToText` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.DisplayName` _output)))
+    (`TextBlock.SetText` (`self.Players`) (`KismetTextLibrary.Conv_StringToText` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.MinPlayers` _output)) (`KismetStringLibrary.Concat_StrStr` " - " (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.MaxPlayers` _output)) " PLAYERS")))))
+    (`TextBlock.SetText` (`self.Description`) (`KismetTextLibrary.Conv_StringToText` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.HowToPlay` _output)))
+    (`TextBlock.SetText` (`self.Selection`) (`KismetTextLibrary.Conv_StringToText` (`KismetMathLibrary.SelectString` (`KismetMathLibrary.SelectString` "SELECTED" "ENABLED" (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 0)) (`KismetMathLibrary.SelectString` "NOT SELECTED" "DISABLED" (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 0)) (or (and (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 0) (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Chosen` _asbp_ball_mania_gi) _output)) (and (!= (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 0) (not (`KismetArrayLibrary.Array_Contains` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Excluded` _asbp_ball_mania_gi) _output)))))))
+    (`TextBlock.SetColorAndOpacity` (`self.Selection`) (make `SlateColor` (`KismetMathLibrary.SelectColor` (make `LinearColor` 0.009 0.44 0.15 1.0) (make `LinearColor` 0.11 0.12 0.18 1.0) (or (and (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 0) (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Chosen` _asbp_ball_mania_gi) _output)) (and (!= (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 0) (not (`KismetArrayLibrary.Array_Contains` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Excluded` _asbp_ball_mania_gi) _output)))))))
+    (else
+      (`self.SetVisibility` (`self.Preview`) "Hidden")
+      (`TextBlock.SetText` (`self.GameName`) (`KismetTextLibrary.Conv_StringToText` "NO GAMES"))
+      (`TextBlock.SetText` (`self.Players`) (`KismetTextLibrary.Conv_StringToText` ""))
+      (`TextBlock.SetText` (`self.Description`) (`KismetTextLibrary.Conv_StringToText` "Try another filter"))
+      (`TextBlock.SetText` (`self.Selection`) (`KismetTextLibrary.Conv_StringToText` "")))))
+
+(event `PickGame`
+  (params (SlotIndex :type Integer))
+  (bind _output (`|GetArrayItem` (`self.FilteredGames`) (`KismetMathLibrary.SelectInt` (mod (+ (+ (`self.PageIndex`) (+ (* (mod SlotIndex 3) 2) (/ SlotIndex 3))) (`KismetMathLibrary.Max` 1 (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)))) (`KismetMathLibrary.Max` 1 (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)))) SlotIndex (> (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)) 6))))
+  (bind _asbp_ball_mania_gi (cast `/Game/BallMania/Minigames/Core/BP_BallMania_GI` (`GameplayStatics.GetGameInstance`)))
+  (if (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 0)
+    (set `/Game/BallMania/Minigames/Core/BP_BallMania_GI.Chosen` _asbp_ball_mania_gi _output)
+    (elif (or (and (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 0) (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Chosen` _asbp_ball_mania_gi) _output)) (and (!= (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 0) (not (`KismetArrayLibrary.Array_Contains` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Excluded` _asbp_ball_mania_gi) _output))))
+      (if (< (+ (`KismetArrayLibrary.Array_Length` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Excluded` _asbp_ball_mania_gi)) 1) (`KismetArrayLibrary.Array_Length` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.All` _asbp_ball_mania_gi)))
+        (`KismetArrayLibrary.Array_Add` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Excluded` _asbp_ball_mania_gi) _output))
+      (else
+        (`KismetArrayLibrary.Array_RemoveItem` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Excluded` _asbp_ball_mania_gi) _output))))
+  (`self.Announce`)
+  (`self.DrawShelf`)
+  (`self.NavFocus` SlotIndex)
+  (`self.ShowPreview` SlotIndex))
+
+(event `self.EnableAll.OnClicked`
+  (`KismetArrayLibrary.Array_Clear` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Excluded` (cast `/Game/BallMania/Minigames/Core/BP_BallMania_GI` (`GameplayStatics.GetGameInstance`) :!pure true)))
+  (`self.Announce`)
+  (`self.DrawShelf`))
+
+(event `CycleGroup`
+  (params (Step :type Integer))
+  (set `self.FilterIndex` (mod (+ (+ (`self.FilterIndex`) 4) Step) 4))
+  (set `self.Slide` 0.0)
+  (`self.AnimateShelf` 0.0)
+  (set `self.PageIndex` 0)
+  (`self.DrawShelf`))
+
+(event `CyclePage`
+  (params (Step :type Integer))
+  (if (> (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)) 6)
+    (set `self.ScrollFocus` (`KismetMathLibrary.Clamp` (`self.PreviewIndex`) 0 5))
+    (set `self.ScrollDirection` Step)
+    (set `self.PageIndex` (mod (+ (+ (`self.PageIndex`) (`KismetMathLibrary.Max` 1 (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)))) (* Step 2)) (`KismetMathLibrary.Max` 1 (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)))))
+    (set `self.Slide` (`KismetMathLibrary.SelectFloat` 314.0 -314.0 (> Step 0)))
+    (`self.DrawShelf`)
+    (`self.NavFocus` (`self.ScrollFocus`))
+    (`self.ShowPreview` (`self.ScrollFocus`))
+    (`self.AnimateShelf` 0.0)))
+
+(event `AnimateShelf`
+  (params (Delta :type "Float (single-precision)"))
+  (bind _returnvalue (`KismetMathLibrary.FClamp` (/ (`KismetMathLibrary.Abs` (`self.Slide`)) 55.0)))
+  (set `self.Slide` (`KismetMathLibrary.FInterpTo` (`self.Slide`) 0.0 Delta 15.0))
+  (if (< (`KismetMathLibrary.Abs` (`self.Slide`)) 0.75)
+    (set `self.Slide` 0.0))
+  (`self.SetRenderOpacity` (`self.FadeLeft`) _returnvalue)
+  (`self.SetRenderOpacity` (`self.FadeRight`) _returnvalue)
+  (`self.SetRenderTranslation` (`self.GameStrip`) (`KismetMathLibrary.MakeVector2D` (`self.Slide`))))
+
+(event `self.PreviousPage.OnClicked`
+  (`self.CyclePage` -1))
+
+(event `self.NextPage.OnClicked`
+  (`self.CyclePage` 1))
+
+(event `self.FilterGames.OnClicked`
+  (`self.CycleGroup` 1))
+
+(event `self.Pick0.OnClicked`
+  (`self.PickGame` 0))
+
+(event `self.Pick1.OnClicked`
+  (`self.PickGame` 1))
+
+(event `self.Pick2.OnClicked`
+  (`self.PickGame` 2))
+
+(event `self.Pick3.OnClicked`
+  (`self.PickGame` 3))
+
+(event `self.Pick4.OnClicked`
+  (`self.PickGame` 4))
+
+(event `self.Pick5.OnClicked`
+  (`self.PickGame` 5))
+
+(event `DrawShelf`
+  (bind _output (`|GetArrayItem` (`self.FilteredGames`) (`KismetMathLibrary.SelectInt` (mod (+ (+ (`self.PageIndex`) (+ (* (mod 0 3) 2) (/ 0 3))) (`KismetMathLibrary.Max` 1 (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)))) (`KismetMathLibrary.Max` 1 (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)))) 0 (> (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)) 6))))
+  (bind _output_2 (`|GetArrayItem` (`self.FilteredGames`) (`KismetMathLibrary.SelectInt` (mod (+ (+ (`self.PageIndex`) (+ (* (mod 1 3) 2) (/ 1 3))) (`KismetMathLibrary.Max` 1 (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)))) (`KismetMathLibrary.Max` 1 (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)))) 1 (> (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)) 6))))
+  (bind _output_3 (`|GetArrayItem` (`self.FilteredGames`) (`KismetMathLibrary.SelectInt` (mod (+ (+ (`self.PageIndex`) (+ (* (mod 2 3) 2) (/ 2 3))) (`KismetMathLibrary.Max` 1 (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)))) (`KismetMathLibrary.Max` 1 (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)))) 2 (> (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)) 6))))
+  (bind _output_4 (`|GetArrayItem` (`self.FilteredGames`) (`KismetMathLibrary.SelectInt` (mod (+ (+ (`self.PageIndex`) (+ (* (mod 3 3) 2) (/ 3 3))) (`KismetMathLibrary.Max` 1 (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)))) (`KismetMathLibrary.Max` 1 (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)))) 3 (> (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)) 6))))
+  (bind _output_5 (`|GetArrayItem` (`self.FilteredGames`) (`KismetMathLibrary.SelectInt` (mod (+ (+ (`self.PageIndex`) (+ (* (mod 4 3) 2) (/ 4 3))) (`KismetMathLibrary.Max` 1 (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)))) (`KismetMathLibrary.Max` 1 (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)))) 4 (> (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)) 6))))
+  (bind _output_6 (`|GetArrayItem` (`self.FilteredGames`) (`KismetMathLibrary.SelectInt` (mod (+ (+ (`self.PageIndex`) (+ (* (mod 5 3) 2) (/ 5 3))) (`KismetMathLibrary.Max` 1 (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)))) (`KismetMathLibrary.Max` 1 (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)))) 5 (> (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)) 6))))
+  (bind _output_7 (`|GetArrayItem` (`self.FilteredGames`) (`KismetMathLibrary.SelectInt` (mod (+ (+ (`self.PageIndex`) (`KismetMathLibrary.SelectInt` -2 6 (> (`self.ScrollDirection`) 0))) (`KismetMathLibrary.Max` 1 (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)))) (`KismetMathLibrary.Max` 1 (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)))) 6 (> (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)) 6))))
+  (bind _output_8 (`|GetArrayItem` (`self.FilteredGames`) (`KismetMathLibrary.SelectInt` (mod (+ (+ (`self.PageIndex`) (`KismetMathLibrary.SelectInt` -1 7 (> (`self.ScrollDirection`) 0))) (`KismetMathLibrary.Max` 1 (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)))) (`KismetMathLibrary.Max` 1 (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)))) 7 (> (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)) 6))))
+  (bind _asbp_ball_mania_gi (cast `/Game/BallMania/Minigames/Core/BP_BallMania_GI` (`GameplayStatics.GetGameInstance`)))
+  (`KismetArrayLibrary.Array_Clear` (`self.FilteredGames`))
+  (for _array_element (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.All` _asbp_ball_mania_gi)
+    (if (or (== (`self.FilterIndex`) 0) (== (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.CatalogueGroup` _array_element) (`self.FilterIndex`)))
+      (`KismetArrayLibrary.Array_Add` (`self.FilteredGames`) _array_element)))
+  (set `self.PageIndex` (mod (`self.PageIndex`) (`KismetMathLibrary.Max` 1 (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)))))
+  (`TextBlock.SetText` (`self.PoolCount`) (`KismetTextLibrary.Conv_StringToText` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (- (`KismetArrayLibrary.Array_Length` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.All` _asbp_ball_mania_gi)) (`KismetArrayLibrary.Array_Length` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Excluded` _asbp_ball_mania_gi)))) (`KismetStringLibrary.Concat_StrStr` " / " (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`KismetArrayLibrary.Array_Length` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.All` _asbp_ball_mania_gi))) " ENABLED")))))
+  (`TextBlock.SetText` (`self.PageLabel`) (`KismetTextLibrary.Conv_StringToText` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`))) (`KismetMathLibrary.SelectString` " GAME" " GAMES" (== (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)) 1)))))
+  (if (> (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)) 6)
+    (`self.SetVisibility` (`self.PreviousPage`) "SelfHitTestInvisible")
+    (`self.SetVisibility` (`self.NextPage`) "SelfHitTestInvisible")
+    (else
+      (`self.SetVisibility` (`self.PreviousPage`) "Collapsed")
+      (`self.SetVisibility` (`self.NextPage`) "Collapsed")))
+  (`/Game/BallMania/UI/Widgets/WBP_Button.SetLabel` (`self.FilterGames`) (`KismetTextLibrary.Conv_StringToText` (`|GetArrayItem` (`|MakeArray` "ALL" "RACE" "SURVIVAL" "SCORE") (`self.FilterIndex`))))
+  (`self.NavClear`)
+  (if (< 0 (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)))
+    (`self.SetVisibility` (`self.Tile0`) "SelfHitTestInvisible")
+    (if (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.CatalogueArt` _output))
+      (`self.SetVisibility` (`self.Shot0`) "HitTestInvisible")
+      (`Image.SetBrushFromTexture` (`self.Shot0`) (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.CatalogueArt` _output) true)
+      (elif (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.Icon` _output))
+        (`self.SetVisibility` (`self.Shot0`) "HitTestInvisible")
+        (`Image.SetBrushFromTexture` (`self.Shot0`) (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.Icon` _output) true)
+        (else
+          (`self.SetVisibility` (`self.Shot0`) "Hidden"))))
+    (`/Game/BallMania/UI/Widgets/WBP_Button.SetLabel` (`self.Pick0`) (`KismetTextLibrary.Conv_StringToText` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.DisplayName` _output)))
+    (if (not (or (and (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 0) (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Chosen` _asbp_ball_mania_gi) _output)) (and (!= (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 0) (not (`KismetArrayLibrary.Array_Contains` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Excluded` _asbp_ball_mania_gi) _output)))))
+      (`self.SetVisibility` (`self.Check0`) "Hidden")
+      (`self.SetRenderOpacity` (`self.Tile0`) 0.82)
+      (else
+        (`self.SetVisibility` (`self.Check0`) "HitTestInvisible")
+        (`self.SetRenderOpacity` (`self.Tile0`) 1.0)))
+    (`self.NavAdd` (`self.Pick0`))
+    (else
+      (`self.SetVisibility` (`self.Tile0`) "Collapsed")))
+  (if (< 1 (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)))
+    (`self.SetVisibility` (`self.Tile1`) "SelfHitTestInvisible")
+    (if (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.CatalogueArt` _output_2))
+      (`self.SetVisibility` (`self.Shot1`) "HitTestInvisible")
+      (`Image.SetBrushFromTexture` (`self.Shot1`) (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.CatalogueArt` _output_2) true)
+      (elif (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.Icon` _output_2))
+        (`self.SetVisibility` (`self.Shot1`) "HitTestInvisible")
+        (`Image.SetBrushFromTexture` (`self.Shot1`) (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.Icon` _output_2) true)
+        (else
+          (`self.SetVisibility` (`self.Shot1`) "Hidden"))))
+    (`/Game/BallMania/UI/Widgets/WBP_Button.SetLabel` (`self.Pick1`) (`KismetTextLibrary.Conv_StringToText` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.DisplayName` _output_2)))
+    (if (not (or (and (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 0) (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Chosen` _asbp_ball_mania_gi) _output_2)) (and (!= (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 0) (not (`KismetArrayLibrary.Array_Contains` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Excluded` _asbp_ball_mania_gi) _output_2)))))
+      (`self.SetVisibility` (`self.Check1`) "Hidden")
+      (`self.SetRenderOpacity` (`self.Tile1`) 0.82)
+      (else
+        (`self.SetVisibility` (`self.Check1`) "HitTestInvisible")
+        (`self.SetRenderOpacity` (`self.Tile1`) 1.0)))
+    (`self.NavAdd` (`self.Pick1`))
+    (else
+      (`self.SetVisibility` (`self.Tile1`) "Collapsed")))
+  (if (< 2 (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)))
+    (`self.SetVisibility` (`self.Tile2`) "SelfHitTestInvisible")
+    (if (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.CatalogueArt` _output_3))
+      (`self.SetVisibility` (`self.Shot2`) "HitTestInvisible")
+      (`Image.SetBrushFromTexture` (`self.Shot2`) (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.CatalogueArt` _output_3) true)
+      (elif (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.Icon` _output_3))
+        (`self.SetVisibility` (`self.Shot2`) "HitTestInvisible")
+        (`Image.SetBrushFromTexture` (`self.Shot2`) (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.Icon` _output_3) true)
+        (else
+          (`self.SetVisibility` (`self.Shot2`) "Hidden"))))
+    (`/Game/BallMania/UI/Widgets/WBP_Button.SetLabel` (`self.Pick2`) (`KismetTextLibrary.Conv_StringToText` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.DisplayName` _output_3)))
+    (if (not (or (and (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 0) (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Chosen` _asbp_ball_mania_gi) _output_3)) (and (!= (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 0) (not (`KismetArrayLibrary.Array_Contains` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Excluded` _asbp_ball_mania_gi) _output_3)))))
+      (`self.SetVisibility` (`self.Check2`) "Hidden")
+      (`self.SetRenderOpacity` (`self.Tile2`) 0.82)
+      (else
+        (`self.SetVisibility` (`self.Check2`) "HitTestInvisible")
+        (`self.SetRenderOpacity` (`self.Tile2`) 1.0)))
+    (`self.NavAdd` (`self.Pick2`))
+    (else
+      (`self.SetVisibility` (`self.Tile2`) "Collapsed")))
+  (if (< 3 (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)))
+    (`self.SetVisibility` (`self.Tile3`) "SelfHitTestInvisible")
+    (if (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.CatalogueArt` _output_4))
+      (`self.SetVisibility` (`self.Shot3`) "HitTestInvisible")
+      (`Image.SetBrushFromTexture` (`self.Shot3`) (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.CatalogueArt` _output_4) true)
+      (elif (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.Icon` _output_4))
+        (`self.SetVisibility` (`self.Shot3`) "HitTestInvisible")
+        (`Image.SetBrushFromTexture` (`self.Shot3`) (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.Icon` _output_4) true)
+        (else
+          (`self.SetVisibility` (`self.Shot3`) "Hidden"))))
+    (`/Game/BallMania/UI/Widgets/WBP_Button.SetLabel` (`self.Pick3`) (`KismetTextLibrary.Conv_StringToText` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.DisplayName` _output_4)))
+    (if (not (or (and (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 0) (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Chosen` _asbp_ball_mania_gi) _output_4)) (and (!= (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 0) (not (`KismetArrayLibrary.Array_Contains` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Excluded` _asbp_ball_mania_gi) _output_4)))))
+      (`self.SetVisibility` (`self.Check3`) "Hidden")
+      (`self.SetRenderOpacity` (`self.Tile3`) 0.82)
+      (else
+        (`self.SetVisibility` (`self.Check3`) "HitTestInvisible")
+        (`self.SetRenderOpacity` (`self.Tile3`) 1.0)))
+    (`self.NavAdd` (`self.Pick3`))
+    (else
+      (`self.SetVisibility` (`self.Tile3`) "Collapsed")))
+  (if (< 4 (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)))
+    (`self.SetVisibility` (`self.Tile4`) "SelfHitTestInvisible")
+    (if (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.CatalogueArt` _output_5))
+      (`self.SetVisibility` (`self.Shot4`) "HitTestInvisible")
+      (`Image.SetBrushFromTexture` (`self.Shot4`) (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.CatalogueArt` _output_5) true)
+      (elif (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.Icon` _output_5))
+        (`self.SetVisibility` (`self.Shot4`) "HitTestInvisible")
+        (`Image.SetBrushFromTexture` (`self.Shot4`) (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.Icon` _output_5) true)
+        (else
+          (`self.SetVisibility` (`self.Shot4`) "Hidden"))))
+    (`/Game/BallMania/UI/Widgets/WBP_Button.SetLabel` (`self.Pick4`) (`KismetTextLibrary.Conv_StringToText` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.DisplayName` _output_5)))
+    (if (not (or (and (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 0) (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Chosen` _asbp_ball_mania_gi) _output_5)) (and (!= (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 0) (not (`KismetArrayLibrary.Array_Contains` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Excluded` _asbp_ball_mania_gi) _output_5)))))
+      (`self.SetVisibility` (`self.Check4`) "Hidden")
+      (`self.SetRenderOpacity` (`self.Tile4`) 0.82)
+      (else
+        (`self.SetVisibility` (`self.Check4`) "HitTestInvisible")
+        (`self.SetRenderOpacity` (`self.Tile4`) 1.0)))
+    (`self.NavAdd` (`self.Pick4`))
+    (else
+      (`self.SetVisibility` (`self.Tile4`) "Collapsed")))
+  (if (< 5 (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)))
+    (`self.SetVisibility` (`self.Tile5`) "SelfHitTestInvisible")
+    (if (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.CatalogueArt` _output_6))
+      (`self.SetVisibility` (`self.Shot5`) "HitTestInvisible")
+      (`Image.SetBrushFromTexture` (`self.Shot5`) (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.CatalogueArt` _output_6) true)
+      (elif (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.Icon` _output_6))
+        (`self.SetVisibility` (`self.Shot5`) "HitTestInvisible")
+        (`Image.SetBrushFromTexture` (`self.Shot5`) (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.Icon` _output_6) true)
+        (else
+          (`self.SetVisibility` (`self.Shot5`) "Hidden"))))
+    (`/Game/BallMania/UI/Widgets/WBP_Button.SetLabel` (`self.Pick5`) (`KismetTextLibrary.Conv_StringToText` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.DisplayName` _output_6)))
+    (if (not (or (and (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 0) (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Chosen` _asbp_ball_mania_gi) _output_6)) (and (!= (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 0) (not (`KismetArrayLibrary.Array_Contains` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Excluded` _asbp_ball_mania_gi) _output_6)))))
+      (`self.SetVisibility` (`self.Check5`) "Hidden")
+      (`self.SetRenderOpacity` (`self.Tile5`) 0.82)
+      (else
+        (`self.SetVisibility` (`self.Check5`) "HitTestInvisible")
+        (`self.SetRenderOpacity` (`self.Tile5`) 1.0)))
+    (`self.NavAdd` (`self.Pick5`))
+    (else
+      (`self.SetVisibility` (`self.Tile5`) "Collapsed")))
+  (if (> (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)) 6)
+    (`self.SetVisibility` (`self.Tile6`) "SelfHitTestInvisible")
+    (if (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.CatalogueArt` _output_7))
+      (`self.SetVisibility` (`self.Shot6`) "HitTestInvisible")
+      (`Image.SetBrushFromTexture` (`self.Shot6`) (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.CatalogueArt` _output_7) true)
+      (elif (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.Icon` _output_7))
+        (`self.SetVisibility` (`self.Shot6`) "HitTestInvisible")
+        (`Image.SetBrushFromTexture` (`self.Shot6`) (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.Icon` _output_7) true)
+        (else
+          (`self.SetVisibility` (`self.Shot6`) "Hidden"))))
+    (`/Game/BallMania/UI/Widgets/WBP_Button.SetLabel` (`self.Pick6`) (`KismetTextLibrary.Conv_StringToText` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.DisplayName` _output_7)))
+    (if (not (or (and (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 0) (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Chosen` _asbp_ball_mania_gi) _output_7)) (and (!= (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 0) (not (`KismetArrayLibrary.Array_Contains` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Excluded` _asbp_ball_mania_gi) _output_7)))))
+      (`self.SetVisibility` (`self.Check6`) "Hidden")
+      (`self.SetRenderOpacity` (`self.Tile6`) 0.82)
+      (else
+        (`self.SetVisibility` (`self.Check6`) "HitTestInvisible")
+        (`self.SetRenderOpacity` (`self.Tile6`) 1.0)))
+    (`self.SetVisibility` (`self.Tile6`) "HitTestInvisible")
+    (`self.SetRenderTranslation` (`self.Tile6`) (`KismetMathLibrary.MakeVector2D` (`KismetMathLibrary.SelectFloat` -1256.0 0.0 (> (`self.ScrollDirection`) 0))))
+    (else
+      (`self.SetVisibility` (`self.Tile6`) "Collapsed")))
+  (if (> (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)) 6)
+    (`self.SetVisibility` (`self.Tile7`) "SelfHitTestInvisible")
+    (if (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.CatalogueArt` _output_8))
+      (`self.SetVisibility` (`self.Shot7`) "HitTestInvisible")
+      (`Image.SetBrushFromTexture` (`self.Shot7`) (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.CatalogueArt` _output_8) true)
+      (elif (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.Icon` _output_8))
+        (`self.SetVisibility` (`self.Shot7`) "HitTestInvisible")
+        (`Image.SetBrushFromTexture` (`self.Shot7`) (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.Icon` _output_8) true)
+        (else
+          (`self.SetVisibility` (`self.Shot7`) "Hidden"))))
+    (`/Game/BallMania/UI/Widgets/WBP_Button.SetLabel` (`self.Pick7`) (`KismetTextLibrary.Conv_StringToText` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.DisplayName` _output_8)))
+    (if (not (or (and (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 0) (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Chosen` _asbp_ball_mania_gi) _output_8)) (and (!= (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 0) (not (`KismetArrayLibrary.Array_Contains` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Excluded` _asbp_ball_mania_gi) _output_8)))))
+      (`self.SetVisibility` (`self.Check7`) "Hidden")
+      (`self.SetRenderOpacity` (`self.Tile7`) 0.82)
+      (else
+        (`self.SetVisibility` (`self.Check7`) "HitTestInvisible")
+        (`self.SetRenderOpacity` (`self.Tile7`) 1.0)))
+    (`self.SetVisibility` (`self.Tile7`) "HitTestInvisible")
+    (`self.SetRenderTranslation` (`self.Tile7`) (`KismetMathLibrary.MakeVector2D` (`KismetMathLibrary.SelectFloat` -1256.0 0.0 (> (`self.ScrollDirection`) 0))))
+    (else
+      (`self.SetVisibility` (`self.Tile7`) "Collapsed")))
+  (if (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 0)
+    (`TextBlock.SetText` (`self.PoolCount`) (`KismetTextLibrary.Conv_StringToText` "CHOOSE ONE"))
+    (`self.SetVisibility` (`self.EnableAll`) "Collapsed")
+    (else
+      (`self.SetVisibility` (`self.EnableAll`) "SelfHitTestInvisible")))
+  (set `self.GridLoop` (> (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)) 6))
+  (set `self.GridCount` (`KismetMathLibrary.Min` 6 (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`))))
+  (if (> (`KismetArrayLibrary.Array_Length` (`self.FilteredGames`)) 6)
+    (`self.NavAdd` (`self.PreviousPage`))
+    (`self.NavAdd` (`self.NextPage`)))
+  (`self.NavAdd` (`self.FilterGames`))
+  (`self.NavAdd` (`self.Finish`))
+  (if (!= (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 0)
+    (`self.NavAdd` (`self.EnableAll`)))
+  (`self.NavDone` 0)
+  (`self.ShowPreview` 0))
+
+(event `self.GameButton.OnClicked`
+  (bind _asbp_ball_mania_gi (cast `/Game/BallMania/Minigames/Core/BP_BallMania_GI` (`GameplayStatics.GetGameInstance`)))
+  (if (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 4)
+    (set `/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardJarTarget` _asbp_ball_mania_gi (+ (mod (- (`KismetMathLibrary.Clamp` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardJarTarget` _asbp_ball_mania_gi) 2 5) 1) 4) 2))
+    (else
+      (`self.OpenShelf`)))
+  (if (not (`self.CatalogueOpen`))
+    (`self.Changed`)))
+
+(event `self.ModeButton.OnClicked`
+  (bind _asbp_ball_mania_gi (cast `/Game/BallMania/Minigames/Core/BP_BallMania_GI` (`GameplayStatics.GetGameInstance`)))
+  (set `/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi (mod (+ (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 1) 5))
+  (if (and (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 3) (<= (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardRounds` _asbp_ball_mania_gi) 0))
+    (set `/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardRounds` _asbp_ball_mania_gi 12))
+  (`self.Changed`))
+
+(event `self.LengthButton.OnClicked`
+  (bind _asbp_ball_mania_gi (cast `/Game/BallMania/Minigames/Core/BP_BallMania_GI` (`GameplayStatics.GetGameInstance`)))
+  (bind _showdowngames (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.ShowdownGames` _asbp_ball_mania_gi))
+  (bind _pointtarget (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.PointTarget` _asbp_ball_mania_gi))
+  (bind _boardrounds (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardRounds` _asbp_ball_mania_gi))
+  (if (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 3)
+    (set `/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardRounds` _asbp_ball_mania_gi (`KismetMathLibrary.SelectInt` 9 (`KismetMathLibrary.SelectInt` 12 6 (== _boardrounds 9)) (== _boardrounds 6)))
+    (elif (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 4)
+      (set `/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardRounds` _asbp_ball_mania_gi (`KismetMathLibrary.SelectInt` 9 (`KismetMathLibrary.SelectInt` 12 (`KismetMathLibrary.SelectInt` 0 6 (== _boardrounds 12)) (== _boardrounds 9)) (== _boardrounds 6)))
+      (elif (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 1)
+        (set `/Game/BallMania/Minigames/Core/BP_BallMania_GI.ShowdownGames` _asbp_ball_mania_gi (`KismetMathLibrary.SelectInt` 10 (`KismetMathLibrary.SelectInt` 25 5 (== _showdowngames 10)) (== _showdowngames 5)))
+        (else
+          (set `/Game/BallMania/Minigames/Core/BP_BallMania_GI.PointTarget` _asbp_ball_mania_gi (`KismetMathLibrary.SelectInt` 50 (`KismetMathLibrary.SelectInt` 100 30 (== _pointtarget 50)) (== _pointtarget 30)))))))
+  (`self.Changed`))
+
+(event `self.TimerButton.OnClicked`
+  (bind _asbp_ball_mania_gi (cast `/Game/BallMania/Minigames/Core/BP_BallMania_GI` (`GameplayStatics.GetGameInstance`)))
+  (bind _readyseconds (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.ReadySeconds` _asbp_ball_mania_gi))
+  (set `/Game/BallMania/Minigames/Core/BP_BallMania_GI.ReadySeconds` _asbp_ball_mania_gi (`KismetMathLibrary.SelectInt` 10 (`KismetMathLibrary.SelectInt` 15 (`KismetMathLibrary.SelectInt` 30 0 (== _readyseconds 15)) (== _readyseconds 10)) (<= _readyseconds 0)))
+  (`self.Changed`))
+
+(event `self.CloseButton.OnClicked`
+  (bind _asbp_lobby_pc (cast `/Game/BallMania/Lobby/BP_Lobby_PC` (`self.GetOwningPlayer` self)))
+  (`/Game/BallMania/Lobby/BP_Lobby_PC.ToggleHostMenu` _asbp_lobby_pc))
+
+(event `Changed`
+  (`self.Announce`)
+  (if (not (`self.CatalogueOpen`))
+    (`self.Refresh`)))
+
+(event `MendValues`
+  (bind _asbp_ball_mania_gi (cast `/Game/BallMania/Minigames/Core/BP_BallMania_GI` (`GameplayStatics.GetGameInstance`) :!pure true))
+  (bind (_asbp_lobby_gm _bsuccess) (cast `/Game/BallMania/Lobby/BP_Lobby_GM` (`GameplayStatics.GetGameMode`) :!pure true))
+  ; rounds and cookies are never both without a limit, and a race always has rounds
+  (if (and (<= (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardRounds` _asbp_ball_mania_gi) 0) (or (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 3) (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardJarTarget` _asbp_ball_mania_gi) 0)))
+    (set `/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardRounds` _asbp_ball_mania_gi (`KismetMathLibrary.SelectInt` 9 12 (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 3)))
+    (if _bsuccess
+      (`/Game/BallMania/Lobby/BP_Lobby_GM.PublishGame` _asbp_lobby_gm))))
+
+(event `ReadState`
+  (bind (_asbp_lobby_gs _bsuccess) (cast `/Game/BallMania/Lobby/UI/BP_Lobby_GS` (`GameplayStatics.GetGameState`) :!pure true))
+  (set `self.bView` (and (not (`self.bHost`)) (not (`self.bDevHost`))))
+  (if _bsuccess
+    (set `self.Mode` (`/Game/BallMania/Lobby/UI/BP_Lobby_GS.Mode` _asbp_lobby_gs))
+    (set `self.Length` (`/Game/BallMania/Lobby/UI/BP_Lobby_GS.Length` _asbp_lobby_gs))
+    (set `self.Cookies` (`/Game/BallMania/Lobby/UI/BP_Lobby_GS.Cookies` _asbp_lobby_gs))
+    (set `self.ReadyCheck` (`/Game/BallMania/Lobby/UI/BP_Lobby_GS.ReadyCheck` _asbp_lobby_gs))
+    (set `self.PoolOn` (`/Game/BallMania/Lobby/UI/BP_Lobby_GS.PoolOn` _asbp_lobby_gs))
+    (set `self.PoolAll` (`/Game/BallMania/Lobby/UI/BP_Lobby_GS.PoolAll` _asbp_lobby_gs))
+    (set `self.Pool` (`/Game/BallMania/Lobby/UI/BP_Lobby_GS.Pool` _asbp_lobby_gs))
+    (set `self.Game` (`/Game/BallMania/Lobby/UI/BP_Lobby_GS.Chosen` _asbp_lobby_gs))
+    (set `self.Num` (`KismetArrayLibrary.Array_Length` (`GameStateBase.PlayerArray` _asbp_lobby_gs)))
+    (`self.FindHost` _asbp_lobby_gs (`/Game/BallMania/Lobby/UI/BP_Lobby_GS.HostSeat` _asbp_lobby_gs)))
+  (if (`self.bDevNoGame`)
+    (set `self.Game` null))
+  (if (not (`KismetStringLibrary.IsEmpty` (`self.DevName`)))
+    (set `self.HostName` (`self.DevName`)))
+  (set `self.GameWords` "")
+  (if (`KismetSystemLibrary.IsValid` (`self.Game`))
+    (set `self.GameWords` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.DisplayName` (`self.Game`))))
+  ; the pictures too: another game switched off can leave the number the same
+  (set `self.PoolNames` "")
+  (for _array_element (`self.Pool`)
+    (if (`KismetSystemLibrary.IsValid` _array_element)
+      (set `self.PoolNames` (`KismetStringLibrary.Concat_StrStr` (`self.PoolNames`) (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.DisplayName` _array_element)))))
+  (set `self.StateSig` (`KismetStringLibrary.JoinStringArray` (`|MakeArray` (`KismetStringLibrary.Conv_IntToString` (`self.Mode`)) (`KismetStringLibrary.Conv_IntToString` (`self.Length`)) (`KismetStringLibrary.Conv_IntToString` (`self.Cookies`)) (`KismetStringLibrary.Conv_IntToString` (`self.ReadyCheck`)) (`KismetStringLibrary.Conv_IntToString` (`self.PoolOn`)) (`KismetStringLibrary.Conv_IntToString` (`self.PoolAll`)) (`self.PoolNames`) (`self.GameWords`) (`self.HostName`) (`KismetStringLibrary.Conv_IntToString` (`self.Num`)) (`KismetStringLibrary.Conv_BoolToString` (`self.bView`))) "|")))
+
+(event `FindHost`
+  (params (State :type "/Game/BallMania/Lobby/UI/BP_Lobby_GS Object Reference") (Seat :type Integer))
+  (set `self.HostName` "")
+  (for _array_element (`GameStateBase.PlayerArray` State)
+    (bind (_asbp_minigame_ps _bsuccess) (cast `/Game/BallMania/Minigames/Core/BP_Minigame_PS` _array_element :!pure true))
+    (if _bsuccess
+      (if (and (>= Seat 0) (== (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` _asbp_minigame_ps) Seat))
+        (set `self.HostName` (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.BallName` State Seat))
+        ; BallName cuts a long name; here it shrinks instead
+        (if (`KismetStringLibrary.EndsWith` (`self.HostName`) "..")
+          (set `self.HostName` (`PlayerState.GetPlayerName` _asbp_minigame_ps)))))))
+
+(event `PaintModes`
+  (`/Game/BallMania/Lobby/UI/WBP_SettingsChoice.SetChoice` (`self.Mode0`) "ONE GAME" (== (`self.Mode`) 0) (`self.bView`))
+  (`/Game/BallMania/Lobby/UI/WBP_SettingsChoice.SetChoice` (`self.Mode1`) "SHOWDOWN" (== (`self.Mode`) 1) (`self.bView`))
+  (`/Game/BallMania/Lobby/UI/WBP_SettingsChoice.SetChoice` (`self.Mode2`) "FIRST TO COOKIES" (== (`self.Mode`) 2) (`self.bView`))
+  (`/Game/BallMania/Lobby/UI/WBP_SettingsChoice.SetChoice` (`self.Mode3`) "BOARD RACE" (== (`self.Mode`) 3) (`self.bView`))
+  (`/Game/BallMania/Lobby/UI/WBP_SettingsChoice.SetChoice` (`self.Mode4`) "COOKIE GRAB" (== (`self.Mode`) 4) (`self.bView`)))
+
+(event `PaintAbout`
+  ; the chosen mode, its rule in one line, and the board of the two board modes
+  (`TextBlock.SetText` (`self.RuleTitle`) (`KismetTextLibrary.Conv_StringToText` (`|GetArrayItem` (`|MakeArray` "ONE GAME" "SHOWDOWN" "FIRST TO COOKIES" "BOARD RACE" "COOKIE GRAB") (`self.Mode`))))
+  (set `self.N1` (`KismetStringLibrary.Conv_IntToString` (`self.Length`)))
+  (set `self.N2` (`KismetStringLibrary.Conv_IntToString` (`self.Cookies`)))
+  (set `self.Rule` (`|GetArrayItem` (`|MakeArray` "Play one minigame of your choice" (`KismetStringLibrary.JoinStringArray` (`|MakeArray` "Most cookies after " (`self.N1`) " games wins") "") (`KismetStringLibrary.JoinStringArray` (`|MakeArray` "First to " (`self.N1`) " cookies wins") "") (`KismetStringLibrary.JoinStringArray` (`|MakeArray` "Reach the temple first, or be closest after " (`self.N1`) " rounds") "") (`KismetStringLibrary.JoinStringArray` (`|MakeArray` "First to " (`self.N2`) " cookies, or the most after " (`self.N1`) " rounds") "")) (`self.Mode`)))
+  (if (and (== (`self.Mode`) 4) (<= (`self.Cookies`) 0))
+    (set `self.Rule` (`KismetStringLibrary.JoinStringArray` (`|MakeArray` "Most cookies after " (`self.N1`) " rounds wins") "")))
+  (if (and (== (`self.Mode`) 4) (<= (`self.Length`) 0))
+    (set `self.Rule` (`KismetStringLibrary.JoinStringArray` (`|MakeArray` "First to " (`self.N2`) " cookies wins") "")))
+  (`TextBlock.SetText` (`self.RuleSummary`) (`KismetTextLibrary.Conv_StringToText` (`self.Rule`)))
+  (`self.ShowPart` (`self.BoardBox`) (>= (`self.Mode`) 3))
+  (`TextBlock.SetText` (`self.BoardName`) (`KismetTextLibrary.Conv_StringToText` (`KismetMathLibrary.SelectString` "Magma Foundry" "The Crater" (== (`self.Mode`) 3)))))
+
+(event `PaintRows`
+  ; the order never changes: length, cookies to win, ready check. A mode leaves out the rows it doesn't have
+  (`self.OpenPart` (`self.LengthRow`) (> (`self.Mode`) 0))
+  (`self.OpenPart` (`self.JarRow`) (== (`self.Mode`) 4))
+  (`self.OpenPart` (`self.Length3`) (== (`self.Mode`) 4))
+  (`TextBlock.SetText` (`self.LengthTitle`) (`KismetTextLibrary.Conv_StringToText` (`|GetArrayItem` (`|MakeArray` "" "GAMES" "COOKIES" "ROUNDS" "ROUNDS") (`self.Mode`))))
+  (`self.ShowPart` (`self.LengthTitle2`) (== (`self.Mode`) 2))
+  (set `self.LengthAt` 0)
+  (set `self.JarAt` 0)
+  (set `self.WaitAt` 0)
+  (`self.PaintLength` (`self.Length0`))
+  (`self.PaintLength` (`self.Length1`) 1)
+  (`self.PaintLength` (`self.Length2`) 2)
+  (`self.PaintLength` (`self.Length3`) 3)
+  (`self.PaintJar` (`self.Jar0`))
+  (`self.PaintJar` (`self.Jar1`) 1)
+  (`self.PaintJar` (`self.Jar2`) 2)
+  (`self.PaintJar` (`self.Jar3`) 3)
+  (`self.PaintJar` (`self.Jar4`) 4)
+  (`self.PaintWait` (`self.Wait0`))
+  (`self.PaintWait` (`self.Wait1`) 1)
+  (`self.PaintWait` (`self.Wait2`) 2)
+  (`self.PaintWait` (`self.Wait3`) 3))
+
+(event `PaintLength`
+  (params (Item :type "/Game/BallMania/Lobby/UI/WBP_SettingsChoice Object Reference") (At :type Integer))
+  (bind _value (`self.LengthOf` At))
+  (set `self.V` _value)
+  (if (== (`self.V`) (`self.Length`))
+    (set `self.LengthAt` At))
+  (`/Game/BallMania/Lobby/UI/WBP_SettingsChoice.SetChoice` Item (`KismetMathLibrary.SelectString` (`KismetStringLibrary.Conv_IntToString` (`self.V`)) "NO LIMIT" (> (`self.V`) 0)) (== (`self.V`) (`self.Length`)) (`self.bView`)))
+
+(event `PaintJar`
+  (params (Item :type "/Game/BallMania/Lobby/UI/WBP_SettingsChoice Object Reference") (At :type Integer))
+  (set `self.V` (`|GetArrayItem` (`|MakeArray` 2 3 4 5 0) At))
+  (if (== (`self.V`) (`self.Cookies`))
+    (set `self.JarAt` At))
+  (`/Game/BallMania/Lobby/UI/WBP_SettingsChoice.SetChoice` Item (`KismetMathLibrary.SelectString` (`KismetStringLibrary.Conv_IntToString` (`self.V`)) "NO LIMIT" (> (`self.V`) 0)) (== (`self.V`) (`self.Cookies`)) (`self.bView`)))
+
+(event `PaintWait`
+  (params (Item :type "/Game/BallMania/Lobby/UI/WBP_SettingsChoice Object Reference") (At :type Integer))
+  (set `self.V` (`|GetArrayItem` (`|MakeArray` 0 10 15 30) At))
+  (if (== (`self.V`) (`self.ReadyCheck`))
+    (set `self.WaitAt` At))
+  (`/Game/BallMania/Lobby/UI/WBP_SettingsChoice.SetChoice` Item (`KismetMathLibrary.SelectString` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`self.V`)) " SEC") "OFF" (> (`self.V`) 0)) (== (`self.V`) (`self.ReadyCheck`)) (`self.bView`)))
+
+(event `PaintGames`
+  ; ONE GAME: the game with its picture. The others: how many are in, a few of their pictures and +N. Cookie Grab has one line for them
+  (`self.OpenPart` (`self.OneRow`) (== (`self.Mode`) 0))
+  (`self.OpenPart` (`self.PoolRow`) (> (`self.Mode`) 0))
+  (set `self.bLow` (== (`self.Mode`) 4))
+  (`self.OpenPart` (`self.PickOne`) (not (`self.bView`)))
+  (`self.OpenPart` (`self.PickTall`) (and (not (`self.bView`)) (not (`self.bLow`))))
+  (`self.OpenPart` (`self.PickLow`) (and (not (`self.bView`)) (`self.bLow`)))
+  (`/Game/BallMania/Lobby/UI/WBP_SettingsChoice.SetChoice` (`self.PickOne`) "PICK A GAME" false false)
+  (`/Game/BallMania/Lobby/UI/WBP_SettingsChoice.SetChoice` (`self.PickTall`) "PICK GAMES" false false)
+  (`/Game/BallMania/Lobby/UI/WBP_SettingsChoice.SetChoice` (`self.PickLow`) "PICK GAMES" false false)
+  (if (== (`self.Mode`) 0)
+    (`self.PaintOne`))
+  (`TextBlock.SetText` (`self.PoolValue`) (`KismetTextLibrary.Conv_StringToText` (`KismetStringLibrary.JoinStringArray` (`|MakeArray` (`KismetStringLibrary.Conv_IntToString` (`self.PoolOn`)) " OF " (`KismetStringLibrary.Conv_IntToString` (`self.PoolAll`))) "")))
+  (`self.OpenPart` (`self.PoolLine2`) (not (`self.bLow`)))
+  (set `self.Shown` (`KismetMathLibrary.SelectInt` (`KismetMathLibrary.SelectInt` 5 3 (`self.bView`)) 10 (`self.bLow`)))
+  (set `self.Pics` (`KismetMathLibrary.SelectInt` (`self.PoolOn`) (- (`self.Shown`) 1) (<= (`self.PoolOn`) (`self.Shown`))))
+  (for _array_element (`|MakeArray` 0 1 2 3 4)
+    (`self.PaintTile` (`PanelWidget.GetChildAt` (`self.PoolLine1`) _array_element) _array_element)
+    (`self.PaintTile` (`PanelWidget.GetChildAt` (`self.PoolLine2`) _array_element) (+ _array_element 5))))
+
+(event `PaintOne`
+  (`TextBlock.SetText` (`self.OneName`) (`KismetTextLibrary.Conv_StringToText` (`KismetStringLibrary.ToUpper` (`self.GameWords`))))
+  (if (`KismetSystemLibrary.IsValid` (`self.Game`))
+    (`TextBlock.SetText` (`self.OneTag`) (`KismetTextLibrary.Conv_StringToText` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.Tagline` (`self.Game`))))
+    (`/Game/BallMania/Lobby/UI/WBP_GameTile.ShowPicture` (`self.OneTile`) (`self.Game`))
+    (else
+      (`TextBlock.SetText` (`self.OneName`) (`KismetTextLibrary.Conv_StringToText` "NO GAME YET"))
+      (`TextBlock.SetText` (`self.OneTag`) (`KismetTextLibrary.Conv_StringToText` (`KismetMathLibrary.SelectString` "The host picks one" "Pick the one you want to play" (`self.bView`))))
+      (`/Game/BallMania/Lobby/UI/WBP_GameTile.ShowWords` (`self.OneTile`) "?"))))
+
+(event `PaintTile`
+  (params (Which :type "Widget Object Reference") (At :type Integer))
+  (bind (_aswbp_game_tile _bsuccess) (cast `/Game/BallMania/Lobby/UI/WBP_GameTile` Which :!pure true))
+  (if _bsuccess
+    (if (< At (`KismetMathLibrary.Min` (`self.Pics`) (`KismetArrayLibrary.Array_Length` (`self.Pool`))))
+      (`/Game/BallMania/Lobby/UI/WBP_GameTile.ShowPicture` _aswbp_game_tile (`|GetArrayItem` (`self.Pool`) At))
+      (else
+        (`/Game/BallMania/Lobby/UI/WBP_GameTile.ShowWords` _aswbp_game_tile (`KismetStringLibrary.Concat_StrStr` "+" (`KismetStringLibrary.Conv_IntToString` (- (`self.PoolOn`) (`self.Pics`)))))))
+    ; an unused place stays empty, so the pictures keep their size; in the low row only the places it has count
+    (if (and (>= At (`self.Shown`)) (`self.bLow`))
+      (`self.SetVisibility` _aswbp_game_tile "Collapsed")
+      (elif (< At (`KismetMathLibrary.Min` (`self.PoolOn`) (`self.Shown`)))
+        (`self.SetVisibility` _aswbp_game_tile "HitTestInvisible")
+        (else
+          (`self.SetVisibility` _aswbp_game_tile "Hidden"))))))
+
+(event `PaintTop`
+  (`TextBlock.SetText` (`self.CountText`) (`KismetTextLibrary.Conv_StringToText` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`self.Num`)) (`KismetMathLibrary.SelectString` " PLAYER" " PLAYERS" (== (`self.Num`) 1)))))
+  (set `self.Note` "A change asks everyone to ready up again")
+  (if (`self.bView`)
+    ; a very long name is cut, or the line would get too small to read
+    (set `self.N1` (`KismetMathLibrary.SelectString` (`self.HostName`) (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Left` (`self.HostName`) 17) "...") (<= (`KismetStringLibrary.Len` (`self.HostName`)) 20)))
+    (set `self.Note` (`KismetMathLibrary.SelectString` "Only the host can change these" (`KismetStringLibrary.JoinStringArray` (`|MakeArray` "Only " (`self.N1`) ", the host, can change these") "") (`KismetStringLibrary.IsEmpty` (`self.HostName`)))))
+  (set `/Game/BallMania/UI/Widgets/WBP_Pill.RimColour` (`self.NotePill`) (`KismetMathLibrary.SelectColor` (make `LinearColor` 0.0284 0.159 0.7758 1.0) (make `LinearColor` 0.956 0.956 1.0 1.0) (`self.bView`)))
+  (`/Game/BallMania/UI/Widgets/WBP_Pill.SetColour` (`self.NotePill`) (`KismetMathLibrary.SelectColor` (make `LinearColor` 0.0284 0.159 0.7758 1.0) (make `LinearColor` 0.956 0.956 1.0 1.0) (`self.bView`)))
+  (`TextBlock.SetColorAndOpacity` (`self.NoteText`) (make `SlateColor` (`KismetMathLibrary.SelectColor` (make `LinearColor` 1.0 1.0 1.0 1.0) (make `LinearColor` 0.0242 0.0103 0.0742 1.0) (`self.bView`))))
+  ; between the title and the number of players. A long name makes the note's letters smaller
+  (`self.ForceLayoutPrepass` (`self.CountPill`))
+  (`self.ForceLayoutPrepass` (`self.SetupTitle`))
+  (bind _wide (`self.WideOf` (`self.CountPill`)))
+  (bind _wide_2 (`self.WideOf` (`self.SetupTitle`)))
+  (set `self.NoteRoom` (- (`self.PageWide`) (+ (+ _wide _wide_2) 190.0)))
+  (`self.FitText` (`self.NoteText`) (`self.Note`) 32.0 (`self.NoteRoom`)))
+
+(event `PaintFoot`
+  (`self.ShowPart` (`self.MoveLine`) (not (`self.bView`)))
+  (`self.ShowPart` (`self.SelectLine`) (not (`self.bView`)))
+  (if (`self.bView`)
+    (`/Game/BallMania/Lobby/UI/WBP_StripButton.SetButton` (`self.DoneBody`) "{back}" "" "BACK" (make `LinearColor` 0.0595 0.0685 0.107 1.0) (make `LinearColor` 0.0284 0.0331 0.0545 1.0) (make `LinearColor` 1.0 1.0 1.0 1.0) (make `LinearColor` 1.0 1.0 1.0 1.0) 43.0)
+    (else
+      (`/Game/BallMania/Lobby/UI/WBP_StripButton.SetButton` (`self.DoneBody`) "{back}" "" "DONE" (make `LinearColor` 0.0284 0.3916 0.0782 1.0) (make `LinearColor` 0.013 0.1714 0.0382 1.0) (make `LinearColor` 1.0 1.0 1.0 1.0) (make `LinearColor` 1.0 1.0 1.0 1.0) 43.0))))
+
+(event `ListControls`
+  ; places in the list: modes 0 to 4, length 5 to 8, cookies 9 to 13, ready check 14 to 17, pick 18, done 19. A guest has only BACK
+  (`self.NavClear`)
+  (if (not (`self.bView`))
+    (`self.NavAdd` (`self.Mode0`))
+    (`self.NavAdd` (`self.Mode1`))
+    (`self.NavAdd` (`self.Mode2`))
+    (`self.NavAdd` (`self.Mode3`))
+    (`self.NavAdd` (`self.Mode4`))
+    (`self.NavAdd` (`self.Length0`))
+    (`self.NavAdd` (`self.Length1`))
+    (`self.NavAdd` (`self.Length2`))
+    (`self.NavAdd` (`self.Length3`))
+    (`self.NavAdd` (`self.Jar0`))
+    (`self.NavAdd` (`self.Jar1`))
+    (`self.NavAdd` (`self.Jar2`))
+    (`self.NavAdd` (`self.Jar3`))
+    (`self.NavAdd` (`self.Jar4`))
+    (`self.NavAdd` (`self.Wait0`))
+    (`self.NavAdd` (`self.Wait1`))
+    (`self.NavAdd` (`self.Wait2`))
+    (`self.NavAdd` (`self.Wait3`))
+    (if (== (`self.Mode`) 0)
+      (`self.NavAdd` (`self.PickOne`)))
+    (if (`self.bLow`)
+      (`self.NavAdd` (`self.PickLow`)))
+    (if (and (> (`self.Mode`) 0) (not (`self.bLow`)))
+      (`self.NavAdd` (`self.PickTall`))))
+  (`self.NavAdd` (`self.DoneBtn`))
+  (`self.NavDone` -1))
+
+(event `TickSettings`
+  (params (Dt :type "Float (double-precision)"))
+  (if (not (`self.CatalogueOpen`))
+    (`/Game/BallMania/UI/WBP_PromptLine.SetLine` (`self.MoveLine`) (`KismetMathLibrary.SelectString` "{move} MOVE" "{arrows} MOVE" (`self.bPad`)))
+    (`/Game/BallMania/UI/WBP_PromptLine.SetLine` (`self.SelectLine`) (`KismetMathLibrary.SelectString` "{select} SELECT" "{select}  {click} SELECT" (`self.bPad`)))
+    ; ten times a second: did the host change something, or somebody join or leave?
+    (set `self.Wait` (- (`self.Wait`) Dt))
+    (if (<= (`self.Wait`) 0.0)
+      (set `self.Wait` 0.1)
+      (`self.ReadState`)
+      (if (not (`KismetStringLibrary.EqualEqual_StrStr` (`self.StateSig`) (`self.ShownSig`)))
+        (`self.Refresh`)))))
+
+(event `TickShelf`
+  (params (Dt :type "Float (single-precision)"))
+  ; the catalogue
+  (if (`self.CatalogueOpen`)
+    (if (!= (`self.Slide`) 0.0)
+      (`self.AnimateShelf` Dt))
+    (`/Game/BallMania/UI/WBP_PromptLine.SetLine` (`self.ShelfControls`) (`KismetMathLibrary.SelectString` "{select} Select    {back} Back    {tabprev} {tabnext} Filter    {primary} {secondary} Scroll" "{select} Select     {back} Back     {primary} {secondary} Filter" (`self.bPad`)))
+    (if (!= (`self.GridCommand`) 0)
+      (`self.TurnShelf`))
+    (if (and (!= (`self.FocusIdx`) (`self.PreviewIndex`)) (< (`self.FocusIdx`) (`self.GridCount`)))
+      (`self.ShowPreview` (`self.FocusIdx`)))))
+
+(event `TurnShelf`
+  (set `self.Turn` (`self.GridCommand`))
+  (set `self.GridCommand` 0)
+  (if (== (`KismetMathLibrary.Abs_Int` (`self.Turn`)) 2)
+    (`self.CyclePage` (/ (`self.Turn`) 2))
+    (else
+      (`self.CycleGroup` (`self.Turn`)))))
+
+(event `FitPage`
+  (params (Geo :type "Geometry Structure"))
+  (bind (_x _y) (`KismetMathLibrary.BreakVector2D` (`SlateBlueprintLibrary.GetLocalSize` Geo)))
+  ; laid out PageWide wide. On a screen that is narrower for its height (16:10, 4:3) the whole page gets smaller. Two players on one screen: smaller too, as before
+  (set `self.Small` (`KismetMathLibrary.SelectFloat` (`KismetMathLibrary.FClamp` (/ _y 1100.0) 0.1) 1.0 (> (`GameplayStatics.GetNumLocalPlayerControllers`) 1)))
+  (`self.SetRenderScale` (`self.Catalogue`) (`KismetMathLibrary.MakeVector2D` (`self.Small`) (`self.Small`)))
+  (if (> _x 1.0)
+    (set `self.Small` (`KismetMathLibrary.FMin` (`self.Small`) (/ _x (`self.PageWide`)))))
+  (`self.SetRenderScale` (`self.Setup`) (`KismetMathLibrary.MakeVector2D` (`self.Small`) (`self.Small`))))
+
+(event `MakeSig`
+  (bind _asbp_ball_mania_gi (cast `/Game/BallMania/Minigames/Core/BP_BallMania_GI` (`GameplayStatics.GetGameInstance`) :!pure true))
+  ; every value the host can set, in one line
+  (set `self.GameWords` "")
+  (if (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Chosen` _asbp_ball_mania_gi))
+    (set `self.GameWords` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.DisplayName` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Chosen` _asbp_ball_mania_gi))))
+  (set `self.NewSig` (`KismetStringLibrary.JoinStringArray` (`|MakeArray` (`KismetStringLibrary.Conv_IntToString` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi)) (`KismetStringLibrary.Conv_IntToString` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.ShowdownGames` _asbp_ball_mania_gi)) (`KismetStringLibrary.Conv_IntToString` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.PointTarget` _asbp_ball_mania_gi)) (`KismetStringLibrary.Conv_IntToString` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardRounds` _asbp_ball_mania_gi)) (`KismetStringLibrary.Conv_IntToString` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardJarTarget` _asbp_ball_mania_gi)) (`KismetStringLibrary.Conv_IntToString` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.ReadySeconds` _asbp_ball_mania_gi)) (`KismetStringLibrary.Conv_IntToString` (`KismetArrayLibrary.Array_Length` (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.Excluded` _asbp_ball_mania_gi))) (`self.GameWords`)) "|")))
+
+(event `Announce`
+  (bind (_asbp_lobby_gm _bsuccess) (cast `/Game/BallMania/Lobby/BP_Lobby_GM` (`GameplayStatics.GetGameMode`) :!pure true))
+  ; tells every machine and clears everybody's ready, but only if a value really is another one than before
+  (`self.MakeSig`)
+  (if (and _bsuccess (not (`KismetStringLibrary.EqualEqual_StrStr` (`self.NewSig`) (`self.ToldSig`))))
+    (set `self.ToldSig` (`self.NewSig`))
+    (`/Game/BallMania/Lobby/BP_Lobby_GM.SettingsChanged` _asbp_lobby_gm)))
+
+(event `ChooseLength`
+  (params (At :type Integer))
+  (bind _asbp_ball_mania_gi (cast `/Game/BallMania/Minigames/Core/BP_BallMania_GI` (`GameplayStatics.GetGameInstance`) :!pure true))
+  (bind _value (`self.LengthOf` At))
+  (set `self.V` _value)
+  (if (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 1)
+    (set `/Game/BallMania/Minigames/Core/BP_BallMania_GI.ShowdownGames` _asbp_ball_mania_gi (`self.V`)))
+  (if (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 2)
+    (set `/Game/BallMania/Minigames/Core/BP_BallMania_GI.PointTarget` _asbp_ball_mania_gi (`self.V`)))
+  (if (>= (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 3)
+    (set `/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardRounds` _asbp_ball_mania_gi (`self.V`)))
+  (`self.NoTwoLimits`)
+  (`self.Changed`))
+
+(event `ChooseCookies`
+  (params (At :type Integer))
+  (set `/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardJarTarget` (cast `/Game/BallMania/Minigames/Core/BP_BallMania_GI` (`GameplayStatics.GetGameInstance`) :!pure true) (`|GetArrayItem` (`|MakeArray` 2 3 4 5 0) At))
+  (`self.NoTwoLimits`)
+  (`self.Changed`))
+
+(event `NoTwoLimits`
+  (bind _asbp_ball_mania_gi (cast `/Game/BallMania/Minigames/Core/BP_BallMania_GI` (`GameplayStatics.GetGameInstance`) :!pure true))
+  ; a board game must end: rounds and cookies both without a limit becomes 12 rounds
+  (if (and (>= (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.LobbyMode` _asbp_ball_mania_gi) 3) (<= (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardRounds` _asbp_ball_mania_gi) 0) (== (`/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardJarTarget` _asbp_ball_mania_gi) 0))
+    (set `/Game/BallMania/Minigames/Core/BP_BallMania_GI.BoardRounds` _asbp_ball_mania_gi 12)))
+
+(event `Press`
+  (params (Index :type Integer))
+  ; select on place Index of the list (see ListControls). A guest's press does nothing
+  (if (`self.bHost`)
+    (if (< Index 5)
+      (`self.ChooseMode` Index))
+    (if (and (>= Index 5) (< Index 9))
+      (`self.ChooseLength` (- Index 5)))
+    (if (and (>= Index 9) (< Index 14))
+      (`self.ChooseCookies` (- Index 9)))
+    (if (and (>= Index 14) (< Index 18))
+      (`self.ChooseWait` (- Index 14)))
+    (if (== Index 18)
+      (`self.OpenShelf`))))
+
+(event `ChooseWait`
+  (params (At :type Integer))
+  (set `/Game/BallMania/Minigames/Core/BP_BallMania_GI.ReadySeconds` (cast `/Game/BallMania/Minigames/Core/BP_BallMania_GI` (`GameplayStatics.GetGameInstance`) :!pure true) (`|GetArrayItem` (`|MakeArray` 0 10 15 30) At))
+  (`self.Changed`))
+
+(event `self.Mode0.OnClicked`
+  (`self.Press` 0))
+
+(event `self.Mode1.OnClicked`
+  (`self.Press` 1))
+
+(event `self.Mode2.OnClicked`
+  (`self.Press` 2))
+
+(event `self.Mode3.OnClicked`
+  (`self.Press` 3))
+
+(event `self.Mode4.OnClicked`
+  (`self.Press` 4))
+
+(event `self.Length0.OnClicked`
+  (`self.Press` 5))
+
+(event `self.Length1.OnClicked`
+  (`self.Press` 6))
+
+(event `self.Length2.OnClicked`
+  (`self.Press` 7))
+
+(event `self.Length3.OnClicked`
+  (`self.Press` 8))
+
+(event `self.Jar0.OnClicked`
+  (`self.Press` 9))
+
+(event `self.Jar1.OnClicked`
+  (`self.Press` 10))
+
+(event `self.Jar2.OnClicked`
+  (`self.Press` 11))
+
+(event `self.Jar3.OnClicked`
+  (`self.Press` 12))
+
+(event `self.Jar4.OnClicked`
+  (`self.Press` 13))
+
+(event `self.Wait0.OnClicked`
+  (`self.Press` 14))
+
+(event `self.Wait1.OnClicked`
+  (`self.Press` 15))
+
+(event `self.Wait2.OnClicked`
+  (`self.Press` 16))
+
+(event `self.Wait3.OnClicked`
+  (`self.Press` 17))
+
+(event `self.PickTall.OnClicked`
+  (`self.Press` 18))
+
+(event `self.PickLow.OnClicked`
+  (`self.Press` 18))
+
+(event `self.PickOne.OnClicked`
+  (`self.Press` 18))
+
+(event `self.DoneBtn.OnClicked`
+  (`self.CloseSetup`))
+
+(event `RowHome`
+  (params (Which :type Integer))
+  ; rows: 0 length, 1 cookies to win, 2 ready check, 3 pick, 4 done
+  (set `self.Want` (`|GetArrayItem` (`|MakeArray` (+ 5 (`self.LengthAt`)) (+ 9 (`self.JarAt`)) (+ 14 (`self.WaitAt`)) 18 19) Which)))
+
+(event `Step`
+  (params (Dir :type Integer))
+  ; 1 up, 2 down, 3 left, 4 right. Moves the focus and nothing else
+  (set `self.Want` (`self.FocusIdx`))
+  (if (not (`self.bView`))
+    (`self.StepModes` Dir)
+    (`self.StepRows` Dir)
+    (if (!= (`self.Want`) (`self.FocusIdx`))
+      (`self.NavFocus` (`self.Want`)))))
+
+(event `StepModes`
+  (params (Dir :type Integer))
+  (if (< (`self.FocusIdx`) 5)
+    (if (== Dir 1)
+      (set `self.Want` (`KismetMathLibrary.Max` (- (`self.FocusIdx`) 1))))
+    (if (== Dir 2)
+      (set `self.Want` (`KismetMathLibrary.SelectInt` 19 (+ (`self.FocusIdx`) 1) (== (`self.FocusIdx`) 4))))
+    (if (== Dir 4)
+      (`self.RowHome` (`KismetMathLibrary.SelectInt` 2 0 (== (`self.Mode`) 0))))))
+
+(event `StepRows`
+  (params (Dir :type Integer))
+  (if (>= (`self.FocusIdx`) 5)
+    (set `self.Row` (`|GetArrayItem` (`|MakeArray` 0 0 0 0 1 1 1 1 1 2 2 2 2 3 4) (- (`self.FocusIdx`) 5)))
+    (if (and (== Dir 1) (> (`self.Row`) (`KismetMathLibrary.SelectInt` 2 0 (== (`self.Mode`) 0))))
+      (`self.RowHome` (`KismetMathLibrary.SelectInt` 0 (- (`self.Row`) 1) (and (== (`self.Row`) 2) (!= (`self.Mode`) 4)))))
+    (if (and (== Dir 2) (< (`self.Row`) 4))
+      (`self.RowHome` (`KismetMathLibrary.SelectInt` 2 (+ (`self.Row`) 1) (and (== (`self.Row`) 0) (!= (`self.Mode`) 4)))))
+    ; left from a row's first value goes back to the chosen mode; right stops at the last one
+    (if (== Dir 3)
+      (set `self.Want` (`KismetMathLibrary.SelectInt` (`self.Mode`) (- (`self.FocusIdx`) 1) (or (>= (`self.FocusIdx`) 18) (== (`self.FocusIdx`) 5) (== (`self.FocusIdx`) 9) (== (`self.FocusIdx`) 14)))))
+    (if (== Dir 4)
+      (set `self.Want` (`KismetMathLibrary.SelectInt` (`self.FocusIdx`) (+ (`self.FocusIdx`) 1) (or (>= (`self.FocusIdx`) 17) (or (== (`self.FocusIdx`) 8) (== (`self.FocusIdx`) 13)) (and (== (`self.FocusIdx`) 7) (!= (`self.Mode`) 4))))))))
+
+(event `FitText`
+  (params (Target :type "TextBlock Object Reference") (Words :type String) (Px :type "Float (double-precision)") (Space :type "Float (double-precision)"))
+  ; one line that gets smaller instead of being cut
+  (`TextBlock.SetText` Target (`KismetTextLibrary.Conv_StringToText` Words))
+  (`self.Font` Target Px)
+  (`self.ForceLayoutPrepass` Target)
+  (bind _wide (`self.WideOf` Target))
+  (set `self.FitWide` _wide)
+  (if (> (`self.FitWide`) Space)
+    (`self.Font` Target (/ (* Px (- Space 2.0)) (`self.FitWide`)))))
+
+(event `OpenPart`
+  (params (Part :type "Widget Object Reference") (bOpen :type Boolean))
+  ; like ShowPart, for a part with buttons in it
+  (if bOpen
+    (`self.SetVisibility` Part "SelfHitTestInvisible")
+    (else
+      (`self.SetVisibility` Part "Collapsed"))))
+
+(event `Font`
+  (params (Target :type "TextBlock Object Reference") (Px :type "Float (double-precision)"))
+  ; the letter size in screen pixels at 1080p; a font's own size is three quarters of that
+  (`TextBlock.SetFont` Target (`SlateFontBlueprintLibrary.MakeSlateFontInfo` "/Game/BallMania/UI/Style/F_Sticker.F_Sticker" null (make `FontOutlineSettings` 0) "Regular" (* Px 0.75))))
+
+(event `ShowPart`
+  (params (Part :type "Widget Object Reference") (bShow :type Boolean))
+  (if bShow
+    (`self.SetVisibility` Part "HitTestInvisible")
+    (else
+      (`self.SetVisibility` Part "Collapsed"))))
+
+(event `DevLook`
+  (params (bAsHost :type Boolean) (bNoGame :type Boolean) (LongName :type String))
+  ; for pictures (Tools/mp_test/lobby_settings.py): the host's screen in a client's window, no game chosen, another host's name. It can't change anything
+  (set `self.bDevHost` bAsHost)
+  (set `self.bDevNoGame` bNoGame)
+  (set `self.DevName` LongName)
+  (`self.Refresh`))
+
+(event `DevFocus`
+  (params (Index :type Integer))
+  (`self.NavFocus` Index))
+
+(fn `LengthOf`
+  (params (At :type Integer))
+  (returns (Value :type Integer))
+  ; games, cookies or rounds; 0 is NO LIMIT. Showdown and First to Cookies have three values, so their fourth is not shown
+  (return (`|GetArrayItem` (`|MakeArray` -1 -1 -1 -1 5 10 25 -1 30 50 100 -1 6 9 12 -1 6 9 12 0) (+ (* (`self.Mode`) 4) At))))
+
+(fn `NavBack`
+  ; B or Escape: the button says DONE, so it closes the menu from anywhere
+  (if (`self.CatalogueOpen`)
+    (`self.CloseShelf`)
+    (else
+      (`self.CloseSetup`))))
+
+(fn `NavShow`
+  (params (Item :type "Widget Object Reference") (bOn :type Boolean))
+  (bind (_aswbp_settings_choice _bsuccess) (cast `/Game/BallMania/Lobby/UI/WBP_SettingsChoice` Item :!pure true))
+  ; the yellow rim. The settings' own widgets draw it themselves; a guest sees none
+  (if _bsuccess
+    (`/Game/BallMania/Lobby/UI/WBP_SettingsChoice.SetFocused` _aswbp_settings_choice bOn)
+    (elif (== Item (`self.DoneBtn`))
+      (`self.ShowPart` (`self.DoneRim`) (and bOn (not (`self.bView`))))
+      (else
+        (`parent.NavShow` Item bOn)))))
+
+(fn `OnMouseWheel`
+  (params (MyGeometry :type "Geometry Structure") (MouseEvent :type "PointerEvent Structure (by ref)"))
+  (returns (ReturnValue :type "EventReply Structure"))
+  (if (and (`self.CatalogueOpen`) (`self.GridLoop`))
+    (set `self.GridCommand` (`KismetMathLibrary.SelectInt` -2 2 (> (`KismetInputLibrary.PointerEvent_GetWheelDelta` MouseEvent) 0.0)))
+    (return (`WidgetBlueprintLibrary.Handled`))
+    (else
+      (return (`WidgetBlueprintLibrary.Unhandled`)))))
+
+(fn `OnPreviewKeyDown`
+  (params (MyGeometry :type "Geometry Structure") (InKeyEvent :type "KeyEvent Structure"))
+  (returns (ReturnValue :type "EventReply Structure"))
+  (bind _returnvalue (`KismetInputLibrary.GetKey` InKeyEvent))
+  ; the settings have their own way through rows and columns; the catalogue and every other key go to WBP_MenuBase
+  (bind _dir (`self.StepOf` _returnvalue))
+  ; the pointer also jumps when it comes back on the change from pad to keys: no mouse for a moment (see Tick)
+  (set `self.Age` 0.1)
+  (if (and (not (`self.CatalogueOpen`)) (> _dir 0))
+    (`self.NavPad` (`KismetInputLibrary.Key_IsGamepadKey` _returnvalue))
+    (set `self.bKeyNav` true)
+    (`self.Step` _dir)
+    (return (`WidgetBlueprintLibrary.Handled`))
+    (else
+      (bind _returnvalue_2 (`parent.OnPreviewKeyDown` MyGeometry InKeyEvent))
+      (return _returnvalue_2))))
+
+(fn `StepOf`
+  (params (Key :type "Key Structure"))
+  (returns (Dir :type Integer))
+  ; 1 up, 2 down, 3 left, 4 right, 5 the shoulder buttons, Q and E, which do nothing on this screen
+  (bind _match (`self.IsAny` Key (struct :`KeyName` Up) (struct :`KeyName` Gamepad_DPad_Up) (struct :`KeyName` Gamepad_LeftStick_Up) (struct :`KeyName` Up)))
+  (if _match
+    (return 1)
+    (else
+      (bind _match_2 (`self.IsAny` Key (struct :`KeyName` Down) (struct :`KeyName` Gamepad_DPad_Down) (struct :`KeyName` Gamepad_LeftStick_Down) (struct :`KeyName` Down)))
+      (if _match_2
+        (return 2)
+        (else
+          (bind _match_3 (`self.IsAny` Key (struct :`KeyName` Left) (struct :`KeyName` Gamepad_DPad_Left) (struct :`KeyName` Gamepad_LeftStick_Left) (struct :`KeyName` Left)))
+          (if _match_3
+            (return 3)
+            (else
+              (bind _match_4 (`self.IsAny` Key (struct :`KeyName` Right) (struct :`KeyName` Gamepad_DPad_Right) (struct :`KeyName` Gamepad_LeftStick_Right) (struct :`KeyName` Right)))
+              (if _match_4
+                (return 4)
+                (else
+                  (bind _match_5 (`self.IsAny` Key (struct :`KeyName` Gamepad_LeftShoulder) (struct :`KeyName` Gamepad_RightShoulder) (struct :`KeyName` Q) (struct :`KeyName` E)))
+                  (if _match_5
+                    (return 5)
+                    (else
+                      (return 0))))))))))))
+
+(fn `WideOf`
+  (params (Target :type "Widget Object Reference"))
+  (returns (Wide :type "Float (double-precision)"))
+  (return (`KismetMathLibrary.BreakVector2D` (`self.GetDesiredSize` Target))))

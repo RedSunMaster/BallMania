@@ -1,0 +1,42 @@
+(event `self.PreConstruct`
+  (params (IsDesignTime :type Boolean))
+  (`self.ShowWords` "?"))
+
+(event `ShowPicture`
+  (params (Game :type "/Game/BallMania/Minigames/Core/BP_MinigameDefinition Object Reference"))
+  ; a minigame's picture, filling the tile whatever its shape. A game without one shows its small icon
+  (set `self.Tex` null)
+  (if (`KismetSystemLibrary.IsValid` Game)
+    (set `self.Tex` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.CatalogueArt` Game))
+    (if (not (`KismetSystemLibrary.IsValid` (`self.Tex`)))
+      (set `self.Tex` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.Icon` Game))))
+  (`self.ShowPart` (`self.Shot`) (`KismetSystemLibrary.IsValid` (`self.Tex`)))
+  (`self.ShowPart` (`self.Plain`) (not (`KismetSystemLibrary.IsValid` (`self.Tex`))))
+  (`TextBlock.SetText` (`self.Label`) (`KismetTextLibrary.Conv_StringToText` ""))
+  (if (`KismetSystemLibrary.IsValid` (`self.Tex`))
+    (bind _returnvalue (`Image.GetDynamicMaterial` (`self.Shot`)))
+    (`MaterialInstanceDynamic.SetTextureParameterValue` _returnvalue "Tex" (`self.Tex`))
+    (bind _returnvalue_2 (`Image.GetDynamicMaterial` (`self.Shot`)))
+    (`MaterialInstanceDynamic.SetScalarParameterValue` _returnvalue_2 "Round" (`self.Round`))))
+
+(event `ShowWords`
+  (params (Words :type String))
+  ; +10 or ? on light blue
+  (`self.ShowPart` (`self.Shot`))
+  (`self.ShowPart` (`self.Plain`) true)
+  (set `/Game/BallMania/UI/Widgets/WBP_Pill.CornerRadius` (`self.Plain`) (`self.Corner`))
+  (`/Game/BallMania/UI/Widgets/WBP_Pill.SetColour` (`self.Plain`) (make `LinearColor` 0.7379 0.807 0.9647 1.0))
+  (`self.Font` (`self.Label`) (`self.Px`))
+  (`TextBlock.SetText` (`self.Label`) (`KismetTextLibrary.Conv_StringToText` Words)))
+
+(event `Font`
+  (params (Target :type "TextBlock Object Reference") (Px :type "Float (double-precision)"))
+  ; the letter size in screen pixels at 1080p; a font's own size is three quarters of that
+  (`TextBlock.SetFont` Target (`SlateFontBlueprintLibrary.MakeSlateFontInfo` "/Game/BallMania/UI/Style/F_Sticker.F_Sticker" null (make `FontOutlineSettings` 0) "Regular" (* Px 0.75))))
+
+(event `ShowPart`
+  (params (Part :type "Widget Object Reference") (bShow :type Boolean))
+  (if bShow
+    (`self.SetVisibility` Part "HitTestInvisible")
+    (else
+      (`self.SetVisibility` Part "Collapsed"))))

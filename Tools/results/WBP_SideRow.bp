@@ -1,0 +1,133 @@
+(event `Apply`
+  ; one row of WBP_SideCard. The card fills the variables under "Row" and calls this; nothing is redrawn until one of them changes
+  (set `self.NewSig` (`@KS.JoinStringArray` (`|MakeArray` (`@KS.Conv_IntToString` (`self.Kind`)) (`@KS.Conv_IntToString` (`self.Place`)) (`self.Who`) (`self.Words`) (`@KS.Conv_IntToString` (`self.Move`)) (`@KS.Conv_IntToString` (`self.Rolls`)) (`@KS.Conv_IntToString` (`self.Icon`)) (`self.Gain`) (`self.Total`) (`self.Extra`) (`self.GainWide`) (`self.TotalWide`) (`self.ExtraWide`) (`@KS.Conv_BoolToString` (`self.bYou`)) (`@KS.Conv_BoolToString` (`self.bLead`)) (`@KS.Conv_BoolToString` (`self.bLate`)) (`@KS.Conv_DoubleToString` (`self.Room`))) "|"))
+  (`self.FindPortrait` (`self.Portrait`) (`self.Ball`))
+  (if (not (`@KS.EqualEqual_StrStr` (`self.NewSig`) (`self.Sig`)))
+    (set `self.Sig` (`self.NewSig`))
+    (`self.Paint`)))
+
+(event `Paint`
+  (set `self.bTwoLines` (or (== (`self.Kind`) 0) (== (`self.Kind`) 3)))
+  (if (!= (`self.Kind`) (`self.ShownKind`))
+    (set `self.ShownKind` (`self.Kind`))
+    (`self.Resize`))
+  ; your own row: yellow with a gold rim
+  (set `@PILL.RimColour` (`self.Card`) (`@KM.SelectColor` C#FFC800 C#F0F0F8 (`self.bYou`)))
+  (`@PILL.SetColour` (`self.Card`) (`@KM.SelectColor` C#FFF3B0 C#F0F0F8 (`self.bYou`)))
+  (`Image.SetBrush` (`self.Circle`) (`@UI.MakePillLayer` (`|GetArrayItem` (`|MakeArray` C#D9DBEA C#FFC800 C#C3CDE2 C#E89A5B C#D9DBEA) (`@KM.Clamp` (`self.Place`) 0 4)) 1.0))
+  (`Image.SetDesiredSizeOverride` (`self.Circle`) (`@KM.MakeVector2D` @PICK[68 42 40 60 60] @PICK[68 42 40 60 60]))
+  (`TextBlock.SetText` (`self.PlaceText`) (`@TXT.Conv_StringToText` (`@KM.SelectString` (`@KS.Conv_IntToString` (`self.Place`)) "-" (> (`self.Place`) 0))))
+  (`self.PaintSecond`)
+  (`self.PaintValue`)
+  (`self.FitName`))
+
+(event `Resize`
+  ; Kind: 0 for up to 4 players, 1 for 5 to 8, 2 for 9 to 12, 3 the first row of a turn order, 4 somebody who joined late among big rows.
+  ; The picture's height, its margins above and below and the padding add up to the row's height: 120, 54, 52, 90 and 84
+  (set `@PILL.CornerRadius` (`self.Card`) @PICK[22 18 17 18 22])
+  (set `@PILL.ContentPadding` (`self.Card`) (make `Margin` @PICK[18 10 10 12 18] @PICK[7 0 0 4 4] @PICK[24 18 18 18 24] @PICK[7 0 0 4 4]))
+  ; the ball's ring stands in the middle of a small row and a hat reaches out over its top edge, as in the lobby's WBP_PartyRow (ring R: the picture
+  ; is 1.2 by 1.5 R, the ring's middle 0.98 R down). Above, picture and below always add up to the row's inside height. Fill: a centred slot counts uneven padding twice
+  (`Image.SetDesiredSizeOverride` (`self.Portrait`) (`@KM.MakeVector2D` @PICK[84.8 42 40.8 62.4 60.8] @PICK[106 52.5 51 78 76]))
+  (`HorizontalBoxSlot.SetVerticalAlignment` (`WidgetLayoutLibrary.SlotAsHorizontalBoxSlot` (`self.Portrait`)) "VAlign_Fill")
+  (`HorizontalBoxSlot.SetPadding` (`WidgetLayoutLibrary.SlotAsHorizontalBoxSlot` (`self.Portrait`)) (make `Margin` 8.0 @PICK[0 -7.3 -7.32 -9.96 -4] 12.0 @PICK[0 8.8 8.32 13.96 4]))
+  (`self.Font` (`self.PlaceText`) @PICK[44 28 27 40 40])
+  (`self.Font` (`self.TwoText`) @PICK[30 24 24 27 26])
+  (`self.Font` (`self.RollsText`) 26.0)
+  (`self.Font` (`self.GainUnder`) 36.0)
+  (`self.Font` (`self.GainSide`) @PICK[36 36 35 36 36])
+  (`self.Font` (`self.GainHold`) @PICK[36 36 35 36 36])
+  (`self.Font` (`self.ExtraText`) @PICK[32 32 30 32 32])
+  (`self.Font` (`self.ExtraHold`) @PICK[32 32 30 32 32])
+  (`Image.SetDesiredSizeOverride` (`self.CookieIcon`) (`@KM.MakeVector2D` @PICK[50 36 35 44 36] @PICK[50 36 35 44 36]))
+  (`Image.SetDesiredSizeOverride` (`self.CrumbIcon`) (`@KM.MakeVector2D` @PICK[54 40 40 48 40] @PICK[54 40 40 48 40]))
+  (`Image.SetDesiredSizeOverride` (`self.ExtraIcon`) (`@KM.MakeVector2D` 34.0 34.0))
+  (`@RDIE.SetSize` (`self.Die`) @PICK[54 38 38 54 38]))
+
+(event `PaintSecond`
+  (`TextBlock.SetText` (`self.TwoText`) (`@TXT.Conv_StringToText` (`self.Words`)))
+  (`self.ShowPart` (`self.TwoText`) (not (`@KS.IsEmpty` (`self.Words`))))
+  ; places moved in the match, a word in a tall row, a number in a small one. On the board the tall rows say who rolls the gold and the silver die
+  (if (> (`self.Rolls`) 0)
+    (`@TAG.SetTag` (`self.MarkTag`) (`@KM.SelectString` "ROLLS 1ST" "ROLLS 2ND" (== (`self.Rolls`) 1)) C#2F6FE4 26.0 0)
+    (else
+      (`@TAG.SetTag` (`self.MarkTag`) (`@KM.SelectString` "NEW LEADER!" (`@KS.Concat_StrStr` (`@KM.SelectString` "UP " "DOWN " (> (`self.Move`) 0)) (`@KS.Conv_IntToString` (`@KM.Abs_Int` (`self.Move`)))) (`self.bLead`)) (`@KM.SelectColor` C#2FA84F C#454A5C (> (`self.Move`) 0)) 26.0 (`@KM.SignOfInteger` (`self.Move`)))))
+  (`self.ShowPart` (`self.MarkTag`) (and (`self.bTwoLines`) (or (!= (`self.Move`) 0) (and (> (`self.Rolls`) 0) (== (`self.Kind`) 0)))))
+  (`@TAG.SetTag` (`self.StepTag`) (`@KS.Conv_IntToString` (`@KM.Abs_Int` (`self.Move`))) (`@KM.SelectColor` C#2FA84F C#454A5C (> (`self.Move`) 0)) 24.0 (`@KM.SignOfInteger` (`self.Move`)))
+  (`self.ShowPart` (`self.StepTag`) (and (not (`self.bTwoLines`)) (!= (`self.Move`) 0)))
+  (if (`@KS.EqualEqual_StrStr` (`self.Total`) "FINISHED!")
+    (`@TAG.SetTag` (`self.StepTag`) "FINISHED!" C#2FA84F 26.0 0)
+    (`self.ShowPart` (`self.StepTag`) true))
+  (`@TAG.SetTag` (`self.LateTag`) "JOINED LATE" C#454A5C @PICK[26 22 22 22 26] 0)
+  (`self.ShowPart` (`self.LateTag`) (`self.bLate`))
+  (`@RDIE.SetUnknown` (`self.Die`) (`@KM.SelectColor` C#FFC800 C#C3CDE2 (== (`self.Rolls`) 1)) (`@KM.SelectColor` C#D9A300 C#9AA6C4 (== (`self.Rolls`) 1)))
+  (`self.ShowPart` (`self.Die`) (> (`self.Rolls`) 0))
+  (`self.ShowPart` (`self.RollsText`) (and (== (`self.Rolls`) 2) (not (`self.bTwoLines`)))))
+
+(event `PaintValue`
+  ; the right end: laid out first, it never moves or shrinks for a name. Words ("OUT", "INFECTED AT 12 S") are smaller, and scaled to ValueMax at most
+  (set `self.Px` (`@KM.SelectFloat` @PICK[36 29 28 34 28] @PICK[62 42 40 50 30] (not (`@KS.IsNumeric` (`self.Total`)))))
+  (`self.Font` (`self.TotalText`) (`self.Px`))
+  (`self.Font` (`self.TotalHold`) (`self.Px`))
+  (`TextBlock.SetText` (`self.TotalText`) (`@TXT.Conv_StringToText` (`@KM.SelectString` "" (`self.Total`) (`@KS.EqualEqual_StrStr` (`self.Total`) "FINISHED!"))))
+  (`TextBlock.SetText` (`self.TotalHold`) (`@TXT.Conv_StringToText` (`@KM.SelectString` (`self.TotalWide`) "" (`@KS.IsNumeric` (`self.Total`)))))
+  (`TextBlock.SetColorAndOpacity` (`self.TotalText`) (make `SlateColor` (`@KM.SelectColor` C#454A5C C#2B1A4D (`self.bLate`))))
+  (`TextBlock.SetText` (`self.GainUnder`) (`@TXT.Conv_StringToText` (`self.Gain`)))
+  (`TextBlock.SetText` (`self.GainSide`) (`@TXT.Conv_StringToText` (`self.Gain`)))
+  (`TextBlock.SetText` (`self.GainHold`) (`@TXT.Conv_StringToText` (`self.GainWide`)))
+  (`TextBlock.SetColorAndOpacity` (`self.GainUnder`) (make `SlateColor` (`@KM.SelectColor` C#454A5C C#1F8A3E (`@KS.EqualEqual_StrStr` (`self.Gain`) "+0"))))
+  (`TextBlock.SetColorAndOpacity` (`self.GainSide`) (make `SlateColor` (`@KM.SelectColor` C#454A5C C#1F8A3E (`@KS.EqualEqual_StrStr` (`self.Gain`) "+0"))))
+  (`self.ShowPart` (`self.GainUnder`) (and (`self.bTwoLines`) (not (`@KS.IsEmpty` (`self.Gain`)))))
+  (`self.ShowPart` (`self.GainCell`) (and (not (`self.bTwoLines`)) (not (`@KS.IsEmpty` (`self.GainWide`)))))
+  (`self.ShowPart` (`self.CookieIcon`) (== (`self.Icon`) 1))
+  (`self.ShowPart` (`self.CrumbIcon`) (== (`self.Icon`) 2))
+  (`TextBlock.SetText` (`self.ExtraText`) (`@TXT.Conv_StringToText` (`self.Extra`)))
+  (`TextBlock.SetText` (`self.ExtraHold`) (`@TXT.Conv_StringToText` (`self.ExtraWide`)))
+  (`self.ShowPart` (`self.ExtraIcon`) (not (`@KS.IsEmpty` (`self.Extra`))))
+  (`self.ShowPart` (`self.ExtraCell`) (not (`@KS.IsEmpty` (`self.Extra`))))
+  (`ScaleBox.SetUserSpecifiedScale` (`self.ValueFit`) 1.0)
+  (`self.ForceLayoutPrepass` (`self.ValueFit`))
+  (bind (_wide _high) (`@KM.BreakVector2D` (`self.GetDesiredSize` (`self.ValueFit`))))
+  (set `self.Wide` _wide)
+  (`ScaleBox.SetUserSpecifiedScale` (`self.ValueFit`) (`@KM.FMin` 1.0 (/ (`self.ValueMax`) (`@KM.FMax` (`self.Wide`) 1.0)))))
+
+(event `FitName`
+  ; the name takes what the rest leaves. 1: YOU moves to the front of the second line, if there is one. 2: the name shrinks, never under 24. 3: the second line shrinks
+  (`self.ShowPart` (`self.YouTag`) false)
+  (`self.ShowPart` (`self.YouLow`) false)
+  (`self.ShowPart` (`self.TwoFit`) false)
+  (`TextBlock.SetText` (`self.NameText`) (`@TXT.Conv_StringToText` ""))
+  (`self.ForceLayoutPrepass` (`self.Line`))
+  (bind (_fixed _fixedhigh) (`@KM.BreakVector2D` (`self.GetDesiredSize` (`self.Line`))))
+  (set `self.Free` (- (`self.Room`) (+ _fixed @PICK[46 30 30 32 46])))
+  (`TextBlock.SetText` (`self.NameText`) (`@TXT.Conv_StringToText` (`self.Who`)))
+  (`self.Font` (`self.NameText`) @PICK[52 37 36 38 42])
+  (`self.ForceLayoutPrepass` (`self.NameText`))
+  (bind (_name _namehigh) (`@KM.BreakVector2D` (`self.GetDesiredSize` (`self.NameText`))))
+  (set `self.NameWide` _name)
+  (`@TAG.SetTag` (`self.YouTag`) "YOU" C#FF3D86 @PICK[30 24 24 26 28] 0)
+  (`@TAG.SetTag` (`self.YouLow`) "YOU" C#FF3D86 @PICK[26 24 24 21 26] 0)
+  (`self.ForceLayoutPrepass` (`self.YouTag`))
+  (bind (_you _youhigh) (`@KM.BreakVector2D` (`self.GetDesiredSize` (`self.YouTag`))))
+  (set `self.YouWide` (`@KM.SelectFloat` (+ _you 12.0) 0.0 (`self.bYou`)))
+  (set `self.bLow` (and (and (`self.bYou`) (`self.bTwoLines`)) (> (+ (`self.NameWide`) (`self.YouWide`)) (`self.Free`))))
+  (`self.ShowPart` (`self.YouTag`) (and (`self.bYou`) (not (`self.bLow`))))
+  (`self.ShowPart` (`self.YouLow`) (`self.bLow`))
+  (set `self.NameRoom` (- (`self.Free`) (`@KM.SelectFloat` 0.0 (`self.YouWide`) (`self.bLow`))))
+  (if (> (`self.NameWide`) (`self.NameRoom`))
+    (`self.Font` (`self.NameText`) (`@KM.FMax` 24.0 (/ (* (- (`self.NameRoom`) 4.0) @PICK[52 37 36 38 42]) (`self.NameWide`)))))
+  (`self.ShowPart` (`self.TwoFit`) (and (`self.bTwoLines`) (or (or (`self.bLow`) (not (`@KS.IsEmpty` (`self.Words`)))) (`self.IsShown` (`self.MarkTag`)))))
+  (`ScaleBox.SetUserSpecifiedScale` (`self.TwoFit`) 1.0)
+  (`self.ForceLayoutPrepass` (`self.TwoFit`))
+  (bind (_two _twohigh) (`@KM.BreakVector2D` (`self.GetDesiredSize` (`self.TwoFit`))))
+  (set `self.Wide` _two)
+  (`ScaleBox.SetUserSpecifiedScale` (`self.TwoFit`) (`@KM.FMin` 1.0 (/ (`self.Free`) (`@KM.FMax` (`self.Wide`) 1.0)))))
+
+(fn `IsShown`
+  (params (Part :type "Widget Object Reference"))
+  (returns (Shown :type Boolean))
+  (return (!= (`self.GetVisibility` Part) 1)))
+
+@PORTRAIT
+
+@COMMON

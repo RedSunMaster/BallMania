@@ -428,6 +428,8 @@ VARIABLES = {
         ("bTurnOK", "Boolean", False, False, None),
         ("ForkChoice", "Integer", False, False, "-1"),
         ("NextSpace", SPACE_REF, False, False, None),
+        ("PoseCount", "Integer", False, False, "0"),      # balls on the winner's space at the end of a match (PoseWinner)
+        ("PoseNext", "Integer", False, False, "0"),
         ("HopPS", PS + " Object Reference", False, False, None),
         ("HopSpace", SPACE_REF, False, False, None),
         ("HopFrom", "Vector", False, False, None),

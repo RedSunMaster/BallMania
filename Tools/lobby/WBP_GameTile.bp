@@ -1,0 +1,30 @@
+(event `self.PreConstruct`
+  (params (IsDesignTime :type Boolean))
+  (`self.ShowWords` "?"))
+
+(event `ShowPicture`
+  (params (Game :type "@DEF Object Reference"))
+  ; a minigame's picture, filling the tile whatever its shape. A game without one shows its small icon
+  (set `self.Tex` null)
+  (if (`@SYS.IsValid` Game)
+    (set `self.Tex` (`@DEF.CatalogueArt` Game))
+    (if (not (`@SYS.IsValid` (`self.Tex`)))
+      (set `self.Tex` (`@DEF.Icon` Game))))
+  (`self.ShowPart` (`self.Shot`) (`@SYS.IsValid` (`self.Tex`)))
+  (`self.ShowPart` (`self.Plain`) (not (`@SYS.IsValid` (`self.Tex`))))
+  (`TextBlock.SetText` (`self.Label`) (`@TXT.Conv_StringToText` ""))
+  (if (`@SYS.IsValid` (`self.Tex`))
+    (`MaterialInstanceDynamic.SetTextureParameterValue` (`Image.GetDynamicMaterial` (`self.Shot`)) "Tex" (`self.Tex`))
+    (`MaterialInstanceDynamic.SetScalarParameterValue` (`Image.GetDynamicMaterial` (`self.Shot`)) "Round" (`self.Round`))))
+
+(event `ShowWords`
+  (params (Words :type String))
+  ; +10 or ? on light blue
+  (`self.ShowPart` (`self.Shot`) false)
+  (`self.ShowPart` (`self.Plain`) true)
+  (set `@PILL.CornerRadius` (`self.Plain`) (`self.Corner`))
+  (`@PILL.SetColour` (`self.Plain`) C#DFE8FB)
+  (`self.Font` (`self.Label`) (`self.Px`))
+  (`TextBlock.SetText` (`self.Label`) (`@TXT.Conv_StringToText` Words)))
+
+@COMMON

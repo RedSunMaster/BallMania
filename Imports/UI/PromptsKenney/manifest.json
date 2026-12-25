@@ -88,6 +88,33 @@
   },
   {
    "device": "Keyboard",
+   "name": "T_Key_H",
+   "source": "Keyboard & Mouse/Vector/keyboard_h",
+   "shape": "key",
+   "actions": [
+    "code"
+   ],
+   "note": "the lobby's show and hide the join code",
+   "size": [
+    244,
+    256
+   ],
+   "aspect": 0.953,
+   "drawing_box": [
+    10,
+    16,
+    233,
+    239
+   ],
+   "margins_lrtb": [
+    10,
+    11,
+    16,
+    17
+   ]
+  },
+  {
+   "device": "Keyboard",
    "name": "T_Key_I",
    "source": "Keyboard & Mouse/Vector/keyboard_i",
    "shape": "key",
@@ -827,6 +854,33 @@
   },
   {
    "device": "PlayStation",
+   "name": "T_PS_Dpad_Down",
+   "source": "PlayStation Series/Vector/playstation_dpad_down",
+   "shape": "round",
+   "actions": [
+    "code"
+   ],
+   "note": "",
+   "size": [
+    252,
+    256
+   ],
+   "aspect": 0.984,
+   "drawing_box": [
+    10,
+    12,
+    242,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "PlayStation",
    "name": "T_PS_Dpad",
    "source": "PlayStation Series/Vector/playstation_dpad_vertical",
    "shape": "round",
@@ -1244,6 +1298,33 @@
    "shape": "round",
    "actions": [
     "invite"
+   ],
+   "note": "",
+   "size": [
+    252,
+    256
+   ],
+   "aspect": 0.984,
+   "drawing_box": [
+    10,
+    12,
+    242,
+    244
+   ],
+   "margins_lrtb": [
+    10,
+    10,
+    12,
+    12
+   ]
+  },
+  {
+   "device": "Xbox",
+   "name": "T_Xbox_Dpad_Down",
+   "source": "Xbox Series/Vector/xbox_dpad_down",
+   "shape": "round",
+   "actions": [
+    "code"
    ],
    "note": "",
    "size": [

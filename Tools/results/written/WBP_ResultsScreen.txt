@@ -1,0 +1,358 @@
+(event `self.Construct`
+  (`self.HideAll`))
+
+(event `HideAll`
+  (`self.ShowPart` (`self.TieLayer`))
+  (`self.ShowPart` (`self.TitleBox`))
+  (`self.ShowPart` (`self.Hero`))
+  (`self.ShowPart` (`self.Card`)))
+
+(event `Feed`
+  (params (Player :type "/Game/BallMania/Minigames/Core/BP_Minigame_PC Object Reference") (State :type "/Game/BallMania/Minigames/Core/BP_Minigame_GS Object Reference") (OldPanel :type "Widget Object Reference") (OldTag :type "Widget Object Reference"))
+  ; called every tick by WBP_MinigameHUD, after it has drawn the old results. Those stay as they were for split screen (on hold) and are hidden here otherwise
+  (if (and (or (== (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.Phase` State) 2) (`self.bDevShow`)) (<= (`GameplayStatics.GetNumLocalPlayerControllers`) 1))
+    (`self.ShowPart` OldPanel)
+    (`self.ShowPart` OldTag)
+    (`self.Run` Player State)
+    (elif (`self.bOpen`)
+      (`self.Close`))))
+
+(event `Close`
+  (set `self.bOpen` false)
+  (`self.HideAll`)
+  (if (`KismetSystemLibrary.IsValid` (`self.Shift`))
+    (set `/Game/BallMania/UI/Results/BP_ResultsShift.bOn` (`self.Shift`) false)
+    (set `/Game/BallMania/UI/Results/BP_ResultsShift.Mix` (`self.Shift`) 0.0)))
+
+(event `Run`
+  (params (Player :type "/Game/BallMania/Minigames/Core/BP_Minigame_PC Object Reference") (State :type "/Game/BallMania/Minigames/Core/BP_Minigame_GS Object Reference"))
+  (set `self.Now` (`GameplayStatics.GetTimeSeconds`))
+  (set `self.Dt` (`GameplayStatics.GetWorldDeltaSeconds`))
+  (if (not (`self.bOpen`))
+    (set `self.bOpen` true)
+    (set `self.bRolled` false)
+    (set `self.At` (`self.Now`))
+    (set `self.NextPaint` 0.0)
+    (`/Game/BallMania/UI/Results/WBP_SideCard.Reset` (`self.Card`)))
+  (set `self.bRolling` (or (and (>= (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.RollOffState` State) 1) (<= (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.RollOffState` State) 4)) (`self.bDevTie`)))
+  (if (`self.bRolling`)
+    (set `self.bRolled` true)
+    (elif (`self.bRolled`)
+      ; the last die has settled it: straight on to the title and the card, which has 6 s left
+      (set `self.bRolled` false)
+      (set `self.NextPaint` 0.0)
+      (set `self.At` (- (`self.Now`) (`self.CardDelay`)))))
+  (set `self.T` (- (`self.Now`) (`self.At`)))
+  (set `self.Wide` (`KismetMathLibrary.FMax` (`KismetMathLibrary.BreakVector2D` (`SlateBlueprintLibrary.GetLocalSize` (`self.GetCachedGeometry`))) 1000.0))
+  (`self.TurnCamera` Player State)
+  (`self.TurnFace` Player State)
+  (`self.ShowPart` (`self.TieLayer`) (`self.bRolling`))
+  (if (`self.bRolling`)
+    (`self.ShowPart` (`self.TitleBox`))
+    (`self.ShowPart` (`self.Hero`))
+    (`self.ShowPart` (`self.Card`))
+    (if (not (`self.bDevTie`))
+      (`self.DrawTie` Player State))
+    (else
+      (`self.DrawCard` Player State)
+      (`self.DrawTitle` State))))
+
+(event `TurnCamera`
+  (params (Player :type "/Game/BallMania/Minigames/Core/BP_Minigame_PC Object Reference") (State :type "/Game/BallMania/Minigames/Core/BP_Minigame_GS Object Reference"))
+  (if (not (`KismetSystemLibrary.IsValid` (`self.Shift`)))
+    (bind _returnvalue (`PlayerCameraManager.AddNewCameraModifier` (`PlayerController.PlayerCameraManager` Player) "/Game/BallMania/UI/Results/BP_ResultsShift.BP_ResultsShift_C"))
+    (set `self.Shift` (cast `/Game/BallMania/UI/Results/BP_ResultsShift` _returnvalue :!pure true)))
+  (if (`KismetSystemLibrary.IsValid` (`self.Shift`))
+    (set `/Game/BallMania/UI/Results/BP_ResultsShift.Wide` (`self.Shift`) (`self.Wide`))
+    (set `/Game/BallMania/UI/Results/BP_ResultsShift.Ball` (`self.Shift`) (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.WinnerBall` State))
+    (set `/Game/BallMania/UI/Results/BP_ResultsShift.bOn` (`self.Shift`) (not (`self.bRolling`)))))
+
+(event `TurnFace`
+  (params (Player :type "/Game/BallMania/Minigames/Core/BP_Minigame_PC Object Reference") (State :type "/Game/BallMania/Minigames/Core/BP_Minigame_GS Object Reference"))
+  (bind (_asbp_character _bsuccess) (cast `/Game/BallMania/Core/Characters/BP_Character` (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.WinnerBall` State) :!pure true))
+  ; the winner looks into this machine's own results camera all the time, wherever that is. Left alone a ball's head follows its player's view (or that view
+  ; turned round), which knows nothing of this camera: it circles the winner on every machine by itself.
+  ; BrdFeed is BP_Character's way in for the head: for show only, nothing goes over the network, and a quarter of a second after the last call the ball has
+  ; its head back. On the board BP_BoardLife feeds it already
+  (if (`KismetMathLibrary.ClassIsChildOf` (`GameplayStatics.GetObjectClass` State) "/Game/BallMania/Board/Core/BP_Board_GS.BP_Board_GS_C")
+    _
+    (elif (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.WinnerBall` State))
+      ; not while the map changes
+      (if _bsuccess
+        (`self.FeedFace` _asbp_character (`SceneComponent.K2_GetComponentLocation` (`/Game/BallMania/Core/Characters/BP_Character.Ball` _asbp_character)) (`PlayerCameraManager.GetCameraLocation` (`PlayerController.PlayerCameraManager` Player)))))))
+
+(event `FeedFace`
+  (params (Ball :type "/Game/BallMania/Core/Characters/BP_Character Object Reference") (Middle :type "Vector Structure") (Eye :type "Vector Structure"))
+  ; up to 50 degrees up, as when a ball looks back at its own player. It turns there from where it looked, in about a quarter of a second
+  (set `self.FaceAt` (`KismetMathLibrary.FindLookAtRotation` Middle Eye))
+  (set `self.FaceYaw` (+ (`/Game/BallMania/Core/Characters/BP_Character.HeadYawNow` Ball) (* (`KismetMathLibrary.NormalizeAxis` (- (.yaw (`self.FaceAt`)) (`/Game/BallMania/Core/Characters/BP_Character.HeadYawNow` Ball))) (`KismetMathLibrary.FClamp` (* (`self.Dt`) 14.0)))))
+  (`/Game/BallMania/Core/Characters/BP_Character.BrdFeed` Ball (`self.FaceYaw`) (`KismetMathLibrary.FClamp` (`KismetMathLibrary.NormalizeAxis` (.pitch (`self.FaceAt`))) -20.0 50.0) (- Middle (`Actor.K2_GetActorLocation` Ball))))
+
+(event `DrawCard`
+  (params (Player :type "/Game/BallMania/Minigames/Core/BP_Minigame_PC Object Reference") (State :type "/Game/BallMania/Minigames/Core/BP_Minigame_GS Object Reference"))
+  (set `self.bIn` (and (> (`self.T`) (`self.CardDelay`)) (> (`/Game/BallMania/UI/Results/WBP_SideCard.Num` (`self.Card`)) 0)))
+  (if (or (> (`self.Now`) (`self.NextPaint`)) (< (`/Game/BallMania/UI/Results/WBP_SideCard.Slide` (`self.Card`)) 1.0))
+    (set `self.NextPaint` (+ (`self.Now`) 0.1))
+    (`/Game/BallMania/UI/Results/WBP_SideCard.Gather` (`self.Card`) Player State)
+    (`/Game/BallMania/UI/Results/WBP_SideCard.Paint` (`self.Card`) (`self.T`) (`self.Dt`))
+    (`/Game/BallMania/UI/Results/WBP_SideCard.Champion` (`self.Card`)))
+  (`self.ShowPart` (`self.Card`) (`self.bIn`))
+  ; it comes in from the right
+  (set `self.In` (- 1.0 (`KismetMathLibrary.FClamp` (/ (- (`self.T`) (`self.CardDelay`)) 0.4))))
+  (`self.SetRenderTranslation` (`self.Card`) (`KismetMathLibrary.MakeVector2D` (* 950.0 (* (`self.In`) (* (`self.In`) (`self.In`)))))))
+
+(event `DrawTitle`
+  (params (State :type "/Game/BallMania/Minigames/Core/BP_Minigame_GS Object Reference"))
+  (`self.FindTitle` State)
+  (`self.ShowPart` (`self.TitleBox`) (and (> (`self.T`) 0.25) (or (`self.bWinner`) (> (`self.T`) 0.6))))
+  (set `self.CardLeft` (- (`self.Wide`) (+ 40.0 (`/Game/BallMania/UI/Results/WBP_SideCard.Width` (`self.Card`)))))
+  ; over the winner, 670 from the left on a 16:9 screen; moved left when a long name would come near the card
+  (set `self.MiddleX` (`KismetMathLibrary.FMax` (- (`self.Wide`) 1250.0) (* 0.5 (- (`self.Wide`) 880.0))))
+  (set `self.NewKey` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` (`self.Line1`) (`self.Line2`)) (`KismetStringLibrary.Conv_DoubleToString` (`self.CardLeft`))))
+  (if (not (`KismetStringLibrary.EqualEqual_StrStr` (`self.NewKey`) (`self.TitleKey`)))
+    (set `self.TitleKey` (`self.NewKey`))
+    (`self.FitTitle`))
+  (set `self.Pop` (`KismetMathLibrary.FClamp` (/ (- (`self.T`) 0.25) 0.18)))
+  (`self.SetRenderScale` (`self.TitleBox`) (`KismetMathLibrary.MakeVector2D` (+ 0.7 (* 0.3 (`self.Pop`))) (+ 0.7 (* 0.3 (`self.Pop`)))))
+  (`CanvasPanelSlot.SetPosition` (`WidgetLayoutLibrary.SlotAsCanvasSlot` (`self.TitleBox`)) (`KismetMathLibrary.MakeVector2D` (`self.TitleX`) (`self.TitleBottom`)))
+  ; nobody's ball in the picture, or somebody else's: the winner's portrait stands in
+  (set `self.bHero` (and (and (> (`self.T`) 0.25) (>= (`/Game/BallMania/UI/Results/WBP_SideCard.BestSeat` (`self.Card`)) 0)) (and (`KismetStringLibrary.EqualEqual_StrStr` (`self.Line1`) (`/Game/BallMania/UI/Results/WBP_SideCard.Best` (`self.Card`))) (!= (`self.BallSeat`) (`/Game/BallMania/UI/Results/WBP_SideCard.BestSeat` (`self.Card`))))))
+  (`self.ShowPart` (`self.Hero`) (`self.bHero`))
+  (if (`self.bHero`)
+    (`/Game/BallMania/UI/Results/WBP_TieTile.SetWho` (`self.Hero`) (`/Game/BallMania/UI/Results/WBP_SideCard.Best` (`self.Card`)) (`/Game/BallMania/UI/Results/WBP_SideCard.BestSeat` (`self.Card`)) false 430.0 false "")
+    (`CanvasPanelSlot.SetPosition` (`WidgetLayoutLibrary.SlotAsCanvasSlot` (`self.Hero`)) (`KismetMathLibrary.MakeVector2D` (`self.MiddleX`) 360.0))))
+
+(event `FindTitle`
+  (params (State :type "/Game/BallMania/Minigames/Core/BP_Minigame_GS Object Reference"))
+  (bind (_asbp_character _bsuccess) (cast `/Game/BallMania/Core/Characters/BP_Character` (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.WinnerBall` State) :!pure true))
+  (set `self.Line1` "")
+  (set `self.Line2` "WINS!")
+  (set `self.BallSeat` -1)
+  (if _bsuccess
+    (if (`KismetSystemLibrary.IsValid` _asbp_character)
+      ; not while the map changes
+      (set `self.BallSeat` (`/Game/BallMania/Core/Characters/BP_Character.ColorIndex` _asbp_character))))
+  (if (>= (`/Game/BallMania/UI/Results/WBP_SideCard.Mode` (`self.Card`)) 3)
+    (set `self.Line1` (`/Game/BallMania/UI/Results/WBP_SideCard.Best` (`self.Card`)))
+    (set `self.Line2` (`|GetArrayItem` (`|MakeArray` "WINS THE SHOWDOWN!" "WINS COOKIE GRAB!" "WINS THE RACE!") (`KismetMathLibrary.Clamp` (- (`/Game/BallMania/UI/Results/WBP_SideCard.Mode` (`self.Card`)) 3) 0 2)))
+    (elif (>= (`self.BallSeat`) 0)
+      (set `self.Line1` (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.BallName` State (`self.BallSeat`)))
+      (else
+        (`self.ReadWinnerName` (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.WinnerName` State) (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.ShowAliveCount` State)))))
+  (set `self.bWinner` (not (`KismetStringLibrary.IsEmpty` (`self.Line1`))))
+  (if (`self.bDevShow`)
+    (set `self.Line1` (`/Game/BallMania/UI/Results/WBP_SideCard.Best` (`self.Card`)))
+    (if (< (`/Game/BallMania/UI/Results/WBP_SideCard.Mode` (`self.Card`)) 3)
+      (set `self.Line2` "WINS!"))
+    (set `self.BallSeat` (`/Game/BallMania/UI/Results/WBP_SideCard.BestSeat` (`self.Card`)))))
+
+(event `ReadWinnerName`
+  (params (Winner :type String) (bElimination :type Boolean))
+  (bind (_lefts _rights _returnvalue) (`KismetStringLibrary.Split` Winner "
+"))
+  ; WinnerName without a ball: "ORANGE WINS!", "SURVIVORS WIN!", "DRAW!", sometimes with a second line that the card already tells
+  (set `self.W` (`KismetMathLibrary.SelectString` _lefts Winner _returnvalue))
+  (if (`KismetStringLibrary.StartsWith` (`self.W`) "TEAM ")
+    (set `self.W` (`KismetStringLibrary.RightChop` (`self.W`) 5)))
+  (set `self.Line1` (`self.W`))
+  (set `self.Line2` "")
+  (if (`KismetStringLibrary.IsEmpty` (`self.W`))
+    (set `self.Line1` (`KismetMathLibrary.SelectString` "EVERYONE FELL!" "DRAW!" bElimination))
+    (elif (`KismetStringLibrary.EndsWith` (`self.W`) " WINS!")
+      (set `self.Line1` (`KismetStringLibrary.LeftChop` (`self.W`) 6))
+      (set `self.Line2` "WINS!")
+      (elif (`KismetStringLibrary.EndsWith` (`self.W`) " WIN!")
+        (set `self.Line1` (`KismetStringLibrary.LeftChop` (`self.W`) 5))
+        (set `self.Line2` "WIN!")))))
+
+(event `FitTitle`
+  ; two lines of 146, or 100 at the end of a match where the second line is long. A long line shrinks to what is free left of the card
+  (set `self.bLongEnd` (> (`KismetStringLibrary.Len` (`self.Line2`)) 6))
+  (set `self.BaseScale` (`KismetMathLibrary.SelectFloat` 0.7 (`KismetMathLibrary.SelectFloat` 0.8 1.0 (`KismetStringLibrary.IsEmpty` (`self.Line2`))) (`self.bLongEnd`)))
+  (`TextBlock.SetText` (`self.Title1`) (`KismetTextLibrary.Conv_StringToText` (`self.Line1`)))
+  (`TextBlock.SetText` (`self.Title2`) (`KismetTextLibrary.Conv_StringToText` (`self.Line2`)))
+  (`self.ShowPart` (`self.Fit2`) (not (`KismetStringLibrary.IsEmpty` (`self.Line2`))))
+  ; the lines stand closer than the font puts them
+  (`VerticalBoxSlot.SetPadding` (`WidgetLayoutLibrary.SlotAsVerticalBoxSlot` (`self.Fit2`)) (make `Margin` 0.0 (* -62.0 (`self.BaseScale`))))
+  (set `self.FreeWide` (- (`self.CardLeft`) 90.0))
+  (`ScaleBox.SetUserSpecifiedScale` (`self.Fit1`) (`self.BaseScale`))
+  (`ScaleBox.SetUserSpecifiedScale` (`self.Fit2`) (`self.BaseScale`))
+  (`self.ForceLayoutPrepass` (`self.TitleBox`))
+  (set `self.Wide1` (`KismetMathLibrary.BreakVector2D` (`self.GetDesiredSize` (`self.Fit1`))))
+  (`ScaleBox.SetUserSpecifiedScale` (`self.Fit1`) (* (`self.BaseScale`) (`KismetMathLibrary.FMin` 1.0 (/ (`self.FreeWide`) (`KismetMathLibrary.FMax` 1.0 (`self.Wide1`))))))
+  (set `self.Wide2` (`KismetMathLibrary.BreakVector2D` (`self.GetDesiredSize` (`self.Fit2`))))
+  (`ScaleBox.SetUserSpecifiedScale` (`self.Fit2`) (* (`self.BaseScale`) (`KismetMathLibrary.FMin` 1.0 (/ (`self.FreeWide`) (`KismetMathLibrary.FMax` 1.0 (`self.Wide2`))))))
+  (`self.ForceLayoutPrepass` (`self.TitleBox`))
+  (set `self.WideAll` (`KismetMathLibrary.BreakVector2D` (`self.GetDesiredSize` (`self.TitleBox`))))
+  (set `self.TitleX` (`KismetMathLibrary.FMin` (`self.MiddleX`) (- (- (`self.CardLeft`) 34.0) (* 0.5 (`self.WideAll`)))))
+  (set `self.TitleBottom` (`KismetMathLibrary.SelectFloat` 256.0 (`KismetMathLibrary.SelectFloat` 200.0 342.0 (`KismetStringLibrary.IsEmpty` (`self.Line2`))) (`self.bLongEnd`))))
+
+(event `DrawTie`
+  (params (Player :type "/Game/BallMania/Minigames/Core/BP_Minigame_PC Object Reference") (State :type "/Game/BallMania/Minigames/Core/BP_Minigame_GS Object Reference"))
+  ; everybody who rolls, by the place they tie for; your own tile goes to the middle
+  (`KismetArrayLibrary.Array_Clear` (`self.Tied`))
+  (set `self.Groups` 0)
+  (set `self.TiePlace` 0)
+  (for _index (range 1 13)
+    (set `self.InGroup` 0)
+    (for _array_element (`GameStateBase.PlayerArray` State)
+      (bind (_asbp_minigame_ps _bsuccess) (cast `/Game/BallMania/Minigames/Core/BP_Minigame_PS` _array_element :!pure true))
+      (if _bsuccess
+        (if (and (== (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.Placement` _asbp_minigame_ps) _index) (> (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.RollState` _asbp_minigame_ps) 0))
+          (`KismetArrayLibrary.Array_Add` (`self.Tied`) _asbp_minigame_ps)
+          (set `self.InGroup` (+ (`self.InGroup`) 1)))))
+    (if (> (`self.InGroup`) 0)
+      (set `self.Groups` (+ (`self.Groups`) 1))
+      (if (== (`self.TiePlace`) 0)
+        (set `self.TiePlace` _index))))
+  (set `self.Count` (`KismetArrayLibrary.Array_Length` (`self.Tied`)))
+  (`self.CentreMine` (`Controller.PlayerState` Player))
+  (`self.TieWords` State)
+  (`self.LayTiles` (`self.Count`))
+  (for _index_2 (range 12)
+    (if (< _index_2 (`self.Count`))
+      (`self.FillTile` _index_2 (`|GetArrayItem` (`self.Tied`) _index_2) State (== (`|GetArrayItem` (`self.Tied`) _index_2) (`Controller.PlayerState` Player))))))
+
+(event `CentreMine`
+  (params (Self1 :type "PlayerState Object Reference"))
+  (if (== (`self.Groups`) 1)
+    (for _index (range (`self.Count`))
+      (if (== (`|GetArrayItem` (`self.Tied`) _index) Self1)
+        (set `self.MineAt` _index)
+        (set `self.bMineTied` true)))
+    (if (and (`self.bMineTied`) (>= (`self.Count`) 2))
+      (`KismetArrayLibrary.Array_Swap` (`self.Tied`) (`self.MineAt`) (/ (`self.Count`) 2)))
+    (set `self.bMineTied` false)))
+
+(event `TieWords`
+  (params (State :type "/Game/BallMania/Minigames/Core/BP_Minigame_GS Object Reference"))
+  (bind (_asbp_team_gs _bsuccess) (cast `/Game/BallMania/Minigames/Core/BP_Team_GS` State :!pure true))
+  (`TextBlock.SetText` (`self.TieTitle`) (`KismetTextLibrary.Conv_StringToText` (`KismetMathLibrary.SelectString` "TIE! ROLL AGAIN!" "TIE-BREAKER!" (> (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.RollOffRound` State) 1))))
+  (set `self.W` "THIS GAME")
+  (if (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.Definition` State))
+    (set `self.W` (`KismetStringLibrary.ToUpper` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.DisplayName` (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.Definition` State)))))
+  (bind _words (`self.Nth` (`self.TiePlace`)))
+  (set `self.W` (`KismetMathLibrary.SelectString` (`KismetStringLibrary.Concat_StrStr` "HIGHEST DIE WINS " (`self.W`)) (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` "HIGHEST DIE TAKES " _words) " PLACE") (== (`self.TiePlace`) 1)))
+  ; a team game: the dice for 1st place choose the winning team (TeamWinner 255), or only who is first in it
+  (if _bsuccess
+    (if (== (`self.TiePlace`) 1)
+      (set `self.W` (`KismetMathLibrary.SelectString` "HIGHEST DIE WINS IT FOR THE TEAM" "HIGHEST DIE TAKES 1ST PLACE" (== (`/Game/BallMania/Minigames/Core/BP_Team_GS.TeamWinner` _asbp_team_gs) 255)))))
+  (if (> (`self.Groups`) 1)
+    (set `self.W` "HIGHEST DIE OF EACH TIE WINS IT"))
+  (`TextBlock.SetText` (`self.TieRule`) (`KismetTextLibrary.Conv_StringToText` (`self.W`))))
+
+(event `LayTiles`
+  (params (N :type Integer))
+  (bind (_x _y) (`KismetMathLibrary.BreakVector2D` (`self.GetDesiredSize` (`self.TileFit`))))
+  ; up to six in a row, more in two. The tiles keep their size and all get smaller together when they don't fit
+  (set `self.PerRow` (`KismetMathLibrary.SelectInt` N (/ (+ N 1) 2) (<= N 6)))
+  (for _index (range 12)
+    (bind _output (`|GetArrayItem` (`self.Tiles`) _index))
+    (if (`KismetSystemLibrary.IsValid` _output)
+      (`self.ShowPart` _output (or (< _index (`self.PerRow`)) (and (>= _index 6) (< (- _index 6) (- N (`self.PerRow`))))))
+      (`self.SetRenderTransformAngle` _output (`KismetMathLibrary.SelectFloat` (* 1.5 (`KismetMathLibrary.SignOfFloat` (- (`KismetMathLibrary.Conv_IntToDouble` (mod _index 6)) (* 0.5 (- (`KismetMathLibrary.Conv_IntToDouble` (`self.PerRow`)) 1.0))))) 0.0 (> N 1)))))
+  (`ScaleBox.SetUserSpecifiedScale` (`self.TileFit`) 1.0)
+  (`self.ForceLayoutPrepass` (`self.TileFit`))
+  (set `self.WideAll` _x)
+  (set `self.HighAll` _y)
+  (`ScaleBox.SetUserSpecifiedScale` (`self.TileFit`) (`KismetMathLibrary.FMin` 1.0 (`KismetMathLibrary.FMin` (/ (- (`self.Wide`) 100.0) (`KismetMathLibrary.FMax` 1.0 (`self.WideAll`))) (/ 695.0 (`KismetMathLibrary.FMax` 1.0 (`self.HighAll`))))))
+  ; again at the size it gets: this runs every tick just before the screen is drawn, and without it the tiles are drawn at the size measured above
+  (`self.ForceLayoutPrepass` (`self.TileFit`)))
+
+(event `ForWords`
+  (params (PS0 :type "/Game/BallMania/Minigames/Core/BP_Minigame_PS Object Reference") (State :type "/Game/BallMania/Minigames/Core/BP_Minigame_GS Object Reference"))
+  (bind (_asbp_team_gs _bsuccess) (cast `/Game/BallMania/Minigames/Core/BP_Team_GS` State :!pure true))
+  ; the words over a tile, in W: which tie it is when there are several. While the dice choose the winning team: which team this die is for. A lower tie is
+  ; between team-mates, and its number may still change with the team that wins. Only the players who did nothing all round roll against rivals (bMixed): they
+  ; are last whoever wins, so they keep the number
+  (set `self.bMixed` false)
+  (for _array_element (`self.Tied`)
+    (if (and (== (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.Placement` _array_element) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.Placement` PS0)) (!= (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.TeamIndex` _array_element) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.TeamIndex` PS0)))
+      (set `self.bMixed` true)))
+  (bind _words (`self.Nth` (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.Placement` PS0)))
+  (set `self.W` (`KismetMathLibrary.SelectString` (`KismetStringLibrary.Concat_StrStr` "TIE FOR " _words) "" (> (`self.Groups`) 1)))
+  (if (and _bsuccess (or (== (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.Placement` PS0) 1) (not (`self.bMixed`))))
+    (if (and (== (`/Game/BallMania/Minigames/Core/BP_Team_GS.TeamWinner` _asbp_team_gs) 255) (and (>= (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.TeamIndex` PS0) 0) (<= (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.TeamIndex` PS0) 1)))
+      (set `self.W` (`KismetStringLibrary.Concat_StrStr` (`KismetMathLibrary.SelectString` "FOR " "TIE IN " (== (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.Placement` PS0) 1)) (`|GetArrayItem` (`/Game/BallMania/Minigames/Core/BP_Team_GS.TeamNames` _asbp_team_gs) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.TeamIndex` PS0)))))))
+
+(event `FillTile`
+  (params (T0 :type Integer) (PS0 :type "/Game/BallMania/Minigames/Core/BP_Minigame_PS Object Reference") (State :type "/Game/BallMania/Minigames/Core/BP_Minigame_GS Object Reference") (bMine :type Boolean))
+  (bind _output (`|GetArrayItem` (`self.Tiles`) (`KismetMathLibrary.SelectInt` T0 (+ 6 (- T0 (`self.PerRow`))) (< T0 (`self.PerRow`)))))
+  (if (and (`KismetSystemLibrary.IsValid` _output) (`KismetSystemLibrary.IsValid` PS0))
+    (`self.ForWords` PS0 State)
+    (`/Game/BallMania/UI/Results/WBP_TieTile.SetWho` _output (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.BallName` State (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` PS0)) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` PS0) bMine 300.0 true (`self.W`))
+    ; a die that is thrown and rolling again: 1.3 s of tumbling from RollThrownAt, the time the host uses
+    (set `self.Alpha` 2.0)
+    (if (== (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.RollOffState` State) 2)
+      (if (== (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.RollState` PS0) 1)
+        (set `self.Alpha` (`KismetMathLibrary.FClamp` (/ (- (`GameStateBase.GetServerWorldTimeSeconds` State) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.RollThrownAt` PS0)) 1.3)))))
+    (if (== (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.RollOffState` State) 1)
+      (`/Game/BallMania/UI/Results/WBP_TieTile.SetDie` _output 0 1 0.0 0)
+      (elif (and (== (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.RollOffState` State) 2) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.bRollWaiting` PS0))
+        (`/Game/BallMania/UI/Results/WBP_TieTile.SetDie` _output (`KismetMathLibrary.SelectInt` 1 2 bMine) 1 0.0 0)
+        (elif (> (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.RollFace` PS0) 0)
+          (`/Game/BallMania/UI/Results/WBP_TieTile.SetDie` _output 3 (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.RollFace` PS0) (`self.Alpha`) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` PS0))
+          (else
+            (`/Game/BallMania/UI/Results/WBP_TieTile.SetDie` _output 0 1 0.0 0)))))))
+
+(event `CollectTiles`
+  (`KismetArrayLibrary.Array_Clear` (`self.Tiles`))
+  (for _index (range 6)
+    (bind _aswbp_tie_tile (cast `/Game/BallMania/UI/Results/WBP_TieTile` (`PanelWidget.GetChildAt` (`self.Tiles1`) _index)))
+    (`KismetArrayLibrary.Array_Add` (`self.Tiles`) _aswbp_tie_tile))
+  (for _index_2 (range 6)
+    (bind _aswbp_tie_tile_2 (cast `/Game/BallMania/UI/Results/WBP_TieTile` (`PanelWidget.GetChildAt` (`self.Tiles2`) _index_2)))
+    (`KismetArrayLibrary.Array_Add` (`self.Tiles`) _aswbp_tie_tile_2)))
+
+(event `DevCard`
+  (params (Count :type Integer) (InMode :type Integer) (You :type Integer) (bLong :type Boolean))
+  ; a picture with made-up players, in any phase; see WBP_SideCard.DevFill. Count 0 goes back
+  (`self.Close`)
+  (set `self.bDevShow` (> Count 0))
+  (if (> Count 0)
+    (set `self.bOpen` true)
+    (set `self.bRolled` false)
+    (set `self.bDevTie` false)
+    (set `self.At` (`GameplayStatics.GetTimeSeconds`))
+    (set `self.NextPaint` 0.0)
+    (set `self.TitleKey` "")
+    (`/Game/BallMania/UI/Results/WBP_SideCard.Reset` (`self.Card`))
+    (`/Game/BallMania/UI/Results/WBP_SideCard.DevFill` (`self.Card`) Count InMode You bLong)))
+
+(event `DevTie`
+  (params (Count :type Integer) (bLong :type Boolean))
+  ; a tie of Count made-up players; the middle one is you. Count 0 goes back
+  (`self.Close`)
+  (set `self.bDevShow` (> Count 0))
+  (set `self.bDevTie` (> Count 0))
+  (if (> Count 0)
+    (`TextBlock.SetText` (`self.TieTitle`) (`KismetTextLibrary.Conv_StringToText` "TIE-BREAKER!"))
+    (`TextBlock.SetText` (`self.TieRule`) (`KismetTextLibrary.Conv_StringToText` "HIGHEST DIE WINS SUMO SMASH"))
+    (set `self.Wide` 1920.0)
+    (`self.LayTiles` Count)
+    (for _index (range Count)
+      (bind _output (`|GetArrayItem` (`self.Tiles`) (`KismetMathLibrary.SelectInt` _index (+ 6 (- _index (`self.PerRow`))) (< _index (`self.PerRow`)))))
+      (`/Game/BallMania/UI/Results/WBP_TieTile.SetWho` _output (`KismetMathLibrary.SelectString` (`KismetMathLibrary.SelectString` "BigBallBrian2009" "CAPTAIN MUSHROOM" (== _index (/ Count 2))) (`|GetArrayItem` (`|MakeArray` "MIA" "SAM" "GRANDAD JOE" "PRIYA" "OLLIE" "CHLOE" "DAD" "ZED" "TOM" "AUNTIE BEV" "MAX" "GUS") _index) bLong) _index (== _index (/ Count 2)) 300.0 true "")
+      (`/Game/BallMania/UI/Results/WBP_TieTile.SetDie` _output (`KismetMathLibrary.SelectInt` 1 3 (== _index (/ Count 2))) (+ (mod (+ _index 4) 6) 1) 2.0 0))
+    (`self.LayTiles` Count)))
+
+(event `self.PreConstruct`
+  (params (IsDesignTime :type Boolean))
+  (`self.CollectTiles`))
+
+(event `Font`
+  (params (Target :type "TextBlock Object Reference") (Px :type "Float (double-precision)"))
+  ; the letter size in screen pixels at 1080p; a font's own size is three quarters of that
+  (`TextBlock.SetFont` Target (`SlateFontBlueprintLibrary.MakeSlateFontInfo` "/Game/BallMania/UI/Style/F_Sticker.F_Sticker" null (make `FontOutlineSettings` 0) "Regular" (* Px 0.75))))
+
+(event `ShowPart`
+  (params (Part :type "Widget Object Reference") (bShow :type Boolean))
+  (if bShow
+    (`self.SetVisibility` Part "HitTestInvisible")
+    (else
+      (`self.SetVisibility` Part "Collapsed"))))
+
+(fn `Nth`
+  (params (N :type Integer))
+  (returns (Words :type String))
+  (return (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` N) (`|GetArrayItem` (`|MakeArray` "TH" "ST" "ND" "RD" "TH") (`KismetMathLibrary.Clamp` N 0 4)))))

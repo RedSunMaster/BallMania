@@ -1,0 +1,37 @@
+(event `self.Construct`
+  ; the lobby's old pieces (code card, mode pill, setup hint) stay in the tree, hidden, for rollback
+  (`self.SetVisibility` (`self.CodeCard`) "Collapsed")
+  (`self.SetVisibility` (`self.HintCard`) "Collapsed")
+  (`self.SetVisibility` (`self.Title`) "Collapsed")
+  ; nothing to see until the first players are read
+  (`self.SetVisibility` (`self.Party`) "Hidden")
+  (`self.SetVisibility` (`self.Strip`) "Hidden"))
+
+(event `self.Tick`
+  (params (MyGeometry :type "Geometry Structure") (InDeltaTime :type "Float (single-precision)"))
+  ; the party card at the top right, the buttons at the bottom, STARTING IN 3 at the top left
+  (bind (_gs _isgs) (cast `@GS` (`GameplayStatics.GetGameState`) :!pure true))
+  (bind (_pc _ispc) (cast `@LPC` (`self.GetOwningPlayer` self) :!pure true))
+  (if (and _isgs _ispc)
+    (if (and (`@SYS.IsValid` _gs) (`@SYS.IsValid` _pc))
+      (`self.Draw` _gs _pc InDeltaTime))))
+
+(event `Draw`
+  (params (State :type "@GS Object Reference") (Player :type "@LPC Object Reference") (Dt :type "Float (double-precision)"))
+  (set `self.Pad` -1)
+  (if (`@SYS.IsValid` (`@LPC.FocusStation` Player))
+    (set `self.Pad` (`@STATION.Kind` (`@LPC.FocusStation` Player))))
+  (`@PCARD.Feed` (`self.Party`) Player State Dt (== (`self.Pad`) 0))
+  (`@STRIP.Feed` (`self.Strip`) (`@PCARD.bMeReady` (`self.Party`)) (`@PCARD.bMeHost` (`self.Party`)) (`self.Pad`) (`@KM.FClamp` (/ (`@LPC.ForceHeld` Player) 0.8) 0.0 1.0) (`@KM.SelectInt` (`@PCARD.MinPlayers` (`self.Party`)) 0 (> (`@PCARD.Missing` (`self.Party`)) 0)) (`@PCARD.bGuestSettings` (`self.Party`)))
+  (if (> (`@PCARD.Num` (`self.Party`)) 0)
+    (`self.SetVisibility` (`self.Party`) "HitTestInvisible")
+    (`self.SetVisibility` (`self.Strip`) "HitTestInvisible"))
+  ; everybody is ready: 3, 2, 1
+  (if (and (>= (`@GS.ReadyLeft` State) 0) (> (`@PCARD.Num` (`self.Party`)) 0))
+    (`TextBlock.SetText` (`self.Title`) (`@TXT.Conv_StringToText` (`@KM.SelectString` (`@KS.Concat_StrStr` "STARTING IN " (`@KS.Conv_IntToString` (`@GS.ReadyLeft` State))) "STARTING!" (> (`@GS.ReadyLeft` State) 0))))
+    (`self.SetVisibility` (`self.Title`) "HitTestInvisible")
+    (else
+      (`self.SetVisibility` (`self.Title`) "Collapsed"))))
+
+(event `ToggleCode`
+  (`@PCARD.ToggleCode` (`self.Party`)))

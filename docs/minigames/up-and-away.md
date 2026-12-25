@@ -439,6 +439,10 @@ docs/implementation.md and docs/minigame-framework.md. Tick the checklist.
 
 ## Playtest notes
 
+### 26 December 2026: the winner stands on the hill (tested by script only)
+
+The shared winner's place is 900 over `ArenaCentre`, which here is the hilltop itself, so the winner stood half in the ground. `BP_MG_UpAndAway_GM.DeclareWinner` now sets it on top (927). A ball that is within 330 of the middle at the end is moved to 420 out, or it would stand in the winner. Checked with three players (one computer, no lag): a dice winner, and the gold balloon's rider with another ball on the hilltop.
+
 ### 21 December 2026 · 3+ only, player-count filter (tested by script only)
 
 Richard confirmed the minimum is 3 and asked for no two-player version. What changed:

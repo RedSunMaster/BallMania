@@ -517,6 +517,10 @@ With 2 players, the shown post measured 66 × 57 cm half-extents on host and cli
 
 **For Richard:** the 1.3 and 0.05 perch values, and `BumpScale` 0.9 against Sumo's 1.0.
 
+### 26 December 2026: error on a map change (tested by script only)
+
+`BP_HD_PC`'s tick read `Phase` from a game state that was already on its way out while the map changed. It now asks `IsValid` first. The roll-off suite `modes` ended as passed twice, and ten map changes between this game and Shunt! gave no Blueprint error. The same suite then showed the same fault in `BP_SeeThroughView`, fixed the same way.
+
 ### Build notes
 
 - The game mode picks sites at each drain, preferring clear sites unused last wave. If all sites of a kind are occupied, it chooses the one with the most clearance. A launch just before activation clears late arrivals. The gate covers the ramp length to block side jumps.

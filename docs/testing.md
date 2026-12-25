@@ -8,6 +8,8 @@ How Richard can test the game by himself. Built on 17 December 2026 and tested b
 2. Open any minigame map, or `Lobby/Lobby`, and press Play. The first window is the host: play in that one. The others are test players.
 3. Press **F6** in the host window for the dev menu.
 
+No ball after pressing Play? Ctrl was held. Stop and press Play again.
+
 One player is enough for anything that doesn't need other balls: leave Number of Players at 1.
 
 F6 works in the lobby and in every minigame map. It doesn't work in the main menu, or in a map whose game mode isn't a minigame's (the art kit gallery).
@@ -80,6 +82,7 @@ The other Play In Editor windows are real network clients, so anything they do i
 - `gate_crashers_shapes.py` (sharing a hole, jumping, a miss, the win; about a minute) and `gate_crashers_climb.py` (twelve gates as dealt, then everybody missing; about 100 s), with the GateCrashers map open. `gate_crashers.py` tests the old rules.
 - A script that turns on `p.NetShowCorrections` must turn it off again: it stays on in the editor and draws red and green wire balls in every later game.
 - `shunt_round.py`: Shunt! with a host and one client, with the Shunt map open. `rules` checks every rule once and a leaver's filler (about 80 s), `round` plays a normal round, `large` shows the big yard. Set `SHU_MODE` and `SHU_LAG` in front of it.
+- `results_card.py`: pictures and checks of the results screen in any game, showdown or board match; run it by itself, not through `run.py`. For Shunt!, `--metres`, `--idle`, `--bots`, `--lean` and `--leave` set up an ending and check winner, order and pay on every machine (`CHECKS`). `--mode jarboard` with a game's name plays that game from a Cookie Grab board.
 - `hey_presto_nojump.py` (HeyPresto map, about 40 s) and `crate_expectations_end.py` (CrateExpectations map, the last 15 seconds, about 100 s). `crate_expectations_round.py` waits on both machines' clocks: a client's can run about 0.1 s ahead of the host's.
 - `lobby_boost.py`: Left Shift in the lobby, host and client, and nothing with a menu open.
 

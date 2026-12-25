@@ -1,0 +1,47 @@
+(event `Aim`
+  (params (Eye :type "Vector Structure") (Look :type "Rotator Structure") (Fov0 :type "Float (double-precision)"))
+  (bind (_ascamera_actor _bsuccess) (cast `CameraActor` (`self.GetViewTarget`) :!pure true))
+  ; what is at the target spot: the winner's ball if it is roughly in the picture, otherwise whatever the game's camera looks at
+  (set `self.Dir` (`KismetMathLibrary.GetForwardVector` Look))
+  (set `self.Dist` 0.0)
+  (if (`KismetSystemLibrary.IsValid` (`self.Ball`))
+    (`self.FindBall` Eye))
+  ; the engine keeps the height of the view: the angle belongs to the camera's own shape (AspectRatio), not the window's
+  (set `self.Shape` 1.7778)
+  (if _bsuccess
+    (set `self.Shape` (`CameraComponent.AspectRatio` (`CameraActor.CameraComponent` _ascamera_actor))))
+  (set `self.TanV` (/ (`KismetMathLibrary.DegTan` (* 0.5 Fov0)) (`self.Shape`)))
+  (if (> (`self.Dist`) 1.0)
+    ; closer, so the ball is about BallPx from its middle to its edge, but never more than MaxZoom
+    (set `self.TanV` (`KismetMathLibrary.FClamp` (/ (* (`self.Size`) 540.0) (* (`self.Dist`) (`self.BallPx`))) (* (`self.TanV`) (`self.MaxZoom`)) (`self.TanV`))))
+  (set `self.Zoomed` (* 2.0 (`KismetMathLibrary.DegAtan` (* (`self.TanV`) (`self.Shape`)))))
+  ; Wide, the screen's width when it is 1080 high, comes from WBP_ResultsScreen
+  (set `self.OffX` (* (/ (- (`KismetMathLibrary.FMax` (- (`self.Wide`) (`self.FromRight`)) (* 0.5 (- (`self.Wide`) 880.0))) (* 0.5 (`self.Wide`))) 540.0) (`self.TanV`)))
+  (set `self.OffY` (`KismetMathLibrary.SelectFloat` (* (/ (- 540.0 (`self.BallY`)) 540.0) (`self.TanV`)) 0.0 (> (`self.Dist`) 1.0)))
+  (`self.Solve`))
+
+(event `FindBall`
+  (params (Eye :type "Vector Structure"))
+  (set `self.ToBall` (- (`Actor.K2_GetActorLocation` (`self.Ball`)) Eye))
+  (if (> (`KismetMathLibrary.Dot_VectorVector` (`KismetMathLibrary.Normal` (`self.ToBall`)) (`self.Dir`)) 0.75)
+    (set `self.Dir` (`KismetMathLibrary.Normal` (`self.ToBall`)))
+    (set `self.Size` (* (`self.BallRadius`) (.z (`Actor.GetActorScale3D` (`self.Ball`)))))
+    (set `self.Dist` (`KismetMathLibrary.VSize` (`self.ToBall`)))))
+
+(event `Solve`
+  ; the level camera (no roll) that sees Dir at OffX right and OffY up from its middle
+  (set `self.Pitch` (- (`KismetMathLibrary.DegAsin` (`KismetMathLibrary.FClamp` (* (.z (`self.Dir`)) (`KismetMathLibrary.Sqrt` (/ (+ (+ 1.0 (* (`self.OffX`) (`self.OffX`))) (* (`self.OffY`) (`self.OffY`))) (+ 1.0 (* (`self.OffY`) (`self.OffY`)))))) -1.0)) (`KismetMathLibrary.DegAtan` (`self.OffY`))))
+  (set `self.Yaw` (- (`KismetMathLibrary.DegAtan2` (.y (`self.Dir`)) (.x (`self.Dir`))) (`KismetMathLibrary.DegAtan2` (`self.OffX`) (- (`KismetMathLibrary.DegCos` (`self.Pitch`)) (* (`self.OffY`) (`KismetMathLibrary.DegSin` (`self.Pitch`)))))))
+  (set `self.Turned` (`KismetMathLibrary.MakeRotator` 0.0 (`self.Pitch`) (`self.Yaw`))))
+
+(fn `BlueprintModifyCamera`
+  (params (DeltaTime :type "Float (single-precision)") (ViewLocation :type "Vector Structure") (ViewRotation :type "Rotator Structure") (FOV :type "Float (single-precision)"))
+  (returns (NewViewLocation :type "Vector Structure") (NewViewRotation :type "Rotator Structure") (NewFOV :type "Float (single-precision)"))
+  ; Turns the results camera, on this player's machine only, so that the winner stands left of WBP_SideCard and under the title. It works after any game's
+  ; own camera, so no game needs to know. Without a winner's ball it only turns to the side.
+  (set `self.Mix` (`KismetMathLibrary.FInterpTo` (`self.Mix`) (`KismetMathLibrary.SelectFloat` 1.0 0.0 (`self.bOn`)) DeltaTime 3.0))
+  (if (< (`self.Mix`) 0.002)
+    (return ViewLocation ViewRotation FOV)
+    (else
+      (`self.Aim` ViewLocation ViewRotation FOV)
+      (return ViewLocation (`KismetMathLibrary.RLerp` ViewRotation (`self.Turned`) (`self.Mix`) true) (`KismetMathLibrary.Lerp` FOV (`self.Zoomed`) (`self.Mix`))))))

@@ -1,0 +1,354 @@
+(event `self.Construct`
+  (`self.HideAll`))
+
+(event `HideAll`
+  (`self.ShowPart` (`self.TieLayer`) false)
+  (`self.ShowPart` (`self.TitleBox`) false)
+  (`self.ShowPart` (`self.Hero`) false)
+  (`self.ShowPart` (`self.Card`) false))
+
+(event `Feed`
+  (params (Player :type "/Game/BallMania/Minigames/Core/BP_Minigame_PC Object Reference") (State :type "/Game/BallMania/Minigames/Core/BP_Minigame_GS Object Reference") (OldPanel :type "Widget Object Reference") (OldTag :type "Widget Object Reference"))
+  ; called every tick by WBP_MinigameHUD, after it has drawn the old results. Those stay as they were for split screen (on hold) and are hidden here otherwise
+  (if (and (or (== (`@GS.Phase` State) 2) (`self.bDevShow`)) (<= (`GameplayStatics.GetNumLocalPlayerControllers`) 1))
+    (`self.ShowPart` OldPanel false)
+    (`self.ShowPart` OldTag false)
+    (`self.Run` Player State)
+    (else
+      (if (`self.bOpen`)
+        (`self.Close`)))))
+
+(event `Close`
+  (set `self.bOpen` false)
+  (`self.HideAll`)
+  (if (`@SYS.IsValid` (`self.Shift`))
+    (set `@SHIFT.bOn` (`self.Shift`) false)
+    (set `@SHIFT.Mix` (`self.Shift`) 0.0)))
+
+(event `Run`
+  (params (Player :type "/Game/BallMania/Minigames/Core/BP_Minigame_PC Object Reference") (State :type "/Game/BallMania/Minigames/Core/BP_Minigame_GS Object Reference"))
+  (set `self.Now` (`GameplayStatics.GetTimeSeconds`))
+  (set `self.Dt` (`GameplayStatics.GetWorldDeltaSeconds`))
+  (if (not (`self.bOpen`))
+    (set `self.bOpen` true)
+    (set `self.bRolled` false)
+    (set `self.At` (`self.Now`))
+    (set `self.NextPaint` 0.0)
+    (`@CARD.Reset` (`self.Card`)))
+  (set `self.bRolling` (or (and (>= (`@GS.RollOffState` State) 1) (<= (`@GS.RollOffState` State) 4)) (`self.bDevTie`)))
+  (if (`self.bRolling`)
+    (set `self.bRolled` true)
+    (elif (`self.bRolled`)
+      ; the last die has settled it: straight on to the title and the card, which has 6 s left
+      (set `self.bRolled` false)
+      (set `self.NextPaint` 0.0)
+      (set `self.At` (- (`self.Now`) (`self.CardDelay`)))))
+  (set `self.T` (- (`self.Now`) (`self.At`)))
+  (bind (_wide _high) (`@KM.BreakVector2D` (`SlateBlueprintLibrary.GetLocalSize` (`self.GetCachedGeometry`))))
+  (set `self.Wide` (`@KM.FMax` _wide 1000.0))
+  (`self.TurnCamera` Player State)
+  (`self.TurnFace` Player State)
+  (`self.ShowPart` (`self.TieLayer`) (`self.bRolling`))
+  (if (`self.bRolling`)
+    (`self.ShowPart` (`self.TitleBox`) false)
+    (`self.ShowPart` (`self.Hero`) false)
+    (`self.ShowPart` (`self.Card`) false)
+    (if (not (`self.bDevTie`))
+      (`self.DrawTie` Player State))
+    (else
+      (`self.DrawCard` Player State)
+      (`self.DrawTitle` State))))
+
+(event `TurnCamera`
+  (params (Player :type "/Game/BallMania/Minigames/Core/BP_Minigame_PC Object Reference") (State :type "/Game/BallMania/Minigames/Core/BP_Minigame_GS Object Reference"))
+  (if (not (`@SYS.IsValid` (`self.Shift`)))
+    (bind _new (`PlayerCameraManager.AddNewCameraModifier` (`PlayerController.PlayerCameraManager` Player) "/Game/BallMania/UI/Results/BP_ResultsShift.BP_ResultsShift_C"))
+    (bind (_as _ok) (cast `@SHIFT` _new :!pure true))
+    (set `self.Shift` _as))
+  (if (`@SYS.IsValid` (`self.Shift`))
+    (set `@SHIFT.Wide` (`self.Shift`) (`self.Wide`))
+    (set `@SHIFT.Ball` (`self.Shift`) (`@GS.WinnerBall` State))
+    (set `@SHIFT.bOn` (`self.Shift`) (not (`self.bRolling`)))))
+
+(event `TurnFace`
+  (params (Player :type "@PC Object Reference") (State :type "@GS Object Reference"))
+  ; the winner looks into this machine's own results camera all the time, wherever that is. Left alone a ball's head follows its player's view (or that view
+  ; turned round), which knows nothing of this camera: it circles the winner on every machine by itself.
+  ; BrdFeed is BP_Character's way in for the head: for show only, nothing goes over the network, and a quarter of a second after the last call the ball has
+  ; its head back. On the board BP_BoardLife feeds it already
+  (if (not (`@KM.ClassIsChildOf` (`GameplayStatics.GetObjectClass` State) "/Game/BallMania/Board/Core/BP_Board_GS.BP_Board_GS_C"))
+    (if (`@SYS.IsValid` (`@GS.WinnerBall` State))                  ; not while the map changes
+      (bind (_ball _ok) (cast `@CHAR` (`@GS.WinnerBall` State) :!pure true))
+      (if _ok
+        (`self.FeedFace` _ball (`SceneComponent.K2_GetComponentLocation` (`@CHAR.Ball` _ball)) (`PlayerCameraManager.GetCameraLocation` (`PlayerController.PlayerCameraManager` Player)))))))
+
+(event `FeedFace`
+  (params (Ball :type "@CHAR Object Reference") (Middle :type "Vector Structure") (Eye :type "Vector Structure"))
+  ; up to 50 degrees up, as when a ball looks back at its own player. It turns there from where it looked, in about a quarter of a second
+  (set `self.FaceAt` (`@KM.FindLookAtRotation` Middle Eye))
+  (set `self.FaceYaw` (+ (`@CHAR.HeadYawNow` Ball) (* (`@KM.NormalizeAxis` (- (.yaw (`self.FaceAt`)) (`@CHAR.HeadYawNow` Ball))) (`@KM.FClamp` (* (`self.Dt`) 14.0) 0.0 1.0))))
+  (`@CHAR.BrdFeed` Ball (`self.FaceYaw`) (`@KM.FClamp` (`@KM.NormalizeAxis` (.pitch (`self.FaceAt`))) -20.0 50.0) (- Middle (`Actor.K2_GetActorLocation` Ball))))
+
+(event `DrawCard`
+  (params (Player :type "/Game/BallMania/Minigames/Core/BP_Minigame_PC Object Reference") (State :type "/Game/BallMania/Minigames/Core/BP_Minigame_GS Object Reference"))
+  (set `self.bIn` (and (> (`self.T`) (`self.CardDelay`)) (> (`@CARD.Num` (`self.Card`)) 0)))
+  (if (or (> (`self.Now`) (`self.NextPaint`)) (< (`@CARD.Slide` (`self.Card`)) 1.0))
+    (set `self.NextPaint` (+ (`self.Now`) 0.1))
+    (`@CARD.Gather` (`self.Card`) Player State)
+    (`@CARD.Paint` (`self.Card`) (`self.T`) (`self.Dt`))
+    (`@CARD.Champion` (`self.Card`)))
+  (`self.ShowPart` (`self.Card`) (`self.bIn`))
+  ; it comes in from the right
+  (set `self.In` (- 1.0 (`@KM.FClamp` (/ (- (`self.T`) (`self.CardDelay`)) 0.4) 0.0 1.0)))
+  (`self.SetRenderTranslation` (`self.Card`) (`@KM.MakeVector2D` (* 950.0 (* (`self.In`) (* (`self.In`) (`self.In`)))) 0.0)))
+
+(event `DrawTitle`
+  (params (State :type "/Game/BallMania/Minigames/Core/BP_Minigame_GS Object Reference"))
+  (`self.FindTitle` State)
+  (`self.ShowPart` (`self.TitleBox`) (and (> (`self.T`) 0.25) (or (`self.bWinner`) (> (`self.T`) 0.6))))
+  (set `self.CardLeft` (- (`self.Wide`) (+ 40.0 (`@CARD.Width` (`self.Card`)))))
+  ; over the winner, 670 from the left on a 16:9 screen; moved left when a long name would come near the card
+  (set `self.MiddleX` (`@KM.FMax` (- (`self.Wide`) 1250.0) (* 0.5 (- (`self.Wide`) 880.0))))
+  (set `self.NewKey` (`@KS.Concat_StrStr` (`@KS.Concat_StrStr` (`self.Line1`) (`self.Line2`)) (`@KS.Conv_DoubleToString` (`self.CardLeft`))))
+  (if (not (`@KS.EqualEqual_StrStr` (`self.NewKey`) (`self.TitleKey`)))
+    (set `self.TitleKey` (`self.NewKey`))
+    (`self.FitTitle`))
+  (set `self.Pop` (`@KM.FClamp` (/ (- (`self.T`) 0.25) 0.18) 0.0 1.0))
+  (`self.SetRenderScale` (`self.TitleBox`) (`@KM.MakeVector2D` (+ 0.7 (* 0.3 (`self.Pop`))) (+ 0.7 (* 0.3 (`self.Pop`)))))
+  (bind _slot (`WidgetLayoutLibrary.SlotAsCanvasSlot` (`self.TitleBox`)))
+  (`CanvasPanelSlot.SetPosition` _slot (`@KM.MakeVector2D` (`self.TitleX`) (`self.TitleBottom`)))
+  ; nobody's ball in the picture, or somebody else's: the winner's portrait stands in
+  (set `self.bHero` (and (and (> (`self.T`) 0.25) (>= (`@CARD.BestSeat` (`self.Card`)) 0)) (and (`@KS.EqualEqual_StrStr` (`self.Line1`) (`@CARD.Best` (`self.Card`))) (!= (`self.BallSeat`) (`@CARD.BestSeat` (`self.Card`))))))
+  (`self.ShowPart` (`self.Hero`) (`self.bHero`))
+  (if (`self.bHero`)
+    (`@TILE.SetWho` (`self.Hero`) (`@CARD.Best` (`self.Card`)) (`@CARD.BestSeat` (`self.Card`)) false 430.0 false "")
+    (bind _heroslot (`WidgetLayoutLibrary.SlotAsCanvasSlot` (`self.Hero`)))
+    (`CanvasPanelSlot.SetPosition` _heroslot (`@KM.MakeVector2D` (`self.MiddleX`) 360.0))))
+
+(event `FindTitle`
+  (params (State :type "/Game/BallMania/Minigames/Core/BP_Minigame_GS Object Reference"))
+  (set `self.Line1` "")
+  (set `self.Line2` "WINS!")
+  (set `self.BallSeat` -1)
+  (bind (_ball _hasball) (cast `@CHAR` (`@GS.WinnerBall` State) :!pure true))
+  (if _hasball
+    (if (`@SYS.IsValid` _ball)                  ; not while the map changes
+      (set `self.BallSeat` (`@CHAR.ColorIndex` _ball))))
+  (if (>= (`@CARD.Mode` (`self.Card`)) 3)
+    (set `self.Line1` (`@CARD.Best` (`self.Card`)))
+    (set `self.Line2` (`|GetArrayItem` (`|MakeArray` "WINS THE SHOWDOWN!" "WINS COOKIE GRAB!" "WINS THE RACE!") (`@KM.Clamp` (- (`@CARD.Mode` (`self.Card`)) 3) 0 2)))
+    (else
+      (if (>= (`self.BallSeat`) 0)
+        (set `self.Line1` (`@GS.BallName` State (`self.BallSeat`)))
+        (else
+          (`self.ReadWinnerName` (`@GS.WinnerName` State) (`@GS.ShowAliveCount` State))))))
+  (set `self.bWinner` (not (`@KS.IsEmpty` (`self.Line1`))))
+  (if (`self.bDevShow`)
+    (set `self.Line1` (`@CARD.Best` (`self.Card`)))
+    (if (< (`@CARD.Mode` (`self.Card`)) 3)
+      (set `self.Line2` "WINS!"))
+    (set `self.BallSeat` (`@CARD.BestSeat` (`self.Card`)))))
+
+(event `ReadWinnerName`
+  (params (Winner :type String) (bElimination :type Boolean))
+  ; WinnerName without a ball: "ORANGE WINS!", "SURVIVORS WIN!", "DRAW!", sometimes with a second line that the card already tells
+  (bind (_first _rest _split) (`@KS.Split` Winner "
+"))
+  (set `self.W` (`@KM.SelectString` _first Winner _split))
+  (if (`@KS.StartsWith` (`self.W`) "TEAM ")
+    (set `self.W` (`@KS.RightChop` (`self.W`) 5)))
+  (set `self.Line1` (`self.W`))
+  (set `self.Line2` "")
+  (if (`@KS.IsEmpty` (`self.W`))
+    (set `self.Line1` (`@KM.SelectString` "EVERYONE FELL!" "DRAW!" bElimination))
+    (elif (`@KS.EndsWith` (`self.W`) " WINS!")
+      (set `self.Line1` (`@KS.LeftChop` (`self.W`) 6))
+      (set `self.Line2` "WINS!")
+      (elif (`@KS.EndsWith` (`self.W`) " WIN!")
+        (set `self.Line1` (`@KS.LeftChop` (`self.W`) 5))
+        (set `self.Line2` "WIN!")))))
+
+(event `FitTitle`
+  ; two lines of 146, or 100 at the end of a match where the second line is long. A long line shrinks to what is free left of the card
+  (set `self.bLongEnd` (> (`@KS.Len` (`self.Line2`)) 6))
+  (set `self.BaseScale` (`@KM.SelectFloat` 0.7 (`@KM.SelectFloat` 0.8 1.0 (`@KS.IsEmpty` (`self.Line2`))) (`self.bLongEnd`)))
+  (`TextBlock.SetText` (`self.Title1`) (`@TXT.Conv_StringToText` (`self.Line1`)))
+  (`TextBlock.SetText` (`self.Title2`) (`@TXT.Conv_StringToText` (`self.Line2`)))
+  (`self.ShowPart` (`self.Fit2`) (not (`@KS.IsEmpty` (`self.Line2`))))
+  ; the lines stand closer than the font puts them
+  (`VerticalBoxSlot.SetPadding` (`WidgetLayoutLibrary.SlotAsVerticalBoxSlot` (`self.Fit2`)) (make `Margin` 0.0 (* -62.0 (`self.BaseScale`)) 0.0 0.0))
+  (set `self.FreeWide` (- (`self.CardLeft`) 90.0))
+  (`ScaleBox.SetUserSpecifiedScale` (`self.Fit1`) (`self.BaseScale`))
+  (`ScaleBox.SetUserSpecifiedScale` (`self.Fit2`) (`self.BaseScale`))
+  (`self.ForceLayoutPrepass` (`self.TitleBox`))
+  (bind (_w1 _h1) (`@KM.BreakVector2D` (`self.GetDesiredSize` (`self.Fit1`))))
+  (set `self.Wide1` _w1)
+  (`ScaleBox.SetUserSpecifiedScale` (`self.Fit1`) (* (`self.BaseScale`) (`@KM.FMin` 1.0 (/ (`self.FreeWide`) (`@KM.FMax` 1.0 (`self.Wide1`))))))
+  (bind (_w2 _h2) (`@KM.BreakVector2D` (`self.GetDesiredSize` (`self.Fit2`))))
+  (set `self.Wide2` _w2)
+  (`ScaleBox.SetUserSpecifiedScale` (`self.Fit2`) (* (`self.BaseScale`) (`@KM.FMin` 1.0 (/ (`self.FreeWide`) (`@KM.FMax` 1.0 (`self.Wide2`))))))
+  (`self.ForceLayoutPrepass` (`self.TitleBox`))
+  (bind (_w _h) (`@KM.BreakVector2D` (`self.GetDesiredSize` (`self.TitleBox`))))
+  (set `self.WideAll` _w)
+  (set `self.TitleX` (`@KM.FMin` (`self.MiddleX`) (- (- (`self.CardLeft`) 34.0) (* 0.5 (`self.WideAll`)))))
+  (set `self.TitleBottom` (`@KM.SelectFloat` 256.0 (`@KM.SelectFloat` 200.0 342.0 (`@KS.IsEmpty` (`self.Line2`))) (`self.bLongEnd`))))
+
+(event `DrawTie`
+  (params (Player :type "/Game/BallMania/Minigames/Core/BP_Minigame_PC Object Reference") (State :type "/Game/BallMania/Minigames/Core/BP_Minigame_GS Object Reference"))
+  ; everybody who rolls, by the place they tie for; your own tile goes to the middle
+  (`@KA.Array_Clear` (`self.Tied`))
+  (set `self.Groups` 0)
+  (set `self.TiePlace` 0)
+  (for _place (range 1 13)
+    (set `self.InGroup` 0)
+    (for _raw (`GameStateBase.PlayerArray` State)
+      (bind (_ps _ok) (cast `@PS` _raw :!pure true))
+      (if _ok
+        (if (and (== (`@PS.Placement` _ps) _place) (> (`@PS.RollState` _ps) 0))
+          (`@KA.Array_Add` (`self.Tied`) _ps)
+          (set `self.InGroup` (+ (`self.InGroup`) 1)))))
+    (if (> (`self.InGroup`) 0)
+      (set `self.Groups` (+ (`self.Groups`) 1))
+      (if (== (`self.TiePlace`) 0)
+        (set `self.TiePlace` _place))))
+  (set `self.Count` (`@KA.Array_Length` (`self.Tied`)))
+  (`self.CentreMine` (`Controller.PlayerState` Player))
+  (`self.TieWords` State)
+  (`self.LayTiles` (`self.Count`))
+  (for _t (range 0 12)
+    (if (< _t (`self.Count`))
+      (`self.FillTile` _t (`|GetArrayItem` (`self.Tied`) _t) State (== (`|GetArrayItem` (`self.Tied`) _t) (`Controller.PlayerState` Player))))))
+
+(event `CentreMine`
+  (params (Self1 :type "PlayerState Object Reference"))
+  (if (== (`self.Groups`) 1)
+    (for _i (range 0 (`self.Count`))
+      (if (== (`|GetArrayItem` (`self.Tied`) _i) Self1)
+        (set `self.MineAt` _i)
+        (set `self.bMineTied` true)))
+    (if (and (`self.bMineTied`) (>= (`self.Count`) 2))
+      (`@KA.Array_Swap` (`self.Tied`) (`self.MineAt`) (/ (`self.Count`) 2)))
+    (set `self.bMineTied` false)))
+
+(event `TieWords`
+  (params (State :type "/Game/BallMania/Minigames/Core/BP_Minigame_GS Object Reference"))
+  (`TextBlock.SetText` (`self.TieTitle`) (`@TXT.Conv_StringToText` (`@KM.SelectString` "TIE! ROLL AGAIN!" "TIE-BREAKER!" (> (`@GS.RollOffRound` State) 1))))
+  (set `self.W` "THIS GAME")
+  (if (`@SYS.IsValid` (`@GS.Definition` State))
+    (set `self.W` (`@KS.ToUpper` (`@DEF.DisplayName` (`@GS.Definition` State)))))
+  (set `self.W` (`@KM.SelectString` (`@KS.Concat_StrStr` "HIGHEST DIE WINS " (`self.W`)) (`@KS.Concat_StrStr` (`@KS.Concat_StrStr` "HIGHEST DIE TAKES " (`self.Nth` (`self.TiePlace`))) " PLACE") (== (`self.TiePlace`) 1)))
+  ; a team game: the dice for 1st place choose the winning team (TeamWinner 255), or only who is first in it
+  (bind (_team _isteam) (cast `/Game/BallMania/Minigames/Core/BP_Team_GS` State :!pure true))
+  (if _isteam
+    (if (== (`self.TiePlace`) 1)
+      (set `self.W` (`@KM.SelectString` "HIGHEST DIE WINS IT FOR THE TEAM" "HIGHEST DIE TAKES 1ST PLACE" (== (`/Game/BallMania/Minigames/Core/BP_Team_GS.TeamWinner` _team) 255)))))
+  (if (> (`self.Groups`) 1)
+    (set `self.W` "HIGHEST DIE OF EACH TIE WINS IT"))
+  (`TextBlock.SetText` (`self.TieRule`) (`@TXT.Conv_StringToText` (`self.W`))))
+
+(fn `Nth`
+  (params (N :type Integer))
+  (returns (Words :type String))
+  (return (`@KS.Concat_StrStr` (`@KS.Conv_IntToString` N) (`|GetArrayItem` (`|MakeArray` "TH" "ST" "ND" "RD" "TH") (`@KM.Clamp` N 0 4)))))
+
+(event `LayTiles`
+  (params (N :type Integer))
+  ; up to six in a row, more in two. The tiles keep their size and all get smaller together when they don't fit
+  (set `self.PerRow` (`@KM.SelectInt` N (/ (+ N 1) 2) (<= N 6)))
+  (for _t (range 0 12)
+    (bind _tile (`|GetArrayItem` (`self.Tiles`) _t))
+    (if (`@SYS.IsValid` _tile)
+      (`self.ShowPart` _tile (or (< _t (`self.PerRow`)) (and (>= _t 6) (< (- _t 6) (- N (`self.PerRow`))))))
+      (`self.SetRenderTransformAngle` _tile (`@KM.SelectFloat` (* 1.5 (`@KM.SignOfFloat` (- (`@KM.Conv_IntToDouble` (mod _t 6)) (* 0.5 (- (`@KM.Conv_IntToDouble` (`self.PerRow`)) 1.0))))) 0.0 (> N 1)))))
+  (`ScaleBox.SetUserSpecifiedScale` (`self.TileFit`) 1.0)
+  (`self.ForceLayoutPrepass` (`self.TileFit`))
+  (bind (_w _h) (`@KM.BreakVector2D` (`self.GetDesiredSize` (`self.TileFit`))))
+  (set `self.WideAll` _w)
+  (set `self.HighAll` _h)
+  (`ScaleBox.SetUserSpecifiedScale` (`self.TileFit`) (`@KM.FMin` 1.0 (`@KM.FMin` (/ (- (`self.Wide`) 100.0) (`@KM.FMax` 1.0 (`self.WideAll`))) (/ 695.0 (`@KM.FMax` 1.0 (`self.HighAll`))))))
+  ; again at the size it gets: this runs every tick just before the screen is drawn, and without it the tiles are drawn at the size measured above
+  (`self.ForceLayoutPrepass` (`self.TileFit`)))
+
+(event `ForWords`
+  (params (PS0 :type "@PS Object Reference") (State :type "@GS Object Reference"))
+  ; the words over a tile, in W: which tie it is when there are several. While the dice choose the winning team: which team this die is for. A lower tie is
+  ; between team-mates, and its number may still change with the team that wins. Only the players who did nothing all round roll against rivals (bMixed): they
+  ; are last whoever wins, so they keep the number
+  (set `self.bMixed` false)
+  (for _other (`self.Tied`)
+    (if (and (== (`@PS.Placement` _other) (`@PS.Placement` PS0)) (!= (`@PS.TeamIndex` _other) (`@PS.TeamIndex` PS0)))
+      (set `self.bMixed` true)))
+  (set `self.W` (`@KM.SelectString` (`@KS.Concat_StrStr` "TIE FOR " (`self.Nth` (`@PS.Placement` PS0))) "" (> (`self.Groups`) 1)))
+  (bind (_team _isteam) (cast `/Game/BallMania/Minigames/Core/BP_Team_GS` State :!pure true))
+  (if (and _isteam (or (== (`@PS.Placement` PS0) 1) (not (`self.bMixed`))))
+    (if (and (== (`/Game/BallMania/Minigames/Core/BP_Team_GS.TeamWinner` _team) 255) (and (>= (`@PS.TeamIndex` PS0) 0) (<= (`@PS.TeamIndex` PS0) 1)))
+      (set `self.W` (`@KS.Concat_StrStr` (`@KM.SelectString` "FOR " "TIE IN " (== (`@PS.Placement` PS0) 1)) (`|GetArrayItem` (`/Game/BallMania/Minigames/Core/BP_Team_GS.TeamNames` _team) (`@PS.TeamIndex` PS0)))))))
+
+(event `FillTile`
+  (params (T0 :type Integer) (PS0 :type "/Game/BallMania/Minigames/Core/BP_Minigame_PS Object Reference") (State :type "/Game/BallMania/Minigames/Core/BP_Minigame_GS Object Reference") (bMine :type Boolean))
+  (bind _tile (`|GetArrayItem` (`self.Tiles`) (`@KM.SelectInt` T0 (+ 6 (- T0 (`self.PerRow`))) (< T0 (`self.PerRow`)))))
+  (if (and (`@SYS.IsValid` _tile) (`@SYS.IsValid` PS0))
+    (`self.ForWords` PS0 State)
+    (`@TILE.SetWho` _tile (`@GS.BallName` State (`@PS.BallIndex` PS0)) (`@PS.BallIndex` PS0) bMine 300.0 true (`self.W`))
+    ; a die that is thrown and rolling again: 1.3 s of tumbling from RollThrownAt, the time the host uses
+    (set `self.Alpha` 2.0)
+    (if (== (`@GS.RollOffState` State) 2)
+      (if (== (`@PS.RollState` PS0) 1)
+        (set `self.Alpha` (`@KM.FClamp` (/ (- (`GameStateBase.GetServerWorldTimeSeconds` State) (`@PS.RollThrownAt` PS0)) 1.3) 0.0 1.0))))
+    (if (== (`@GS.RollOffState` State) 1)
+      (`@TILE.SetDie` _tile 0 1 0.0 0)
+      (else
+        (if (and (== (`@GS.RollOffState` State) 2) (`@PS.bRollWaiting` PS0))
+          (`@TILE.SetDie` _tile (`@KM.SelectInt` 1 2 bMine) 1 0.0 0)
+          (else
+            (if (> (`@PS.RollFace` PS0) 0)
+              (`@TILE.SetDie` _tile 3 (`@PS.RollFace` PS0) (`self.Alpha`) (`@PS.BallIndex` PS0))
+              (else
+                (`@TILE.SetDie` _tile 0 1 0.0 0)))))))))
+
+(event `CollectTiles`
+  (`@KA.Array_Clear` (`self.Tiles`))
+  (for _i (range 0 6)
+    (bind _t (cast `@TILE` (`PanelWidget.GetChildAt` (`self.Tiles1`) _i)))
+    (`@KA.Array_Add` (`self.Tiles`) _t))
+  (for _j (range 0 6)
+    (bind _t2 (cast `@TILE` (`PanelWidget.GetChildAt` (`self.Tiles2`) _j)))
+    (`@KA.Array_Add` (`self.Tiles`) _t2)))
+
+(event `DevCard`
+  (params (Count :type Integer) (InMode :type Integer) (You :type Integer) (bLong :type Boolean))
+  ; a picture with made-up players, in any phase; see WBP_SideCard.DevFill. Count 0 goes back
+  (`self.Close`)
+  (set `self.bDevShow` (> Count 0))
+  (if (> Count 0)
+    (set `self.bOpen` true)
+    (set `self.bRolled` false)
+    (set `self.bDevTie` false)
+    (set `self.At` (`GameplayStatics.GetTimeSeconds`))
+    (set `self.NextPaint` 0.0)
+    (set `self.TitleKey` "")
+    (`@CARD.Reset` (`self.Card`))
+    (`@CARD.DevFill` (`self.Card`) Count InMode You bLong)))
+
+(event `DevTie`
+  (params (Count :type Integer) (bLong :type Boolean))
+  ; a tie of Count made-up players; the middle one is you. Count 0 goes back
+  (`self.Close`)
+  (set `self.bDevShow` (> Count 0))
+  (set `self.bDevTie` (> Count 0))
+  (if (> Count 0)
+    (`TextBlock.SetText` (`self.TieTitle`) (`@TXT.Conv_StringToText` "TIE-BREAKER!"))
+    (`TextBlock.SetText` (`self.TieRule`) (`@TXT.Conv_StringToText` "HIGHEST DIE WINS SUMO SMASH"))
+    (set `self.Wide` 1920.0)
+    (`self.LayTiles` Count)
+    (for _i (range 0 Count)
+      (bind _tile (`|GetArrayItem` (`self.Tiles`) (`@KM.SelectInt` _i (+ 6 (- _i (`self.PerRow`))) (< _i (`self.PerRow`)))))
+      (`@TILE.SetWho` _tile (`@KM.SelectString` (`@KM.SelectString` "BigBallBrian2009" "CAPTAIN MUSHROOM" (== _i (/ Count 2))) (`|GetArrayItem` (`|MakeArray` "MIA" "SAM" "GRANDAD JOE" "PRIYA" "OLLIE" "CHLOE" "DAD" "ZED" "TOM" "AUNTIE BEV" "MAX" "GUS") _i) bLong) _i (== _i (/ Count 2)) 300.0 true "")
+      (`@TILE.SetDie` _tile (`@KM.SelectInt` 1 3 (== _i (/ Count 2))) (+ (mod (+ _i 4) 6) 1) 2.0 0))
+    (`self.LayTiles` Count)))
+
+(event `self.PreConstruct`
+  (params (IsDesignTime :type Boolean))
+  (`self.CollectTiles`))
+
+@COMMON

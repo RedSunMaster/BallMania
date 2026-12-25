@@ -1,0 +1,574 @@
+(event `self.Construct`
+  (bind (_pc _ispc) (cast `@LPC` (`self.GetOwningPlayer` self) :!pure true))
+  (if _ispc
+    (`@LPC.ShowLobbyWidgets` _pc false))
+  (set `self.GridLoop` false)
+  (set `self.GridCount` 0)
+  (set `self.GridCommand` 0)
+  (set `self.CatalogueOpen` false)
+  ; only the host's machine has the game mode. Everybody else looks
+  (set `self.bHost` (`@SYS.IsValid` (`GameplayStatics.GetGameMode`)))
+  (if (`self.bHost`)
+    (`self.MendValues`)
+    (`self.MakeSig`)
+    (set `self.ToldSig` (`self.NewSig`)))
+  (`self.SetVisibility` (`self.Panel`) "Collapsed")
+  (`self.SetVisibility` (`self.Catalogue`) "Collapsed")
+  (`self.SetVisibility` (`self.Setup`) "SelfHitTestInvisible")
+  (`self.ShowPart` (`self.Dim`) true)
+  (`self.Refresh`)
+  (`self.NavFocus` (`@KM.SelectInt` (`self.Mode`) 0 (not (`self.bView`)))))
+
+(event `MendValues`
+  ; rounds and cookies are never both without a limit, and a race always has rounds
+  (bind _gi (cast `@GI` (`GameplayStatics.GetGameInstance`) :!pure true))
+  (if (and (<= (`@GI.BoardRounds` _gi) 0) (or (== (`@GI.LobbyMode` _gi) 3) (== (`@GI.BoardJarTarget` _gi) 0)))
+    (set `@GI.BoardRounds` _gi (`@KM.SelectInt` 9 12 (== (`@GI.LobbyMode` _gi) 3)))
+    (bind (_rules _ok) (cast `@LGM` (`GameplayStatics.GetGameMode`) :!pure true))
+    (if _ok
+      (`@LGM.PublishGame` _rules))))
+
+(event `Refresh`
+  ; the whole screen from what the host has set (BP_Lobby_GS, the same on every machine), and the list the pad and keys walk through
+  (`self.ReadState`)
+  (set `self.ShownSig` (`self.StateSig`))
+  (`self.PaintModes`)
+  (`self.PaintAbout`)
+  (`self.PaintRows`)
+  (`self.PaintGames`)
+  (`self.PaintTop`)
+  (`self.PaintFoot`)
+  (`self.ListControls`))
+
+(event `ReadState`
+  (bind (_state _ok) (cast `@LGS` (`GameplayStatics.GetGameState`) :!pure true))
+  (set `self.bView` (and (not (`self.bHost`)) (not (`self.bDevHost`))))
+  (if _ok
+    (set `self.Mode` (`@LGS.Mode` _state))
+    (set `self.Length` (`@LGS.Length` _state))
+    (set `self.Cookies` (`@LGS.Cookies` _state))
+    (set `self.ReadyCheck` (`@LGS.ReadyCheck` _state))
+    (set `self.PoolOn` (`@LGS.PoolOn` _state))
+    (set `self.PoolAll` (`@LGS.PoolAll` _state))
+    (set `self.Pool` (`@LGS.Pool` _state))
+    (set `self.Game` (`@LGS.Chosen` _state))
+    (set `self.Num` (`@KA.Array_Length` (`GameStateBase.PlayerArray` _state)))
+    (`self.FindHost` _state (`@LGS.HostSeat` _state)))
+  (if (`self.bDevNoGame`)
+    (set `self.Game` null))
+  (if (not (`@KS.IsEmpty` (`self.DevName`)))
+    (set `self.HostName` (`self.DevName`)))
+  (set `self.GameWords` "")
+  (if (`@SYS.IsValid` (`self.Game`))
+    (set `self.GameWords` (`@DEF.DisplayName` (`self.Game`))))
+  ; the pictures too: another game switched off can leave the number the same
+  (set `self.PoolNames` "")
+  (for _one (`self.Pool`)
+    (if (`@SYS.IsValid` _one)
+      (set `self.PoolNames` (`@KS.Concat_StrStr` (`self.PoolNames`) (`@DEF.DisplayName` _one)))))
+  (set `self.StateSig` (`@KS.JoinStringArray` (`|MakeArray` (`@KS.Conv_IntToString` (`self.Mode`)) (`@KS.Conv_IntToString` (`self.Length`)) (`@KS.Conv_IntToString` (`self.Cookies`)) (`@KS.Conv_IntToString` (`self.ReadyCheck`)) (`@KS.Conv_IntToString` (`self.PoolOn`)) (`@KS.Conv_IntToString` (`self.PoolAll`)) (`self.PoolNames`) (`self.GameWords`) (`self.HostName`) (`@KS.Conv_IntToString` (`self.Num`)) (`@KS.Conv_BoolToString` (`self.bView`))) "|")))
+
+(event `FindHost`
+  (params (State :type "@LGS Object Reference") (Seat :type Integer))
+  (set `self.HostName` "")
+  (for _who (`GameStateBase.PlayerArray` State)
+    (bind (_ps _ok) (cast `@PS` _who :!pure true))
+    (if _ok
+      (if (and (>= Seat 0) (== (`@PS.BallIndex` _ps) Seat))
+        (set `self.HostName` (`@GS.BallName` State Seat))
+        ; BallName cuts a long name; here it shrinks instead
+        (if (`@KS.EndsWith` (`self.HostName`) "..")
+          (set `self.HostName` (`PlayerState.GetPlayerName` _ps)))))))
+
+(event `PaintModes`
+  (`@CHOICE.SetChoice` (`self.Mode0`) "ONE GAME" (== (`self.Mode`) 0) (`self.bView`))
+  (`@CHOICE.SetChoice` (`self.Mode1`) "SHOWDOWN" (== (`self.Mode`) 1) (`self.bView`))
+  (`@CHOICE.SetChoice` (`self.Mode2`) "FIRST TO COOKIES" (== (`self.Mode`) 2) (`self.bView`))
+  (`@CHOICE.SetChoice` (`self.Mode3`) "BOARD RACE" (== (`self.Mode`) 3) (`self.bView`))
+  (`@CHOICE.SetChoice` (`self.Mode4`) "COOKIE GRAB" (== (`self.Mode`) 4) (`self.bView`)))
+
+(event `PaintAbout`
+  ; the chosen mode, its rule in one line, and the board of the two board modes
+  (`TextBlock.SetText` (`self.RuleTitle`) (`@TXT.Conv_StringToText` (`|GetArrayItem` (`|MakeArray` "ONE GAME" "SHOWDOWN" "FIRST TO COOKIES" "BOARD RACE" "COOKIE GRAB") (`self.Mode`))))
+  (set `self.N1` (`@KS.Conv_IntToString` (`self.Length`)))
+  (set `self.N2` (`@KS.Conv_IntToString` (`self.Cookies`)))
+  (set `self.Rule` (`|GetArrayItem` (`|MakeArray` "Play one minigame of your choice" (`@KS.JoinStringArray` (`|MakeArray` "Most cookies after " (`self.N1`) " games wins") "") (`@KS.JoinStringArray` (`|MakeArray` "First to " (`self.N1`) " cookies wins") "") (`@KS.JoinStringArray` (`|MakeArray` "Reach the temple first, or be closest after " (`self.N1`) " rounds") "") (`@KS.JoinStringArray` (`|MakeArray` "First to " (`self.N2`) " cookies, or the most after " (`self.N1`) " rounds") "")) (`self.Mode`)))
+  (if (and (== (`self.Mode`) 4) (<= (`self.Cookies`) 0))
+    (set `self.Rule` (`@KS.JoinStringArray` (`|MakeArray` "Most cookies after " (`self.N1`) " rounds wins") "")))
+  (if (and (== (`self.Mode`) 4) (<= (`self.Length`) 0))
+    (set `self.Rule` (`@KS.JoinStringArray` (`|MakeArray` "First to " (`self.N2`) " cookies wins") "")))
+  (`TextBlock.SetText` (`self.RuleSummary`) (`@TXT.Conv_StringToText` (`self.Rule`)))
+  (`self.ShowPart` (`self.BoardBox`) (>= (`self.Mode`) 3))
+  (`TextBlock.SetText` (`self.BoardName`) (`@TXT.Conv_StringToText` (`@KM.SelectString` "Magma Foundry" "The Crater" (== (`self.Mode`) 3)))))
+
+(event `PaintRows`
+  ; the order never changes: length, cookies to win, ready check. A mode leaves out the rows it doesn't have
+  (`self.OpenPart` (`self.LengthRow`) (> (`self.Mode`) 0))
+  (`self.OpenPart` (`self.JarRow`) (== (`self.Mode`) 4))
+  (`self.OpenPart` (`self.Length3`) (== (`self.Mode`) 4))
+  (`TextBlock.SetText` (`self.LengthTitle`) (`@TXT.Conv_StringToText` (`|GetArrayItem` (`|MakeArray` "" "GAMES" "COOKIES" "ROUNDS" "ROUNDS") (`self.Mode`))))
+  (`self.ShowPart` (`self.LengthTitle2`) (== (`self.Mode`) 2))
+  (set `self.LengthAt` 0)
+  (set `self.JarAt` 0)
+  (set `self.WaitAt` 0)
+  (`self.PaintLength` (`self.Length0`) 0)
+  (`self.PaintLength` (`self.Length1`) 1)
+  (`self.PaintLength` (`self.Length2`) 2)
+  (`self.PaintLength` (`self.Length3`) 3)
+  (`self.PaintJar` (`self.Jar0`) 0)
+  (`self.PaintJar` (`self.Jar1`) 1)
+  (`self.PaintJar` (`self.Jar2`) 2)
+  (`self.PaintJar` (`self.Jar3`) 3)
+  (`self.PaintJar` (`self.Jar4`) 4)
+  (`self.PaintWait` (`self.Wait0`) 0)
+  (`self.PaintWait` (`self.Wait1`) 1)
+  (`self.PaintWait` (`self.Wait2`) 2)
+  (`self.PaintWait` (`self.Wait3`) 3))
+
+(event `PaintLength`
+  (params (Item :type "@CHOICE Object Reference") (At :type Integer))
+  (set `self.V` (`self.LengthOf` At))
+  (if (== (`self.V`) (`self.Length`))
+    (set `self.LengthAt` At))
+  (`@CHOICE.SetChoice` Item (`@KM.SelectString` (`@KS.Conv_IntToString` (`self.V`)) "NO LIMIT" (> (`self.V`) 0)) (== (`self.V`) (`self.Length`)) (`self.bView`)))
+
+(event `PaintJar`
+  (params (Item :type "@CHOICE Object Reference") (At :type Integer))
+  (set `self.V` (`|GetArrayItem` (`|MakeArray` 2 3 4 5 0) At))
+  (if (== (`self.V`) (`self.Cookies`))
+    (set `self.JarAt` At))
+  (`@CHOICE.SetChoice` Item (`@KM.SelectString` (`@KS.Conv_IntToString` (`self.V`)) "NO LIMIT" (> (`self.V`) 0)) (== (`self.V`) (`self.Cookies`)) (`self.bView`)))
+
+(event `PaintWait`
+  (params (Item :type "@CHOICE Object Reference") (At :type Integer))
+  (set `self.V` (`|GetArrayItem` (`|MakeArray` 0 10 15 30) At))
+  (if (== (`self.V`) (`self.ReadyCheck`))
+    (set `self.WaitAt` At))
+  (`@CHOICE.SetChoice` Item (`@KM.SelectString` (`@KS.Concat_StrStr` (`@KS.Conv_IntToString` (`self.V`)) " SEC") "OFF" (> (`self.V`) 0)) (== (`self.V`) (`self.ReadyCheck`)) (`self.bView`)))
+
+(event `PaintGames`
+  ; ONE GAME: the game with its picture. The others: how many are in, a few of their pictures and +N. Cookie Grab has one line for them
+  (`self.OpenPart` (`self.OneRow`) (== (`self.Mode`) 0))
+  (`self.OpenPart` (`self.PoolRow`) (> (`self.Mode`) 0))
+  (set `self.bLow` (== (`self.Mode`) 4))
+  (`self.OpenPart` (`self.PickOne`) (not (`self.bView`)))
+  (`self.OpenPart` (`self.PickTall`) (and (not (`self.bView`)) (not (`self.bLow`))))
+  (`self.OpenPart` (`self.PickLow`) (and (not (`self.bView`)) (`self.bLow`)))
+  (`@CHOICE.SetChoice` (`self.PickOne`) "PICK A GAME" false false)
+  (`@CHOICE.SetChoice` (`self.PickTall`) "PICK GAMES" false false)
+  (`@CHOICE.SetChoice` (`self.PickLow`) "PICK GAMES" false false)
+  (if (== (`self.Mode`) 0)
+    (`self.PaintOne`))
+  (`TextBlock.SetText` (`self.PoolValue`) (`@TXT.Conv_StringToText` (`@KS.JoinStringArray` (`|MakeArray` (`@KS.Conv_IntToString` (`self.PoolOn`)) " OF " (`@KS.Conv_IntToString` (`self.PoolAll`))) "")))
+  (`self.OpenPart` (`self.PoolLine2`) (not (`self.bLow`)))
+  (set `self.Shown` (`@KM.SelectInt` (`@KM.SelectInt` 5 3 (`self.bView`)) 10 (`self.bLow`)))
+  (set `self.Pics` (`@KM.SelectInt` (`self.PoolOn`) (- (`self.Shown`) 1) (<= (`self.PoolOn`) (`self.Shown`))))
+  (for _i (`|MakeArray` 0 1 2 3 4)
+    (`self.PaintTile` (`PanelWidget.GetChildAt` (`self.PoolLine1`) _i) _i)
+    (`self.PaintTile` (`PanelWidget.GetChildAt` (`self.PoolLine2`) _i) (+ _i 5))))
+
+(event `PaintOne`
+  (`TextBlock.SetText` (`self.OneName`) (`@TXT.Conv_StringToText` (`@KS.ToUpper` (`self.GameWords`))))
+  (if (`@SYS.IsValid` (`self.Game`))
+    (`TextBlock.SetText` (`self.OneTag`) (`@TXT.Conv_StringToText` (`@DEF.Tagline` (`self.Game`))))
+    (`@TILE.ShowPicture` (`self.OneTile`) (`self.Game`))
+    (else
+      (`TextBlock.SetText` (`self.OneName`) (`@TXT.Conv_StringToText` "NO GAME YET"))
+      (`TextBlock.SetText` (`self.OneTag`) (`@TXT.Conv_StringToText` (`@KM.SelectString` "The host picks one" "Pick the one you want to play" (`self.bView`))))
+      (`@TILE.ShowWords` (`self.OneTile`) "?"))))
+
+(event `PaintTile`
+  (params (Which :type "Widget Object Reference") (At :type Integer))
+  (bind (_tile _ok) (cast `@TILE` Which :!pure true))
+  (if _ok
+    (if (< At (`@KM.Min` (`self.Pics`) (`@KA.Array_Length` (`self.Pool`))))
+      (`@TILE.ShowPicture` _tile (`|GetArrayItem` (`self.Pool`) At))
+      (else
+        (`@TILE.ShowWords` _tile (`@KS.Concat_StrStr` "+" (`@KS.Conv_IntToString` (- (`self.PoolOn`) (`self.Pics`)))))))
+    ; an unused place stays empty, so the pictures keep their size; in the low row only the places it has count
+    (if (and (>= At (`self.Shown`)) (`self.bLow`))
+      (`self.SetVisibility` _tile "Collapsed")
+      (elif (< At (`@KM.Min` (`self.PoolOn`) (`self.Shown`)))
+        (`self.SetVisibility` _tile "HitTestInvisible")
+        (else
+          (`self.SetVisibility` _tile "Hidden"))))))
+
+(event `PaintTop`
+  (`TextBlock.SetText` (`self.CountText`) (`@TXT.Conv_StringToText` (`@KS.Concat_StrStr` (`@KS.Conv_IntToString` (`self.Num`)) (`@KM.SelectString` " PLAYER" " PLAYERS" (== (`self.Num`) 1)))))
+  (set `self.Note` "A change asks everyone to ready up again")
+  (if (`self.bView`)
+    ; a very long name is cut, or the line would get too small to read
+    (set `self.N1` (`@KM.SelectString` (`self.HostName`) (`@KS.Concat_StrStr` (`@KS.Left` (`self.HostName`) 17) "...") (<= (`@KS.Len` (`self.HostName`)) 20)))
+    (set `self.Note` (`@KM.SelectString` "Only the host can change these" (`@KS.JoinStringArray` (`|MakeArray` "Only " (`self.N1`) ", the host, can change these") "") (`@KS.IsEmpty` (`self.HostName`)))))
+  (set `@PILL.RimColour` (`self.NotePill`) (`@KM.SelectColor` C#2F6FE4 C#FAFAFF (`self.bView`)))
+  (`@PILL.SetColour` (`self.NotePill`) (`@KM.SelectColor` C#2F6FE4 C#FAFAFF (`self.bView`)))
+  (`TextBlock.SetColorAndOpacity` (`self.NoteText`) (make `SlateColor` (`@KM.SelectColor` C#FFFFFF C#2B1A4D (`self.bView`))))
+  ; between the title and the number of players. A long name makes the note's letters smaller
+  (`self.ForceLayoutPrepass` (`self.CountPill`))
+  (`self.ForceLayoutPrepass` (`self.SetupTitle`))
+  (set `self.NoteRoom` (- (`self.PageWide`) (+ (+ (`self.WideOf` (`self.CountPill`)) (`self.WideOf` (`self.SetupTitle`))) 190.0)))
+  (`self.FitText` (`self.NoteText`) (`self.Note`) 32.0 (`self.NoteRoom`)))
+
+(event `PaintFoot`
+  (`self.ShowPart` (`self.MoveLine`) (not (`self.bView`)))
+  (`self.ShowPart` (`self.SelectLine`) (not (`self.bView`)))
+  (if (`self.bView`)
+    (`@SBTN.SetButton` (`self.DoneBody`) "{back}" "" "BACK" C#454A5C C#2F3342 C#FFFFFF C#FFFFFF 43.0)
+    (else
+      (`@SBTN.SetButton` (`self.DoneBody`) "{back}" "" "DONE" C#2FA84F C#1E7337 C#FFFFFF C#FFFFFF 43.0))))
+
+(event `ListControls`
+  ; places in the list: modes 0 to 4, length 5 to 8, cookies 9 to 13, ready check 14 to 17, pick 18, done 19. A guest has only BACK
+  (`self.NavClear`)
+  (if (not (`self.bView`))
+    (`self.NavAdd` (`self.Mode0`))
+    (`self.NavAdd` (`self.Mode1`))
+    (`self.NavAdd` (`self.Mode2`))
+    (`self.NavAdd` (`self.Mode3`))
+    (`self.NavAdd` (`self.Mode4`))
+    (`self.NavAdd` (`self.Length0`))
+    (`self.NavAdd` (`self.Length1`))
+    (`self.NavAdd` (`self.Length2`))
+    (`self.NavAdd` (`self.Length3`))
+    (`self.NavAdd` (`self.Jar0`))
+    (`self.NavAdd` (`self.Jar1`))
+    (`self.NavAdd` (`self.Jar2`))
+    (`self.NavAdd` (`self.Jar3`))
+    (`self.NavAdd` (`self.Jar4`))
+    (`self.NavAdd` (`self.Wait0`))
+    (`self.NavAdd` (`self.Wait1`))
+    (`self.NavAdd` (`self.Wait2`))
+    (`self.NavAdd` (`self.Wait3`))
+    (if (== (`self.Mode`) 0)
+      (`self.NavAdd` (`self.PickOne`)))
+    (if (`self.bLow`)
+      (`self.NavAdd` (`self.PickLow`)))
+    (if (and (> (`self.Mode`) 0) (not (`self.bLow`)))
+      (`self.NavAdd` (`self.PickTall`))))
+  (`self.NavAdd` (`self.DoneBtn`))
+  (`self.NavDone` -1))
+
+(event `self.Tick`
+  (params (MyGeometry :type "Geometry Structure") (InDeltaTime :type "Float (single-precision)"))
+  (`self.FitPage` MyGeometry)
+  ; the pointer jumps when the game lets go of it: for the first moments that is not a mouse move, or a mouse resting over DONE would take the focus from the chosen mode
+  (if (< (`self.Age`) 0.4)
+    (set `self.Age` (+ (`self.Age`) InDeltaTime))
+    (set `self.NavMouseTime` 0.0)
+    (set `self.bKeyNav` true))
+  (`self.NavTick`)
+  (bind (_pc _ispc) (cast `@BPC` (`self.GetOwningPlayer` self) :!pure true))
+  (if _ispc
+    (set `self.bPad` (`@BPC.bUsingGamepad` _pc)))
+  (`self.TickSettings` InDeltaTime)
+  (`self.TickShelf` InDeltaTime))
+
+(event `TickSettings`
+  (params (Dt :type "Float (double-precision)"))
+  (if (not (`self.CatalogueOpen`))
+    (`@PROMPT.SetLine` (`self.MoveLine`) (`@KM.SelectString` "{move} MOVE" "{arrows} MOVE" (`self.bPad`)))
+    (`@PROMPT.SetLine` (`self.SelectLine`) (`@KM.SelectString` "{select} SELECT" "{select}  {click} SELECT" (`self.bPad`)))
+    ; ten times a second: did the host change something, or somebody join or leave?
+    (set `self.Wait` (- (`self.Wait`) Dt))
+    (if (<= (`self.Wait`) 0.0)
+      (set `self.Wait` 0.1)
+      (`self.ReadState`)
+      (if (not (`@KS.EqualEqual_StrStr` (`self.StateSig`) (`self.ShownSig`)))
+        (`self.Refresh`)))))
+
+(event `TickShelf`
+  (params (Dt :type "Float (single-precision)"))
+  ; the catalogue
+  (if (`self.CatalogueOpen`)
+    (if (!= (`self.Slide`) 0.0)
+      (`self.AnimateShelf` Dt))
+    (`@PROMPT.SetLine` (`self.ShelfControls`) (`@KM.SelectString` "{select} Select    {back} Back    {tabprev} {tabnext} Filter    {primary} {secondary} Scroll" "{select} Select     {back} Back     {primary} {secondary} Filter" (`self.bPad`)))
+    (if (!= (`self.GridCommand`) 0)
+      (`self.TurnShelf`))
+    (if (and (!= (`self.FocusIdx`) (`self.PreviewIndex`)) (< (`self.FocusIdx`) (`self.GridCount`)))
+      (`self.ShowPreview` (`self.FocusIdx`)))))
+
+(event `TurnShelf`
+  (set `self.Turn` (`self.GridCommand`))
+  (set `self.GridCommand` 0)
+  (if (== (`@KM.Abs_Int` (`self.Turn`)) 2)
+    (`self.CyclePage` (/ (`self.Turn`) 2))
+    (else
+      (`self.CycleGroup` (`self.Turn`)))))
+
+(event `FitPage`
+  (params (Geo :type "Geometry Structure"))
+  ; laid out PageWide wide. On a screen that is narrower for its height (16:10, 4:3) the whole page gets smaller. Two players on one screen: smaller too, as before
+  (bind (_wide _high) (`@KM.BreakVector2D` (`SlateBlueprintLibrary.GetLocalSize` Geo)))
+  (set `self.Small` (`@KM.SelectFloat` (`@KM.FClamp` (/ _high 1100.0) 0.1 1.0) 1.0 (> (`GameplayStatics.GetNumLocalPlayerControllers`) 1)))
+  (`self.SetRenderScale` (`self.Catalogue`) (`@KM.MakeVector2D` (`self.Small`) (`self.Small`)))
+  (if (> _wide 1.0)
+    (set `self.Small` (`@KM.FMin` (`self.Small`) (/ _wide (`self.PageWide`)))))
+  (`self.SetRenderScale` (`self.Setup`) (`@KM.MakeVector2D` (`self.Small`) (`self.Small`))))
+
+(event `MakeSig`
+  ; every value the host can set, in one line
+  (bind _gi (cast `@GI` (`GameplayStatics.GetGameInstance`) :!pure true))
+  (set `self.GameWords` "")
+  (if (`@SYS.IsValid` (`@GI.Chosen` _gi))
+    (set `self.GameWords` (`@DEF.DisplayName` (`@GI.Chosen` _gi))))
+  (set `self.NewSig` (`@KS.JoinStringArray` (`|MakeArray` (`@KS.Conv_IntToString` (`@GI.LobbyMode` _gi)) (`@KS.Conv_IntToString` (`@GI.ShowdownGames` _gi)) (`@KS.Conv_IntToString` (`@GI.PointTarget` _gi)) (`@KS.Conv_IntToString` (`@GI.BoardRounds` _gi)) (`@KS.Conv_IntToString` (`@GI.BoardJarTarget` _gi)) (`@KS.Conv_IntToString` (`@GI.ReadySeconds` _gi)) (`@KS.Conv_IntToString` (`@KA.Array_Length` (`@GI.Excluded` _gi))) (`self.GameWords`)) "|")))
+
+(event `Announce`
+  ; tells every machine and clears everybody's ready, but only if a value really is another one than before
+  (`self.MakeSig`)
+  (bind (_rules _ok) (cast `@LGM` (`GameplayStatics.GetGameMode`) :!pure true))
+  (if (and _ok (not (`@KS.EqualEqual_StrStr` (`self.NewSig`) (`self.ToldSig`))))
+    (set `self.ToldSig` (`self.NewSig`))
+    (`@LGM.SettingsChanged` _rules)))
+
+(event `Changed`
+  (`self.Announce`)
+  (if (not (`self.CatalogueOpen`))
+    (`self.Refresh`)))
+
+(event `ChooseMode`
+  (params (Choice :type Integer))
+  ; pressed, not just focused. The race and Cookie Grab each remember their own rounds
+  (bind _gi (cast `@GI` (`GameplayStatics.GetGameInstance`) :!pure true))
+  (if (and (`self.bHost`) (!= Choice (`@GI.LobbyMode` _gi)))
+    (if (== (`@GI.LobbyMode` _gi) 3)
+      (set `@GI.RaceRounds` _gi (`@GI.BoardRounds` _gi)))
+    (if (== (`@GI.LobbyMode` _gi) 4)
+      (set `@GI.JarRounds` _gi (`@GI.BoardRounds` _gi)))
+    (if (== Choice 3)
+      (set `@GI.BoardRounds` _gi (`@KM.SelectInt` (`@GI.RaceRounds` _gi) 9 (> (`@GI.RaceRounds` _gi) 0))))
+    (if (== Choice 4)
+      (set `@GI.BoardRounds` _gi (`@GI.JarRounds` _gi)))
+    (set `@GI.LobbyMode` _gi Choice)
+    (`self.NoTwoLimits`)
+    (`self.Changed`)))
+
+(event `ChooseLength`
+  (params (At :type Integer))
+  (bind _gi (cast `@GI` (`GameplayStatics.GetGameInstance`) :!pure true))
+  (set `self.V` (`self.LengthOf` At))
+  (if (== (`@GI.LobbyMode` _gi) 1)
+    (set `@GI.ShowdownGames` _gi (`self.V`)))
+  (if (== (`@GI.LobbyMode` _gi) 2)
+    (set `@GI.PointTarget` _gi (`self.V`)))
+  (if (>= (`@GI.LobbyMode` _gi) 3)
+    (set `@GI.BoardRounds` _gi (`self.V`)))
+  (`self.NoTwoLimits`)
+  (`self.Changed`))
+
+(event `ChooseCookies`
+  (params (At :type Integer))
+  (bind _gi (cast `@GI` (`GameplayStatics.GetGameInstance`) :!pure true))
+  (set `@GI.BoardJarTarget` _gi (`|GetArrayItem` (`|MakeArray` 2 3 4 5 0) At))
+  (`self.NoTwoLimits`)
+  (`self.Changed`))
+
+(event `NoTwoLimits`
+  ; a board game must end: rounds and cookies both without a limit becomes 12 rounds
+  (bind _gi (cast `@GI` (`GameplayStatics.GetGameInstance`) :!pure true))
+  (if (and (>= (`@GI.LobbyMode` _gi) 3) (<= (`@GI.BoardRounds` _gi) 0) (== (`@GI.BoardJarTarget` _gi) 0))
+    (set `@GI.BoardRounds` _gi 12)))
+
+(event `Press`
+  (params (Index :type Integer))
+  ; select on place Index of the list (see ListControls). A guest's press does nothing
+  (if (`self.bHost`)
+    (if (< Index 5)
+      (`self.ChooseMode` Index))
+    (if (and (>= Index 5) (< Index 9))
+      (`self.ChooseLength` (- Index 5)))
+    (if (and (>= Index 9) (< Index 14))
+      (`self.ChooseCookies` (- Index 9)))
+    (if (and (>= Index 14) (< Index 18))
+      (`self.ChooseWait` (- Index 14)))
+    (if (== Index 18)
+      (`self.OpenShelf`))))
+
+(event `ChooseWait`
+  (params (At :type Integer))
+  (bind _gi (cast `@GI` (`GameplayStatics.GetGameInstance`) :!pure true))
+  (set `@GI.ReadySeconds` _gi (`|GetArrayItem` (`|MakeArray` 0 10 15 30) At))
+  (`self.Changed`))
+
+@CLICKS
+
+(event `self.DoneBtn.OnClicked`
+  (`self.CloseSetup`))
+
+(event `EnterRules`
+  ; from the modes into the settings: the value that counts, in the top row
+  (`self.RowHome` (`@KM.SelectInt` 2 0 (== (`self.Mode`) 0)))
+  (`self.NavFocus` (`self.Want`)))
+
+(event `RowHome`
+  (params (Which :type Integer))
+  ; rows: 0 length, 1 cookies to win, 2 ready check, 3 pick, 4 done
+  (set `self.Want` (`|GetArrayItem` (`|MakeArray` (+ 5 (`self.LengthAt`)) (+ 9 (`self.JarAt`)) (+ 14 (`self.WaitAt`)) 18 19) Which)))
+
+(event `Step`
+  (params (Dir :type Integer))
+  ; 1 up, 2 down, 3 left, 4 right. Moves the focus and nothing else
+  (set `self.Want` (`self.FocusIdx`))
+  (if (not (`self.bView`))
+    (`self.StepModes` Dir)
+    (`self.StepRows` Dir)
+    (if (!= (`self.Want`) (`self.FocusIdx`))
+      (`self.NavFocus` (`self.Want`)))))
+
+(event `StepModes`
+  (params (Dir :type Integer))
+  (if (< (`self.FocusIdx`) 5)
+    (if (== Dir 1)
+      (set `self.Want` (`@KM.Max` (- (`self.FocusIdx`) 1) 0)))
+    (if (== Dir 2)
+      (set `self.Want` (`@KM.SelectInt` 19 (+ (`self.FocusIdx`) 1) (== (`self.FocusIdx`) 4))))
+    (if (== Dir 4)
+      (`self.RowHome` (`@KM.SelectInt` 2 0 (== (`self.Mode`) 0))))))
+
+(event `StepRows`
+  (params (Dir :type Integer))
+  (if (>= (`self.FocusIdx`) 5)
+    (set `self.Row` (`|GetArrayItem` (`|MakeArray` 0 0 0 0 1 1 1 1 1 2 2 2 2 3 4) (- (`self.FocusIdx`) 5)))
+    (if (and (== Dir 1) (> (`self.Row`) (`@KM.SelectInt` 2 0 (== (`self.Mode`) 0))))
+      (`self.RowHome` (`@KM.SelectInt` 0 (- (`self.Row`) 1) (and (== (`self.Row`) 2) (!= (`self.Mode`) 4)))))
+    (if (and (== Dir 2) (< (`self.Row`) 4))
+      (`self.RowHome` (`@KM.SelectInt` 2 (+ (`self.Row`) 1) (and (== (`self.Row`) 0) (!= (`self.Mode`) 4)))))
+    ; left from a row's first value goes back to the chosen mode; right stops at the last one
+    (if (== Dir 3)
+      (set `self.Want` (`@KM.SelectInt` (`self.Mode`) (- (`self.FocusIdx`) 1) (or (>= (`self.FocusIdx`) 18) (== (`self.FocusIdx`) 5) (== (`self.FocusIdx`) 9) (== (`self.FocusIdx`) 14)))))
+    (if (== Dir 4)
+      (set `self.Want` (`@KM.SelectInt` (`self.FocusIdx`) (+ (`self.FocusIdx`) 1) (or (>= (`self.FocusIdx`) 17) (or (== (`self.FocusIdx`) 8) (== (`self.FocusIdx`) 13)) (and (== (`self.FocusIdx`) 7) (!= (`self.Mode`) 4))))))))
+
+(event `CloseSetup`
+  (bind (_pc _ok) (cast `@LPC` (`self.GetOwningPlayer` self) :!pure true))
+  (if _ok
+    (`@LPC.ToggleHostMenu` _pc)))
+
+(event `OpenShelf`
+  (set `self.CatalogueOpen` true)
+  (set `self.FilterIndex` 0)
+  (set `self.Slide` 0.0)
+  (`self.AnimateShelf` 0.0)
+  (set `self.PageIndex` 0)
+  (`self.SetVisibility` (`self.Setup`) "Collapsed")
+  (`self.ShowPart` (`self.Dim`) false)
+  (`self.SetVisibility` (`self.Catalogue`) "SelfHitTestInvisible")
+  (`self.DrawShelf`))
+
+(event `CloseShelf`
+  ; every pick was announced when it was made
+  (set `self.GridLoop` false)
+  (set `self.GridCount` 0)
+  (set `self.GridCommand` 0)
+  (set `self.CatalogueOpen` false)
+  (`self.SetVisibility` (`self.Catalogue`) "Collapsed")
+  (`self.SetVisibility` (`self.Setup`) "SelfHitTestInvisible")
+  (`self.ShowPart` (`self.Dim`) true)
+  (`self.Refresh`)
+  (`self.NavFocus` 18))
+
+(event `self.EnableAll.OnClicked`
+  (bind _gi (cast `@GI` (`GameplayStatics.GetGameInstance`) :!pure true))
+  (`@KA.Array_Clear` (`@GI.Excluded` _gi))
+  (`self.Announce`)
+  (`self.DrawShelf`))
+
+(event `FitText`
+  (params (Target :type "TextBlock Object Reference") (Words :type String) (Px :type "Float (double-precision)") (Space :type "Float (double-precision)"))
+  ; one line that gets smaller instead of being cut
+  (`TextBlock.SetText` Target (`@TXT.Conv_StringToText` Words))
+  (`self.Font` Target Px)
+  (`self.ForceLayoutPrepass` Target)
+  (set `self.FitWide` (`self.WideOf` Target))
+  (if (> (`self.FitWide`) Space)
+    (`self.Font` Target (/ (* Px (- Space 2.0)) (`self.FitWide`)))))
+
+(event `OpenPart`
+  (params (Part :type "Widget Object Reference") (bOpen :type Boolean))
+  ; like ShowPart, for a part with buttons in it
+  (if bOpen
+    (`self.SetVisibility` Part "SelfHitTestInvisible")
+    (else
+      (`self.SetVisibility` Part "Collapsed"))))
+
+@COMMON
+
+(event `DevLook`
+  (params (bAsHost :type Boolean) (bNoGame :type Boolean) (LongName :type String))
+  ; for pictures (Tools/mp_test/lobby_settings.py): the host's screen in a client's window, no game chosen, another host's name. It can't change anything
+  (set `self.bDevHost` bAsHost)
+  (set `self.bDevNoGame` bNoGame)
+  (set `self.DevName` LongName)
+  (`self.Refresh`))
+
+(event `DevFocus`
+  (params (Index :type Integer))
+  (`self.NavFocus` Index))
+
+(fn `WideOf`
+  (params (Target :type "Widget Object Reference"))
+  (returns (Wide :type "Float (double-precision)"))
+  (bind (_wide _high) (`@KM.BreakVector2D` (`self.GetDesiredSize` Target)))
+  (return _wide))
+
+(fn `LengthOf`
+  (params (At :type Integer))
+  (returns (Value :type Integer))
+  ; games, cookies or rounds; 0 is NO LIMIT. Showdown and First to Cookies have three values, so their fourth is not shown
+  (return (`|GetArrayItem` (`|MakeArray` -1 -1 -1 -1 5 10 25 -1 30 50 100 -1 6 9 12 -1 6 9 12 0) (+ (* (`self.Mode`) 4) At))))
+
+(fn `StepOf`
+  (params (Key :type "Key Structure"))
+  (returns (Dir :type Integer))
+  ; 1 up, 2 down, 3 left, 4 right, 5 the shoulder buttons, Q and E, which do nothing on this screen
+  (bind _up (`self.IsAny` Key (struct :`KeyName` Up) (struct :`KeyName` Gamepad_DPad_Up) (struct :`KeyName` Gamepad_LeftStick_Up) (struct :`KeyName` Up)))
+  (if _up
+    (return 1))
+  (bind _down (`self.IsAny` Key (struct :`KeyName` Down) (struct :`KeyName` Gamepad_DPad_Down) (struct :`KeyName` Gamepad_LeftStick_Down) (struct :`KeyName` Down)))
+  (if _down
+    (return 2))
+  (bind _left (`self.IsAny` Key (struct :`KeyName` Left) (struct :`KeyName` Gamepad_DPad_Left) (struct :`KeyName` Gamepad_LeftStick_Left) (struct :`KeyName` Left)))
+  (if _left
+    (return 3))
+  (bind _right (`self.IsAny` Key (struct :`KeyName` Right) (struct :`KeyName` Gamepad_DPad_Right) (struct :`KeyName` Gamepad_LeftStick_Right) (struct :`KeyName` Right)))
+  (if _right
+    (return 4))
+  (bind _side (`self.IsAny` Key (struct :`KeyName` Gamepad_LeftShoulder) (struct :`KeyName` Gamepad_RightShoulder) (struct :`KeyName` Q) (struct :`KeyName` E)))
+  (if _side
+    (return 5))
+  (return 0))
+
+(fn `OnPreviewKeyDown`
+  (params (MyGeometry :type "Geometry Structure") (InKeyEvent :type "KeyEvent Structure"))
+  (returns (ReturnValue :type "EventReply Structure"))
+  ; the settings have their own way through rows and columns; the catalogue and every other key go to WBP_MenuBase
+  (bind _key (`KismetInputLibrary.GetKey` InKeyEvent))
+  (bind _dir (`self.StepOf` _key))
+  ; the pointer also jumps when it comes back on the change from pad to keys: no mouse for a moment (see Tick)
+  (set `self.Age` 0.1)
+  (if (and (not (`self.CatalogueOpen`)) (> _dir 0))
+    (`self.NavPad` (`KismetInputLibrary.Key_IsGamepadKey` _key))
+    (set `self.bKeyNav` true)
+    (`self.Step` _dir)
+    (return (`WidgetBlueprintLibrary.Handled`)))
+  (bind _reply (`parent.OnPreviewKeyDown` MyGeometry InKeyEvent))
+  (return _reply))
+
+(fn `NavBack`
+  ; B or Escape: the button says DONE, so it closes the menu from anywhere
+  (if (`self.CatalogueOpen`)
+    (`self.CloseShelf`)
+    (else
+      (`self.CloseSetup`))))
+
+(fn `NavShow`
+  (params (Item :type "Widget Object Reference") (bOn :type Boolean))
+  ; the yellow rim. The settings' own widgets draw it themselves; a guest sees none
+  (bind (_choice _ischoice) (cast `@CHOICE` Item :!pure true))
+  (if _ischoice
+    (`@CHOICE.SetFocused` _choice bOn)
+    (elif (== Item (`self.DoneBtn`))
+      (`self.ShowPart` (`self.DoneRim`) (and bOn (not (`self.bView`))))
+      (else
+        (`parent.NavShow` Item bOn)))))

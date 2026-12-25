@@ -1,0 +1,22 @@
+(event `Feed`
+  (params (bReady :type Boolean) (bHost :type Boolean) (Pad :type Integer) (Held :type "Float (double-precision)") (Need :type Integer) (bMenuForGuests :type Boolean))
+  ; at most two buttons. Pad: the station you stand on, 0 game settings, 1 customise, -1 none. Need: how many players the chosen game wants, 0 when it has enough
+  (if bReady
+    (`@SBTN.SetButton` (`self.Main`) "{ready}" "" "CANCEL" C#454A5C C#2F3342 C#FFFFFF C#FFFFFF 43.0)
+    (else
+      (`@SBTN.SetButton` (`self.Main`) "{ready}" "" "READY UP" C#2FA84F C#1E7337 C#FFFFFF C#FFFFFF 43.0)))
+  (`@SBTN.SetHeld` (`self.Main`) 0.0)
+  (`@SBTN.SetHeld` (`self.Second`) (`@KM.SelectFloat` Held 0.0 (and (and bHost (< Pad 0)) (<= Need 0))))
+  (`self.ShowPart` (`self.Second`) (or bHost (>= Pad 0)))
+  (if (== Pad 1)
+    (`@SBTN.SetButton` (`self.Second`) "{interact}" "" "CUSTOMISE" C#2F6FE4 C#1F4FAB C#FFFFFF C#FFFFFF 38.0)
+    (elif (and (== Pad 0) (or bHost bMenuForGuests))
+      (`@SBTN.SetButton` (`self.Second`) "{interact}" "" "GAME SETTINGS" C#2F6FE4 C#1F4FAB C#FFFFFF C#FFFFFF 38.0)
+      (elif (== Pad 0)
+        (`@SBTN.SetButton` (`self.Second`) "" "ONLY THE HOST" "GAME SETTINGS" C#E4E6F1 C#E4E6F1 C#6E7289 C#FF3D86 35.0)
+        (elif (> Need 0)
+          (`@SBTN.SetButton` (`self.Second`) "" (`@KS.Concat_StrStr` "NEEDS " (`@KS.Concat_StrStr` (`@KS.Conv_IntToString` Need) " PLAYERS")) "START NOW" C#E4E6F1 C#E4E6F1 C#6E7289 C#FF3D86 35.0)
+          (else
+            (`@SBTN.SetButton` (`self.Second`) "{start}" "HOLD TO" "START NOW" C#E4E6F1 C#C9CCDD C#2B1A4D C#454A5C 35.0)))))))
+
+@COMMON

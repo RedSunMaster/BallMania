@@ -1,0 +1,342 @@
+(event `Feed`
+  (params (Player :type "PlayerController Object Reference") (State :type "@GS Object Reference") (Dt :type "Float (double-precision)") (bOnPad :type Boolean))
+  ; called every frame by WBP_Lobby. Players and game are read again 20 times a second; heights ease every frame
+  (set `self.Wait` (- (`self.Wait`) Dt))
+  (if (<= (`self.Wait`) 0.0)
+    (set `self.Wait` 0.05)
+    (if (not (`self.bDev`))
+      (`self.ReadGame` State)
+      (`self.ReadPlayers` Player State)
+      (`self.ReadCode`))
+    (`self.Count`)
+    (`self.PaintGame`)
+    (`self.PaintCode`)
+    (`self.MakeHeadline`)
+    (`self.MakeWaiting`)
+    (`self.PaintStory`))
+  ; on the GAME SETTINGS pad the strip's button says it already
+  (`self.SetRenderOpacity` (`self.KeyStack`) (`@KM.SelectFloat` 0.0 1.0 bOnPad))
+  (`self.PaintRows` Dt)
+  (`self.EaseCode` Dt))
+
+(event `ReadGame`
+  (params (State :type "@GS Object Reference"))
+  ; what the host has set, sent to every machine by BP_Lobby_GS
+  (bind (_lobby _ok) (cast `@LGS` State :!pure true))
+  (if _ok
+    (set `self.Mode` (`@LGS.Mode` _lobby))
+    (set `self.Length` (`@LGS.Length` _lobby))
+    (set `self.Cookies` (`@LGS.Cookies` _lobby))
+    (set `self.HostSeat` (`@LGS.HostSeat` _lobby))
+    (set `self.Game` (`@LGS.Chosen` _lobby))
+    (set `self.MinPlayers` 1)
+    (set `self.GameName` "ONE GAME")
+    (set `self.Picture` null)
+    (if (`@SYS.IsValid` (`self.Game`))
+      (set `self.MinPlayers` (`@DEF.MinPlayers` (`self.Game`)))
+      (set `self.GameName` (`@KS.ToUpper` (`@DEF.DisplayName` (`self.Game`))))
+      (set `self.Picture` (`@DEF.CatalogueArt` (`self.Game`))))))
+
+(event `ReadPlayers`
+  (params (Player :type "PlayerController Object Reference") (State :type "@GS Object Reference"))
+  ; you first, then the others by seat (the ball's number)
+  (`self.Clear`)
+  (for _one (`GameStateBase.PlayerArray` State)
+    (if (== _one (`Controller.PlayerState` Player))
+      (`self.TryPlayer` State _one -1)))
+  (for _seat (`|MakeArray` 0 1 2 3 4 5 6 7 8 9 10 11)
+    (for _two (`GameStateBase.PlayerArray` State)
+      (if (!= _two (`Controller.PlayerState` Player))
+        (`self.TryPlayer` State _two _seat)))))
+
+(event `TryPlayer`
+  (params (State :type "@GS Object Reference") (Who :type "PlayerState Object Reference") (Seat :type Integer))
+  ; adds this player if they have that seat. Seat -1: you, whichever seat you have
+  (bind (_ps _ok) (cast `@PS` Who :!pure true))
+  (if _ok
+    (if (and (>= (`@PS.BallIndex` _ps) 0) (or (== Seat -1) (== (`@PS.BallIndex` _ps) Seat)))
+      (set `self.Name` (`@GS.BallName` State (`@PS.BallIndex` _ps)))
+      ; BallName cuts a long name; here it shrinks instead
+      (if (`@KS.EndsWith` (`self.Name`) "..")
+        (set `self.Name` (`PlayerState.GetPlayerName` _ps)))
+      (`self.AddPlayer` (`self.Name`) (`@PS.BallIndex` _ps) (`@PS.bReady` _ps) (== Seat -1) (== (`@PS.BallIndex` _ps) (`self.HostSeat`))))))
+
+(event `Clear`
+  (`@KA.Array_Clear` (`self.Names`))
+  (`@KA.Array_Clear` (`self.Balls`))
+  (`@KA.Array_Clear` (`self.Ready`))
+  (`@KA.Array_Clear` (`self.Mine`))
+  (`@KA.Array_Clear` (`self.Hosts`)))
+
+(event `AddPlayer`
+  (params (Who :type String) (Seat :type Integer) (bIsReady :type Boolean) (bMe :type Boolean) (bIsHost :type Boolean))
+  (`@KA.Array_Add` (`self.Names`) Who)
+  (`@KA.Array_Add` (`self.Balls`) Seat)
+  (`@KA.Array_Add` (`self.Ready`) bIsReady)
+  (`@KA.Array_Add` (`self.Mine`) bMe)
+  (`@KA.Array_Add` (`self.Hosts`) bIsHost))
+
+(event `ReadCode`
+  (if (`@SYS.IsValid` (subsystem `BallSessionSubsystem`))
+    (set `self.bSteam` (`BallSessionSubsystem.IsSteam` (subsystem `BallSessionSubsystem`)))
+    (set `self.Code` (`BallSessionSubsystem.GetJoinCode` (subsystem `BallSessionSubsystem`)))))
+
+(event `Count`
+  (set `self.Num` (`@KA.Array_Length` (`self.Names`)))
+  (set `self.NumReady` 0)
+  (set `self.bMeReady` false)
+  (set `self.bMeHost` false)
+  (set `self.I` 0)
+  (for _is (`self.Ready`)
+    (if _is
+      (set `self.NumReady` (+ (`self.NumReady`) 1))
+      (if (`|GetArrayItem` (`self.Mine`) (`self.I`))
+        (set `self.bMeReady` true)))
+    (if (and (`|GetArrayItem` (`self.Mine`) (`self.I`)) (`|GetArrayItem` (`self.Hosts`) (`self.I`)))
+      (set `self.bMeHost` true))
+    (set `self.I` (+ (`self.I`) 1)))
+  ; one player alone may always start (BP_Lobby_GM.MissingPlayers has the same rule, and it is the one that counts)
+  (set `self.Missing` (`@KM.SelectInt` (`@KM.Max` (- (`self.MinPlayers`) (`self.Num`)) 0) 0 (and (== (`self.Mode`) 0) (>= (`self.Num`) 2)))))
+
+(event `PaintGame`
+  (set `self.NewSig` (`@KS.JoinStringArray` (`|MakeArray` (`@KS.Conv_IntToString` (`self.Mode`)) (`@KS.Conv_IntToString` (`self.Length`)) (`@KS.Conv_IntToString` (`self.Cookies`)) (`self.GameName`) (`@KS.Conv_BoolToString` (`self.bMeHost`))) "|"))
+  (if (not (`@KS.EqualEqual_StrStr` (`self.NewSig`) (`self.GameSig`)))
+    (set `self.GameSig` (`self.NewSig`))
+    (`self.MakeGameWords`)
+    ; ONE GAME shows the game's picture, the other modes their icon
+    (`Image.SetBrushFromTexture` (`self.ModeIcon`) (cast `Texture2D` (`|GetArrayItem` (`self.Icons`) (`@KM.Clamp` (`self.Mode`) 0 4)) :!pure true) false)
+    (set `self.bPicture` (and (== (`self.Mode`) 0) (`@SYS.IsValid` (`self.Picture`))))
+    (if (`self.bPicture`)
+      (`MaterialInstanceDynamic.SetTextureParameterValue` (`Image.GetDynamicMaterial` (`self.GamePic`)) "Tex" (`self.Picture`))
+      (`Image.SetDesiredSizeOverride` (`self.GamePic`) (`@KM.MakeVector2D` 132.0 108.0)))
+    (`self.ShowPart` (`self.GamePic`) (`self.bPicture`))
+    (`self.ShowPart` (`self.IconBox`) (not (`self.bPicture`)))
+    ; bGuestSettings: guests can open the settings too, to look (WBP_HostMenu.bView)
+    (`self.ShowPart` (`self.KeyStack`) (or (`self.bMeHost`) (`self.bGuestSettings`)))
+    (`self.ForceLayoutPrepass` (`self.KeyStack`))
+    (bind (_keys _keyshigh) (`@KM.BreakVector2D` (`self.GetDesiredSize` (`self.KeyStack`))))
+    (set `self.KeysWide` (`@KM.SelectFloat` (+ _keys 14.0) 0.0 (or (`self.bMeHost`) (`self.bGuestSettings`))))
+    (set `self.TextRoom` (- (`self.Inner`) (+ (`self.KeysWide`) (`@KM.SelectFloat` 168.0 122.0 (`self.bPicture`)))))
+    (`self.FitText` (`self.GameTitle`) (`self.GameName`) 41.0 (`self.TextRoom`))
+    (`self.FitText` (`self.FactA`) (`self.Line1`) 26.0 (`self.TextRoom`))
+    (`self.FitText` (`self.FactB`) (`self.Line2`) 26.0 (`self.TextRoom`))
+    ; the board's name joins the last line if it fits at 24
+    (if (not (`@KS.IsEmpty` (`self.Map`)))
+      (`self.FitText` (`self.FactB`) (`@KS.Concat_StrStr` (`self.Line2`) (`self.Map`)) 26.0 (`self.TextRoom`))
+      (if (< (`self.FitPx`) 24.0)
+        (`self.FitText` (`self.FactB`) (`self.Line2`) 26.0 (`self.TextRoom`))))
+    (`self.ShowPart` (`self.FactB`) (not (`@KS.IsEmpty` (`self.Line2`))))))
+
+(event `MakeGameWords`
+  ; Mode as in the settings menu: 0 one game, 1 showdown, 2 first to cookies, 3 board race, 4 Cookie Grab
+  (if (> (`self.Mode`) 0)
+    (set `self.GameName` (`|GetArrayItem` (`|MakeArray` "" "SHOWDOWN" "FIRST TO COOKIES" "BOARD RACE" "COOKIE GRAB") (`@KM.Clamp` (`self.Mode`) 0 4))))
+  (set `self.Num1` (`@KS.Conv_IntToString` (`self.Length`)))
+  (set `self.Map` "")
+  (set `self.Line2` "")
+  (set `self.Line1` (`|GetArrayItem` (`|MakeArray` "ONE GAME" (`@KS.Concat_StrStr` (`self.Num1`) " GAMES") (`@KS.Concat_StrStr` (`self.Num1`) " COOKIES") (`@KS.Concat_StrStr` (`self.Num1`) " ROUNDS") "MOST COOKIES WINS") (`@KM.Clamp` (`self.Mode`) 0 4)))
+  (if (== (`self.Mode`) 3)
+    (set `self.Line2` "MAGMA FOUNDRY"))
+  (if (== (`self.Mode`) 4)
+    (set `self.Line2` (`@KM.SelectString` (`@KS.Concat_StrStr` (`self.Num1`) " ROUNDS") "NO ROUND LIMIT" (> (`self.Length`) 0)))
+    (set `self.Map` ", THE CRATER")
+    (if (> (`self.Cookies`) 0)
+      (set `self.Line1` (`@KS.Concat_StrStr` "FIRST TO " (`@KS.Concat_StrStr` (`@KS.Conv_IntToString` (`self.Cookies`)) " COOKIES"))))))
+
+(event `FitText`
+  (params (Target :type "TextBlock Object Reference") (Words :type String) (Px :type "Float (double-precision)") (Space :type "Float (double-precision)"))
+  ; one line that gets smaller instead of being cut. FitPx is the size it ended at
+  (`TextBlock.SetText` Target (`@TXT.Conv_StringToText` Words))
+  (`self.Font` Target Px)
+  (`self.ForceLayoutPrepass` Target)
+  (bind (_wide _high) (`@KM.BreakVector2D` (`self.GetDesiredSize` Target)))
+  (set `self.FitWide` _wide)
+  (set `self.FitPx` Px)
+  (if (> (`self.FitWide`) Space)
+    (set `self.FitPx` (/ (* Px (- Space 2.0)) (`self.FitWide`)))
+    (`self.Font` Target (`self.FitPx`))))
+
+(event `ToggleCode`
+  ; H, or down on the pad's cross (BP_Lobby_PC). Only this player's own screen, and hidden again in every new lobby
+  (if (and (`self.bSteam`) (not (`@KS.IsEmpty` (`self.Code`))))
+    (set `self.bShowCode` (not (`self.bShowCode`)))
+    (set `self.Wait` 0.0)))
+
+(event `PaintCode`
+  ; no Steam: no heading, box or INVITE. Steam but no code yet: the host reads that it is being made
+  (set `self.bHasCode` (not (`@KS.IsEmpty` (`self.Code`))))
+  (`self.ShowPart` (`self.CodeHead`) (and (`self.bSteam`) (or (`self.bHasCode`) (`self.bMeHost`))))
+  (`self.ShowPart` (`self.CodeBox`) (and (`self.bSteam`) (or (`self.bHasCode`) (`self.bMeHost`))))
+  (`self.ShowPart` (`self.ShowLine`) (`self.bHasCode`))
+  (`self.ShowPart` (`self.InviteLine`) (and (`self.bHasCode`) (< (`self.Num`) (`self.Seats`))))
+  (`@PROMPT.SetLine` (`self.ShowLine`) (`@KM.SelectString` "{code} HIDE" "{code} SHOW" (`self.bShowCode`)))
+  (`@PROMPT.SetLine` (`self.InviteLine`) "{invite} INVITE")
+  (set `self.NewSig` (`@KS.Concat_StrStr` (`self.Code`) (`@KS.Conv_BoolToString` (`self.bShowCode`))))
+  (if (not (`@KS.EqualEqual_StrStr` (`self.NewSig`) (`self.CodeSig`)))
+    (set `self.CodeSig` (`self.NewSig`))
+    (set `self.CodeA` (`@KM.SelectString` "HIDDEN" "Making a code..." (`self.bHasCode`)))
+    (set `self.CodeB` "")
+    (set `self.CodePx` (`@KM.SelectFloat` 36.0 30.0 (`self.bHasCode`)))
+    (set `self.bCodeOpen` (and (`self.bHasCode`) (`self.bShowCode`)))
+    (if (`self.bCodeOpen`)
+      (set `self.Words` (`@KS.ParseIntoArray` (`self.Code`) " " true))
+      (set `self.CodePx` 34.0)
+      (set `self.CodeA` (`self.Code`))
+      ; four words on two lines
+      (if (== (`@KA.Array_Length` (`self.Words`)) 4)
+        (set `self.CodeA` (`@KS.Concat_StrStr` (`|GetArrayItem` (`self.Words`) 0) (`@KS.Concat_StrStr` "   " (`|GetArrayItem` (`self.Words`) 1))))
+        (set `self.CodeB` (`@KS.Concat_StrStr` (`|GetArrayItem` (`self.Words`) 2) (`@KS.Concat_StrStr` "   " (`|GetArrayItem` (`self.Words`) 3))))))
+    (`TextBlock.SetText` (`self.CodeTextA`) (`@TXT.Conv_StringToText` (`self.CodeA`)))
+    (`TextBlock.SetText` (`self.CodeTextB`) (`@TXT.Conv_StringToText` (`self.CodeB`)))
+    (`self.Spaced` (`self.CodeTextA`) (`self.CodePx`))
+    (`self.Spaced` (`self.CodeTextB`) (`self.CodePx`))
+    (`TextBlock.SetColorAndOpacity` (`self.CodeTextA`) (make `SlateColor` (`@KM.SelectColor` C#2B1A4D C#454A5C (`self.bCodeOpen`))))
+    (`self.ShowPart` (`self.CodeTextB`) (not (`@KS.IsEmpty` (`self.CodeB`))))
+    (set `@PILL.RimColour` (`self.CodeBox`) (`@KM.SelectColor` C#DFE8FB C#E6EAF6 (`self.bCodeOpen`)))
+    (`@PILL.SetColour` (`self.CodeBox`) (`@KM.SelectColor` C#DFE8FB C#E6EAF6 (`self.bCodeOpen`)))))
+
+(event `Spaced`
+  (params (Target :type "TextBlock Object Reference") (Px :type "Float (double-precision)"))
+  ; the code's letters stand a little apart (LetterSpacing, in thousandths of the letter size)
+  (`TextBlock.SetFont` Target (`SlateFontBlueprintLibrary.MakeSlateFontInfo` "/Game/BallMania/UI/Style/F_Sticker.F_Sticker" null (make `FontOutlineSettings`) "Regular" (* Px 0.75) 60)))
+
+(event `EaseCode`
+  (params (Dt :type "Float (double-precision)"))
+  ; the box is a little higher with the four words in it; the rows below move over in about 0.2 s. The height is the text plus even padding
+  (set `self.WantCode` (`@KM.SelectFloat` (`self.CodeShownPad`) (`self.CodeHiddenPad`) (`self.bCodeOpen`)))
+  (set `self.CodeText` (+ (`self.TextHigh` (`self.CodeTextA`)) (`@KM.SelectFloat` (`self.TextHigh` (`self.CodeTextB`)) 0.0 (`self.bCodeOpen`))))
+  (set `self.WantCode` (+ (`self.CodeText`) (* 2.0 (`self.WantCode`))))
+  (if (> (`@KM.Abs` (- (`self.WantCode`) (`self.CodeHigh`))) 0.1)
+    (set `self.CodeHigh` (`@KM.SelectFloat` (`self.WantCode`) (`@KM.FInterpTo` (`self.CodeHigh`) (`self.WantCode`) Dt (`self.EaseSpeed`)) (or (< (`self.CodeHigh`) 1.0) (< (`@KM.Abs` (- (`self.CodeHigh`) (`self.WantCode`))) 0.3))))
+    (set `self.CodePad` (/ (- (`self.CodeHigh`) (`self.CodeText`)) 2.0))
+    (set `@PILL.ContentPadding` (`self.CodeBox`) (make `Margin` 8.0 (`self.CodePad`) 8.0 (`self.CodePad`)))
+    (`@PILL.Refresh` (`self.CodeBox`))))
+
+(fn `TextHigh`
+  (params (Target :type "Widget Object Reference"))
+  (returns (High :type "Float (double-precision)"))
+  (bind (_wide _high) (`@KM.BreakVector2D` (`self.GetDesiredSize` Target)))
+  (return _high))
+
+(event `MakeHeadline`
+  ; the one pink line. Green when everybody is ready
+  (set `self.bDone` (and (and (> (`self.Num`) 0) (>= (`self.NumReady`) (`self.Num`))) (== (`self.Missing`) 0)))
+  (set `self.Headline` (`@KS.Concat_StrStr` (`@KS.Conv_IntToString` (`self.NumReady`)) (`@KS.Concat_StrStr` " OF " (`@KS.Concat_StrStr` (`@KS.Conv_IntToString` (`self.Num`)) " READY"))))
+  (if (and (== (`self.Num`) 1) (not (`self.bDone`)))
+    (set `self.Headline` "JUST YOU SO FAR"))
+  (if (> (`self.Missing`) 0)
+    (set `self.Headline` (`@KS.Concat_StrStr` "NEEDS " (`@KS.Concat_StrStr` (`@KS.Conv_IntToString` (`self.MinPlayers`)) " PLAYERS")))))
+
+(event `MakeWaiting`
+  ; the line under it: who isn't ready, YOU first, up to three names, then a number. WaitA and WaitB are ink, WaitYou is pink
+  (`@KA.Array_Clear` (`self.Late`))
+  (set `self.I` 0)
+  (set `self.WaitYou` "")
+  (set `self.WaitB` "")
+  (for _is (`self.Ready`)
+    (if (not _is)
+      (if (`|GetArrayItem` (`self.Mine`) (`self.I`))
+        (set `self.WaitYou` "YOU")
+        (else
+          (`@KA.Array_Add` (`self.Late`) (`|GetArrayItem` (`self.Names`) (`self.I`))))))
+    (set `self.I` (+ (`self.I`) 1)))
+  (set `self.Others` (`@KA.Array_Length` (`self.Late`)))
+  (set `self.WaitA` "Waiting for ")
+  (if (`@KS.IsEmpty` (`self.WaitYou`))
+    (`self.ListOthers`)
+    (else
+      (`self.ListWithYou`)))
+  (if (`self.bDone`)
+    (set `self.WaitA` (`@KM.SelectString` "Everyone is ready!" "You are ready!" (> (`self.Num`) 1))))
+  (if (and (== (`self.Num`) 1) (not (`self.bDone`)))
+    (set `self.WaitYou` "")
+    (set `self.WaitB` "")
+    (set `self.WaitA` (`@KM.SelectString` "Invite friends to join in" "Open Steam to invite friends" (`self.bSteam`))))
+  (if (> (`self.Missing`) 0)
+    (set `self.WaitYou` "")
+    (set `self.WaitB` "")
+    (set `self.WaitA` (`@KS.Concat_StrStr` (`@KM.SelectString` "Invite " "Waiting for " (`self.bMeHost`)) (`@KS.Concat_StrStr` (`@KS.Conv_IntToString` (`self.Missing`)) (`@KM.SelectString` " more or change the game" " more to join" (`self.bMeHost`)))))))
+
+(event `ListOthers`
+  (if (== (`self.Others`) 1)
+    (set `self.WaitB` (`|GetArrayItem` (`self.Late`) 0)))
+  (if (== (`self.Others`) 2)
+    (set `self.WaitB` (`@KS.Concat_StrStr` (`|GetArrayItem` (`self.Late`) 0) (`@KS.Concat_StrStr` " and " (`|GetArrayItem` (`self.Late`) 1)))))
+  (if (== (`self.Others`) 3)
+    (set `self.WaitB` (`@KS.JoinStringArray` (`|MakeArray` (`|GetArrayItem` (`self.Late`) 0) ", " (`|GetArrayItem` (`self.Late`) 1) " and " (`|GetArrayItem` (`self.Late`) 2)) "")))
+  (if (> (`self.Others`) 3)
+    (set `self.WaitB` (`@KS.JoinStringArray` (`|MakeArray` (`|GetArrayItem` (`self.Late`) 0) " and " (`@KS.Conv_IntToString` (- (`self.Others`) 1)) " others") ""))))
+
+(event `ListWithYou`
+  (if (== (`self.Others`) 1)
+    (set `self.WaitB` (`@KS.Concat_StrStr` " and " (`|GetArrayItem` (`self.Late`) 0))))
+  (if (== (`self.Others`) 2)
+    (set `self.WaitB` (`@KS.JoinStringArray` (`|MakeArray` ", " (`|GetArrayItem` (`self.Late`) 0) " and " (`|GetArrayItem` (`self.Late`) 1)) "")))
+  (if (> (`self.Others`) 2)
+    (set `self.WaitB` (`@KS.JoinStringArray` (`|MakeArray` " and " (`@KS.Conv_IntToString` (`self.Others`)) " others") ""))))
+
+(event `PaintStory`
+  (set `self.NewSig` (`@KS.JoinStringArray` (`|MakeArray` (`self.Headline`) (`@KS.Conv_BoolToString` (`self.bDone`)) (`self.WaitA`) (`self.WaitYou`) (`self.WaitB`) (`@KS.Conv_IntToString` (`self.Num`))) "|"))
+  (if (not (`@KS.EqualEqual_StrStr` (`self.NewSig`) (`self.StorySig`)))
+    (set `self.StorySig` (`self.NewSig`))
+    (`TextBlock.SetText` (`self.Story`) (`@TXT.Conv_StringToText` (`self.Headline`)))
+    (`TextBlock.SetColorAndOpacity` (`self.Story`) (make `SlateColor` (`@KM.SelectColor` C#1F8A3E C#FF3D86 (`self.bDone`))))
+    (`self.ShowPart` (`self.FullText`) (>= (`self.Num`) (`self.Seats`)))
+    (`TextBlock.SetText` (`self.WhoA`) (`@TXT.Conv_StringToText` (`self.WaitA`)))
+    (`TextBlock.SetText` (`self.WhoYou`) (`@TXT.Conv_StringToText` (`self.WaitYou`)))
+    (`TextBlock.SetText` (`self.WhoB`) (`@TXT.Conv_StringToText` (`self.WaitB`)))
+    ; too long for the card: the whole line gets smaller
+    (`ScaleBox.SetUserSpecifiedScale` (`self.WhoFit`) 1.0)
+    (`self.ForceLayoutPrepass` (`self.WhoFit`))
+    (bind (_wide _high) (`@KM.BreakVector2D` (`self.GetDesiredSize` (`self.WhoFit`))))
+    (set `self.FitWide` _wide)
+    (`ScaleBox.SetUserSpecifiedScale` (`self.WhoFit`) (`@KM.FMin` 1.0 (/ (- (`self.Inner`) 12.0) (`@KM.FMax` (`self.FitWide`) 1.0))))
+    ; the empty seats have a row of their own
+    (set `self.Free` (- (`self.Seats`) (`self.Num`)))
+    (`self.ShowPart` (`self.FreeRow`) (> (`self.Free`) 0))
+    (`TextBlock.SetText` (`self.FreeText`) (`@TXT.Conv_StringToText` (`@KS.Concat_StrStr` (`@KS.Conv_IntToString` (`self.Free`)) (`@KM.SelectString` " FREE SEAT" " FREE SEATS" (== (`self.Free`) 1)))))))
+
+(event `PaintRows`
+  (params (Dt :type "Float (double-precision)"))
+  (set `self.Gap` (`@KM.SelectFloat` 8.0 (`@KM.SelectFloat` 5.0 4.0 (< (`self.Num`) 11)) (< (`self.Num`) 5)))
+  (for _i (`|MakeArray` 0 1 2 3 4 5 6 7 8 9 10 11)
+    (bind (_row _ok) (cast `@PROW` (`PanelWidget.GetChildAt` (`self.Rows`) _i) :!pure true))
+    (if (< _i (`self.Num`))
+      (set `@PROW.Who` _row (`|GetArrayItem` (`self.Names`) _i))
+      (set `@PROW.Ball` _row (`|GetArrayItem` (`self.Balls`) _i))
+      (set `@PROW.bReady` _row (`|GetArrayItem` (`self.Ready`) _i))
+      (set `@PROW.bYou` _row (`|GetArrayItem` (`self.Mine`) _i))
+      (set `@PROW.bHost` _row (`|GetArrayItem` (`self.Hosts`) _i))
+      (set `@PROW.Room` _row (`self.Inner`))
+      (`@PROW.Apply` _row (`self.Num`) Dt)
+      (`VerticalBoxSlot.SetPadding` (`WidgetLayoutLibrary.SlotAsVerticalBoxSlot` _row) (make `Margin` 0.0 0.0 0.0 (`self.Gap`)))
+      (`self.ShowPart` _row true)
+      (else
+        (`self.ShowPart` _row false)))))
+
+(event `DevParty`
+  (params (Count :type Integer) (NotReady :type String) (bLong :type Boolean) (Host :type Integer) (bWithSteam :type Boolean) (JoinCode :type String))
+  ; for pictures (Tools/mp_test/lobby_card.py): made-up players on the real card, until DevParty with 0. NotReady: their places in the list, such as " 0 3 "
+  (set `self.bDev` (> Count 0))
+  (set `self.bSteam` bWithSteam)
+  (set `self.Code` JoinCode)
+  (set `self.Wait` 0.0)
+  (`self.Clear`)
+  (for _i (`|MakeArray` 0 1 2 3 4 5 6 7 8 9 10 11)
+    (if (< _i Count)
+      (set `self.Name` (`|GetArrayItem` (`|MakeArray` "SAM" "GRANDAD JOE" "MIA" "PRIYA" "OLLIE" "AUNTIE BEV" "MAX" "CHLOE" "BigBallBrian2009" "TOM" "DAD" "ZED") _i))
+      (if (and bLong (== _i 0))
+        (set `self.Name` "CAPTAIN MUSHROOM"))
+      (if (and bLong (== _i 1))
+        (set `self.Name` "WWWWWWWWWWWWWWWW"))
+      (`self.AddPlayer` (`self.Name`) _i (not (`@KS.Contains` NotReady (`@KS.Concat_StrStr` " " (`@KS.Concat_StrStr` (`@KS.Conv_IntToString` _i) " ")))) (== _i 0) (== _i Host)))))
+
+(event `DevGame`
+  (params (NewMode :type Integer) (NewLength :type Integer) (NewCookies :type Integer))
+  (set `self.Mode` NewMode)
+  (set `self.Length` NewLength)
+  (set `self.Cookies` NewCookies)
+  (if (and (== NewMode 0) (`@SYS.IsValid` (`self.Game`)))
+    (set `self.GameName` (`@KS.ToUpper` (`@DEF.DisplayName` (`self.Game`))))))
+
+@COMMON

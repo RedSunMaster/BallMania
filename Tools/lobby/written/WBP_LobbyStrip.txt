@@ -1,0 +1,32 @@
+(event `Feed`
+  (params (bReady :type Boolean) (bHost :type Boolean) (Pad :type Integer) (Held :type "Float (double-precision)") (Need :type Integer) (bMenuForGuests :type Boolean))
+  ; at most two buttons. Pad: the station you stand on, 0 game settings, 1 customise, -1 none. Need: how many players the chosen game wants, 0 when it has enough
+  (if bReady
+    (`/Game/BallMania/Lobby/UI/WBP_StripButton.SetButton` (`self.Main`) "{ready}" "" "CANCEL" (make `LinearColor` 0.0595 0.0685 0.107 1.0) (make `LinearColor` 0.0284 0.0331 0.0545 1.0) (make `LinearColor` 1.0 1.0 1.0 1.0) (make `LinearColor` 1.0 1.0 1.0 1.0) 43.0)
+    (else
+      (`/Game/BallMania/Lobby/UI/WBP_StripButton.SetButton` (`self.Main`) "{ready}" "" "READY UP" (make `LinearColor` 0.0284 0.3916 0.0782 1.0) (make `LinearColor` 0.013 0.1714 0.0382 1.0) (make `LinearColor` 1.0 1.0 1.0 1.0) (make `LinearColor` 1.0 1.0 1.0 1.0) 43.0)))
+  (`/Game/BallMania/Lobby/UI/WBP_StripButton.SetHeld` (`self.Main`) 0.0)
+  (`/Game/BallMania/Lobby/UI/WBP_StripButton.SetHeld` (`self.Second`) (`KismetMathLibrary.SelectFloat` Held 0.0 (and (and bHost (< Pad 0)) (<= Need 0))))
+  (`self.ShowPart` (`self.Second`) (or bHost (>= Pad 0)))
+  (if (== Pad 1)
+    (`/Game/BallMania/Lobby/UI/WBP_StripButton.SetButton` (`self.Second`) "{interact}" "" "CUSTOMISE" (make `LinearColor` 0.0284 0.159 0.7758 1.0) (make `LinearColor` 0.0137 0.0782 0.4072 1.0) (make `LinearColor` 1.0 1.0 1.0 1.0) (make `LinearColor` 1.0 1.0 1.0 1.0) 38.0)
+    (elif (and (== Pad 0) (or bHost bMenuForGuests))
+      (`/Game/BallMania/Lobby/UI/WBP_StripButton.SetButton` (`self.Second`) "{interact}" "" "GAME SETTINGS" (make `LinearColor` 0.0284 0.159 0.7758 1.0) (make `LinearColor` 0.0137 0.0782 0.4072 1.0) (make `LinearColor` 1.0 1.0 1.0 1.0) (make `LinearColor` 1.0 1.0 1.0 1.0) 38.0)
+      (elif (== Pad 0)
+        (`/Game/BallMania/Lobby/UI/WBP_StripButton.SetButton` (`self.Second`) "" "ONLY THE HOST" "GAME SETTINGS" (make `LinearColor` 0.7758 0.7913 0.8796 1.0) (make `LinearColor` 0.7758 0.7913 0.8796 1.0) (make `LinearColor` 0.1559 0.1683 0.2502 1.0) (make `LinearColor` 1.0 0.0467 0.2384 1.0) 35.0)
+        (elif (> Need 0)
+          (`/Game/BallMania/Lobby/UI/WBP_StripButton.SetButton` (`self.Second`) "" (`KismetStringLibrary.Concat_StrStr` "NEEDS " (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` Need) " PLAYERS")) "START NOW" (make `LinearColor` 0.7758 0.7913 0.8796 1.0) (make `LinearColor` 0.7758 0.7913 0.8796 1.0) (make `LinearColor` 0.1559 0.1683 0.2502 1.0) (make `LinearColor` 1.0 0.0467 0.2384 1.0) 35.0)
+          (else
+            (`/Game/BallMania/Lobby/UI/WBP_StripButton.SetButton` (`self.Second`) "{start}" "HOLD TO" "START NOW" (make `LinearColor` 0.7758 0.7913 0.8796 1.0) (make `LinearColor` 0.5841 0.6038 0.7231 1.0) (make `LinearColor` 0.0242 0.0103 0.0742 1.0) (make `LinearColor` 0.0595 0.0685 0.107 1.0) 35.0)))))))
+
+(event `Font`
+  (params (Target :type "TextBlock Object Reference") (Px :type "Float (double-precision)"))
+  ; the letter size in screen pixels at 1080p; a font's own size is three quarters of that
+  (`TextBlock.SetFont` Target (`SlateFontBlueprintLibrary.MakeSlateFontInfo` "/Game/BallMania/UI/Style/F_Sticker.F_Sticker" null (make `FontOutlineSettings` 0) "Regular" (* Px 0.75))))
+
+(event `ShowPart`
+  (params (Part :type "Widget Object Reference") (bShow :type Boolean))
+  (if bShow
+    (`self.SetVisibility` Part "HitTestInvisible")
+    (else
+      (`self.SetVisibility` Part "Collapsed"))))

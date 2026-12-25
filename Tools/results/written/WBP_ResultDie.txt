@@ -1,0 +1,37 @@
+(event `self.PreConstruct`
+  (params (IsDesignTime :type Boolean))
+  (`self.SetSize` (`self.Size`)))
+
+(event `SetSize`
+  (params (Px :type "Float (double-precision)"))
+  ; WBP_RollDie is drawn at 34, so this only says how many times bigger
+  (set `self.Size` Px)
+  (`ScaleBox.SetUserSpecifiedScale` (`self.Fit`) (/ Px 34.0)))
+
+(event `SetUnknown`
+  (params (Fill :type "LinearColor Structure") (Edge :type "LinearColor Structure"))
+  ; a die nobody has thrown yet: a question mark. Gold and silver ones are the board's
+  (`self.ShowPart` (`/Game/BallMania/UI/Widgets/WBP_RollDie.Pips` (`self.RollDie`)))
+  (`self.ShowPart` (`self.Question`) true)
+  (`/Game/BallMania/UI/Widgets/WBP_RollDie.SetStaticPose` (`self.RollDie`) 1 1.0)
+  (`/Game/BallMania/UI/Widgets/WBP_RollDie.SetStyle` (`self.RollDie`) Fill Edge))
+
+(event `SetThrown`
+  (params (Alpha :type "Float (double-precision)") (Face :type Integer) (Seed :type Integer))
+  ; Alpha 0 to 1 is the tumble, 1 and over is the die at rest
+  (`self.ShowPart` (`self.Question`))
+  (`self.ShowPart` (`/Game/BallMania/UI/Widgets/WBP_RollDie.Pips` (`self.RollDie`)) true)
+  (`/Game/BallMania/UI/Widgets/WBP_RollDie.SetStyle` (`self.RollDie`) (make `LinearColor` 1.0 1.0 1.0 1.0) (make `LinearColor` 0.6867 0.6724 0.7913 1.0))
+  (`/Game/BallMania/UI/Widgets/WBP_RollDie.AnimateRoll` (`self.RollDie`) Alpha Face Seed))
+
+(event `Font`
+  (params (Target :type "TextBlock Object Reference") (Px :type "Float (double-precision)"))
+  ; the letter size in screen pixels at 1080p; a font's own size is three quarters of that
+  (`TextBlock.SetFont` Target (`SlateFontBlueprintLibrary.MakeSlateFontInfo` "/Game/BallMania/UI/Style/F_Sticker.F_Sticker" null (make `FontOutlineSettings` 0) "Regular" (* Px 0.75))))
+
+(event `ShowPart`
+  (params (Part :type "Widget Object Reference") (bShow :type Boolean))
+  (if bShow
+    (`self.SetVisibility` Part "HitTestInvisible")
+    (else
+      (`self.SetVisibility` Part "Collapsed"))))

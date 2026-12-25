@@ -1,0 +1,37 @@
+(event `self.Construct`
+  ; the lobby's old pieces (code card, mode pill, setup hint) stay in the tree, hidden, for rollback
+  (`self.SetVisibility` (`self.CodeCard`) "Collapsed")
+  (`self.SetVisibility` (`self.HintCard`) "Collapsed")
+  (`self.SetVisibility` (`self.Title`) "Collapsed")
+  ; nothing to see until the first players are read
+  (`self.SetVisibility` (`self.Party`) "Hidden")
+  (`self.SetVisibility` (`self.Strip`) "Hidden"))
+
+(event `self.Tick`
+  (params (MyGeometry :type "Geometry Structure") (InDeltaTime :type "Float (single-precision)"))
+  (bind (_asbp_minigame_gs _bsuccess) (cast `/Game/BallMania/Minigames/Core/BP_Minigame_GS` (`GameplayStatics.GetGameState`) :!pure true))
+  (bind (_asbp_lobby_pc _bsuccess_2) (cast `/Game/BallMania/Lobby/BP_Lobby_PC` (`self.GetOwningPlayer` self) :!pure true))
+  ; the party card at the top right, the buttons at the bottom, STARTING IN 3 at the top left
+  (if (and _bsuccess _bsuccess_2)
+    (if (and (`KismetSystemLibrary.IsValid` _asbp_minigame_gs) (`KismetSystemLibrary.IsValid` _asbp_lobby_pc))
+      (`self.Draw` _asbp_minigame_gs _asbp_lobby_pc InDeltaTime))))
+
+(event `Draw`
+  (params (State :type "/Game/BallMania/Minigames/Core/BP_Minigame_GS Object Reference") (Player :type "/Game/BallMania/Lobby/BP_Lobby_PC Object Reference") (Dt :type "Float (double-precision)"))
+  (set `self.Pad` -1)
+  (if (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Lobby/BP_Lobby_PC.FocusStation` Player))
+    (set `self.Pad` (`/Game/BallMania/Lobby/BP_LobbyStation.Kind` (`/Game/BallMania/Lobby/BP_Lobby_PC.FocusStation` Player))))
+  (`/Game/BallMania/Lobby/UI/WBP_PartyCard.Feed` (`self.Party`) Player State Dt (== (`self.Pad`) 0))
+  (`/Game/BallMania/Lobby/UI/WBP_LobbyStrip.Feed` (`self.Strip`) (`/Game/BallMania/Lobby/UI/WBP_PartyCard.bMeReady` (`self.Party`)) (`/Game/BallMania/Lobby/UI/WBP_PartyCard.bMeHost` (`self.Party`)) (`self.Pad`) (`KismetMathLibrary.FClamp` (/ (`/Game/BallMania/Minigames/Core/BP_Minigame_PC.ForceHeld` Player) 0.8)) (`KismetMathLibrary.SelectInt` (`/Game/BallMania/Lobby/UI/WBP_PartyCard.MinPlayers` (`self.Party`)) 0 (> (`/Game/BallMania/Lobby/UI/WBP_PartyCard.Missing` (`self.Party`)) 0)) (`/Game/BallMania/Lobby/UI/WBP_PartyCard.bGuestSettings` (`self.Party`)))
+  (if (> (`/Game/BallMania/Lobby/UI/WBP_PartyCard.Num` (`self.Party`)) 0)
+    (`self.SetVisibility` (`self.Party`) "HitTestInvisible")
+    (`self.SetVisibility` (`self.Strip`) "HitTestInvisible"))
+  ; everybody is ready: 3, 2, 1
+  (if (and (>= (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.ReadyLeft` State) 0) (> (`/Game/BallMania/Lobby/UI/WBP_PartyCard.Num` (`self.Party`)) 0))
+    (`TextBlock.SetText` (`self.Title`) (`KismetTextLibrary.Conv_StringToText` (`KismetMathLibrary.SelectString` (`KismetStringLibrary.Concat_StrStr` "STARTING IN " (`KismetStringLibrary.Conv_IntToString` (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.ReadyLeft` State))) "STARTING!" (> (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.ReadyLeft` State) 0))))
+    (`self.SetVisibility` (`self.Title`) "HitTestInvisible")
+    (else
+      (`self.SetVisibility` (`self.Title`) "Collapsed"))))
+
+(event `ToggleCode`
+  (`/Game/BallMania/Lobby/UI/WBP_PartyCard.ToggleCode` (`self.Party`)))

@@ -1,0 +1,76 @@
+(event `self.Construct`
+  ; the menu focuses this widget (WBP_MenuBase.NavFocus); it hands the focus to its button
+  (`self.SetDesiredFocusWidget` (`self.Btn`)))
+
+(event `self.PreConstruct`
+  (params (IsDesignTime :type Boolean))
+  (`self.Paint`))
+
+(event `self.Btn.OnClicked`
+  (`self.OnClicked`))
+
+(event `self.Btn.OnPressed`
+  (`self.SetRenderTranslation` (`self.Body`) (`KismetMathLibrary.MakeVector2D` 0.0 3.0)))
+
+(event `self.Btn.OnReleased`
+  (`self.SetRenderTranslation` (`self.Body`) (`KismetMathLibrary.MakeVector2D` 0.0)))
+
+(event `SetChoice`
+  (params (NewWords :type String) (bNewOn :type Boolean) (bNewView :type Boolean))
+  ; bOn: the value that counts, blue with a tick. bView: a guest is looking, so what isn't chosen is flat and grey
+  (set `self.Words` NewWords)
+  (set `self.bOn` bNewOn)
+  (set `self.bView` bNewView)
+  (`self.Paint`))
+
+(event `SetFocused`
+  (params (bNow :type Boolean))
+  ; the yellow rim round it, and a little bigger. Called by WBP_HostMenu.NavShow. Focus never changes a value
+  (set `self.bFocused` bNow)
+  (`self.ShowPart` (`self.FocusRim`) (`self.bFocused`))
+  (`self.SetRenderScale` self (`KismetMathLibrary.MakeVector2D` (`KismetMathLibrary.SelectFloat` (`self.Grow`) 1.0 (`self.bFocused`)) (`KismetMathLibrary.SelectFloat` (`self.Grow`) 1.0 (`self.bFocused`)))))
+
+(event `Paint`
+  ; Kind 0: a mode, with an icon and the tick at the right. 1: a value. 2: PICK GAMES
+  (set `self.Face` (`|GetArrayItem` (`|MakeArray` (make `LinearColor` 0.8714 0.8714 0.9387 1.0) (make `LinearColor` 1.0 1.0 1.0 1.0) (make `LinearColor` 0.0595 0.0685 0.107 1.0)) (`self.Kind`)))
+  (set `self.Edge` (`|GetArrayItem` (`|MakeArray` (make `LinearColor` 0.8714 0.8714 0.9387 1.0) (make `LinearColor` 0.6514 0.6724 0.7913 1.0) (make `LinearColor` 0.0284 0.0331 0.0545 1.0)) (`self.Kind`)))
+  (set `self.Ink` (`|GetArrayItem` (`|MakeArray` (make `LinearColor` 0.0242 0.0103 0.0742 1.0) (make `LinearColor` 0.0242 0.0103 0.0742 1.0) (make `LinearColor` 1.0 1.0 1.0 1.0)) (`self.Kind`)))
+  (if (`self.bView`)
+    (set `self.Face` (make `LinearColor` 0.0))
+    (set `self.Edge` (make `LinearColor` 0.0))
+    (set `self.Ink` (make `LinearColor` 0.1559 0.1683 0.2502 1.0)))
+  (if (`self.bOn`)
+    (set `self.Face` (make `LinearColor` 0.0284 0.159 0.7758 1.0))
+    (set `self.Edge` (`KismetMathLibrary.SelectColor` (make `LinearColor` 0.0284 0.159 0.7758 1.0) (make `LinearColor` 0.0137 0.0782 0.4072 1.0) (== (`self.Kind`) 0)))
+    (set `self.Ink` (make `LinearColor` 1.0 1.0 1.0 1.0)))
+  (set `/Game/BallMania/UI/Widgets/WBP_Pill.CornerRadius` (`self.Body`) (`self.Corner`))
+  (set `/Game/BallMania/UI/Widgets/WBP_Pill.RimColour` (`self.Body`) (`self.Face`))
+  (set `/Game/BallMania/UI/Widgets/WBP_Pill.ShadowColour` (`self.Body`) (`self.Edge`))
+  (set `/Game/BallMania/UI/Widgets/WBP_Pill.ShadowDrop` (`self.Body`) (`KismetMathLibrary.SelectFloat` 0.0 4.0 (== (`self.Kind`) 0)))
+  (`/Game/BallMania/UI/Widgets/WBP_Pill.SetColour` (`self.Body`) (`self.Face`))
+  (`Image.SetBrush` (`self.FocusRim`) (`/Game/BallMania/UI/Widgets/BFL_UI.MakePillLayer` (make `LinearColor` 1.0 0.5776 0.0 1.0) 1.0 (`KismetMathLibrary.SelectFloat` (+ (`self.Corner`) 8.0) 0.0 (> (`self.Corner`) 0.0))))
+  (`self.Font` (`self.Label`) (`self.Px`))
+  (`TextBlock.SetText` (`self.Label`) (`KismetTextLibrary.Conv_StringToText` (`self.Words`)))
+  (`TextBlock.SetColorAndOpacity` (`self.Label`) (make `SlateColor` (`self.Ink`)))
+  (`self.ShowPart` (`self.IconBox`) (== (`self.Kind`) 0))
+  ; the words of a mode start at the left; the others are in the middle, PICK GAMES with a little more room
+  (`self.ShowPart` (`self.FillerLeft`) (!= (`self.Kind`) 0))
+  (`Spacer.SetSize` (`self.FillerLeft`) (`KismetMathLibrary.MakeVector2D` (`KismetMathLibrary.SelectFloat` 12.0 0.0 (== (`self.Kind`) 2)) 1.0))
+  (`Spacer.SetSize` (`self.Filler`) (`KismetMathLibrary.MakeVector2D` (`KismetMathLibrary.SelectFloat` 12.0 0.0 (== (`self.Kind`) 2)) 1.0))
+  (`self.ShowPart` (`self.TickLeft`) (and (`self.bOn`) (== (`self.Kind`) 1)))
+  (`self.ShowPart` (`self.TickRight`) (and (`self.bOn`) (== (`self.Kind`) 0)))
+  (`self.SetRenderOpacity` (`self.IconBox`) (`KismetMathLibrary.SelectFloat` 0.6 1.0 (and (`self.bView`) (not (`self.bOn`)))))
+  (if (`KismetSystemLibrary.IsValid` (`self.Picture`))
+    (`Image.SetBrushFromTexture` (`self.Icon`) (`self.Picture`) false)))
+
+(event `Font`
+  (params (Target :type "TextBlock Object Reference") (Px :type "Float (double-precision)"))
+  ; the letter size in screen pixels at 1080p; a font's own size is three quarters of that
+  (`TextBlock.SetFont` Target (`SlateFontBlueprintLibrary.MakeSlateFontInfo` "/Game/BallMania/UI/Style/F_Sticker.F_Sticker" null (make `FontOutlineSettings` 0) "Regular" (* Px 0.75))))
+
+(event `ShowPart`
+  (params (Part :type "Widget Object Reference") (bShow :type Boolean))
+  (if bShow
+    (`self.SetVisibility` Part "HitTestInvisible")
+    (else
+      (`self.SetVisibility` Part "Collapsed"))))

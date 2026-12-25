@@ -1,0 +1,427 @@
+(event `Reset`
+  (`self.Clear`)
+  (set `self.bDev` false)
+  (set `self.Stage` 0)
+  (set `self.Slide` 1.0)
+  (set `self.Shown` 0))
+
+(event `Clear`
+  (set `self.Why` "")
+  (`KismetArrayLibrary.Array_Clear` (`self.Names`))
+  (`KismetArrayLibrary.Array_Clear` (`self.Texts`))
+  (`KismetArrayLibrary.Array_Clear` (`self.Seats`))
+  (`KismetArrayLibrary.Array_Clear` (`self.Places`))
+  (`KismetArrayLibrary.Array_Clear` (`self.Gains`))
+  (`KismetArrayLibrary.Array_Clear` (`self.Pts`))
+  (`KismetArrayLibrary.Array_Clear` (`self.Mine`)))
+
+(event `AddPlayer`
+  (params (Who :type String) (Seat :type Integer) (Place :type Integer) (Result :type String) (Gain :type Integer) (Pts1 :type Integer) (bMine :type Boolean))
+  ; one player, in this game's order, whoever joined late last. Place 0 is a late joiner
+  (`KismetArrayLibrary.Array_Add` (`self.Names`) Who)
+  (`KismetArrayLibrary.Array_Add` (`self.Seats`) Seat)
+  (`KismetArrayLibrary.Array_Add` (`self.Places`) Place)
+  ; the game says "1 points": one of something loses its S
+  (set `self.S1` (`KismetStringLibrary.ToUpper` Result))
+  (if (and (and (`KismetStringLibrary.StartsWith` (`self.S1`) "1 ") (`KismetStringLibrary.EndsWith` (`self.S1`) "S")) (not (`KismetStringLibrary.Contains` (`self.S1`) ",")))
+    (set `self.S1` (`KismetStringLibrary.LeftChop` (`self.S1`) 1)))
+  (if (`KismetStringLibrary.StartsWith` (`self.S1`) "TEAM ")
+    (set `self.S1` (`KismetStringLibrary.RightChop` (`self.S1`) 5)))
+  (`KismetArrayLibrary.Array_Add` (`self.Texts`) (`self.S1`))
+  (`KismetArrayLibrary.Array_Add` (`self.Gains`) Gain)
+  (`KismetArrayLibrary.Array_Add` (`self.Pts`) Pts1)
+  (`KismetArrayLibrary.Array_Add` (`self.Mine`) bMine))
+
+(event `Gather`
+  (params (Player :type "Controller Object Reference") (State :type "/Game/BallMania/Minigames/Core/BP_Minigame_GS Object Reference"))
+  (bind (_lefts _rights _returnvalue) (`KismetStringLibrary.Split` (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.WinnerName` State) "
+"))
+  (bind (_lefts_2 _rights_2 _returnvalue_2) (`KismetStringLibrary.Split` _rights ", "))
+  (bind (_asbp_board_gs _bsuccess) (cast `/Game/BallMania/Board/Core/BP_Board_GS` State :!pure true))
+  ; reads the finished game from the game state. The order is the host's (FinalOrder), everything else is worked out here on each machine
+  (if (not (`self.bDev`))
+    (`self.Clear`)
+    (for _array_element (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.FinalOrder` State)
+      (bind (_asbp_minigame_ps _bsuccess_2) (cast `/Game/BallMania/Minigames/Core/BP_Minigame_PS` _array_element :!pure true))
+      (if _bsuccess_2
+        (`self.AddPlayer` (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.BallName` State (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` _asbp_minigame_ps)) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` _asbp_minigame_ps) (`KismetMathLibrary.SelectInt` (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.ResolvedRank` _asbp_minigame_ps) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.Placement` _asbp_minigame_ps) (> (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.ResolvedRank` _asbp_minigame_ps) 0)) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.ResultText` _asbp_minigame_ps) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.CookiesWon` _asbp_minigame_ps) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.MatchPoints` _asbp_minigame_ps) (== _asbp_minigame_ps (`Controller.PlayerState` Player)))))
+    (if (> (`KismetArrayLibrary.Array_Length` (`self.Names`)) 0)
+      (for _array_element_2 (`GameStateBase.PlayerArray` State)
+        (bind (_asbp_minigame_ps_2 _bsuccess_3) (cast `/Game/BallMania/Minigames/Core/BP_Minigame_PS` _array_element_2 :!pure true))
+        (if _bsuccess_3
+          (if (and (not (`KismetArrayLibrary.Array_Contains` (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.FinalOrder` State) _array_element_2)) (>= (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` _asbp_minigame_ps_2) 0))
+            (`self.AddPlayer` (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.BallName` State (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` _asbp_minigame_ps_2)) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` _asbp_minigame_ps_2) 0 "" 0 (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.MatchPoints` _asbp_minigame_ps_2) (== _asbp_minigame_ps_2 (`Controller.PlayerState` Player)))))))
+    ; a team game that was level says on the title's second line what settled it: "2-2, ON THE DICE"
+    (if (`KismetStringLibrary.StartsWith` (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.WinnerName` State) "TEAM ")
+      (if (and _returnvalue _returnvalue_2)
+        (set `self.Why` _rights_2)))
+    (set `self.GameName` "")
+    (if (`KismetSystemLibrary.IsValid` (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.Definition` State))
+      (set `self.GameName` (`KismetStringLibrary.ToUpper` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.DisplayName` (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.Definition` State)))))
+    ; Mode: 0 one game, 1 a game of a showdown or First to Cookies, 2 a game from the board, 3 the end of a showdown, 4 the end of Cookie Grab, 5 the end of the board race
+    (set `self.Target` (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.MatchTarget` State))
+    (set `self.MatchKind` (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.MatchType` State))
+    (set `self.Mode` (`KismetMathLibrary.SelectInt` 2 (`KismetMathLibrary.SelectInt` (`KismetMathLibrary.SelectInt` 3 1 (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.MatchOver` State)) 0 (or (== (`self.MatchKind`) 1) (== (`self.MatchKind`) 2))) (== (`self.MatchKind`) 4)))
+    (if _bsuccess
+      (set `self.Mode` (`KismetMathLibrary.SelectInt` 4 5 (== (`/Game/BallMania/Board/Core/BP_Board_GS.Mode` _asbp_board_gs) 1)))
+      (set `self.Target` (`/Game/BallMania/Board/Core/BP_Board_GS.JarTarget` _asbp_board_gs)))))
+
+(event `Work`
+  ; ranks, headline and value column from the arrays
+  (set `self.Num` (`KismetArrayLibrary.Array_Length` (`self.Names`)))
+  (set `self.Ranked` 0)
+  (for _array_element (`self.Places`)
+    (if (> _array_element 0)
+      (set `self.Ranked` (+ (`self.Ranked`) 1))))
+  (set `self.LateNum` (- (`self.Num`) (`self.Ranked`)))
+  (`self.RankMatch`)
+  ; a game of the board race pays no crumbs: the column shows the results instead
+  (set `self.bNoPay` (and (== (`self.Mode`) 2) (== (`self.GainSum`) 0)))
+  (`self.ReadUnits`)
+  (`self.FindMine`)
+  (`self.MakeHeadline`))
+
+(event `RankMatch`
+  ; the match order after this game (MatchPoints) and before it (MatchPoints - CookiesWon). Level totals keep this game's order, before as well as after,
+  ; so every machine gets the same list. Order is the list of players, best first
+  (`KismetArrayLibrary.Array_Clear` (`self.After`))
+  (`KismetArrayLibrary.Array_Clear` (`self.Before`))
+  (`KismetArrayLibrary.Array_Clear` (`self.Order`))
+  (set `self.BestBefore` 0)
+  (set `self.LeadersBefore` 0)
+  (set `self.GainSum` 0)
+  ; the top total after this game, and how many share it
+  (set `self.TopPts` -1)
+  (set `self.TopCount` 0)
+  (for _index (range (`self.Num`))
+    (set `self.A` 1)
+    (set `self.B` 1)
+    (set `self.MyPts` (`|GetArrayItem` (`self.Pts`) _index))
+    (set `self.MyOld` (- (`self.MyPts`) (`|GetArrayItem` (`self.Gains`) _index)))
+    (set `self.GainSum` (+ (`self.GainSum`) (`|GetArrayItem` (`self.Gains`) _index)))
+    (if (< _index (`self.Ranked`))
+      (set `self.TopCount` (`KismetMathLibrary.SelectInt` 1 (`KismetMathLibrary.SelectInt` (+ (`self.TopCount`) 1) (`self.TopCount`) (== (`self.MyPts`) (`self.TopPts`))) (> (`self.MyPts`) (`self.TopPts`))))
+      (set `self.TopPts` (`KismetMathLibrary.Max` (`self.TopPts`) (`self.MyPts`))))
+    (for _index_2 (range (`self.Ranked`))
+      (set `self.OtherPts` (`|GetArrayItem` (`self.Pts`) _index_2))
+      (set `self.OtherOld` (- (`self.OtherPts`) (`|GetArrayItem` (`self.Gains`) _index_2)))
+      (if (or (> (`self.OtherPts`) (`self.MyPts`)) (and (== (`self.OtherPts`) (`self.MyPts`)) (< _index_2 _index)))
+        (set `self.A` (+ (`self.A`) 1)))
+      (if (or (> (`self.OtherOld`) (`self.MyOld`)) (and (== (`self.OtherOld`) (`self.MyOld`)) (< _index_2 _index)))
+        (set `self.B` (+ (`self.B`) 1))))
+    (`KismetArrayLibrary.Array_Add` (`self.After`) (`KismetMathLibrary.SelectInt` (`self.A`) (+ _index 1) (< _index (`self.Ranked`))))
+    (`KismetArrayLibrary.Array_Add` (`self.Before`) (`self.B`))
+    (`KismetArrayLibrary.Array_Add` (`self.Order`) _index)
+    (if (> (`self.MyOld`) (`self.BestBefore`))
+      (set `self.BestBefore` (`self.MyOld`))
+      (set `self.LeadersBefore` 0))
+    (if (== (`self.MyOld`) (`self.BestBefore`))
+      (set `self.LeadersBefore` (+ (`self.LeadersBefore`) 1))))
+  (for _index_3 (range (`self.Num`))
+    (`KismetArrayLibrary.Array_Set` (`self.Order`) (- (`|GetArrayItem` (`self.After`) _index_3) 1) _index_3)))
+
+(event `ReadUnits`
+  ; "5 points": if everybody's result is a number and the same word, the number goes in the column and the word over it. Otherwise the result is shown as it is
+  (set `self.Unit` "")
+  (set `self.bNumbers` (> (`self.Ranked`) 0))
+  (`KismetArrayLibrary.Array_Clear` (`self.Nums`))
+  (for _index (range (`self.Ranked`))
+    (bind (_lefts _rights _returnvalue) (`KismetStringLibrary.Split` (`|GetArrayItem` (`self.Texts`) _index) " "))
+    (set `self.S1` _lefts)
+    (set `self.S2` (`KismetMathLibrary.SelectString` _rights "" _returnvalue))
+    (if (`KismetStringLibrary.EndsWith` (`self.S2`) "S")
+      (set `self.S2` (`KismetStringLibrary.LeftChop` (`self.S2`) 1)))
+    (if (== _index 0)
+      (set `self.Unit` (`self.S2`)))
+    (if (or (or (not (`KismetStringLibrary.IsNumeric` (`self.S1`))) (`KismetStringLibrary.IsEmpty` (`self.S2`))) (or (`KismetStringLibrary.Contains` (`self.S2`) " ") (not (`KismetStringLibrary.EqualEqual_StrStr` (`self.S2`) (`self.Unit`)))))
+      (set `self.bNumbers` false))
+    (`KismetArrayLibrary.Array_Add` (`self.Nums`) (`KismetStringLibrary.Conv_StringToInt` (`self.S1`)))))
+
+(event `FindMine`
+  (set `self.Me` -1)
+  (for _index (range (`self.Num`))
+    (if (`|GetArrayItem` (`self.Mine`) _index)
+      (set `self.Me` _index)))
+  (set `self.MyRank` 0)
+  (if (>= (`self.Me`) 0)
+    (if (> (`|GetArrayItem` (`self.Places`) (`self.Me`)) 0)
+      (set `self.MyRank` (`KismetMathLibrary.SelectInt` (`|GetArrayItem` (`self.After`) (`self.Me`)) (`|GetArrayItem` (`self.Places`) (`self.Me`)) (or (== (`self.Mode`) 3) (and (== (`self.Mode`) 1) (> (`self.Stage`) 0))))))))
+
+(event `MakeHeadline`
+  ; the pink line. For places 10 to 12 it is about you, with your numbers: a camera in the corner may hide your row
+  (set `self.Headline` "")
+  (set `self.bRepeat` (and (>= (`self.MyRank`) 10) (or (and (== (`self.Mode`) 2) (not (`self.bNoPay`))) (and (== (`self.Mode`) 1) (and (> (`self.Stage`) 0) (< (`self.TopCount`) 2))))))
+  (if (and (> (`self.Num`) 0) (> (`self.Ranked`) 0))
+    (if (== (`self.Mode`) 2)
+      (if (> (`self.MyRank`) 0)
+        (bind _words (`self.Nth` (`self.MyRank`)))
+        (set `self.Headline` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` "YOU ROLL " _words) "!"))
+        (else
+          (set `self.Headline` "BACK TO THE BOARD!")))
+      (elif (>= (`self.Mode`) 3)
+        (`self.FinalHeadline`)
+        (elif (and (== (`self.Mode`) 1) (> (`self.Stage`) 0))
+          (`self.LeadHeadline`)
+          (else
+            (`self.GameHeadline`))))))
+  (if (and (== (`self.MyRank`) 0) (and (>= (`self.Me`) 0) (<= (`self.Mode`) 1)))
+    (set `self.Headline` (`KismetMathLibrary.SelectString` "YOU JOINED LATE!" (`self.Headline`) (`KismetStringLibrary.IsEmpty` (`self.Headline`))))))
+
+(event `GameHeadline`
+  ; while the rows show this game: what settled a level team game, by how much it was won, or how you did
+  (set `self.Diff` 0)
+  (if (and (`self.bNumbers`) (>= (`self.Ranked`) 2))
+    (set `self.Diff` (`KismetMathLibrary.Abs_Int` (- (`|GetArrayItem` (`self.Nums`)) (`|GetArrayItem` (`self.Nums`) 1)))))
+  (if (not (`KismetStringLibrary.IsEmpty` (`self.Why`)))
+    (set `self.Headline` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` "WON " (`self.Why`)) "!"))
+    (elif (> (`self.Diff`) 0)
+      (set `self.Headline` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` "WON BY " (`KismetStringLibrary.Conv_IntToString` (`self.Diff`))) (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` " " (`self.Unit`)) (`KismetMathLibrary.SelectString` "!" "S!" (== (`self.Diff`) 1)))))
+      (elif (> (`self.MyRank`) 0)
+        (bind _words (`self.Nth` (`self.MyRank`)))
+        (set `self.Headline` (`KismetMathLibrary.SelectString` "YOU WON!" (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` "YOU CAME " _words) "!") (== (`self.MyRank`) 1)))))))
+
+(event `LeadHeadline`
+  (set `self.S1` (`KismetStringLibrary.ToUpper` (`|GetArrayItem` (`self.Names`) (`|GetArrayItem` (`self.Order`)))))
+  ; two or more share the top total: nobody leads, whoever stands first among them
+  (if (>= (`self.TopCount`) 2)
+    (set `self.Headline` "ALL LEVEL AT THE TOP!")
+    (elif (== (`self.GainSum`) 0)
+      (set `self.Headline` "NOBODY GETS COOKIES!")
+      (elif (`self.bRepeat`)
+        (bind _words (`self.Nth` (`self.MyRank`)))
+        (set `self.Headline` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` "YOU ARE " _words) "!"))
+        (elif (and (and (> (`self.BestBefore`) 0) (== (`self.LeadersBefore`) 1)) (== (`|GetArrayItem` (`self.Before`) (`|GetArrayItem` (`self.Order`))) 1))
+          (set `self.Headline` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` "STILL " (`self.S1`)) (`KismetMathLibrary.SelectString` "' LEAD!" "'S LEAD!" (`KismetStringLibrary.EndsWith` (`self.S1`) "S"))))
+          (else
+            (set `self.Headline` (`KismetStringLibrary.Concat_StrStr` (`self.S1`) " TAKES THE LEAD!"))))))))
+
+(event `FinalHeadline`
+  (if (== (`self.Mode`) 3)
+    (set `self.Diff` 0)
+    (if (>= (`self.Ranked`) 2)
+      (set `self.Diff` (- (`|GetArrayItem` (`self.Pts`) (`|GetArrayItem` (`self.Order`))) (`|GetArrayItem` (`self.Pts`) (`|GetArrayItem` (`self.Order`) 1)))))
+    (set `self.Headline` (`KismetMathLibrary.SelectString` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` "WON BY " (`KismetStringLibrary.Conv_IntToString` (`self.Diff`))) (`KismetMathLibrary.SelectString` " COOKIE!" " COOKIES!" (== (`self.Diff`) 1))) "WON BY THE LAST GAME!" (> (`self.Diff`) 0)))
+    (elif (== (`self.Mode`) 4)
+      ; the board's end, in the words the old screen used
+      (set `self.Headline` (`KismetMathLibrary.SelectString` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` "FIRST TO " (`KismetStringLibrary.Conv_IntToString` (`self.Target`))) " COOKIES!") "MOST COOKIES!" (and (> (`self.Target`) 0) (>= (`|GetArrayItem` (`self.Nums`)) (`self.Target`)))))
+      (else
+        (set `self.Headline` (`KismetMathLibrary.SelectString` "FIRST TO THE TEMPLE!" "CLOSEST TO THE TEMPLE!" (`KismetStringLibrary.EqualEqual_StrStr` (`|GetArrayItem` (`self.Texts`)) "AT THE TEMPLE")))))))
+
+(event `Paint`
+  (params (Since :type "Float (double-precision)") (Dt :type "Float (double-precision)"))
+  ; Since: seconds since the results began, or since the last die of a tie-break. The card itself comes in at 1.0
+  (`self.Work`)
+  (if (> (`self.Num`) 0)
+    ; first this game's order while the cookies count up, then the showdown's, the rows sliding to their new places
+    (if (and (== (`self.Mode`) 1) (and (== (`self.Stage`) 0) (> Since (`self.SlideAt`))))
+      (set `self.Stage` 1)
+      (set `self.Slide` 0.0)
+      (`self.FindMine`)
+      (`self.MakeHeadline`))
+    (set `self.Slide` (`KismetMathLibrary.FMin` 1.0 (+ (`self.Slide`) (/ Dt 0.45))))
+    (set `self.bMatch` (or (== (`self.Mode`) 3) (and (== (`self.Mode`) 1) (> (`self.Stage`) 0))))
+    ; a row size that fits the number of players: 0 tall, 1 middle, 2 low
+    (set `self.Kind` (`KismetMathLibrary.SelectInt` 0 (`KismetMathLibrary.SelectInt` 1 2 (<= (`self.Num`) 8)) (and (<= (`self.Ranked`) 4) (and (<= (`self.LateNum`) 2) (< (`self.Mode`) 4)))))
+    (set `self.Width` (`KismetMathLibrary.SelectFloat` (`self.FinalWidth`) (`self.CardWidth`) (or (>= (`self.Mode`) 4) (and (== (`self.Mode`) 3) (> (`self.Kind`) 0)))))
+    (`Spacer.SetSize` (`self.Ruler`) (`KismetMathLibrary.MakeVector2D` (- (`self.Width`) 48.0)))
+    (set `self.CountUp` (`KismetMathLibrary.FFloor` (* (- Since 1.8) 10.0)))
+    (`self.PaintHead`)
+    (`self.WidestValues`)
+    (for _index (range 12)
+      (`self.PaintRow` _index))))
+
+(event `PaintHead`
+  (`TextBlock.SetText` (`self.HeadName`) (`KismetTextLibrary.Conv_StringToText` (`KismetMathLibrary.SelectString` (`|GetArrayItem` (`|MakeArray` "SHOWDOWN" "COOKIE GRAB" "BOARD RACE") (`KismetMathLibrary.Clamp` (- (`self.Mode`) 3) 0 2)) (`self.GameName`) (>= (`self.Mode`) 3))))
+  (set `self.S1` "")
+  (if (== (`self.Mode`) 0)
+    (set `self.S1` "ONE GAME"))
+  (if (== (`self.Mode`) 3)
+    (set `self.S1` (`KismetMathLibrary.SelectString` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`self.Target`)) (`KismetMathLibrary.SelectString` " GAME" " GAMES" (== (`self.Target`) 1))) (`KismetStringLibrary.Concat_StrStr` "FIRST TO " (`KismetStringLibrary.Conv_IntToString` (`self.Target`))) (== (`self.MatchKind`) 1))))
+  (`TextBlock.SetText` (`self.HeadFact`) (`KismetTextLibrary.Conv_StringToText` (`self.S1`)))
+  (set `self.S2` (`|GetArrayItem` (`|MakeArray` "PLACE" (`KismetMathLibrary.SelectString` "PLACE IN SHOWDOWN" (`KismetStringLibrary.Concat_StrStr` "PLACE IN " (`self.GameName`)) (`self.bMatch`)) "NEXT TURN ORDER" "FINAL PLACE" "FINAL PLACE" "FINAL PLACE") (`KismetMathLibrary.Clamp` (`self.Mode`) 0 5)))
+  (`TextBlock.SetText` (`self.ColLeft`) (`KismetTextLibrary.Conv_StringToText` (`self.S2`)))
+  (`TextBlock.SetText` (`self.ColRight`) (`KismetTextLibrary.Conv_StringToText` (`|GetArrayItem` (`|MakeArray` (`KismetMathLibrary.SelectString` (`KismetStringLibrary.Concat_StrStr` (`self.Unit`) "S") "RESULT" (`self.bNumbers`)) "COOKIES" "CRUMBS" "COOKIES" "COOKIES   CRUMBS" "SPACES TO GO") (`KismetMathLibrary.SelectInt` 0 (`KismetMathLibrary.Clamp` (`self.Mode`) 0 5) (`self.bNoPay`)))))
+  (`self.PaintStory`)
+  ; a long game name shrinks to leave room for the words at the right
+  (`self.Shrink` (`self.HeadName`) (`self.HeadRow`) 42.0 26.0 (- (`self.Width`) 96.0))
+  (`self.Shrink` (`self.ColLeft`) (`self.Columns`) 26.0 18.0 (- (`self.Width`) 80.0)))
+
+(event `PaintStory`
+  (`TextBlock.SetText` (`self.Story`) (`KismetTextLibrary.Conv_StringToText` (`self.Headline`)))
+  (`self.ShowPart` (`self.StoryLine`) (not (`KismetStringLibrary.IsEmpty` (`self.Headline`))))
+  (`self.ShowPart` (`self.StoryGain`) (`self.bRepeat`))
+  (`self.ShowPart` (`self.StoryCookie`) (and (`self.bRepeat`) (== (`self.Mode`) 1)))
+  (`self.ShowPart` (`self.StoryCrumb`) (and (`self.bRepeat`) (== (`self.Mode`) 2)))
+  (`self.ShowPart` (`self.StoryTotal`) (and (`self.bRepeat`) (== (`self.Mode`) 1)))
+  (if (`self.bRepeat`)
+    (`TextBlock.SetText` (`self.StoryGain`) (`KismetTextLibrary.Conv_StringToText` (`KismetStringLibrary.Concat_StrStr` "+" (`KismetStringLibrary.Conv_IntToString` (`|GetArrayItem` (`self.Gains`) (`self.Me`))))))
+    (`TextBlock.SetText` (`self.StoryTotal`) (`KismetTextLibrary.Conv_StringToText` (`KismetStringLibrary.Conv_IntToString` (`|GetArrayItem` (`self.Pts`) (`self.Me`))))))
+  (`self.Shrink` (`self.Story`) (`self.StoryLine`) (`KismetMathLibrary.SelectFloat` 46.0 52.0 (== (`self.Kind`) 1)) 30.0 (- (`self.Width`) 62.0)))
+
+(event `Shrink`
+  (params (Words :type "TextBlock Object Reference") (Around :type "Widget Object Reference") (Px :type "Float (double-precision)") (Least :type "Float (double-precision)") (Room :type "Float (double-precision)"))
+  ; makes Words smaller until the line Around fits into Room; the other parts of the line keep their size
+  (set `self.Key` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` (`KismetTextLibrary.Conv_TextToString` (`TextBlock.GetText` Words)) (`KismetStringLibrary.Conv_DoubleToString` Px)) (`KismetStringLibrary.Conv_DoubleToString` Room)))
+  (`self.Font` Words Px)
+  (`self.ForceLayoutPrepass` Around)
+  (set `self.LineWide` (`KismetMathLibrary.BreakVector2D` (`self.GetDesiredSize` Around)))
+  (set `self.WordsWide` (`KismetMathLibrary.BreakVector2D` (`self.GetDesiredSize` Words)))
+  (if (> (`self.LineWide`) Room)
+    (`self.Font` Words (`KismetMathLibrary.FMax` Least (/ (* Px (- (`self.WordsWide`) (+ 4.0 (- (`self.LineWide`) Room)))) (`KismetMathLibrary.FMax` 1.0 (`self.WordsWide`)))))))
+
+(event `WidestValues`
+  ; the longest number of each column: every row keeps that much room, so the columns line up and nothing moves while the cookies count up
+  (set `self.GainWide` "")
+  (set `self.TotalWide` "")
+  (set `self.ExtraWide` "")
+  (for _index (range (`self.Num`))
+    (`self.ValuesOf` _index)
+    (if (> (`KismetStringLibrary.Len` (`self.VGain`)) (`KismetStringLibrary.Len` (`self.GainWide`)))
+      (set `self.GainWide` (`self.VGain`)))
+    (if (and (`KismetStringLibrary.IsNumeric` (`self.VTotal`)) (> (`KismetStringLibrary.Len` (`self.VTotal`)) (`KismetStringLibrary.Len` (`self.TotalWide`))))
+      (set `self.TotalWide` (`self.VTotal`)))
+    (if (> (`KismetStringLibrary.Len` (`self.VExtra`)) (`KismetStringLibrary.Len` (`self.ExtraWide`)))
+      (set `self.ExtraWide` (`self.VExtra`)))))
+
+(event `ValuesOf`
+  (params (I :type Integer))
+  (set `self.VGain` "")
+  (set `self.VExtra` "")
+  (set `self.VTotal` "")
+  (if (> (`|GetArrayItem` (`self.Places`) I) 0)
+    (if (or (== (`self.Mode`) 0) (`self.bNoPay`))
+      (set `self.VTotal` (`|GetArrayItem` (`self.Texts`) I))
+      (if (`self.bNumbers`)
+        (set `self.VTotal` (`KismetStringLibrary.Conv_IntToString` (`|GetArrayItem` (`self.Nums`) I))))
+      (elif (== (`self.Mode`) 1)
+        (set `self.VGain` (`KismetStringLibrary.Concat_StrStr` "+" (`KismetStringLibrary.Conv_IntToString` (`|GetArrayItem` (`self.Gains`) I))))
+        (set `self.VTotal` (`KismetStringLibrary.Conv_IntToString` (`|GetArrayItem` (`self.Pts`) I)))
+        (elif (== (`self.Mode`) 2)
+          (set `self.VTotal` (`KismetStringLibrary.Concat_StrStr` "+" (`KismetStringLibrary.Conv_IntToString` (`|GetArrayItem` (`self.Gains`) I))))
+          (elif (== (`self.Mode`) 3)
+            (set `self.VTotal` (`KismetStringLibrary.Conv_IntToString` (`|GetArrayItem` (`self.Pts`) I)))
+            (else
+              (`self.BoardValues` I))))))
+    (else
+      (set `self.VTotal` (`KismetMathLibrary.SelectString` "PLAYS NEXT GAME" "" (== (`self.Mode`) 1))))))
+
+(event `BoardValues`
+  (params (I :type Integer))
+  (bind (_lefts _rights _returnvalue) (`KismetStringLibrary.Split` (`|GetArrayItem` (`self.Texts`) I) ", "))
+  ; "3 cookies, 4 crumbs" gives both numbers of Cookie Grab; "13 spaces to go" the race's
+  (set `self.VTotal` (`KismetMathLibrary.SelectString` "FINISHED!" (`KismetStringLibrary.Conv_IntToString` (`|GetArrayItem` (`self.Nums`) I)) (`KismetStringLibrary.EqualEqual_StrStr` (`|GetArrayItem` (`self.Texts`) I) "AT THE TEMPLE")))
+  (if (== (`self.Mode`) 4)
+    (if _returnvalue
+      (set `self.VExtra` (`KismetStringLibrary.Conv_IntToString` (`KismetStringLibrary.Conv_StringToInt` _rights))))))
+
+(event `PaintRow`
+  (params (R :type Integer))
+  (bind _aswbp_side_row (cast `/Game/BallMania/UI/Results/WBP_SideRow` (`PanelWidget.GetChildAt` (`self.Rows`) R)))
+  (`self.ShowPart` _aswbp_side_row (< R (`self.Num`)))
+  (if (< R (`self.Num`))
+    (set `self.I` R)
+    (if (`self.bMatch`)
+      (set `self.I` (`|GetArrayItem` (`self.Order`) R)))
+    (`self.ValuesOf` (`self.I`))
+    (set `self.bRow` (> (`|GetArrayItem` (`self.Places`) (`self.I`)) 0))
+    ; level with the top (a showdown's game only; the end of a match has a champion): all of them are 1st, and nobody leads. Whoever was level with
+    ; the top before counts as 1st then too, so nobody goes up or down for the order in which level players are listed
+    (set `self.bLevelTop` (and (and (== (`self.Mode`) 1) (`self.bRow`)) (and (>= (`self.TopCount`) 2) (== (`|GetArrayItem` (`self.Pts`) (`self.I`)) (`self.TopPts`)))))
+    (set `self.Was` (`KismetMathLibrary.SelectInt` 1 (`|GetArrayItem` (`self.Before`) (`self.I`)) (and (`self.bLevelTop`) (== (- (`|GetArrayItem` (`self.Pts`) (`self.I`)) (`|GetArrayItem` (`self.Gains`) (`self.I`))) (`self.BestBefore`)))))
+    (set `self.Is` (`KismetMathLibrary.SelectInt` 1 (`|GetArrayItem` (`self.After`) (`self.I`)) (`self.bLevelTop`)))
+    (set `/Game/BallMania/UI/Results/WBP_SideRow.Kind` _aswbp_side_row (`KismetMathLibrary.SelectInt` 3 (`KismetMathLibrary.SelectInt` 4 (`self.Kind`) (and (== (`self.Kind`) 0) (not (`self.bRow`)))) (and (and (== (`self.Mode`) 2) (== R 0)) (> (`self.Kind`) 0))))
+    (set `/Game/BallMania/UI/Results/WBP_SideRow.Ball` _aswbp_side_row (`|GetArrayItem` (`self.Seats`) (`self.I`)))
+    (set `/Game/BallMania/UI/Results/WBP_SideRow.Who` _aswbp_side_row (`|GetArrayItem` (`self.Names`) (`self.I`)))
+    (set `/Game/BallMania/UI/Results/WBP_SideRow.bYou` _aswbp_side_row (`|GetArrayItem` (`self.Mine`) (`self.I`)))
+    (set `/Game/BallMania/UI/Results/WBP_SideRow.bLate` _aswbp_side_row (not (`self.bRow`)))
+    (set `/Game/BallMania/UI/Results/WBP_SideRow.Place` _aswbp_side_row (`KismetMathLibrary.SelectInt` (`self.Is`) (`|GetArrayItem` (`self.Places`) (`self.I`)) (and (`self.bMatch`) (`self.bRow`))))
+    ; the first one of a turn order gets the gold die and, with three or more, the second one the silver die
+    (set `/Game/BallMania/UI/Results/WBP_SideRow.Rolls` _aswbp_side_row (`KismetMathLibrary.SelectInt` (+ R 1) 0 (and (and (== (`self.Mode`) 2) (`self.bRow`)) (or (and (== R 0) (> (`self.Ranked`) 1)) (and (== R 1) (> (`self.Ranked`) 2))))))
+    (set `/Game/BallMania/UI/Results/WBP_SideRow.Move` _aswbp_side_row (`KismetMathLibrary.SelectInt` (- (`self.Was`) (`self.Is`)) 0 (and (and (== (`self.Mode`) 1) (`self.bMatch`)) (and (`self.bRow`) (> (`self.BestBefore`) 0)))))
+    (set `/Game/BallMania/UI/Results/WBP_SideRow.bLead` _aswbp_side_row (and (== (`self.Is`) 1) (not (`self.bLevelTop`))))
+    (set `/Game/BallMania/UI/Results/WBP_SideRow.Words` _aswbp_side_row (`KismetMathLibrary.SelectString` (`|GetArrayItem` (`self.Texts`) (`self.I`)) (`KismetMathLibrary.SelectString` "ROLLS 1ST" "" (== (`/Game/BallMania/UI/Results/WBP_SideRow.Kind` _aswbp_side_row) 3)) (and (and (or (== (`self.Mode`) 1) (== (`self.Mode`) 2)) (not (`self.bNoPay`))) (== (`/Game/BallMania/UI/Results/WBP_SideRow.Kind` _aswbp_side_row) 0))))
+    ; beside ROLLS 1ST there is only room for a short result
+    (if (and (> (`/Game/BallMania/UI/Results/WBP_SideRow.Rolls` _aswbp_side_row) 0) (> (`KismetStringLibrary.Len` (`/Game/BallMania/UI/Results/WBP_SideRow.Words` _aswbp_side_row)) 13))
+      (set `/Game/BallMania/UI/Results/WBP_SideRow.Words` _aswbp_side_row ""))
+    (set `/Game/BallMania/UI/Results/WBP_SideRow.Icon` _aswbp_side_row (`KismetMathLibrary.SelectInt` (`|GetArrayItem` (`|MakeArray` 0 1 2 1 1 0) (`KismetMathLibrary.Clamp` (`self.Mode`) 0 5)) 0 (and (`self.bRow`) (not (`self.bNoPay`)))))
+    (set `/Game/BallMania/UI/Results/WBP_SideRow.Gain` _aswbp_side_row (`self.VGain`))
+    (set `/Game/BallMania/UI/Results/WBP_SideRow.Total` _aswbp_side_row (`self.VTotal`))
+    (if (and (and (== (`self.Mode`) 1) (`self.bRow`)) (== (`self.Stage`) 0))
+      (set `/Game/BallMania/UI/Results/WBP_SideRow.Total` _aswbp_side_row (`KismetStringLibrary.Conv_IntToString` (- (`|GetArrayItem` (`self.Pts`) (`self.I`)) (`KismetMathLibrary.Max` 0 (- (`|GetArrayItem` (`self.Gains`) (`self.I`)) (`KismetMathLibrary.Max` 0 (`self.CountUp`))))))))
+    (set `/Game/BallMania/UI/Results/WBP_SideRow.Extra` _aswbp_side_row (`self.VExtra`))
+    (set `/Game/BallMania/UI/Results/WBP_SideRow.GainWide` _aswbp_side_row (`self.GainWide`))
+    (set `/Game/BallMania/UI/Results/WBP_SideRow.TotalWide` _aswbp_side_row (`self.TotalWide`))
+    (set `/Game/BallMania/UI/Results/WBP_SideRow.ExtraWide` _aswbp_side_row (`self.ExtraWide`))
+    (set `/Game/BallMania/UI/Results/WBP_SideRow.Room` _aswbp_side_row (- (`self.Width`) 48.0))
+    (set `/Game/BallMania/UI/Results/WBP_SideRow.ValueMax` _aswbp_side_row (* (`self.Width`) 0.42))
+    (`/Game/BallMania/UI/Results/WBP_SideRow.Apply` _aswbp_side_row)
+    (`self.SetPadding` _aswbp_side_row (make `Margin` 0.0 0.0 0.0 (`KismetMathLibrary.SelectFloat` 10.0 5.0 (== (`self.Kind`) 0))))
+    (`self.SlideRow` _aswbp_side_row R)))
+
+(event `SlideRow`
+  (params (Row :type "Widget Object Reference") (R :type Integer))
+  (bind (_x _y) (`KismetMathLibrary.BreakVector2D` (`self.GetDesiredSize` Row)))
+  (set `self.Ease` (- 1.0 (`self.Slide`)))
+  (`self.SetRenderTranslation` Row (`KismetMathLibrary.MakeVector2D` 0.0 (* (* (`KismetMathLibrary.Conv_IntToDouble` (- (`self.I`) R)) _y) (* (`self.Ease`) (`self.Ease`))))))
+
+(event `Champion`
+  ; whoever is on top of the card now: Best is their name, BestSeat their ball
+  (set `self.Best` "")
+  (set `self.BestSeat` -1)
+  (if (> (`KismetArrayLibrary.Array_Length` (`self.Names`)) 0)
+    (set `self.I` 0)
+    (if (== (`self.Mode`) 3)
+      (set `self.I` (`|GetArrayItem` (`self.Order`))))
+    (set `self.Best` (`|GetArrayItem` (`self.Names`) (`self.I`)))
+    (set `self.BestSeat` (`|GetArrayItem` (`self.Seats`) (`self.I`)))))
+
+(event `DevFill`
+  (params (Count :type Integer) (InMode :type Integer) (You :type Integer) (bLong :type Boolean))
+  ; made-up players for a picture: Count of them, Mode as in Gather, You the number of your row (0 is the first), bLong gives the first two 16 letters.
+  ; Reset, or the next game, goes back to the real ones
+  (`self.Clear`)
+  (set `self.bDev` true)
+  (set `self.Mode` InMode)
+  (set `self.Stage` 0)
+  (set `self.GameName` "SUMO SMASH")
+  (set `self.MatchKind` 1)
+  (set `self.Target` (`KismetMathLibrary.SelectInt` 3 5 (== InMode 4)))
+  (for _index (range Count)
+    (set `self.Key` (`|GetArrayItem` (`|MakeArray` "MIA" "SAM" "GRANDAD JOE" "PRIYA" "OLLIE" "CHLOE" "DAD" "ZED" "TOM" "AUNTIE BEV" "MAX" "GUS") _index))
+    (if (and bLong (< _index 2))
+      (set `self.Key` (`KismetMathLibrary.SelectString` "CAPTAIN MUSHROOM" "BigBallBrian2009" (== _index 0))))
+    (set `self.S2` (`|GetArrayItem` (`|MakeArray` "3 knockouts" "2 knockouts" "1 knockouts" "0 knockouts" "0 knockouts" "0 knockouts" "0 knockouts" "0 knockouts" "0 knockouts" "0 knockouts" "0 knockouts" "0 knockouts") _index))
+    (if (== InMode 4)
+      (set `self.S2` (`|GetArrayItem` (`|MakeArray` "3 cookies, 4 crumbs" "2 cookies, 13 crumbs" "2 cookies, 6 crumbs" "1 cookies, 12 crumbs" "1 cookies, 9 crumbs" "0 cookies, 14 crumbs" "0 cookies, 3 crumbs" "0 cookies, 2 crumbs" "0 cookies, 2 crumbs" "0 cookies, 2 crumbs" "0 cookies, 1 crumbs" "0 cookies, 0 crumbs") _index)))
+    (if (== InMode 5)
+      (set `self.S2` (`|GetArrayItem` (`|MakeArray` "At the temple" "4 spaces to go" "9 spaces to go" "13 spaces to go" "21 spaces to go" "30 spaces to go" "31 spaces to go" "33 spaces to go" "34 spaces to go" "36 spaces to go" "38 spaces to go" "40 spaces to go") _index)))
+    (`self.AddPlayer` (`self.Key`) (mod _index 2) (+ _index 1) (`self.S2`) (`|GetArrayItem` (`|MakeArray` 10 7 5 4 3 3 2 2 1 1 1 1) _index) (`|GetArrayItem` (`|MakeArray` 24 22 20 13 16 11 9 14 7 8 4 5) _index) (== _index You))))
+
+(event `DevLevel`
+  (params (Level :type Integer) (Gone :type Integer))
+  ; after DevFill: the first Level players end level at the top with 24, and Gone of them were level at the top before this game as well
+  (for _index (range Level)
+    (`KismetArrayLibrary.Array_Set` (`self.Pts`) _index 24)
+    (if (< _index Gone)
+      (`KismetArrayLibrary.Array_Set` (`self.Gains`) _index 1))))
+
+(event `DevLate`
+  ; after DevFill: the last one came during the game
+  (`KismetArrayLibrary.Array_Set` (`self.Places`) (- (`KismetArrayLibrary.Array_Length` (`self.Places`)) 1)))
+
+(event `Font`
+  (params (Target :type "TextBlock Object Reference") (Px :type "Float (double-precision)"))
+  ; the letter size in screen pixels at 1080p; a font's own size is three quarters of that
+  (`TextBlock.SetFont` Target (`SlateFontBlueprintLibrary.MakeSlateFontInfo` "/Game/BallMania/UI/Style/F_Sticker.F_Sticker" null (make `FontOutlineSettings` 0) "Regular" (* Px 0.75))))
+
+(event `ShowPart`
+  (params (Part :type "Widget Object Reference") (bShow :type Boolean))
+  (if bShow
+    (`self.SetVisibility` Part "HitTestInvisible")
+    (else
+      (`self.SetVisibility` Part "Collapsed"))))
+
+(fn `Nth`
+  (params (N :type Integer))
+  (returns (Words :type String))
+  (return (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` N) (`|GetArrayItem` (`|MakeArray` "TH" "ST" "ND" "RD" "TH") (`KismetMathLibrary.Clamp` N 0 4)))))

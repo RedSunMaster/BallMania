@@ -32,6 +32,8 @@ Built as an optional shared frame with fixed zones, first in Lightning Rod (22 D
 
 ## 3. Explain the outcome
 
+**Layout replaced (Richard, 26 December 2026).** The new results screen is the [side card](results-side-card/1_minigame.png): the winner fills the left half and is never covered, and one card on the right holds the rest. Same family: [12 players on the board](results-side-card/2_minigame12.png), [tie-break](results-side-card/3_tiebreak.png), [end of a showdown](results-side-card/4_final.png). Not built yet, and still to be fixed in the drawing: names of 16 characters run off the card, lead changes need a headline, and the draw, team win, late joiner and One Game screens are missing. The picture below is kept for its sticker look only.
+
 ![Board Race results](results-ue.png)
 
 Use the existing results interval. Keep the same names, hats, colours and patterns through every screen. Highlight the local row with YOU. Use two columns of six for 7–12 players with explicit ranks. Read resolved order from the host, including ties. Replace the next-step line with the winner on match end.
@@ -53,7 +55,7 @@ Build the catalogue first. Test with 1, 7, 32 and 60 entries, long names, missin
 
 The assets are saved in Content. The concept images above remain design references. Current two-player PIE captures show the [catalogue](playtest/catalogue.png), [briefing](playtest/intro.png), [live HUD](playtest/live.png), [results](playtest/results.png) and [board order](playtest/board_result.png).
 
-- Open Game Setup as host. One Game opens the catalogue from the game-name button. Other modes use MINIGAMES. Selections update the Game Instance immediately. Done or Back returns to setup and broadcasts the settings. At least one game stays enabled.
+- Open [GAME SETTINGS](../lobby.md#game-settings-screen) as host. PICK A GAME (One Game) or PICK GAMES (other modes) opens the catalogue. Every pick updates the Game Instance and tells everyone at once. Done or Back returns to the settings. At least one game stays enabled.
 - D-pad, left stick or arrows move focus. A or Enter selects. B or Escape returns. LB/RB or Q/E cycle filters. Move past either horizontal edge, use LT/RT or Page Up/Page Down, click the arrows or turn the mouse wheel to [slide one column](playtest/catalogue-scroll.png). The strip wraps in both directions and keeps the same row. Six or fewer games fit without scrolling.
 - WBP_HostMenu reads the Game Instance All array. Set CatalogueArt on BP_MinigameDefinition to an arena Texture2D. Icon is the fallback. CatalogueGroup values are 0 for uncategorised, 1 for Race, 2 for Survival and 3 for Score. All includes every group. Six visible slots and two offscreen slots are reused regardless of game count. The clipped strip uses the rotated Customise edge fade during motion. WBP_MenuBase uses GridCount and GridCommand only when the grid is active.
 - WBP_Ready counts ready players. WBP_ScoreHUD reads DisplayName, HowToPlay and Tagline and keeps custom per-player instruction overrides. WBP_MinigameHUD owns the shared clock and match tag. WBP_ResultRow uses the ball studio portraits and switches its right column to turn order during board minigames.

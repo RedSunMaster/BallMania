@@ -1,0 +1,353 @@
+(event `Feed`
+  (params (Player :type "PlayerController Object Reference") (State :type "/Game/BallMania/Minigames/Core/BP_Minigame_GS Object Reference") (Dt :type "Float (double-precision)") (bOnPad :type Boolean))
+  ; called every frame by WBP_Lobby. Players and game are read again 20 times a second; heights ease every frame
+  (set `self.Wait` (- (`self.Wait`) Dt))
+  (if (<= (`self.Wait`) 0.0)
+    (set `self.Wait` 0.05)
+    (if (not (`self.bDev`))
+      (`self.ReadGame` State)
+      (`self.ReadPlayers` Player State)
+      (`self.ReadCode`))
+    (`self.Count`)
+    (`self.PaintGame`)
+    (`self.PaintCode`)
+    (`self.MakeHeadline`)
+    (`self.MakeWaiting`)
+    (`self.PaintStory`))
+  ; on the GAME SETTINGS pad the strip's button says it already
+  (`self.SetRenderOpacity` (`self.KeyStack`) (`KismetMathLibrary.SelectFloat` 0.0 1.0 bOnPad))
+  (`self.PaintRows` Dt)
+  (`self.EaseCode` Dt))
+
+(event `ReadGame`
+  (params (State :type "/Game/BallMania/Minigames/Core/BP_Minigame_GS Object Reference"))
+  (bind (_asbp_lobby_gs _bsuccess) (cast `/Game/BallMania/Lobby/UI/BP_Lobby_GS` State :!pure true))
+  ; what the host has set, sent to every machine by BP_Lobby_GS
+  (if _bsuccess
+    (set `self.Mode` (`/Game/BallMania/Lobby/UI/BP_Lobby_GS.Mode` _asbp_lobby_gs))
+    (set `self.Length` (`/Game/BallMania/Lobby/UI/BP_Lobby_GS.Length` _asbp_lobby_gs))
+    (set `self.Cookies` (`/Game/BallMania/Lobby/UI/BP_Lobby_GS.Cookies` _asbp_lobby_gs))
+    (set `self.HostSeat` (`/Game/BallMania/Lobby/UI/BP_Lobby_GS.HostSeat` _asbp_lobby_gs))
+    (set `self.Game` (`/Game/BallMania/Lobby/UI/BP_Lobby_GS.Chosen` _asbp_lobby_gs))
+    (set `self.MinPlayers` 1)
+    (set `self.GameName` "ONE GAME")
+    (set `self.Picture` null)
+    (if (`KismetSystemLibrary.IsValid` (`self.Game`))
+      (set `self.MinPlayers` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.MinPlayers` (`self.Game`)))
+      (set `self.GameName` (`KismetStringLibrary.ToUpper` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.DisplayName` (`self.Game`))))
+      (set `self.Picture` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.CatalogueArt` (`self.Game`))))))
+
+(event `ReadPlayers`
+  (params (Player :type "PlayerController Object Reference") (State :type "/Game/BallMania/Minigames/Core/BP_Minigame_GS Object Reference"))
+  ; you first, then the others by seat (the ball's number)
+  (`self.Clear`)
+  (for _array_element (`GameStateBase.PlayerArray` State)
+    (if (== _array_element (`Controller.PlayerState` Player))
+      (`self.TryPlayer` State _array_element -1)))
+  (for _array_element_2 (`|MakeArray` 0 1 2 3 4 5 6 7 8 9 10 11)
+    (for _array_element_3 (`GameStateBase.PlayerArray` State)
+      (if (!= _array_element_3 (`Controller.PlayerState` Player))
+        (`self.TryPlayer` State _array_element_3 _array_element_2)))))
+
+(event `TryPlayer`
+  (params (State :type "/Game/BallMania/Minigames/Core/BP_Minigame_GS Object Reference") (Who :type "PlayerState Object Reference") (Seat :type Integer))
+  (bind (_asbp_minigame_ps _bsuccess) (cast `/Game/BallMania/Minigames/Core/BP_Minigame_PS` Who :!pure true))
+  ; adds this player if they have that seat. Seat -1: you, whichever seat you have
+  (if _bsuccess
+    (if (and (>= (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` _asbp_minigame_ps) 0) (or (== Seat -1) (== (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` _asbp_minigame_ps) Seat)))
+      (set `self.Name` (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.BallName` State (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` _asbp_minigame_ps)))
+      ; BallName cuts a long name; here it shrinks instead
+      (if (`KismetStringLibrary.EndsWith` (`self.Name`) "..")
+        (set `self.Name` (`PlayerState.GetPlayerName` _asbp_minigame_ps)))
+      (`self.AddPlayer` (`self.Name`) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` _asbp_minigame_ps) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.bReady` _asbp_minigame_ps) (== Seat -1) (== (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` _asbp_minigame_ps) (`self.HostSeat`))))))
+
+(event `Clear`
+  (`KismetArrayLibrary.Array_Clear` (`self.Names`))
+  (`KismetArrayLibrary.Array_Clear` (`self.Balls`))
+  (`KismetArrayLibrary.Array_Clear` (`self.Ready`))
+  (`KismetArrayLibrary.Array_Clear` (`self.Mine`))
+  (`KismetArrayLibrary.Array_Clear` (`self.Hosts`)))
+
+(event `AddPlayer`
+  (params (Who :type String) (Seat :type Integer) (bIsReady :type Boolean) (bMe :type Boolean) (bIsHost :type Boolean))
+  (`KismetArrayLibrary.Array_Add` (`self.Names`) Who)
+  (`KismetArrayLibrary.Array_Add` (`self.Balls`) Seat)
+  (`KismetArrayLibrary.Array_Add` (`self.Ready`) bIsReady)
+  (`KismetArrayLibrary.Array_Add` (`self.Mine`) bMe)
+  (`KismetArrayLibrary.Array_Add` (`self.Hosts`) bIsHost))
+
+(event `ReadCode`
+  (if (`KismetSystemLibrary.IsValid` (subsystem `BallSessionSubsystem`))
+    (set `self.bSteam` (`BallSessionSubsystem.IsSteam` (subsystem `BallSessionSubsystem`)))
+    (set `self.Code` (`BallSessionSubsystem.GetJoinCode` (subsystem `BallSessionSubsystem`)))))
+
+(event `Count`
+  (set `self.Num` (`KismetArrayLibrary.Array_Length` (`self.Names`)))
+  (set `self.NumReady` 0)
+  (set `self.bMeReady` false)
+  (set `self.bMeHost` false)
+  (set `self.I` 0)
+  (for _array_element (`self.Ready`)
+    (if _array_element
+      (set `self.NumReady` (+ (`self.NumReady`) 1))
+      (if (`|GetArrayItem` (`self.Mine`) (`self.I`))
+        (set `self.bMeReady` true)))
+    (if (and (`|GetArrayItem` (`self.Mine`) (`self.I`)) (`|GetArrayItem` (`self.Hosts`) (`self.I`)))
+      (set `self.bMeHost` true))
+    (set `self.I` (+ (`self.I`) 1)))
+  ; one player alone may always start (BP_Lobby_GM.MissingPlayers has the same rule, and it is the one that counts)
+  (set `self.Missing` (`KismetMathLibrary.SelectInt` (`KismetMathLibrary.Max` (- (`self.MinPlayers`) (`self.Num`))) 0 (and (== (`self.Mode`) 0) (>= (`self.Num`) 2)))))
+
+(event `PaintGame`
+  (set `self.NewSig` (`KismetStringLibrary.JoinStringArray` (`|MakeArray` (`KismetStringLibrary.Conv_IntToString` (`self.Mode`)) (`KismetStringLibrary.Conv_IntToString` (`self.Length`)) (`KismetStringLibrary.Conv_IntToString` (`self.Cookies`)) (`self.GameName`) (`KismetStringLibrary.Conv_BoolToString` (`self.bMeHost`))) "|"))
+  (if (not (`KismetStringLibrary.EqualEqual_StrStr` (`self.NewSig`) (`self.GameSig`)))
+    (set `self.GameSig` (`self.NewSig`))
+    (`self.MakeGameWords`)
+    ; ONE GAME shows the game's picture, the other modes their icon
+    (`Image.SetBrushFromTexture` (`self.ModeIcon`) (cast `Texture2D` (`|GetArrayItem` (`self.Icons`) (`KismetMathLibrary.Clamp` (`self.Mode`) 0 4)) :!pure true) false)
+    (set `self.bPicture` (and (== (`self.Mode`) 0) (`KismetSystemLibrary.IsValid` (`self.Picture`))))
+    (if (`self.bPicture`)
+      (bind _returnvalue (`Image.GetDynamicMaterial` (`self.GamePic`)))
+      (`MaterialInstanceDynamic.SetTextureParameterValue` _returnvalue "Tex" (`self.Picture`))
+      (`Image.SetDesiredSizeOverride` (`self.GamePic`) (`KismetMathLibrary.MakeVector2D` 132.0 108.0)))
+    (`self.ShowPart` (`self.GamePic`) (`self.bPicture`))
+    (`self.ShowPart` (`self.IconBox`) (not (`self.bPicture`)))
+    ; bGuestSettings: guests can open the settings too, to look (WBP_HostMenu.bView)
+    (`self.ShowPart` (`self.KeyStack`) (or (`self.bMeHost`) (`self.bGuestSettings`)))
+    (`self.ForceLayoutPrepass` (`self.KeyStack`))
+    (set `self.KeysWide` (`KismetMathLibrary.SelectFloat` (+ (`KismetMathLibrary.BreakVector2D` (`self.GetDesiredSize` (`self.KeyStack`))) 14.0) 0.0 (or (`self.bMeHost`) (`self.bGuestSettings`))))
+    (set `self.TextRoom` (- (`self.Inner`) (+ (`self.KeysWide`) (`KismetMathLibrary.SelectFloat` 168.0 122.0 (`self.bPicture`)))))
+    (`self.FitText` (`self.GameTitle`) (`self.GameName`) 41.0 (`self.TextRoom`))
+    (`self.FitText` (`self.FactA`) (`self.Line1`) 26.0 (`self.TextRoom`))
+    (`self.FitText` (`self.FactB`) (`self.Line2`) 26.0 (`self.TextRoom`))
+    ; the board's name joins the last line if it fits at 24
+    (if (not (`KismetStringLibrary.IsEmpty` (`self.Map`)))
+      (`self.FitText` (`self.FactB`) (`KismetStringLibrary.Concat_StrStr` (`self.Line2`) (`self.Map`)) 26.0 (`self.TextRoom`))
+      (if (< (`self.FitPx`) 24.0)
+        (`self.FitText` (`self.FactB`) (`self.Line2`) 26.0 (`self.TextRoom`))))
+    (`self.ShowPart` (`self.FactB`) (not (`KismetStringLibrary.IsEmpty` (`self.Line2`))))))
+
+(event `MakeGameWords`
+  ; Mode as in the settings menu: 0 one game, 1 showdown, 2 first to cookies, 3 board race, 4 Cookie Grab
+  (if (> (`self.Mode`) 0)
+    (set `self.GameName` (`|GetArrayItem` (`|MakeArray` "" "SHOWDOWN" "FIRST TO COOKIES" "BOARD RACE" "COOKIE GRAB") (`KismetMathLibrary.Clamp` (`self.Mode`) 0 4))))
+  (set `self.Num1` (`KismetStringLibrary.Conv_IntToString` (`self.Length`)))
+  (set `self.Map` "")
+  (set `self.Line2` "")
+  (set `self.Line1` (`|GetArrayItem` (`|MakeArray` "ONE GAME" (`KismetStringLibrary.Concat_StrStr` (`self.Num1`) " GAMES") (`KismetStringLibrary.Concat_StrStr` (`self.Num1`) " COOKIES") (`KismetStringLibrary.Concat_StrStr` (`self.Num1`) " ROUNDS") "MOST COOKIES WINS") (`KismetMathLibrary.Clamp` (`self.Mode`) 0 4)))
+  (if (== (`self.Mode`) 3)
+    (set `self.Line2` "MAGMA FOUNDRY"))
+  (if (== (`self.Mode`) 4)
+    (set `self.Line2` (`KismetMathLibrary.SelectString` (`KismetStringLibrary.Concat_StrStr` (`self.Num1`) " ROUNDS") "NO ROUND LIMIT" (> (`self.Length`) 0)))
+    (set `self.Map` ", THE CRATER")
+    (if (> (`self.Cookies`) 0)
+      (set `self.Line1` (`KismetStringLibrary.Concat_StrStr` "FIRST TO " (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`self.Cookies`)) " COOKIES"))))))
+
+(event `FitText`
+  (params (Target :type "TextBlock Object Reference") (Words :type String) (Px :type "Float (double-precision)") (Space :type "Float (double-precision)"))
+  ; one line that gets smaller instead of being cut. FitPx is the size it ended at
+  (`TextBlock.SetText` Target (`KismetTextLibrary.Conv_StringToText` Words))
+  (`self.Font` Target Px)
+  (`self.ForceLayoutPrepass` Target)
+  (set `self.FitWide` (`KismetMathLibrary.BreakVector2D` (`self.GetDesiredSize` Target)))
+  (set `self.FitPx` Px)
+  (if (> (`self.FitWide`) Space)
+    (set `self.FitPx` (/ (* Px (- Space 2.0)) (`self.FitWide`)))
+    (`self.Font` Target (`self.FitPx`))))
+
+(event `ToggleCode`
+  ; H, or down on the pad's cross (BP_Lobby_PC). Only this player's own screen, and hidden again in every new lobby
+  (if (and (`self.bSteam`) (not (`KismetStringLibrary.IsEmpty` (`self.Code`))))
+    (set `self.bShowCode` (not (`self.bShowCode`)))
+    (set `self.Wait` 0.0)))
+
+(event `PaintCode`
+  ; no Steam: no heading, box or INVITE. Steam but no code yet: the host reads that it is being made
+  (set `self.bHasCode` (not (`KismetStringLibrary.IsEmpty` (`self.Code`))))
+  (`self.ShowPart` (`self.CodeHead`) (and (`self.bSteam`) (or (`self.bHasCode`) (`self.bMeHost`))))
+  (`self.ShowPart` (`self.CodeBox`) (and (`self.bSteam`) (or (`self.bHasCode`) (`self.bMeHost`))))
+  (`self.ShowPart` (`self.ShowLine`) (`self.bHasCode`))
+  (`self.ShowPart` (`self.InviteLine`) (and (`self.bHasCode`) (< (`self.Num`) (`self.Seats`))))
+  (`/Game/BallMania/UI/WBP_PromptLine.SetLine` (`self.ShowLine`) (`KismetMathLibrary.SelectString` "{code} HIDE" "{code} SHOW" (`self.bShowCode`)))
+  (`/Game/BallMania/UI/WBP_PromptLine.SetLine` (`self.InviteLine`) "{invite} INVITE")
+  (set `self.NewSig` (`KismetStringLibrary.Concat_StrStr` (`self.Code`) (`KismetStringLibrary.Conv_BoolToString` (`self.bShowCode`))))
+  (if (not (`KismetStringLibrary.EqualEqual_StrStr` (`self.NewSig`) (`self.CodeSig`)))
+    (set `self.CodeSig` (`self.NewSig`))
+    (set `self.CodeA` (`KismetMathLibrary.SelectString` "HIDDEN" "Making a code..." (`self.bHasCode`)))
+    (set `self.CodeB` "")
+    (set `self.CodePx` (`KismetMathLibrary.SelectFloat` 36.0 30.0 (`self.bHasCode`)))
+    (set `self.bCodeOpen` (and (`self.bHasCode`) (`self.bShowCode`)))
+    (if (`self.bCodeOpen`)
+      (set `self.Words` (`KismetStringLibrary.ParseIntoArray` (`self.Code`)))
+      (set `self.CodePx` 34.0)
+      (set `self.CodeA` (`self.Code`))
+      ; four words on two lines
+      (if (== (`KismetArrayLibrary.Array_Length` (`self.Words`)) 4)
+        (set `self.CodeA` (`KismetStringLibrary.Concat_StrStr` (`|GetArrayItem` (`self.Words`)) (`KismetStringLibrary.Concat_StrStr` "   " (`|GetArrayItem` (`self.Words`) 1))))
+        (set `self.CodeB` (`KismetStringLibrary.Concat_StrStr` (`|GetArrayItem` (`self.Words`) 2) (`KismetStringLibrary.Concat_StrStr` "   " (`|GetArrayItem` (`self.Words`) 3))))))
+    (`TextBlock.SetText` (`self.CodeTextA`) (`KismetTextLibrary.Conv_StringToText` (`self.CodeA`)))
+    (`TextBlock.SetText` (`self.CodeTextB`) (`KismetTextLibrary.Conv_StringToText` (`self.CodeB`)))
+    (`self.Spaced` (`self.CodeTextA`) (`self.CodePx`))
+    (`self.Spaced` (`self.CodeTextB`) (`self.CodePx`))
+    (`TextBlock.SetColorAndOpacity` (`self.CodeTextA`) (make `SlateColor` (`KismetMathLibrary.SelectColor` (make `LinearColor` 0.0242 0.0103 0.0742 1.0) (make `LinearColor` 0.0595 0.0685 0.107 1.0) (`self.bCodeOpen`))))
+    (`self.ShowPart` (`self.CodeTextB`) (not (`KismetStringLibrary.IsEmpty` (`self.CodeB`))))
+    (set `/Game/BallMania/UI/Widgets/WBP_Pill.RimColour` (`self.CodeBox`) (`KismetMathLibrary.SelectColor` (make `LinearColor` 0.7379 0.807 0.9647 1.0) (make `LinearColor` 0.7913 0.8228 0.9216 1.0) (`self.bCodeOpen`)))
+    (`/Game/BallMania/UI/Widgets/WBP_Pill.SetColour` (`self.CodeBox`) (`KismetMathLibrary.SelectColor` (make `LinearColor` 0.7379 0.807 0.9647 1.0) (make `LinearColor` 0.7913 0.8228 0.9216 1.0) (`self.bCodeOpen`)))))
+
+(event `Spaced`
+  (params (Target :type "TextBlock Object Reference") (Px :type "Float (double-precision)"))
+  ; the code's letters stand a little apart (LetterSpacing, in thousandths of the letter size)
+  (`TextBlock.SetFont` Target (`SlateFontBlueprintLibrary.MakeSlateFontInfo` "/Game/BallMania/UI/Style/F_Sticker.F_Sticker" null (make `FontOutlineSettings` 0) "Regular" (* Px 0.75) 60)))
+
+(event `EaseCode`
+  (params (Dt :type "Float (double-precision)"))
+  ; the box is a little higher with the four words in it; the rows below move over in about 0.2 s. The height is the text plus even padding
+  (set `self.WantCode` (`KismetMathLibrary.SelectFloat` (`self.CodeShownPad`) (`self.CodeHiddenPad`) (`self.bCodeOpen`)))
+  (bind _high (`self.TextHigh` (`self.CodeTextA`)))
+  (bind _high_2 (`self.TextHigh` (`self.CodeTextB`)))
+  (set `self.CodeText` (+ _high (`KismetMathLibrary.SelectFloat` _high_2 0.0 (`self.bCodeOpen`))))
+  (set `self.WantCode` (+ (`self.CodeText`) (* 2.0 (`self.WantCode`))))
+  (if (> (`KismetMathLibrary.Abs` (- (`self.WantCode`) (`self.CodeHigh`))) 0.1)
+    (set `self.CodeHigh` (`KismetMathLibrary.SelectFloat` (`self.WantCode`) (`KismetMathLibrary.FInterpTo` (`self.CodeHigh`) (`self.WantCode`) Dt (`self.EaseSpeed`)) (or (< (`self.CodeHigh`) 1.0) (< (`KismetMathLibrary.Abs` (- (`self.CodeHigh`) (`self.WantCode`))) 0.3))))
+    (set `self.CodePad` (/ (- (`self.CodeHigh`) (`self.CodeText`)) 2.0))
+    (set `/Game/BallMania/UI/Widgets/WBP_Pill.ContentPadding` (`self.CodeBox`) (make `Margin` 8.0 (`self.CodePad`) 8.0 (`self.CodePad`)))
+    (`/Game/BallMania/UI/Widgets/WBP_Pill.Refresh` (`self.CodeBox`))))
+
+(event `MakeHeadline`
+  ; the one pink line. Green when everybody is ready
+  (set `self.bDone` (and (and (> (`self.Num`) 0) (>= (`self.NumReady`) (`self.Num`))) (== (`self.Missing`) 0)))
+  (set `self.Headline` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`self.NumReady`)) (`KismetStringLibrary.Concat_StrStr` " OF " (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`self.Num`)) " READY"))))
+  (if (and (== (`self.Num`) 1) (not (`self.bDone`)))
+    (set `self.Headline` "JUST YOU SO FAR"))
+  (if (> (`self.Missing`) 0)
+    (set `self.Headline` (`KismetStringLibrary.Concat_StrStr` "NEEDS " (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`self.MinPlayers`)) " PLAYERS")))))
+
+(event `MakeWaiting`
+  ; the line under it: who isn't ready, YOU first, up to three names, then a number. WaitA and WaitB are ink, WaitYou is pink
+  (`KismetArrayLibrary.Array_Clear` (`self.Late`))
+  (set `self.I` 0)
+  (set `self.WaitYou` "")
+  (set `self.WaitB` "")
+  (for _array_element (`self.Ready`)
+    (if _array_element
+      _
+      (elif (`|GetArrayItem` (`self.Mine`) (`self.I`))
+        (set `self.WaitYou` "YOU")
+        (else
+          (`KismetArrayLibrary.Array_Add` (`self.Late`) (`|GetArrayItem` (`self.Names`) (`self.I`))))))
+    (set `self.I` (+ (`self.I`) 1)))
+  (set `self.Others` (`KismetArrayLibrary.Array_Length` (`self.Late`)))
+  (set `self.WaitA` "Waiting for ")
+  (if (`KismetStringLibrary.IsEmpty` (`self.WaitYou`))
+    (`self.ListOthers`)
+    (else
+      (`self.ListWithYou`)))
+  (if (`self.bDone`)
+    (set `self.WaitA` (`KismetMathLibrary.SelectString` "Everyone is ready!" "You are ready!" (> (`self.Num`) 1))))
+  (if (and (== (`self.Num`) 1) (not (`self.bDone`)))
+    (set `self.WaitYou` "")
+    (set `self.WaitB` "")
+    (set `self.WaitA` (`KismetMathLibrary.SelectString` "Invite friends to join in" "Open Steam to invite friends" (`self.bSteam`))))
+  (if (> (`self.Missing`) 0)
+    (set `self.WaitYou` "")
+    (set `self.WaitB` "")
+    (set `self.WaitA` (`KismetStringLibrary.Concat_StrStr` (`KismetMathLibrary.SelectString` "Invite " "Waiting for " (`self.bMeHost`)) (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`self.Missing`)) (`KismetMathLibrary.SelectString` " more or change the game" " more to join" (`self.bMeHost`)))))))
+
+(event `ListOthers`
+  (if (== (`self.Others`) 1)
+    (set `self.WaitB` (`|GetArrayItem` (`self.Late`))))
+  (if (== (`self.Others`) 2)
+    (set `self.WaitB` (`KismetStringLibrary.Concat_StrStr` (`|GetArrayItem` (`self.Late`)) (`KismetStringLibrary.Concat_StrStr` " and " (`|GetArrayItem` (`self.Late`) 1)))))
+  (if (== (`self.Others`) 3)
+    (set `self.WaitB` (`KismetStringLibrary.JoinStringArray` (`|MakeArray` (`|GetArrayItem` (`self.Late`)) ", " (`|GetArrayItem` (`self.Late`) 1) " and " (`|GetArrayItem` (`self.Late`) 2)) "")))
+  (if (> (`self.Others`) 3)
+    (set `self.WaitB` (`KismetStringLibrary.JoinStringArray` (`|MakeArray` (`|GetArrayItem` (`self.Late`)) " and " (`KismetStringLibrary.Conv_IntToString` (- (`self.Others`) 1)) " others") ""))))
+
+(event `ListWithYou`
+  (if (== (`self.Others`) 1)
+    (set `self.WaitB` (`KismetStringLibrary.Concat_StrStr` " and " (`|GetArrayItem` (`self.Late`)))))
+  (if (== (`self.Others`) 2)
+    (set `self.WaitB` (`KismetStringLibrary.JoinStringArray` (`|MakeArray` ", " (`|GetArrayItem` (`self.Late`)) " and " (`|GetArrayItem` (`self.Late`) 1)) "")))
+  (if (> (`self.Others`) 2)
+    (set `self.WaitB` (`KismetStringLibrary.JoinStringArray` (`|MakeArray` " and " (`KismetStringLibrary.Conv_IntToString` (`self.Others`)) " others") ""))))
+
+(event `PaintStory`
+  (set `self.NewSig` (`KismetStringLibrary.JoinStringArray` (`|MakeArray` (`self.Headline`) (`KismetStringLibrary.Conv_BoolToString` (`self.bDone`)) (`self.WaitA`) (`self.WaitYou`) (`self.WaitB`) (`KismetStringLibrary.Conv_IntToString` (`self.Num`))) "|"))
+  (if (not (`KismetStringLibrary.EqualEqual_StrStr` (`self.NewSig`) (`self.StorySig`)))
+    (set `self.StorySig` (`self.NewSig`))
+    (`TextBlock.SetText` (`self.Story`) (`KismetTextLibrary.Conv_StringToText` (`self.Headline`)))
+    (`TextBlock.SetColorAndOpacity` (`self.Story`) (make `SlateColor` (`KismetMathLibrary.SelectColor` (make `LinearColor` 0.0137 0.2542 0.0482 1.0) (make `LinearColor` 1.0 0.0467 0.2384 1.0) (`self.bDone`))))
+    (`self.ShowPart` (`self.FullText`) (>= (`self.Num`) (`self.Seats`)))
+    (`TextBlock.SetText` (`self.WhoA`) (`KismetTextLibrary.Conv_StringToText` (`self.WaitA`)))
+    (`TextBlock.SetText` (`self.WhoYou`) (`KismetTextLibrary.Conv_StringToText` (`self.WaitYou`)))
+    (`TextBlock.SetText` (`self.WhoB`) (`KismetTextLibrary.Conv_StringToText` (`self.WaitB`)))
+    ; too long for the card: the whole line gets smaller
+    (`ScaleBox.SetUserSpecifiedScale` (`self.WhoFit`) 1.0)
+    (`self.ForceLayoutPrepass` (`self.WhoFit`))
+    (set `self.FitWide` (`KismetMathLibrary.BreakVector2D` (`self.GetDesiredSize` (`self.WhoFit`))))
+    (`ScaleBox.SetUserSpecifiedScale` (`self.WhoFit`) (`KismetMathLibrary.FMin` 1.0 (/ (- (`self.Inner`) 12.0) (`KismetMathLibrary.FMax` (`self.FitWide`) 1.0))))
+    ; the empty seats have a row of their own
+    (set `self.Free` (- (`self.Seats`) (`self.Num`)))
+    (`self.ShowPart` (`self.FreeRow`) (> (`self.Free`) 0))
+    (`TextBlock.SetText` (`self.FreeText`) (`KismetTextLibrary.Conv_StringToText` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`self.Free`)) (`KismetMathLibrary.SelectString` " FREE SEAT" " FREE SEATS" (== (`self.Free`) 1)))))))
+
+(event `PaintRows`
+  (params (Dt :type "Float (double-precision)"))
+  (set `self.Gap` (`KismetMathLibrary.SelectFloat` 8.0 (`KismetMathLibrary.SelectFloat` 5.0 4.0 (< (`self.Num`) 11)) (< (`self.Num`) 5)))
+  (for _array_element (`|MakeArray` 0 1 2 3 4 5 6 7 8 9 10 11)
+    (bind _aswbp_party_row (cast `/Game/BallMania/Lobby/UI/WBP_PartyRow` (`PanelWidget.GetChildAt` (`self.Rows`) _array_element) :!pure true))
+    (if (< _array_element (`self.Num`))
+      (set `/Game/BallMania/Lobby/UI/WBP_PartyRow.Who` _aswbp_party_row (`|GetArrayItem` (`self.Names`) _array_element))
+      (set `/Game/BallMania/Lobby/UI/WBP_PartyRow.Ball` _aswbp_party_row (`|GetArrayItem` (`self.Balls`) _array_element))
+      (set `/Game/BallMania/Lobby/UI/WBP_PartyRow.bReady` _aswbp_party_row (`|GetArrayItem` (`self.Ready`) _array_element))
+      (set `/Game/BallMania/Lobby/UI/WBP_PartyRow.bYou` _aswbp_party_row (`|GetArrayItem` (`self.Mine`) _array_element))
+      (set `/Game/BallMania/Lobby/UI/WBP_PartyRow.bHost` _aswbp_party_row (`|GetArrayItem` (`self.Hosts`) _array_element))
+      (set `/Game/BallMania/Lobby/UI/WBP_PartyRow.Room` _aswbp_party_row (`self.Inner`))
+      (`/Game/BallMania/Lobby/UI/WBP_PartyRow.Apply` _aswbp_party_row (`self.Num`) Dt)
+      (`VerticalBoxSlot.SetPadding` (`WidgetLayoutLibrary.SlotAsVerticalBoxSlot` _aswbp_party_row) (make `Margin` 0.0 0.0 0.0 (`self.Gap`)))
+      (`self.ShowPart` _aswbp_party_row true)
+      (else
+        (`self.ShowPart` _aswbp_party_row)))))
+
+(event `DevParty`
+  (params (Count :type Integer) (NotReady :type String) (bLong :type Boolean) (Host :type Integer) (bWithSteam :type Boolean) (JoinCode :type String))
+  ; for pictures (Tools/mp_test/lobby_card.py): made-up players on the real card, until DevParty with 0. NotReady: their places in the list, such as " 0 3 "
+  (set `self.bDev` (> Count 0))
+  (set `self.bSteam` bWithSteam)
+  (set `self.Code` JoinCode)
+  (set `self.Wait` 0.0)
+  (`self.Clear`)
+  (for _array_element (`|MakeArray` 0 1 2 3 4 5 6 7 8 9 10 11)
+    (if (< _array_element Count)
+      (set `self.Name` (`|GetArrayItem` (`|MakeArray` "SAM" "GRANDAD JOE" "MIA" "PRIYA" "OLLIE" "AUNTIE BEV" "MAX" "CHLOE" "BigBallBrian2009" "TOM" "DAD" "ZED") _array_element))
+      (if (and bLong (== _array_element 0))
+        (set `self.Name` "CAPTAIN MUSHROOM"))
+      (if (and bLong (== _array_element 1))
+        (set `self.Name` "WWWWWWWWWWWWWWWW"))
+      (`self.AddPlayer` (`self.Name`) _array_element (not (`KismetStringLibrary.Contains` NotReady (`KismetStringLibrary.Concat_StrStr` " " (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` _array_element) " ")))) (== _array_element 0) (== _array_element Host)))))
+
+(event `DevGame`
+  (params (NewMode :type Integer) (NewLength :type Integer) (NewCookies :type Integer))
+  (set `self.Mode` NewMode)
+  (set `self.Length` NewLength)
+  (set `self.Cookies` NewCookies)
+  (if (and (== NewMode 0) (`KismetSystemLibrary.IsValid` (`self.Game`)))
+    (set `self.GameName` (`KismetStringLibrary.ToUpper` (`/Game/BallMania/Minigames/Core/BP_MinigameDefinition.DisplayName` (`self.Game`))))))
+
+(event `Font`
+  (params (Target :type "TextBlock Object Reference") (Px :type "Float (double-precision)"))
+  ; the letter size in screen pixels at 1080p; a font's own size is three quarters of that
+  (`TextBlock.SetFont` Target (`SlateFontBlueprintLibrary.MakeSlateFontInfo` "/Game/BallMania/UI/Style/F_Sticker.F_Sticker" null (make `FontOutlineSettings` 0) "Regular" (* Px 0.75))))
+
+(event `ShowPart`
+  (params (Part :type "Widget Object Reference") (bShow :type Boolean))
+  (if bShow
+    (`self.SetVisibility` Part "HitTestInvisible")
+    (else
+      (`self.SetVisibility` Part "Collapsed"))))
+
+(fn `TextHigh`
+  (params (Target :type "Widget Object Reference"))
+  (returns (High :type "Float (double-precision)"))
+  (bind (_x _y) (`KismetMathLibrary.BreakVector2D` (`self.GetDesiredSize` Target)))
+  (return _y))

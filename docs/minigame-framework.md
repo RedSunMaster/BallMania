@@ -58,8 +58,45 @@ Built 21 December 2026; **tested by script only**, never played by hand. When tw
 - With a tie, `WinnerBall`, `WinnerName`, `RoundWins`, `CookiesWon`, `MatchPoints` and the board order are set seconds after `parent.FinishMinigame` returns, not during it. Don't read them straight after that call. Zombie Tag sets its team title there, which still works because it only fills an empty title.
 - An override of `DeclareWinner` should crown `GS.FinalOrder[0]` or the player with `ResolvedRank` 1. Meltdown calls the inherited `PickWinnerPS` and moves the results camera without teleporting the winning pawn. Counting shared places can leave the title empty after a tie for first.
 - Don't add variables named `FinalOrder`, `ResolvedRank`, `RollFace`, `RollState`, `RollKey`, `RollDrawOrder` or `RollOff*` to a child game state or player state. Check the child and parent separately with `ListVariables`. The Meltdown draft had a duplicate declaration, removed before installation. Only the parent owns the live field.
+- A game on `BP_MGModule_Teams` calls `Teams.SettleTeams(state)` first in its own `DeclareWinner`: when the dice chose the winning team, it puts that team above the other one before anything is paid (see [Teams](#teams-25-december-2026-tested-by-script-only)).
 - In a team win, the dice still split the shared place: Zombie Tag survivors who all lived roll for 1st, 2nd and 3rd cookies under a "SURVIVORS WIN!" title.
 - A custom results or split-screen view should show `GS.FinalOrder` and `PS.ResolvedRank`, and can draw the dice from `GS.RollOffState`, `PS.RollFace` and `PS.RollState`.
+
+### Results card (26 December 2026, tested by script only)
+
+The results screen is the approved [side card](ui-concepts/results-side-card/1_minigame.png): title and winner on the left, one card docked at the top right, big tiles in the middle for a tie-break. It replaces the centred panel of `WBP_MinigameHUD` in every minigame and at the end of a showdown or a board match. The old widgets are still in the tree, hidden, for rollback, and still draw the split-screen view, which was not touched.
+
+**Where it lives:** `/Game/BallMania/UI/Results/`. `WBP_ResultsScreen` (title, card, tie-break, timing) sits in `WBP_MinigameHUD` as `Results`, which calls its `Feed` every tick. `WBP_SideCard` is the card, `WBP_SideRow` a row, `WBP_TieTile` a tie-break tile, `WBP_ResultDie` a die, `WBP_SideTag` a pill. `BP_ResultsShift` is a camera modifier.
+
+**What a minigame does:** nothing. The card reads `Placement`, `ResultText`, `CookiesWon`, `MatchPoints`, `FinalOrder`, `WinnerBall` and `WinnerName`. Keep `ResultText` short ("5 POINTS"): it shares a line with UP / DOWN / NEW LEADER!, or with ROLLS 1ST on the board. A leading "TEAM " is cut from `ResultText` and `WinnerName`.
+
+- **Cards:** one game (place and result only), showdown (this game's order first, then the rows slide to the match order), board minigame (turn order and crumbs), and the ends of a showdown, a Cookie Grab match and a race.
+- **Times:** title at 0.25 s, card at 1 s (`CardDelay`), rows slide at 3.4 s (`SlideAt`), or 2.4 s after a tie-break. The 10 s of results are unchanged.
+- **Camera:** `BP_ResultsShift` runs after the game's own camera, on each player's own machine. It turns and zooms the finished view so that `WinnerBall` lands at about x 670, y 785 of 1920 x 1080. A game's own winner shot needs no change. With no `WinnerBall` the view stays as it is.
+- **Level at the top (26 December 2026, tested by script only):** when two or more players share the top total of a showdown, the headline is ALL LEVEL AT THE TOP!, all of them are 1st, and nobody gets NEW LEADER! or a drop. The end of a match still names one champion.
+- **The winner's face (26 December 2026, tested by script only):** `WBP_ResultsScreen.TurnFace` turns the winner's head to this machine's own results camera every frame, through `BP_Character.BrdFeed` (nothing is networked). A ball's head otherwise follows its player's view, which knows nothing of the camera that circles it. It needs no work from a game. On the board `BP_BoardLife` already steers the heads, so it keeps out there. The head needs about 0.4 s to turn, and a pause of more than 0.25 s in the game (a screenshot in a test) lets go of it for a moment.
+- **What settled a team game (26 December 2026, tested by script only):** when `WinnerName` starts with "TEAM " and its second line has a ", ", the words after it become the headline (`WBP_SideCard.Why`): "2-2, ON THE DICE" gives WON ON THE DICE!. In a showdown and on the board the match headline follows as before.
+- **Tie-break words in a team game (26 December 2026, tested by script only):** while the dice choose the winning team the line reads HIGHEST DIE WINS IT FOR THE TEAM, and each tile FOR ORANGE, or TIE IN ORANGE for a lower place inside a team.
+- **Small rows (26 December 2026, tested by script only):** with 5 or more players the ball's ring now stands in the middle of its row. Hats may stand out above it. Before, the ring sat 8 to 13 lower.
+- **Champion:** the first in match order. If that player's ball isn't the one in the picture, their portrait stands under the title.
+
+**Changing it:** colours, sizes and times are variables in the category "Results" (Class Defaults), and the layouts can be moved in the Designer. Only the widths of the card and of a tile are given (`CardWidth`, `Inner`); the rest comes from content and padding, with rows in three sizes (1 to 4, 5 to 8, 9 to 12 players). Graphs: edit `Tools/results/*.bp`, then `python Tools/results_card.py graphs`. `rebuild --force` throws Designer changes away.
+
+**Looking at it:** `python Tools/mp_test/results_card.py <Game> --mode showdown` (or `one`, `final`, `board`, `jarboard`, `cookiegrab`, `race`, and `dev` for 12 made-up players, long names and ties). Captures go to `Saved/ResultCards/ue/`; trust the client's, the host's come out stretched. `--face` measures how far the winner's face is turned from each machine's camera, `--dev level2,level3,level_all` shows level totals, `--fly top` plays Up and Away to its end.
+
+What we learned:
+
+- Reserve the totals first. Long names break in order: YOU moves to the second line, then the name shrinks.
+- A widget from the last map lives on for a while after a travel, and its winner ball doesn't. Ask `IsValid` before reading the ball, and in tests pick the HUD that `is_in_viewport`.
+- Portraits are not always ready when the results open, least of all on the board, so rows and tiles ask `BP_BallStudio` for them.
+- The same holds for the game state: while the map changes, `GetGameState` and the cast still succeed on one that is on its way out. Ask `IsValid` before the first read in a controller's or an actor's own tick (`BP_HD_PC` and `BP_SeeThroughView` lacked it).
+- The shared winner's place is 900 over `ArenaCentre`. If your ground is that high there, move the ball after the parent's `DeclareWinner`, as Up and Away does.
+- `MatchType` 3 is the lobby's ONE GAME. The briefing called it BOARD until 26 December 2026.
+- A size worked out in a widget's tick needs `ForceLayoutPrepass` again after it is set, not only before measuring. The tick runs just before drawing, so four or more tie-break tiles were drawn at full size and ran off the screen until 26 December 2026. The made-up tiles of `dev` never showed it, as they are laid out once.
+- Removing a slot's parent does not remove its content from the tree. A rebuild script must empty the children first.
+- End a test round only after the ready check is closed (`StartMatch`), or its bar stays over the results.
+
+Not built: next game, round counts, countdown, awards, AGAIN and the podium. Not tested: hand play, a real late joiner, more than three real players, other screen shapes, and lag beyond one board minigame at 150 ms.
 
 ## What the bases provide
 
@@ -428,7 +465,9 @@ Free play adds up points between rounds, so its first round is dealt by lot and 
 
 Winners always place above losers. Inside a team the module's points decide. Set `Lean` before `FinishMinigame` runs its modules for a tiebreak of your own.
 
-Words on the component, all optional: `Unit` (empty by default, Shunt! uses "m"), `LeanWords` and `TotalWords`, which `Decided` returns when a level score was settled that way. `TeamWinner` is 255 for a draw.
+Words on the component, all optional: `Unit` (empty by default, Shunt! uses "m"), `LeanWords`, `TotalWords`, `BestWords` ("BY THE TOP PLAYER") and `DiceWords` ("ON THE DICE"), which `Decided` returns when a level score was settled that way.
+
+**There is always a winning team (26 December 2026, tested by script only).** Team score, `Lean`, team total, then the team with the best single player (`WeighBest`; fillers don't count, and a team whose people all did nothing is behind one where somebody did something). Still level: the best players of both teams share 1st place and roll the shared dice (`bTeamRoll`, `RankKey`). `TeamWinner` is 255 only while those dice are out. The game must then call `SettleTeams(state)` first in its `DeclareWinner`, as `BP_MG_Shunt_GM` does. It takes the team of `FinalOrder[0]`, sorts `FinalOrder` into winners, losers and those who did nothing, keeps the order inside each, and rewrites `ResolvedRank` and `ResultText`. `Placement` stays what the dice were rolled for, so read `ResolvedRank` afterwards. Without the call the title and the list can disagree.
 
 ## Definition
 

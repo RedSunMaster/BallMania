@@ -1,0 +1,160 @@
+(event `Apply`
+  ; one row of WBP_SideCard. The card fills the variables under "Row" and calls this; nothing is redrawn until one of them changes
+  (set `self.NewSig` (`KismetStringLibrary.JoinStringArray` (`|MakeArray` (`KismetStringLibrary.Conv_IntToString` (`self.Kind`)) (`KismetStringLibrary.Conv_IntToString` (`self.Place`)) (`self.Who`) (`self.Words`) (`KismetStringLibrary.Conv_IntToString` (`self.Move`)) (`KismetStringLibrary.Conv_IntToString` (`self.Rolls`)) (`KismetStringLibrary.Conv_IntToString` (`self.Icon`)) (`self.Gain`) (`self.Total`) (`self.Extra`) (`self.GainWide`) (`self.TotalWide`) (`self.ExtraWide`) (`KismetStringLibrary.Conv_BoolToString` (`self.bYou`)) (`KismetStringLibrary.Conv_BoolToString` (`self.bLead`)) (`KismetStringLibrary.Conv_BoolToString` (`self.bLate`)) (`KismetStringLibrary.Conv_DoubleToString` (`self.Room`))) "|"))
+  (`self.FindPortrait` (`self.Portrait`) (`self.Ball`))
+  (if (not (`KismetStringLibrary.EqualEqual_StrStr` (`self.NewSig`) (`self.Sig`)))
+    (set `self.Sig` (`self.NewSig`))
+    (`self.Paint`)))
+
+(event `Paint`
+  (set `self.bTwoLines` (or (== (`self.Kind`) 0) (== (`self.Kind`) 3)))
+  (if (!= (`self.Kind`) (`self.ShownKind`))
+    (set `self.ShownKind` (`self.Kind`))
+    (`self.Resize`))
+  ; your own row: yellow with a gold rim
+  (set `/Game/BallMania/UI/Widgets/WBP_Pill.RimColour` (`self.Card`) (`KismetMathLibrary.SelectColor` (make `LinearColor` 1.0 0.5776 0.0 1.0) (make `LinearColor` 0.8714 0.8714 0.9387 1.0) (`self.bYou`)))
+  (`/Game/BallMania/UI/Widgets/WBP_Pill.SetColour` (`self.Card`) (`KismetMathLibrary.SelectColor` (make `LinearColor` 1.0 0.8963 0.4342 1.0) (make `LinearColor` 0.8714 0.8714 0.9387 1.0) (`self.bYou`)))
+  (`Image.SetBrush` (`self.Circle`) (`/Game/BallMania/UI/Widgets/BFL_UI.MakePillLayer` (`|GetArrayItem` (`|MakeArray` (make `LinearColor` 0.6939 0.7084 0.8228 1.0) (make `LinearColor` 1.0 0.5776 0.0 1.0) (make `LinearColor` 0.5457 0.6105 0.7605 1.0) (make `LinearColor` 0.807 0.3231 0.1046 1.0) (make `LinearColor` 0.6939 0.7084 0.8228 1.0)) (`KismetMathLibrary.Clamp` (`self.Place`) 0 4)) 1.0))
+  (`Image.SetDesiredSizeOverride` (`self.Circle`) (`KismetMathLibrary.MakeVector2D` (`|GetArrayItem` (`|MakeArray` 68.0 42.0 40.0 60.0 60.0) (`self.Kind`)) (`|GetArrayItem` (`|MakeArray` 68.0 42.0 40.0 60.0 60.0) (`self.Kind`))))
+  (`TextBlock.SetText` (`self.PlaceText`) (`KismetTextLibrary.Conv_StringToText` (`KismetMathLibrary.SelectString` (`KismetStringLibrary.Conv_IntToString` (`self.Place`)) "-" (> (`self.Place`) 0))))
+  (`self.PaintSecond`)
+  (`self.PaintValue`)
+  (`self.FitName`))
+
+(event `Resize`
+  ; Kind: 0 for up to 4 players, 1 for 5 to 8, 2 for 9 to 12, 3 the first row of a turn order, 4 somebody who joined late among big rows.
+  ; The picture's height, its margins above and below and the padding add up to the row's height: 120, 54, 52, 90 and 84
+  (set `/Game/BallMania/UI/Widgets/WBP_Pill.CornerRadius` (`self.Card`) (`|GetArrayItem` (`|MakeArray` 22.0 18.0 17.0 18.0 22.0) (`self.Kind`)))
+  (set `/Game/BallMania/UI/Widgets/WBP_Pill.ContentPadding` (`self.Card`) (make `Margin` (`|GetArrayItem` (`|MakeArray` 18.0 10.0 10.0 12.0 18.0) (`self.Kind`)) (`|GetArrayItem` (`|MakeArray` 7.0 0.0 0.0 4.0 4.0) (`self.Kind`)) (`|GetArrayItem` (`|MakeArray` 24.0 18.0 18.0 18.0 24.0) (`self.Kind`)) (`|GetArrayItem` (`|MakeArray` 7.0 0.0 0.0 4.0 4.0) (`self.Kind`))))
+  ; the ball's ring stands in the middle of a small row and a hat reaches out over its top edge, as in the lobby's WBP_PartyRow (ring R: the picture
+  ; is 1.2 by 1.5 R, the ring's middle 0.98 R down). Above, picture and below always add up to the row's inside height. Fill: a centred slot counts uneven padding twice
+  (`Image.SetDesiredSizeOverride` (`self.Portrait`) (`KismetMathLibrary.MakeVector2D` (`|GetArrayItem` (`|MakeArray` 84.8 42.0 40.8 62.4 60.8) (`self.Kind`)) (`|GetArrayItem` (`|MakeArray` 106.0 52.5 51.0 78.0 76.0) (`self.Kind`))))
+  (`HorizontalBoxSlot.SetVerticalAlignment` (`WidgetLayoutLibrary.SlotAsHorizontalBoxSlot` (`self.Portrait`)) "VAlign_Fill")
+  (`HorizontalBoxSlot.SetPadding` (`WidgetLayoutLibrary.SlotAsHorizontalBoxSlot` (`self.Portrait`)) (make `Margin` 8.0 (`|GetArrayItem` (`|MakeArray` 0.0 -7.3 -7.32 -9.96 -4.0) (`self.Kind`)) 12.0 (`|GetArrayItem` (`|MakeArray` 0.0 8.8 8.32 13.96 4.0) (`self.Kind`))))
+  (`self.Font` (`self.PlaceText`) (`|GetArrayItem` (`|MakeArray` 44.0 28.0 27.0 40.0 40.0) (`self.Kind`)))
+  (`self.Font` (`self.TwoText`) (`|GetArrayItem` (`|MakeArray` 30.0 24.0 24.0 27.0 26.0) (`self.Kind`)))
+  (`self.Font` (`self.RollsText`) 26.0)
+  (`self.Font` (`self.GainUnder`) 36.0)
+  (`self.Font` (`self.GainSide`) (`|GetArrayItem` (`|MakeArray` 36.0 36.0 35.0 36.0 36.0) (`self.Kind`)))
+  (`self.Font` (`self.GainHold`) (`|GetArrayItem` (`|MakeArray` 36.0 36.0 35.0 36.0 36.0) (`self.Kind`)))
+  (`self.Font` (`self.ExtraText`) (`|GetArrayItem` (`|MakeArray` 32.0 32.0 30.0 32.0 32.0) (`self.Kind`)))
+  (`self.Font` (`self.ExtraHold`) (`|GetArrayItem` (`|MakeArray` 32.0 32.0 30.0 32.0 32.0) (`self.Kind`)))
+  (`Image.SetDesiredSizeOverride` (`self.CookieIcon`) (`KismetMathLibrary.MakeVector2D` (`|GetArrayItem` (`|MakeArray` 50.0 36.0 35.0 44.0 36.0) (`self.Kind`)) (`|GetArrayItem` (`|MakeArray` 50.0 36.0 35.0 44.0 36.0) (`self.Kind`))))
+  (`Image.SetDesiredSizeOverride` (`self.CrumbIcon`) (`KismetMathLibrary.MakeVector2D` (`|GetArrayItem` (`|MakeArray` 54.0 40.0 40.0 48.0 40.0) (`self.Kind`)) (`|GetArrayItem` (`|MakeArray` 54.0 40.0 40.0 48.0 40.0) (`self.Kind`))))
+  (`Image.SetDesiredSizeOverride` (`self.ExtraIcon`) (`KismetMathLibrary.MakeVector2D` 34.0 34.0))
+  (`/Game/BallMania/UI/Results/WBP_ResultDie.SetSize` (`self.Die`) (`|GetArrayItem` (`|MakeArray` 54.0 38.0 38.0 54.0 38.0) (`self.Kind`))))
+
+(event `PaintSecond`
+  (`TextBlock.SetText` (`self.TwoText`) (`KismetTextLibrary.Conv_StringToText` (`self.Words`)))
+  (`self.ShowPart` (`self.TwoText`) (not (`KismetStringLibrary.IsEmpty` (`self.Words`))))
+  ; places moved in the match, a word in a tall row, a number in a small one. On the board the tall rows say who rolls the gold and the silver die
+  (if (> (`self.Rolls`) 0)
+    (`/Game/BallMania/UI/Results/WBP_SideTag.SetTag` (`self.MarkTag`) (`KismetMathLibrary.SelectString` "ROLLS 1ST" "ROLLS 2ND" (== (`self.Rolls`) 1)) (make `LinearColor` 0.0284 0.159 0.7758 1.0) 26.0 0)
+    (else
+      (`/Game/BallMania/UI/Results/WBP_SideTag.SetTag` (`self.MarkTag`) (`KismetMathLibrary.SelectString` "NEW LEADER!" (`KismetStringLibrary.Concat_StrStr` (`KismetMathLibrary.SelectString` "UP " "DOWN " (> (`self.Move`) 0)) (`KismetStringLibrary.Conv_IntToString` (`KismetMathLibrary.Abs_Int` (`self.Move`)))) (`self.bLead`)) (`KismetMathLibrary.SelectColor` (make `LinearColor` 0.0284 0.3916 0.0782 1.0) (make `LinearColor` 0.0595 0.0685 0.107 1.0) (> (`self.Move`) 0)) 26.0 (`KismetMathLibrary.SignOfInteger` (`self.Move`)))))
+  (`self.ShowPart` (`self.MarkTag`) (and (`self.bTwoLines`) (or (!= (`self.Move`) 0) (and (> (`self.Rolls`) 0) (== (`self.Kind`) 0)))))
+  (`/Game/BallMania/UI/Results/WBP_SideTag.SetTag` (`self.StepTag`) (`KismetStringLibrary.Conv_IntToString` (`KismetMathLibrary.Abs_Int` (`self.Move`))) (`KismetMathLibrary.SelectColor` (make `LinearColor` 0.0284 0.3916 0.0782 1.0) (make `LinearColor` 0.0595 0.0685 0.107 1.0) (> (`self.Move`) 0)) 24.0 (`KismetMathLibrary.SignOfInteger` (`self.Move`)))
+  (`self.ShowPart` (`self.StepTag`) (and (not (`self.bTwoLines`)) (!= (`self.Move`) 0)))
+  (if (`KismetStringLibrary.EqualEqual_StrStr` (`self.Total`) "FINISHED!")
+    (`/Game/BallMania/UI/Results/WBP_SideTag.SetTag` (`self.StepTag`) "FINISHED!" (make `LinearColor` 0.0284 0.3916 0.0782 1.0) 26.0 0)
+    (`self.ShowPart` (`self.StepTag`) true))
+  (`/Game/BallMania/UI/Results/WBP_SideTag.SetTag` (`self.LateTag`) "JOINED LATE" (make `LinearColor` 0.0595 0.0685 0.107 1.0) (`|GetArrayItem` (`|MakeArray` 26.0 22.0 22.0 22.0 26.0) (`self.Kind`)) 0)
+  (`self.ShowPart` (`self.LateTag`) (`self.bLate`))
+  (`/Game/BallMania/UI/Results/WBP_ResultDie.SetUnknown` (`self.Die`) (`KismetMathLibrary.SelectColor` (make `LinearColor` 1.0 0.5776 0.0 1.0) (make `LinearColor` 0.5457 0.6105 0.7605 1.0) (== (`self.Rolls`) 1)) (`KismetMathLibrary.SelectColor` (make `LinearColor` 0.6939 0.3663 0.0 1.0) (make `LinearColor` 0.3231 0.3813 0.552 1.0) (== (`self.Rolls`) 1)))
+  (`self.ShowPart` (`self.Die`) (> (`self.Rolls`) 0))
+  (`self.ShowPart` (`self.RollsText`) (and (== (`self.Rolls`) 2) (not (`self.bTwoLines`)))))
+
+(event `PaintValue`
+  ; the right end: laid out first, it never moves or shrinks for a name. Words ("OUT", "INFECTED AT 12 S") are smaller, and scaled to ValueMax at most
+  (set `self.Px` (`KismetMathLibrary.SelectFloat` (`|GetArrayItem` (`|MakeArray` 36.0 29.0 28.0 34.0 28.0) (`self.Kind`)) (`|GetArrayItem` (`|MakeArray` 62.0 42.0 40.0 50.0 30.0) (`self.Kind`)) (not (`KismetStringLibrary.IsNumeric` (`self.Total`)))))
+  (`self.Font` (`self.TotalText`) (`self.Px`))
+  (`self.Font` (`self.TotalHold`) (`self.Px`))
+  (`TextBlock.SetText` (`self.TotalText`) (`KismetTextLibrary.Conv_StringToText` (`KismetMathLibrary.SelectString` "" (`self.Total`) (`KismetStringLibrary.EqualEqual_StrStr` (`self.Total`) "FINISHED!"))))
+  (`TextBlock.SetText` (`self.TotalHold`) (`KismetTextLibrary.Conv_StringToText` (`KismetMathLibrary.SelectString` (`self.TotalWide`) "" (`KismetStringLibrary.IsNumeric` (`self.Total`)))))
+  (`TextBlock.SetColorAndOpacity` (`self.TotalText`) (make `SlateColor` (`KismetMathLibrary.SelectColor` (make `LinearColor` 0.0595 0.0685 0.107 1.0) (make `LinearColor` 0.0242 0.0103 0.0742 1.0) (`self.bLate`))))
+  (`TextBlock.SetText` (`self.GainUnder`) (`KismetTextLibrary.Conv_StringToText` (`self.Gain`)))
+  (`TextBlock.SetText` (`self.GainSide`) (`KismetTextLibrary.Conv_StringToText` (`self.Gain`)))
+  (`TextBlock.SetText` (`self.GainHold`) (`KismetTextLibrary.Conv_StringToText` (`self.GainWide`)))
+  (`TextBlock.SetColorAndOpacity` (`self.GainUnder`) (make `SlateColor` (`KismetMathLibrary.SelectColor` (make `LinearColor` 0.0595 0.0685 0.107 1.0) (make `LinearColor` 0.0137 0.2542 0.0482 1.0) (`KismetStringLibrary.EqualEqual_StrStr` (`self.Gain`) "+0"))))
+  (`TextBlock.SetColorAndOpacity` (`self.GainSide`) (make `SlateColor` (`KismetMathLibrary.SelectColor` (make `LinearColor` 0.0595 0.0685 0.107 1.0) (make `LinearColor` 0.0137 0.2542 0.0482 1.0) (`KismetStringLibrary.EqualEqual_StrStr` (`self.Gain`) "+0"))))
+  (`self.ShowPart` (`self.GainUnder`) (and (`self.bTwoLines`) (not (`KismetStringLibrary.IsEmpty` (`self.Gain`)))))
+  (`self.ShowPart` (`self.GainCell`) (and (not (`self.bTwoLines`)) (not (`KismetStringLibrary.IsEmpty` (`self.GainWide`)))))
+  (`self.ShowPart` (`self.CookieIcon`) (== (`self.Icon`) 1))
+  (`self.ShowPart` (`self.CrumbIcon`) (== (`self.Icon`) 2))
+  (`TextBlock.SetText` (`self.ExtraText`) (`KismetTextLibrary.Conv_StringToText` (`self.Extra`)))
+  (`TextBlock.SetText` (`self.ExtraHold`) (`KismetTextLibrary.Conv_StringToText` (`self.ExtraWide`)))
+  (`self.ShowPart` (`self.ExtraIcon`) (not (`KismetStringLibrary.IsEmpty` (`self.Extra`))))
+  (`self.ShowPart` (`self.ExtraCell`) (not (`KismetStringLibrary.IsEmpty` (`self.Extra`))))
+  (`ScaleBox.SetUserSpecifiedScale` (`self.ValueFit`) 1.0)
+  (`self.ForceLayoutPrepass` (`self.ValueFit`))
+  (set `self.Wide` (`KismetMathLibrary.BreakVector2D` (`self.GetDesiredSize` (`self.ValueFit`))))
+  (`ScaleBox.SetUserSpecifiedScale` (`self.ValueFit`) (`KismetMathLibrary.FMin` 1.0 (/ (`self.ValueMax`) (`KismetMathLibrary.FMax` (`self.Wide`) 1.0)))))
+
+(event `FitName`
+  ; the name takes what the rest leaves. 1: YOU moves to the front of the second line, if there is one. 2: the name shrinks, never under 24. 3: the second line shrinks
+  (`self.ShowPart` (`self.YouTag`))
+  (`self.ShowPart` (`self.YouLow`))
+  (`self.ShowPart` (`self.TwoFit`))
+  (`TextBlock.SetText` (`self.NameText`) (`KismetTextLibrary.Conv_StringToText` ""))
+  (`self.ForceLayoutPrepass` (`self.Line`))
+  (set `self.Free` (- (`self.Room`) (+ (`KismetMathLibrary.BreakVector2D` (`self.GetDesiredSize` (`self.Line`))) (`|GetArrayItem` (`|MakeArray` 46.0 30.0 30.0 32.0 46.0) (`self.Kind`)))))
+  (`TextBlock.SetText` (`self.NameText`) (`KismetTextLibrary.Conv_StringToText` (`self.Who`)))
+  (`self.Font` (`self.NameText`) (`|GetArrayItem` (`|MakeArray` 52.0 37.0 36.0 38.0 42.0) (`self.Kind`)))
+  (`self.ForceLayoutPrepass` (`self.NameText`))
+  (set `self.NameWide` (`KismetMathLibrary.BreakVector2D` (`self.GetDesiredSize` (`self.NameText`))))
+  (`/Game/BallMania/UI/Results/WBP_SideTag.SetTag` (`self.YouTag`) "YOU" (make `LinearColor` 1.0 0.0467 0.2384 1.0) (`|GetArrayItem` (`|MakeArray` 30.0 24.0 24.0 26.0 28.0) (`self.Kind`)) 0)
+  (`/Game/BallMania/UI/Results/WBP_SideTag.SetTag` (`self.YouLow`) "YOU" (make `LinearColor` 1.0 0.0467 0.2384 1.0) (`|GetArrayItem` (`|MakeArray` 26.0 24.0 24.0 21.0 26.0) (`self.Kind`)) 0)
+  (`self.ForceLayoutPrepass` (`self.YouTag`))
+  (set `self.YouWide` (`KismetMathLibrary.SelectFloat` (+ (`KismetMathLibrary.BreakVector2D` (`self.GetDesiredSize` (`self.YouTag`))) 12.0) 0.0 (`self.bYou`)))
+  (set `self.bLow` (and (and (`self.bYou`) (`self.bTwoLines`)) (> (+ (`self.NameWide`) (`self.YouWide`)) (`self.Free`))))
+  (`self.ShowPart` (`self.YouTag`) (and (`self.bYou`) (not (`self.bLow`))))
+  (`self.ShowPart` (`self.YouLow`) (`self.bLow`))
+  (set `self.NameRoom` (- (`self.Free`) (`KismetMathLibrary.SelectFloat` 0.0 (`self.YouWide`) (`self.bLow`))))
+  (if (> (`self.NameWide`) (`self.NameRoom`))
+    (`self.Font` (`self.NameText`) (`KismetMathLibrary.FMax` 24.0 (/ (* (- (`self.NameRoom`) 4.0) (`|GetArrayItem` (`|MakeArray` 52.0 37.0 36.0 38.0 42.0) (`self.Kind`))) (`self.NameWide`)))))
+  (bind _shown (`self.IsShown` (`self.MarkTag`)))
+  (`self.ShowPart` (`self.TwoFit`) (and (`self.bTwoLines`) (or (or (`self.bLow`) (not (`KismetStringLibrary.IsEmpty` (`self.Words`)))) _shown)))
+  (`ScaleBox.SetUserSpecifiedScale` (`self.TwoFit`) 1.0)
+  (`self.ForceLayoutPrepass` (`self.TwoFit`))
+  (set `self.Wide` (`KismetMathLibrary.BreakVector2D` (`self.GetDesiredSize` (`self.TwoFit`))))
+  (`ScaleBox.SetUserSpecifiedScale` (`self.TwoFit`) (`KismetMathLibrary.FMin` 1.0 (/ (`self.Free`) (`KismetMathLibrary.FMax` (`self.Wide`) 1.0)))))
+
+(event `FindPortrait`
+  (params (Target :type "Image Object Reference") (Seat :type Integer))
+  ; the portrait studio's picture of that player's ball, hat and all. On the board nobody else asks for one, so the studio is asked to
+  ; make it, as often as it wants to draw it (its first 90 pictures, while hats and faces still load)
+  (if (!= Seat (`self.SeenBall`))
+    (set `self.SeenBall` Seat)
+    (set `self.Shots` 0)
+    (`self.SetRenderOpacity` Target 0.0))
+  (if (< (`self.Shots`) 90)
+    (set `self.Shots` (+ (`self.Shots`) 1))
+    (bind _returnvalue (`GameplayStatics.GetActorOfClass` "/Game/BallMania/Lobby/BP_BallStudio.BP_BallStudio_C"))
+    (bind (_asbp_ball_studio _bsuccess) (cast `/Game/BallMania/Lobby/BP_BallStudio` _returnvalue :!pure true))
+    (if (and _bsuccess (>= Seat 0))
+      (for _array_element (`GameStateBase.PlayerArray` (`GameplayStatics.GetGameState`))
+        (bind (_asbp_minigame_ps _bsuccess_2) (cast `/Game/BallMania/Minigames/Core/BP_Minigame_PS` _array_element :!pure true))
+        (if _bsuccess_2
+          (if (== (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` _asbp_minigame_ps) Seat)
+            (`/Game/BallMania/Lobby/BP_BallStudio.Make` _asbp_ball_studio Seat (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.LookSecondary` _asbp_minigame_ps) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.LookPattern` _asbp_minigame_ps) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.LookHat` _asbp_minigame_ps) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.LookFace` _asbp_minigame_ps) (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.LookExtra` _asbp_minigame_ps)))))
+      (if (`KismetArrayLibrary.Array_IsValidIndex` (`/Game/BallMania/Lobby/BP_BallStudio.Portraits` _asbp_ball_studio) Seat)
+        (if (`KismetSystemLibrary.IsValid` (`|GetArrayItem` (`/Game/BallMania/Lobby/BP_BallStudio.Portraits` _asbp_ball_studio) Seat))
+          (`Image.SetBrushFromMaterial` Target (`|GetArrayItem` (`/Game/BallMania/Lobby/BP_BallStudio.Portraits` _asbp_ball_studio) Seat))
+          (`self.SetRenderOpacity` Target 1.0))))))
+
+(event `Font`
+  (params (Target :type "TextBlock Object Reference") (Px :type "Float (double-precision)"))
+  ; the letter size in screen pixels at 1080p; a font's own size is three quarters of that
+  (`TextBlock.SetFont` Target (`SlateFontBlueprintLibrary.MakeSlateFontInfo` "/Game/BallMania/UI/Style/F_Sticker.F_Sticker" null (make `FontOutlineSettings` 0) "Regular" (* Px 0.75))))
+
+(event `ShowPart`
+  (params (Part :type "Widget Object Reference") (bShow :type Boolean))
+  (if bShow
+    (`self.SetVisibility` Part "HitTestInvisible")
+    (else
+      (`self.SetVisibility` Part "Collapsed"))))
+
+(fn `IsShown`
+  (params (Part :type "Widget Object Reference"))
+  (returns (Shown :type Boolean))
+  (return (!= (`self.GetVisibility` Part) 1)))

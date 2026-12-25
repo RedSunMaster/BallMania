@@ -1,0 +1,21 @@
+(event `FindPortrait`
+  (params (Target :type "Image Object Reference") (Seat :type Integer))
+  ; the portrait studio's picture of that player's ball, hat and all. On the board nobody else asks for one, so the studio is asked to
+  ; make it, as often as it wants to draw it (its first 90 pictures, while hats and faces still load)
+  (if (!= Seat (`self.SeenBall`))
+    (set `self.SeenBall` Seat)
+    (set `self.Shots` 0)
+    (`self.SetRenderOpacity` Target 0.0))
+  (if (< (`self.Shots`) 90)
+    (set `self.Shots` (+ (`self.Shots`) 1))
+    (bind (_studio _ok) (cast `@STUDIO` (`GameplayStatics.GetActorOfClass` "/Game/BallMania/Lobby/BP_BallStudio.BP_BallStudio_C") :!pure true))
+    (if (and _ok (>= Seat 0))
+      (for _one (`GameStateBase.PlayerArray` (`GameplayStatics.GetGameState`))
+        (bind (_ps _is) (cast `@PS` _one :!pure true))
+        (if _is
+          (if (== (`@PS.BallIndex` _ps) Seat)
+            (`@STUDIO.Make` _studio Seat (`@PS.LookSecondary` _ps) (`@PS.LookPattern` _ps) (`@PS.LookHat` _ps) (`@PS.LookFace` _ps) (`@PS.LookExtra` _ps)))))
+      (if (`@KA.Array_IsValidIndex` (`@STUDIO.Portraits` _studio) Seat)
+        (if (`@SYS.IsValid` (`|GetArrayItem` (`@STUDIO.Portraits` _studio) Seat))
+          (`Image.SetBrushFromMaterial` Target (`|GetArrayItem` (`@STUDIO.Portraits` _studio) Seat))
+          (`self.SetRenderOpacity` Target 1.0))))))

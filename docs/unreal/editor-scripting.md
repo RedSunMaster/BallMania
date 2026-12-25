@@ -277,6 +277,6 @@ Pattern: `Saved/playtest24/hey-presto/install.py`. It ran on the real editor wit
 - **`IsValid` after a cast:** at a change of map a player state or game state still casts while it is being destroyed, and reading it logs an error. Check both.
 - **A partial DSL `Write` drops the comments of every event it isn't given** (24 December 2026). `Tools/customise_wear.py`'s `write()` sends the commented events along unchanged and checks that nothing else moved.
 - **Never call `set_editor_property` on a component of a live PIE ball.** It runs construction again, destroys the worn meshes and floods the log with `TRASH_StaticMeshComponent` errors.
-- **Loading a map and pressing Play in the same script can start the host as a spectator** (engine `PlayerController`, no pawn; seen once in Sumo, 24 December 2026). Load the map in one call, start in the next.
+- **Ctrl held while play starts makes the host a spectator** (plain `PlayerController`, no ball): `PlayLevel.cpp`, "If control is pressed". It isn't the map load, as this page said before. `start_pie` checks for it and tries once more, and `who_has_no_ball()` names the window without a ball (26 December 2026; the spectator start was made with Simulate, not by holding the key).
 - Boost is off in the Lobby. In a minigame `TryBoost` or the LeftShift key works; run `StartRound` again until `Phase` is 1 when HOLD THE START is saved on.
 - A widget put in a named slot (`WBP_Pill`'s Content) has no slot of its own to align with: put it in a box first.

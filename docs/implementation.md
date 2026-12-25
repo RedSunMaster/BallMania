@@ -398,13 +398,13 @@ Found while adding the minigame between board rounds (see [board-game.md](board-
 - **Cookie Crumble** (`BP_CookieCrumble_GM.PlayerFell`): when the finale knocked a ball out it could be destroyed before `PlayerFell` read it (Accessed None on a pending-kill ball). The validity check now runs again in a new `FellCheck` event after the finale check.
 - **Results card** (`WBP_MinigameHUD`): in a board game it says "Back to the board in a moment" and never shows "TAKES THE SHOWDOWN".
 - **Dev menu** (`WBP_DevMenu`): a BOARD GAME OF 3 ROUNDS row. Adding it briefly swapped FIRST TO 20 COOKIES's target to 3; fixed and checked.
-- **Game Instance, lobby and host menu:** the board match type 4, the Board game mode and its Rounds button (6, 9 or 12). See [lobby.md](lobby.md#host-menu).
+- **Game Instance, lobby and host menu:** the board match type 4, the Board game mode and its Rounds button (6, 9 or 12). See [lobby.md](lobby.md#game-settings-screen).
 
 ## Board game: two modes and a bigger map (20 December 2026)
 
 Magma Foundry now has a **race** (first to the temple) and a **cookie jar** mode (a loop with a mine-cart ride back to the start; buy jars with cookie shards, first to the set number of jars wins), new spaces (swap, eruption, geyser, lava chute, a chance die weighted toward trailing players), a player die, and a rebuilt, much bigger island (about 180 × 160 m) with spaces 6 m apart. Tested by script only; not played by hand. Details in [board-game.md](board-game.md#two-modes).
 
-Shared Blueprints changed: `BP_BallMania_GI` (`BoardMode`, `BoardJars`, `BoardJarSpace`, `SaveBoardJars`, `SetBoardMode`; `ReportResults` pays no cookies in a board race), `BP_Lobby_GM` (`StartMatch`, `BoardSummary`), `WBP_HostMenu` (five modes, No limit, Jars to win), `WBP_DevMenu` (BOARD RACE OF 3 ROUNDS and COOKIE JAR BOARD OF 3 ROUNDS). See [lobby.md](lobby.md#host-menu) and [testing.md](testing.md#the-dev-menu).
+Shared Blueprints changed: `BP_BallMania_GI` (`BoardMode`, `BoardJars`, `BoardJarSpace`, `SaveBoardJars`, `SetBoardMode`; `ReportResults` pays no cookies in a board race), `BP_Lobby_GM` (`StartMatch`, `BoardSummary`), `WBP_HostMenu` (five modes, No limit, Jars to win), `WBP_DevMenu` (BOARD RACE OF 3 ROUNDS and COOKIE JAR BOARD OF 3 ROUNDS). See [lobby.md](lobby.md#game-settings-screen) and [testing.md](testing.md#the-dev-menu).
 
 Known problems: the results card's COOKIES column shows 0 in a race and the shards total in the jar mode; the old `LavaLuck` event and `Tokens` variable are still in the board Blueprints, unused.
 

@@ -1,0 +1,18 @@
+(event `SetTag`
+  (params (Who :type String) (bReady :type Boolean))
+  ; what stands over a ball in the lobby: the ready mark and the name. BP_Lobby_PC.TagBall puts it there. bFar: only the mark, for the two farthest balls of a big crowd
+  (`TextBlock.SetText` (`self.NameText`) (`KismetTextLibrary.Conv_StringToText` Who))
+  (`/Game/BallMania/Lobby/UI/WBP_ReadyMark.SetMark` (`self.Mark`) bReady 30.0 3.0)
+  (`self.ShowPart` (`self.NameText`) (not (`self.bFar`))))
+
+(event `Font`
+  (params (Target :type "TextBlock Object Reference") (Px :type "Float (double-precision)"))
+  ; the letter size in screen pixels at 1080p; a font's own size is three quarters of that
+  (`TextBlock.SetFont` Target (`SlateFontBlueprintLibrary.MakeSlateFontInfo` "/Game/BallMania/UI/Style/F_Sticker.F_Sticker" null (make `FontOutlineSettings` 0) "Regular" (* Px 0.75))))
+
+(event `ShowPart`
+  (params (Part :type "Widget Object Reference") (bShow :type Boolean))
+  (if bShow
+    (`self.SetVisibility` Part "HitTestInvisible")
+    (else
+      (`self.SetVisibility` Part "Collapsed"))))

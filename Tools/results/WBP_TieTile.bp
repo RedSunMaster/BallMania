@@ -1,0 +1,42 @@
+(event `SetWho`
+  (params (Who :type String) (Seat :type Integer) (bMine :type Boolean) (PicPx :type "Float (double-precision)") (bDice :type Boolean) (TieFor :type String))
+  ; one tied player's card (bDice), or just the player: the champion at the end of a showdown when their ball isn't the one in the picture
+  (`self.FindPortrait` (`self.Portrait`) Seat)
+  (set `self.NewSig` (`@KS.Concat_StrStr` (`@KS.Concat_StrStr` Who (`@KS.Conv_BoolToString` bMine)) (`@KS.Concat_StrStr` (`@KS.Conv_BoolToString` bDice) (`@KS.Concat_StrStr` (`@KS.Conv_DoubleToString` PicPx) TieFor))))
+  (if (not (`@KS.EqualEqual_StrStr` (`self.NewSig`) (`self.Sig`)))
+    (set `self.Sig` (`self.NewSig`))
+    (set `@PILL.RimColour` (`self.Card`) (`@KM.SelectColor` C#FFC800 C#FAFAFF bMine))
+    (`@PILL.SetColour` (`self.Card`) (`@KM.SelectColor` C#FFF3B0 C#FAFAFF bMine))
+    (`Image.SetDesiredSizeOverride` (`self.Portrait`) (`@KM.MakeVector2D` (* 0.8 PicPx) PicPx))
+    (`@TAG.SetTag` (`self.YouTag`) "YOU" C#FF3D86 42.0 0)
+    (`self.ShowPart` (`self.YouRing`) bMine)
+    (`self.ShowPart` (`self.Die`) bDice)
+    (`self.ShowPart` (`self.Foot`) bDice)
+    ; two ties at once (for 1st and for 4th): each tile says which one it is in
+    (`@TAG.SetTag` (`self.ForTag`) TieFor C#2F6FE4 34.0 0)
+    (`self.ShowPart` (`self.ForTag`) (not (`@KS.IsEmpty` TieFor)))
+    ; a long name shrinks to the tile
+    (`self.Font` (`self.NameText`) 68.0)
+    (`TextBlock.SetText` (`self.NameText`) (`@TXT.Conv_StringToText` Who))
+    (`self.ForceLayoutPrepass` (`self.NameText`))
+    (bind (_wide _high) (`@KM.BreakVector2D` (`self.GetDesiredSize` (`self.NameText`))))
+    (set `self.Wide` _wide)
+    (`self.Font` (`self.NameText`) (`@KM.FMin` 68.0 (/ (* 68.0 (`self.Inner`)) (`@KM.FMax` (`self.Wide`) 1.0))))))
+
+(event `SetDie`
+  (params (Doing :type Integer) (Face :type Integer) (Alpha :type "Float (double-precision)") (Seed :type Integer))
+  ; Doing: 0 not yet, 1 your turn to throw, 2 waiting for that player, 3 thrown (Alpha 0 to 1 is the tumble)
+  (if (== Doing 3)
+    (`@RDIE.SetThrown` (`self.Die`) Alpha Face Seed)
+    (else
+      (`@RDIE.SetUnknown` (`self.Die`) C#FFFFFF C#D8D6E6)))
+  (set `self.FootWords` (`@KM.SelectString` (`@KM.SelectString` (`@KS.Concat_StrStr` "ROLLED A " (`@KS.Conv_IntToString` Face)) "ROLLING" (>= Alpha 0.78)) (`@KM.SelectString` "WAITING" "GET READY" (== Doing 2)) (== Doing 3)))
+  (`self.ShowPart` (`self.ThrowPill`) (== Doing 1))
+  (`self.SetRenderOpacity` (`self.DoneTag`) (`@KM.SelectFloat` 0.0 1.0 (== Doing 1)))
+  (if (not (`@KS.EqualEqual_StrStr` (`self.FootWords`) (`self.FootShown`)))
+    (set `self.FootShown` (`self.FootWords`))
+    (`@TAG.SetTag` (`self.DoneTag`) (`self.FootWords`) C#454A5C 46.0 0)))
+
+@PORTRAIT
+
+@COMMON

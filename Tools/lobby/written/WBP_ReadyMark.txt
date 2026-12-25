@@ -1,0 +1,29 @@
+(event `SetMark`
+  (params (bOn :type Boolean) (Size :type "Float (double-precision)") (Ring :type "Float (double-precision)"))
+  ; ready: a green disc with a white tick. Not ready: a grey disc with three dots, never an empty ring (that looked like a button).
+  ; Size is the disc in 1080p pixels, Ring a white edge outside it for marks that stand on the picture (0: none)
+  (set `self.NewSig` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_BoolToString` bOn) (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_DoubleToString` Size) (`KismetStringLibrary.Conv_DoubleToString` Ring))))
+  (if (not (`KismetStringLibrary.EqualEqual_StrStr` (`self.NewSig`) (`self.Sig`)))
+    (set `self.Sig` (`self.NewSig`))
+    (`self.ShowPart` (`self.Rim`) (> Ring 0.0))
+    (`Image.SetDesiredSizeOverride` (`self.Rim`) (`KismetMathLibrary.MakeVector2D` (+ Size (* 2.0 Ring)) (+ Size (* 2.0 Ring))))
+    (`Image.SetDesiredSizeOverride` (`self.Disc`) (`KismetMathLibrary.MakeVector2D` Size Size))
+    (`Image.SetColorAndOpacity` (`self.Disc`) (`KismetMathLibrary.SelectColor` (make `LinearColor` 0.0284 0.3916 0.0782 1.0) (make `LinearColor` 0.6939 0.7084 0.8228 1.0) bOn))
+    (`Image.SetDesiredSizeOverride` (`self.Check`) (`KismetMathLibrary.MakeVector2D` (* Size 0.62) (* Size 0.62)))
+    (for _array_element (`|MakeArray` (`self.Dot0`) (`self.Dot1`) (`self.Dot2`))
+      (`Image.SetDesiredSizeOverride` _array_element (`KismetMathLibrary.MakeVector2D` (* Size 0.17) (* Size 0.17))))
+    (`HorizontalBoxSlot.SetPadding` (`WidgetLayoutLibrary.SlotAsHorizontalBoxSlot` (`self.Dot1`)) (make `Margin` (* Size 0.09) 0.0 (* Size 0.09)))
+    (`self.ShowPart` (`self.Check`) bOn)
+    (`self.ShowPart` (`self.Dots`) (not bOn))))
+
+(event `Font`
+  (params (Target :type "TextBlock Object Reference") (Px :type "Float (double-precision)"))
+  ; the letter size in screen pixels at 1080p; a font's own size is three quarters of that
+  (`TextBlock.SetFont` Target (`SlateFontBlueprintLibrary.MakeSlateFontInfo` "/Game/BallMania/UI/Style/F_Sticker.F_Sticker" null (make `FontOutlineSettings` 0) "Regular" (* Px 0.75))))
+
+(event `ShowPart`
+  (params (Part :type "Widget Object Reference") (bShow :type Boolean))
+  (if bShow
+    (`self.SetVisibility` Part "HitTestInvisible")
+    (else
+      (`self.SetVisibility` Part "Collapsed"))))

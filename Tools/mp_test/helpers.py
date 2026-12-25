@@ -4,6 +4,7 @@ import unreal as u, asyncio, base64, os
 L = u.get_editor_subsystem(u.LevelEditorSubsystem)
 V = u.Vector
 SHOTS = u.Paths.convert_relative_path_to_full(u.Paths.project_saved_dir()) + 'MpTest/'
+PIE_NOTES = []          # what start_pie had to put right; a test may print it
 
 
 def worlds():
@@ -60,19 +61,72 @@ def pts(w=None):
     return [(p.get_player_name()[-4:], gp(p, 'Points')) for p in gs(w).get_editor_property('player_array')]
 
 
+def ctrl_down():
+    return u.InputLibrary.modifier_keys_state_is_control_down(u.InputLibrary.get_modifier_keys_state())
+
+
+def host_is_spectator():
+    """Play started with Ctrl held (or as Simulate) gives the host the engine's plain PlayerController and no ball
+    (PlayLevel.cpp, "If control is pressed"). Only the server's world is asked: a joining client has a plain stand-in for a moment."""
+    for w in worlds():
+        mode = u.GameplayStatics.get_game_mode(w)
+        pc = u.GameplayStatics.get_player_controller(w, 0) if mode else None
+        if pc and pc.get_class().get_name() == 'PlayerController':
+            wanted = gp(mode, 'player_controller_class')
+            return wanted != 'ERR' and wanted is not None and wanted.get_name() != 'PlayerController'
+    return False
+
+
+def who_has_no_ball():
+    """One line a machine for a failed assert: its map, its controller and whether it has a ball."""
+    out = []
+    for w in worlds():
+        pc = u.GameplayStatics.get_player_controller(w, 0)
+        out.append('%s %s: %s, %s' % ('host' if u.GameplayStatics.get_game_mode(w) else 'client', w.get_name(),
+                                      pc.get_class().get_name() if pc else 'no controller', 'ball' if pc and pc.get_controlled_pawn() else 'NO BALL'))
+    return '\n'.join(out) or 'nothing is playing'
+
+
+async def _end_play():
+    L.editor_request_end_play()
+    for _ in range(100):
+        await asyncio.sleep(0.1)
+        if not worlds():
+            break
+    await asyncio.sleep(1)
+
+
 async def start_pie(players=3, timeout=20):
-    """Start Play In Editor as a listen server with this many windows, and wait for every pawn."""
+    """Start Play In Editor as a listen server with this many windows, and wait for every pawn. False: somebody still has none
+    (who_has_no_ball() says who). A host that starts as a spectator is noticed at once and play is started once more."""
     st = u.get_default_object(u.LevelEditorPlaySettings)
     st.set_editor_property('play_number_of_clients', players)
     st.set_editor_property('play_net_mode', u.PlayNetMode.PIE_LISTEN_SERVER)
     st.set_editor_property('run_under_one_process', True)
-    if not worlds():
-        L.editor_request_begin_play()
-    for _ in range(timeout * 2):
-        await asyncio.sleep(0.5)
-        if len(worlds()) >= players and all(mypawn(w) for w in worlds()):
-            return True
-    return False
+    for again in (False, True):
+        if not worlds():
+            for _ in range(50):
+                if not ctrl_down():
+                    break
+                await asyncio.sleep(0.1)
+            if ctrl_down():
+                raise RuntimeError('Ctrl is held down: play would start the host as a spectator, without a ball. Let go and run again.')
+            L.editor_request_begin_play()
+        spectator = False
+        for _ in range(timeout * 2):
+            await asyncio.sleep(0.5)
+            if host_is_spectator():
+                spectator = True
+                break
+            if len(worlds()) >= players and all(mypawn(w) for w in worlds()):
+                return True
+        if not spectator:
+            return False
+        await _end_play()
+        if again:
+            raise RuntimeError('The host started as a spectator twice (plain PlayerController). The editor thinks Ctrl is held: click in it and tap Ctrl.')
+        PIE_NOTES.append('The host started as a spectator (plain PlayerController, no ball): play was ended and started again.')
+        u.log_warning(PIE_NOTES[-1])
 
 
 def stop_pie(players_after=2):

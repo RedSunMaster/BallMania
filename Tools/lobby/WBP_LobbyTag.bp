@@ -1,0 +1,8 @@
+(event `SetTag`
+  (params (Who :type String) (bReady :type Boolean))
+  ; what stands over a ball in the lobby: the ready mark and the name. BP_Lobby_PC.TagBall puts it there. bFar: only the mark, for the two farthest balls of a big crowd
+  (`TextBlock.SetText` (`self.NameText`) (`@TXT.Conv_StringToText` Who))
+  (`@MARK.SetMark` (`self.Mark`) bReady 30.0 3.0)
+  (`self.ShowPart` (`self.NameText`) (not (`self.bFar`))))
+
+@COMMON

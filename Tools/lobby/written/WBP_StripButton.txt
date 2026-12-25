@@ -1,0 +1,35 @@
+(event `SetButton`
+  (params (Key :type String) (Small :type String) (Big :type String) (Face :type "LinearColor Structure") (Edge :type "LinearColor Structure") (Ink :type "LinearColor Structure") (SmallInk :type "LinearColor Structure") (Px :type "Float (double-precision)"))
+  ; one button of the strip: key icon, then its word. Key is a prompt token such as {ready}, or empty for a button that can't be pressed now
+  (set `self.NewSig` (`KismetStringLibrary.JoinStringArray` (`|MakeArray` Key Small Big (`KismetStringLibrary.Conv_ColorToString` Face) (`KismetStringLibrary.Conv_DoubleToString` Px)) "|"))
+  (`/Game/BallMania/UI/WBP_PromptLine.SetLine` (`self.KeyLine`) Key)
+  (if (not (`KismetStringLibrary.EqualEqual_StrStr` (`self.NewSig`) (`self.Sig`)))
+    (set `self.Sig` (`self.NewSig`))
+    (set `/Game/BallMania/UI/Widgets/WBP_Pill.ShadowColour` (`self.Body`) Edge)
+    (set `/Game/BallMania/UI/Widgets/WBP_Pill.RimColour` (`self.Body`) Face)
+    (`/Game/BallMania/UI/Widgets/WBP_Pill.SetColour` (`self.Body`) Face)
+    (`self.ShowPart` (`self.KeyLine`) (not (`KismetStringLibrary.IsEmpty` Key)))
+    (`TextBlock.SetText` (`self.SmallText`) (`KismetTextLibrary.Conv_StringToText` Small))
+    (`TextBlock.SetColorAndOpacity` (`self.SmallText`) (make `SlateColor` SmallInk))
+    (`self.ShowPart` (`self.SmallText`) (not (`KismetStringLibrary.IsEmpty` Small)))
+    (`self.Font` (`self.BigText`) Px)
+    (`TextBlock.SetText` (`self.BigText`) (`KismetTextLibrary.Conv_StringToText` Big))
+    (`TextBlock.SetColorAndOpacity` (`self.BigText`) (make `SlateColor` Ink))))
+
+(event `SetHeld`
+  (params (Part :type "Float (double-precision)"))
+  ; how far a hold has come, 0 to 1: a light green fill from the left
+  (`ProgressBar.SetPercent` (`self.Hold`) Part)
+  (`self.ShowPart` (`self.Hold`) (> Part 0.01)))
+
+(event `Font`
+  (params (Target :type "TextBlock Object Reference") (Px :type "Float (double-precision)"))
+  ; the letter size in screen pixels at 1080p; a font's own size is three quarters of that
+  (`TextBlock.SetFont` Target (`SlateFontBlueprintLibrary.MakeSlateFontInfo` "/Game/BallMania/UI/Style/F_Sticker.F_Sticker" null (make `FontOutlineSettings` 0) "Regular" (* Px 0.75))))
+
+(event `ShowPart`
+  (params (Part :type "Widget Object Reference") (bShow :type Boolean))
+  (if bShow
+    (`self.SetVisibility` Part "HitTestInvisible")
+    (else
+      (`self.SetVisibility` Part "Collapsed"))))

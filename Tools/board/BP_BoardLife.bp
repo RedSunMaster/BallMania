@@ -372,6 +372,10 @@
   (set `self.bQuick` (and (`self.bLook`) (== (`self.LookAct`) (`self.Who`))))
   (if (== (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.Phase` (`self.State`)) 2)
     (set `self.Want` (`KismetMathLibrary.SelectInt` 0 10 (== (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.WinnerBall` (`self.State`)) (`self.Piece`))))
+    ; the winner looks into this machine's camera from the first moment to the last: at once, and no glance left over from the turn before (nor a new one, see Glance)
+    (if (== (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.WinnerBall` (`self.State`)) (`self.Piece`))
+      (set `self.bQuick` true)
+      (set `self.GlanceUntil` 0.0))
     (elif (== (`self.Stage`) 13)
       (set `self.Want` 9)
     (elif (not (`self.bLook`))
@@ -423,7 +427,9 @@
 (event `Glance`
   ; with nothing pressing, a short look at a neighbour, the camera, the jar or just about
   (bind _wait (and (== (`self.Topic`) 1) (or (== (`self.Stage`) 1) (== (`self.Stage`) 14))))
-  (set `self.bFree` (or (== (`self.Topic`) 0) (or _wait (and (== (`self.Topic`) 5) (< (`self.ActSpeed`) 100.0)))))
+  ; the winner of the match is never free: glances and wiggles would turn the face away from the camera on the results
+  (bind _won (and (== (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.Phase` (`self.State`)) 2) (== (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.WinnerBall` (`self.State`)) (`self.Piece`))))
+  (set `self.bFree` (and (not _won) (or (== (`self.Topic`) 0) (or _wait (and (== (`self.Topic`) 5) (< (`self.ActSpeed`) 100.0))))))
   (if (and (`self.bFree`) (> (`self.Now`) (`self.NextGlance`)))
     (set `self.Roll` (`KismetMathLibrary.RandomFloatInRange` 0.0 1.0))
     (set `self.GlanceUntil` (+ (`self.Now`) (`KismetMathLibrary.RandomFloatInRange` 0.8 1.6)))

@@ -1,4 +1,6 @@
-"""Split host setup. Run after catalogue.py, outside PIE, via await install_setup()."""
+"""OUT OF DATE since 26 December 2026: Tools/lobby_settings.py builds the GAME SETTINGS screen now. Don't run this.
+
+Split host setup. Run after catalogue.py, outside PIE, via await install_setup()."""
 modes=['ONE GAME','SHOWDOWN','FIRST TO COOKIES','BOARD RACE','COOKIE GRAB']
 icons=['Single','Showdown','Cookies','Race','Jars']
 light=u.LinearColor(.84,.87,.96,1)

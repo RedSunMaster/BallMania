@@ -72,7 +72,7 @@ Decided for Richard by the coordinator on 25 December 2026 (`Saved/new_games/202
    - No bonus for a crash or for any other use of the lever.
 3. **Equal metres share a place**, then the shared dice.
 4. **A player who never touched the wagon all round** (no ram, lever or block) places last of all, whichever team they are on. Anybody else on 0 is last inside their own team.
-5. **Level on crashes at the horn:** the team whose rival half the wagon is in (more than `DrawHalf` 100 from the centre; two wagons: the sum), then the team with more metres in total, bots included, then a draw with everybody in one list by metres. A crashed or not yet landed wagon counts as centred.
+5. **Level on crashes at the horn:** the team whose rival half the wagon is in (more than `DrawHalf` 100 from the centre; two wagons: the sum), then the team with more metres in total, bots included, then the team with the best single player, then the best players' dice. There is no draw (26 December 2026). A crashed or not yet landed wagon counts as centred.
 6. **Bots** push and crash for their team but have no place.
 
 **What changed, and why**
@@ -144,8 +144,8 @@ All on `BP_MG_Shunt_GM`, category `Tune` (`BotSkill` and `bFillTeams` on its `Te
 
 From the shared Teams module, by the rules in [Scoring](#scoring-25-december-2026):
 
-1. **The teams:** crashes, then the wagon's half, then total metres, then a draw. The title is "TEAM ORANGE WINS!", "TEAM BLUE WINS!" or "DRAW!" (`WinnerName`). When crashes are level a second line says what decided it: "2-2, ON THE WAGON" or "2-2, ON METRES". Nobody gets the single winner lift: the title is the team's.
-2. **The players:** the winning team by metres, then the losing team by metres, then anybody who never touched the wagon. After a draw, one list by metres. Equal metres share a place and the shared dice settle it.
+1. **The teams:** crashes, then the wagon's half, then total metres, then the team with the best single player (most own metres; bots don't count), then dice: the best players of both teams roll and the highest die wins it for the team (26 December 2026, tested by script only). The title is "TEAM ORANGE WINS!" or "TEAM BLUE WINS!" (`WinnerName`). When crashes are level a second line says what decided it: "2-2, ON THE WAGON", "ON METRES", "BY THE TOP PLAYER" or "ON THE DICE". The results card turns that into its headline: "WON ON THE DICE!". "DRAW!" is left only for a round without a ranked player on a team. Nobody gets the single winner lift: the title is the team's.
+2. **The players:** the winning team by metres, then the losing team by metres, then anybody who never touched the wagon. That holds after dice too. Equal metres inside a team share a place and the shared dice settle it. Rivals roll against each other only for the win, or for last place when both never touched the wagon. If nobody touched it, everybody rolls.
 3. **Result rows:** "Team Orange won 4-2, 34 m" and "Team Blue lost 2-4, 45 m". Not "pushed", because saves are in the number.
 
 During the round the board stands in the same order, twice a second, from crashes and metres. The wagon's half and the team totals wait for the horn.
@@ -387,6 +387,14 @@ Richard playtests this one himself, so there are no measurements, bots-versus-bo
 Decided 25 December 2026: the big team boards, the fence along the crest and the team-coloured buffer stops stay. Any use of the lever or ram, even the wrong way, counts as having touched the wagon.
 
 ## Playtest notes
+
+**26 December 2026, tested by script only:** the results title kept "DRAW!" after the dice had named a winner, because `DeclareWinner` looked only at the teams. It then read `FinalOrder` too, but the places stayed one list, so a rival could come second under "ORANGE WINS!".
+
+**26 December 2026, later the same day, tested by script only: no more draws.** Level on crashes, wagon and metres, the team with the best single player wins, and if that is level the best players roll for their team. Everybody on the winning team then stands above everybody on the other one, so title, list, cookies, crumbs and turn order agree. First place never changes by this. A 5 on the losing team can stand below a 3 on the winning one: the tie-break screen says "HIGHEST DIE WINS IT FOR THE TEAM" and each tile "FOR ORANGE" or "FOR BLUE".
+
+- Tested with 2, 3 and 4 windows, no lag, results forced by script: 13 kinds of ending in one game (dice for two and four, best player, a player who did nothing, nobody touched the wagon, a roller who leaves, bots' metres, the wagon in either half, an ordinary 3-1), four of them again in a showdown and two from a Cookie Grab board. Host and clients had the same winner, order and pay each time, and the game went on.
+- Not tried: hand play, lag, more than four players, two tracks, a player who joins while the dice are out.
+- Test: `python Tools/mp_test/results_card.py Shunt --players 4 --team 2,2 --metres "9,3/9,3" --tie 3,6`.
 
 **25 December 2026, tested by script only.** Host and one client on one computer. Nobody has played it by hand.
 

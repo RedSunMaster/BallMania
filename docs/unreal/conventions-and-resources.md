@@ -9,7 +9,7 @@
 | Button | A `WBP_Button`: a pill with white text, tilted 1 to 3 degrees. Bright colours for actions, Slate (69, 74, 92) for back and close |
 | One-line strip or chip (ready prompt, hint line, title tag, station prompt) | A `WBP_Pill` holding the content, white (or coloured), with side padding at least half its height so the content clears the round ends |
 | Card or panel | `T_Sticker_White`, box margin 0.34, tilted 1 to 3 degrees, deeper padding at the bottom. Dark ink text, pink titles, blue hints |
-| Menu over play | A card in the middle with a background blur behind (pause, game setup) |
+| Menu over play | A card in the middle with a background blur behind (pause) |
 | Text straight on the world | White with a dark purple outline and shadow. Big headlines are pink with a white outline |
 | Bars | Rounded pill with a dark outline and pink fill |
 | Focus (pad or keys on a control) | A thicker sun-yellow rim and the control grows 7% (`WBP_Button.SetFocused`). The gear's sticker swaps to its `_Focus` texture instead. A sound slider's whole row grows 6% and its bar turns the same yellow |
@@ -36,7 +36,7 @@ Richard approved four Unreal-faithful UMG reference mockups in [docs/ui-concepts
 | Minigame catalogue | [catalogue-ue.png](../ui-concepts/catalogue-ue.png) | Blurred Lobby behind; pink tilted `MINIGAMES` title + `18 / 32 ENABLED` pill; `WBP_Pill` category tabs (`ALL` blue active, others white); left white card with 3×2 low-poly arena thumbnails, green `WBP_Badge` ticks, `#FFC800` yellow focus rim, `< PAGE 1 / 6 >`; right preview/detail card with `2–12 PLAYERS • 60 SEC` blue pill, short objective, green `ENABLED` `WBP_Button`, slate `ALL / CLEAR`; bottom `WBP_PromptLine` strip + tilted green `DONE` `WBP_Button` |
 | Minigame briefing & ready-up | [briefing-ue.png](../ui-concepts/briefing-ue.png) | Live intro camera sweep; mid-left tilted white card evolving `HowCard` (blue mode/round pill, pink title + `60 SEC` pill, thin rules, two flat thick-navy-outlined icon lines for objective & twist, `CONTROLS` rows with action icons and key/pad glyphs); bottom-centre white `WBP_PromptLine` ready bar + hat-topped circular portraits with green `WBP_Badge` ticks and `3 / 4 READY` pill |
 | Live gameplay HUD | [hud-ue.png](../ui-concepts/hud-ue.png) | Edges only, centre unobstructed: compact tilted `SCORES` card top-left (yellow local highlight + ball colour dots), timer + zone multiplier `WBP_Pill` pair top-centre, `YOU ARE <COLOUR>` pill top-right, pink white-outlined floating event callouts (`MORE BOLTS!`), bottom-centre `BOOST READY` prompt + dark-outlined pink pill bar |
-| Results & turn order | [results-ue.png](../ui-concepts/results-ue.png) | Subtle blur over board/arena + geometric confetti; mode pill top-left; centred tilted white card with blue game/round pill, bold winner headline, pale yellow (`#FFF3B0`) winner/local row highlight, hat-topped circular portraits, score column, coloured `NEXT TURN` pills (`ROLLS 1ST` green, `2ND`/`3RD` blue, `4TH` slate), blue countdown footer, and green bottom next-roller pill banner |
+| Results & turn order | [results-ue.png](../ui-concepts/results-ue.png) | **Layout replaced 26 December 2026 by the [side card](../ui-concepts/README.md#3-explain-the-outcome), not built yet.** Subtle blur over board/arena + geometric confetti; mode pill top-left; centred tilted white card with blue game/round pill, bold winner headline, pale yellow (`#FFF3B0`) winner/local row highlight, hat-topped circular portraits, score column, coloured `NEXT TURN` pills (`ROLLS 1ST` green, `2ND`/`3RD` blue, `4TH` slate), blue countdown footer, and green bottom next-roller pill banner |
 
 Keep every panel a crisp Slate Rounded Box (`#FAFAFF`) with subtle 1°–2° tilts and soft drop shadows — no scalloped/wavy borders, no hand-drawn rays or sparkles, and no cartoon faces painted on balls in mockups (a player can choose a face for their own ball since 24 December 2026, see [customise](../customise.md)).
 
@@ -74,7 +74,7 @@ Before this (until 17 December 2026) every pill was a texture per colour, state 
 
 Every menu works with the pad and keys as well as the mouse (Richard, 17 December 2026). The one exception is the dev menu, which is keyboard only. Built 17 December 2026; tested by script on the main menu (all three pages), pause, game setup and customise; **not tried with a real gamepad or by hand**.
 
-- **Base:** a menu with buttons is a child of `UI/WBP_MenuBase` (main menu, pause and game setup are). The base has no layout, only the navigation:
+- **Base:** a menu with buttons is a child of `UI/WBP_MenuBase` (main menu, pause and game settings are). The base has no layout, only the navigation:
   - It keeps a list of the menu's controls in screen order and gives focus to one of them.
   - D-pad, left stick and arrow keys move up and down the list (left and right too, except on a slider or text box, which takes them itself). It wraps round. Each press moves exactly one item in list order.
   - The keys are handled in `OnPreviewKeyDown`, which runs before the focused control sees them. In `OnKeyDown` they never arrived: a focused Button answers arrows itself with Slate's own navigation. That jumps to whatever control is nearest on screen in that direction, and on the tilted buttons it skipped items (Main Menu to Master volume, past Quit).
@@ -90,7 +90,7 @@ Every menu works with the pad and keys as well as the mouse (Richard, 17 Decembe
     - A real mouse move hands back to the mouse anywhere on screen. `NavTick` polls `GetMousePositionOnPlatform` (`NavMouse`, `NavMouseTime`) because `OnMouseMove` only fires over the menu's hit-testable widgets. While the cursor is hidden after a pad press Slate reports it far off screen (-2^31); that is not a move.
     - It sets `bUsingGamepad` so prompt icons follow the device.
   - A child menu must not draw a hover selection of its own: read `FocusIdx` (the main menu's `Tick` now lights `Clamp(FocusIdx)` instead of picking the hovered button), and call `parent.NavPad` from an overriding `NavPad`.
-  - Tested by script only, in PIE: main menu (the plan's 10 cases), pause and game setup. In game setup, keys in the mode list still choose the mode (by design); hover only moves the rim. Customise already worked this way (hover sets `Sel`, clicks off items do nothing).
+  - Tested by script only, in PIE: main menu (the plan's 10 cases), pause and game setup. In game settings neither keys nor hover choose anything since 26 December 2026: only select does. Customise already worked this way (hover sets `Sel`, clicks off items do nothing).
 - **A child menu must:**
   1. In `Construct` (and whenever its page or mode changes), call `NavClear`, then `NavAdd` once per visible control from top to bottom, then `NavDone(Start)`. `Start` is the index to focus, or -1 to stay on the focused control if it's still there.
   2. Call `NavTick` from its `Tick`.

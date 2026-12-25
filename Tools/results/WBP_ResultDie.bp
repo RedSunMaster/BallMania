@@ -1,0 +1,27 @@
+(event `self.PreConstruct`
+  (params (IsDesignTime :type Boolean))
+  (`self.SetSize` (`self.Size`)))
+
+(event `SetSize`
+  (params (Px :type "Float (double-precision)"))
+  ; WBP_RollDie is drawn at 34, so this only says how many times bigger
+  (set `self.Size` Px)
+  (`ScaleBox.SetUserSpecifiedScale` (`self.Fit`) (/ Px 34.0)))
+
+(event `SetUnknown`
+  (params (Fill :type "LinearColor Structure") (Edge :type "LinearColor Structure"))
+  ; a die nobody has thrown yet: a question mark. Gold and silver ones are the board's
+  (`self.ShowPart` (`@DIE.Pips` (`self.RollDie`)) false)
+  (`self.ShowPart` (`self.Question`) true)
+  (`@DIE.SetStaticPose` (`self.RollDie`) 1 1.0)
+  (`@DIE.SetStyle` (`self.RollDie`) Fill Edge))
+
+(event `SetThrown`
+  (params (Alpha :type "Float (double-precision)") (Face :type Integer) (Seed :type Integer))
+  ; Alpha 0 to 1 is the tumble, 1 and over is the die at rest
+  (`self.ShowPart` (`self.Question`) false)
+  (`self.ShowPart` (`@DIE.Pips` (`self.RollDie`)) true)
+  (`@DIE.SetStyle` (`self.RollDie`) C#FFFFFF C#D8D6E6)
+  (`@DIE.AnimateRoll` (`self.RollDie`) Alpha Face Seed))
+
+@COMMON

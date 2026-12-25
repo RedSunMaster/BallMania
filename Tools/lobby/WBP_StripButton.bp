@@ -1,0 +1,25 @@
+(event `SetButton`
+  (params (Key :type String) (Small :type String) (Big :type String) (Face :type "LinearColor Structure") (Edge :type "LinearColor Structure") (Ink :type "LinearColor Structure") (SmallInk :type "LinearColor Structure") (Px :type "Float (double-precision)"))
+  ; one button of the strip: key icon, then its word. Key is a prompt token such as {ready}, or empty for a button that can't be pressed now
+  (set `self.NewSig` (`@KS.JoinStringArray` (`|MakeArray` Key Small Big (`@KS.Conv_ColorToString` Face) (`@KS.Conv_DoubleToString` Px)) "|"))
+  (`@PROMPT.SetLine` (`self.KeyLine`) Key)
+  (if (not (`@KS.EqualEqual_StrStr` (`self.NewSig`) (`self.Sig`)))
+    (set `self.Sig` (`self.NewSig`))
+    (set `@PILL.ShadowColour` (`self.Body`) Edge)
+    (set `@PILL.RimColour` (`self.Body`) Face)
+    (`@PILL.SetColour` (`self.Body`) Face)
+    (`self.ShowPart` (`self.KeyLine`) (not (`@KS.IsEmpty` Key)))
+    (`TextBlock.SetText` (`self.SmallText`) (`@TXT.Conv_StringToText` Small))
+    (`TextBlock.SetColorAndOpacity` (`self.SmallText`) (make `SlateColor` SmallInk))
+    (`self.ShowPart` (`self.SmallText`) (not (`@KS.IsEmpty` Small)))
+    (`self.Font` (`self.BigText`) Px)
+    (`TextBlock.SetText` (`self.BigText`) (`@TXT.Conv_StringToText` Big))
+    (`TextBlock.SetColorAndOpacity` (`self.BigText`) (make `SlateColor` Ink))))
+
+(event `SetHeld`
+  (params (Part :type "Float (double-precision)"))
+  ; how far a hold has come, 0 to 1: a light green fill from the left
+  (`ProgressBar.SetPercent` (`self.Hold`) Part)
+  (`self.ShowPart` (`self.Hold`) (> Part 0.01)))
+
+@COMMON

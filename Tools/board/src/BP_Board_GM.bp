@@ -1730,7 +1730,7 @@
   (return (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`@PS.Jars` Player)) (`KismetMathLibrary.SelectString` " cookie, " " cookies, " (== (`@PS.Jars` Player) 1))) (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`@MPS.MatchPoints` Player)) " crumbs"))))
 
 (event `self.DeclareWinner`
-  ; the winner camera orbits the winner's piece where it stands
+  ; the winner camera (BP_Board_PC.FrameWinner) stands still, straight outside the island from the winner's piece. PoseWinner clears the view to it
   $GSB
   (set `self.aliveCount` 0)
   (for _array_element (`GameStateBase.PlayerArray` _gs)
@@ -1741,7 +1741,46 @@
   (if (and (== (`self.aliveCount`) 1) (`KismetSystemLibrary.IsValid` (`self.HopPS`)))
     (set `@MPS.RoundWins` (`self.HopPS`) (+ (`@MPS.RoundWins` (`self.HopPS`)) 1))
     (set `@MGS.WinnerBall` _gs (`@PS.Piece` (`self.HopPS`)))
-    (set `@MGS.WinnerName` _gs (`@MGS.BallName` _gs (`@MPS.BallIndex` (`self.HopPS`))))))
+    (set `@MGS.WinnerName` _gs (`@MGS.BallName` _gs (`@MPS.BallIndex` (`self.HopPS`))))
+    (`self.PoseWinner`)))
+
+(event `PoseWinner`
+  ; the match is over: whoever shares the winner's space steps back, so that nobody's hat hides the winner's face. For show only.
+  ; BP_Board_PC.FrameWinner looks from straight outside the island, and the winner moves along that same line
+  $GSB
+  (set `self.PoseCount` 0)
+  (for _array_element (`GameStateBase.PlayerArray` _gs)
+    (bind (_o _ok) (cast `@PS` _array_element :!pure true))
+    (if _ok
+      (if (and (== (`@PS.Space` _o) (`@PS.Space` (`self.HopPS`))) (`KismetSystemLibrary.IsValid` (`@PS.Piece` _o)))
+        (set `self.PoseCount` (+ (`self.PoseCount`) 1)))))
+  (if (> (`self.PoseCount`) 1)
+    (`self.PoseAt` (`self.HopPS`) 0)
+    (set `self.PoseNext` 1)
+    (for _array_element_2 (`GameStateBase.PlayerArray` _gs)
+      (bind (_p _ok2) (cast `@PS` _array_element_2 :!pure true))
+      (if _ok2
+        (if (and (!= _p (`self.HopPS`)) (and (== (`@PS.Space` _p) (`@PS.Space` (`self.HopPS`))) (`KismetSystemLibrary.IsValid` (`@PS.Piece` _p))))
+          (`self.PoseAt` _p (`self.PoseNext`))
+          (set `self.PoseNext` (+ (`self.PoseNext`) 1)))))))
+
+(event `PoseAt`
+  (params (Player :type "@PS Object Reference") (Slot :type Integer))
+  ; a place on the winner's space, counted from the side the camera looks from. Slot 0, the winner, is nearest to it. Two: the other one behind and to the
+  ; left, away from the results card. Up to six: a ring. More: a wide ring, and the last three inside it. The distances are SpotFor's
+  $GSB
+  (bind _space (`@PS.Space` Player))
+  (bind _from (- (`Actor.K2_GetActorLocation` _space) (`@MGS.ArenaCentre` _gs)))
+  (bind _k (`KismetMathLibrary.Conv_IntToDouble` Slot))
+  (bind _n (`KismetMathLibrary.Conv_IntToDouble` (`self.PoseCount`)))
+  (bind _many (> (`self.PoseCount`) 6))
+  (bind _inner (and _many (>= Slot (- (`self.PoseCount`) 3))))
+  (bind _ring (/ (* _k 360.0) (`KismetMathLibrary.SelectFloat` (- _n 3.0) _n _many)))
+  (bind _turn (`KismetMathLibrary.SelectFloat` (+ 60.0 (* 120.0 (- _k (- _n 3.0)))) (`KismetMathLibrary.SelectFloat` (* 125.0 _k) _ring (== (`self.PoseCount`) 2)) _inner))
+  (bind _angle (+ (`KismetMathLibrary.DegAtan2` (.y _from) (.x _from)) _turn))
+  (bind _radius (`KismetMathLibrary.SelectFloat` 64.0 (`KismetMathLibrary.SelectFloat` 178.0 (`KismetMathLibrary.FMax` 64.0 (* 19.0 _n)) _many) _inner))
+  (set `@PS.Cruise` Player 0.0)
+  (set `@PS.Track` Player (+ (`Actor.K2_GetActorLocation` _space) (`KismetMathLibrary.MakeVector` (* (`KismetMathLibrary.DegCos` _angle) _radius) (* (`KismetMathLibrary.DegSin` _angle) _radius) (`self.SpaceZ` _space)))))
 
 (event `self.K2_OnRestartPlayer`
   (params (NewPlayer :type "Controller Object Reference"))
