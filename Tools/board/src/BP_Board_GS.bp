@@ -114,7 +114,8 @@
     (set `@CHAR.LookFace` _piece (`@MPS.LookFace` Player))
     (set `@CHAR.LookExtra` _piece (`@MPS.LookExtra` Player))
     (set `@CHAR.LookTrail` _piece (`@MPS.LookTrail` Player))
-    ; the colour too: a saved customise colour arrives after the ball is unpossessed, so it changes BallIndex without reaching the piece
+    ; the seat and the chosen colour too: a piece is unpossessed, so it can't read them from its player
+    (set `@CHAR.LookMain` _piece (`/Game/BallMania/Customise/BFL_Look.MainOf` Player))
     (set `@CHAR.ColorIndex` _piece (`@MPS.BallIndex` Player))))
 
 (event `DrawPiece`

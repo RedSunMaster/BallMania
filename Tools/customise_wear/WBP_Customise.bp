@@ -12,7 +12,7 @@
   (params (Index :type Integer))
   (set `self.Sel` Index)
   (if (== (`self.Tab`) 0)
-    ; a colour that can only be trim is set as trim, but the next pick is still the main colour
+    ; a colour another player has as main can still be trim, but the next pick is the main colour again
     (if (or (`self.bPreviewTrim`) (`self.CanBeMain` Index))
       (`self.EquipColour` Index (`self.bPreviewTrim`))
       (else
@@ -56,7 +56,7 @@
     (`self.SetVisibility` Tile "Visible")
     (if (== (`self.Tab`) 0)
       (`/Game/BallMania/Customise/WBP_LookTile.SetBall` Tile (`|GetArrayItem` _colours Index) (`|GetArrayItem` _colours Index) (`|GetArrayItem` _patterns 1))
-      (`/Game/BallMania/Customise/WBP_LookTile.SetState` Tile (== Index (`self.Colour`)) (and (== Index (`self.Sel`)) (not (`self.bOnDone`))) (and (< Index 12) (`|GetArrayItem` (`self.Taken`) (@KMin` Index 11))) (== Index (`self.Secondary`)))
+      (`/Game/BallMania/Customise/WBP_LookTile.SetState` Tile (== Index (`self.Colour`)) (and (== Index (`self.Sel`)) (not (`self.bOnDone`))) (`|GetArrayItem` (`self.Taken`) Index) (== Index (`self.Secondary`)))
       (else
         (`/Game/BallMania/Customise/WBP_LookTile.SetState` Tile (== Index (`|GetArrayItem` (`|MakeArray` 0 (`self.Pattern`) (`self.HatIndex`) (`self.FaceIndex`) (`self.ExtraIndex`) (`self.TrailIndex`)) (`self.Tab`))) (and (== Index (`self.Sel`)) (not (`self.bOnDone`))) false false)
         (if (== (`self.Tab`) 1)
@@ -105,12 +105,10 @@
         (return (`KismetStringLibrary.Concat_StrStr` _output " - MAIN"))
         (elif (== (`self.Sel`) (`self.Secondary`))
           (return (`KismetStringLibrary.Concat_StrStr` _output " - TRIM"))
-          (elif (>= (`self.Sel`) 12)
-            (return (`KismetStringLibrary.Concat_StrStr` _output " - TRIM ONLY"))
-            (elif (`|GetArrayItem` (`self.Taken`) (@KClamp` (`self.Sel`) 0 11))
-              (return (`KismetStringLibrary.Concat_StrStr` _output " - TAKEN"))
-              (else
-                (return _output)))))))
+          (elif (`|GetArrayItem` (`self.Taken`) (`self.Sel`))
+            (return (`KismetStringLibrary.Concat_StrStr` _output " - TAKEN"))
+            (else
+              (return _output))))))
     (elif (== (`self.Tab`) 1)
       (return (`KismetStringLibrary.Concat_StrStr` (`|GetArrayItem` (`@CAT.PatternNames` _looks) (`self.Sel`)) _worn))
       (elif (== (`self.Tab`) 2)

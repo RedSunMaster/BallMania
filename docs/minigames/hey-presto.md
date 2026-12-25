@@ -54,7 +54,7 @@ Bots in an offline model: a game lasts 17 s with 2 players, 35 s with 4, 78 s wi
 
 ## Controls
 
-`BP_HP_PC` class defaults: `maxRollSpeed` 750, jump as everywhere, boost on (cooldown 2.5 s, refused while you are set). The camera is fixed (`ChooseView`).
+`BP_HP_PC` class defaults: `maxRollSpeed` 750, no jump (`bCanJump` off, Richard, 25 December 2026), boost on (cooldown 2.5 s, refused while you are set). The camera is fixed (`ChooseView`).
 
 ## Arena
 
@@ -73,6 +73,8 @@ The theatre is imported by `Tools/hey_presto_set_import.py`, the wand, sounds an
 
 ## Playtest notes
 
+**No jumping, 25 December 2026, tested by script only (host and one client, no lag).** At Richard's request. The jump key does nothing, and the HUD and briefing show only Move and Boost. Nothing needed a jump: the stage is flat, and a ball that falls in comes back by itself (1.5 s in the test). `Tools/mp_test/hey_presto_nojump.py`. One showdown round and one board round of this version also passed, host and one client, no lag.
+
 **Install, 24 December 2026, quick check by script only, long tests pending.** `Tools/mp_test/hey_presto_lights.py`, results in `Saved/playtest24/hey-presto/tests/`.
 
 - **Three windows, whole games and a second game, at 0 and 150 ms:** two lights then one, one ball out each round, one winner, the same places on every machine. The lights stood in the same place on every machine (0 cm apart once stopped).
@@ -81,7 +83,7 @@ The theatre is imported by `Tools/hey_presto_set_import.py`, the wand, sounds an
 - **Leaving the map in every step:** no script errors, after one missing check in `BP_HP_PC.ReadMe` was added.
 - **Open: at 150 ms one way a player's own ball jumps in a fight,** 1.7 to 5.4 m at worst, about 100 correction lines in two games. The two worst were a boost at a rival that hit on one machine and missed on the other. With no lag the worst was 23 cm. Rounds and rings still agreed.
 - **Speeds:** the lights fly at up to 16 m/s, cross to their stop at up to 35 m/s and glide to a new round's start faster than that. In fast flight two machines can draw a light up to about 1.5 m apart, because a client's clock is up to 0.1 s out.
-- **Not run:** 12 balls, joiners and leavers, both in the water, showdown, board, fairness by machine over many rounds. Commands: `Saved/playtest24/hey-presto/pending-tests.md`. Sounds and feel are unheard and unplayed.
+- **Not run:** 12 balls, joiners and leavers, both in the water, fairness by machine over many rounds. Commands: `Saved/playtest24/hey-presto/pending-tests.md`. Sounds and feel are unheard and unplayed.
 
 **Theatre, 23 December 2026, tested by script only.** The set matches the concept closely; the water, trapdoors and side ropes are additions. All 12 lobby ball colours read on the boards and the runner; brown on the boards is the weakest. One ball pushed at 17 places round the walls never stuck or got out.
 

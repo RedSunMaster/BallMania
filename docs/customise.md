@@ -1,5 +1,7 @@
 # Customise
 
+**25 December 2026, tested by script only (host and up to two clients, no lag):** 24 more colours, 40 in all, and every one of them can be main or trim. The chosen colour is now apart from the player's seat: see [seats and colours](#seats-and-colours-25-december-2026). The twelve chosen boost trails were redrawn so that they show speed: see [trails that show speed](#trails-that-show-speed-25-december-2026). Not hand-played.
+
 **24 December 2026, tested by script only:** 16 more patterns, 27 more hats (13 of them move, and the propeller now spins), and three new kinds of choice: **faces** (16), **face extras** (16) and **boost trails** (12). The menu has six tabs. See [faces, extras, moving hats and trails](#faces-extras-moving-hats-and-trails-24-december-2026). Clicks, right clicks, hovering and the wheel were tested with scripted pointer events on a client. Not hand-played; a real pad is untested.
 
 **Status, 17 December 2026: built, and reworked the same day after Richard's first try** (equip with A / Enter / click, a tick on what's equipped, a clearer cursor, input taken by the menu itself). Tested by script in Play In Editor with one player and with a listen server and one client. Reworked again that day after his second look: a pedestal, a fixed-size card that scrolls instead of growing, round tiles with the cursor ring centred, a big DONE, and every part a shared widget. Then, after his third look: one colour grid where Q sets main and E sets trim, and a grid that fades at its edges and scrolls smoothly with no scrollbar. Keys were tested as real Slate key events (`WidgetExecutor.PressKey`) on all three tabs, including setting a trim with E and scrolling to the 4th row; clicks, the mouse wheel and a real pad are **untested**.
@@ -11,7 +13,7 @@ Players change their ball's look at the lobby's customise station: a main colour
 1. Roll onto the customise station (the lilac arch with a spinning paint palette) and press E (R1).
 2. The ball floats up off the island onto a white stone pedestal (a fluted column with a key-pattern band, `SM_Customise_Pedestal`), and the camera follows it into the sky. Everyone else disappears from your screen; nobody else sees you float.
 3. A sticker card on the right has six tabs of equal width, each with a picture of what you have on: **COLOUR**, **PATTERN**, **HAT**, **FACE**, **EXTRA** and **BOOST TRAIL** (words would not fit, so the card's title names the open tab). The ball stands on the left, turning slowly. The card is the same size on every tab: the grid shows three rows of four round tiles. A longer list (HAT has 39) shows the next row faded at the bottom edge (and the row above faded at the top once scrolled) and glides to follow the cursor; the mouse wheel scrolls it too. There is no scrollbar and there are no pages.
-4. COLOUR is one grid of all 16 colours. **Q** (L2/LT) sets the cursor colour as the **main** colour, **E** (R2/RT) as the **trim**; the MAIN and TRIM chips above the grid show the two current colours with those keys and pop up for a moment when one is set. Clicking a chip says which of the two the next click on a tile sets (24 December 2026: it used to set the last tile the mouse crossed on its way up); right-clicking a tile sets trim, once. The main colour has a green tick badge, the trim a pink one at the other corner. The last four colours (CREAM, WHITE, LEMON, SKY) and colours other players have are trim only, and the name line says so ("TRIM ONLY", "TAKEN"). Pressing Q or E on another tab goes back to COLOUR.
+4. COLOUR is one grid of all 40 colours. **Q** (L2/LT) sets the cursor colour as the **main** colour, **E** (R2/RT) as the **trim**; the MAIN and TRIM chips above the grid show the two current colours with those keys and pop up for a moment when one is set. Clicking a chip says which of the two the next click on a tile sets (24 December 2026: it used to set the last tile the mouse crossed on its way up); right-clicking a tile sets trim, once. The main colour has a green tick badge, the trim a pink one at the other corner. Any colour can be main or trim, except that a colour another player has as main is trim only, and the name line says "TAKEN". Pressing Q or E on another tab goes back to COLOUR.
 5. Move the cursor with the arrows, WASD, the d-pad or the left stick (held, it repeats), or by pointing with the mouse. The cursor tile gets a pink ring round it, centred on the item, a pale yellow disc behind it, and grows a little; the ball tries the item on.
 6. **Equip** with A (Cross), Enter, Space or a click. On COLOUR that equips the colour the way the ball is trying it on: as main, or as trim after the last press was E, or when it can only be trim. The equipped tile gets a green tick, and the name line says EQUIPPED. Moving away without equipping puts the ball back to what is equipped, and so does putting the cursor on DONE or the mouse on anything that isn't a tile (a tab, a chip, DONE, off the card): `ShowPreview` shows the equipped look while `bOnDone` or `bPointerOffItems` is set, and `Refresh` calls it again when either changes. `OnMouseMove` ignores moves with no cursor delta, because Slate sends a resting cursor a move every frame, which would override pad and key input.
 7. Turn the ball by dragging anywhere off the card, or with the right stick. Let go and it keeps turning a moment.
@@ -23,8 +25,8 @@ The hint line at the bottom shows the keys as icons (tabs, move, equip, spin, do
 
 | Tab | Choices | Notes |
 |---|---|---|
-| Colour, main | The 12 ball colours | Unique: a colour another player has shows faded with TAKEN and can't be picked. The main colour is also the player's name colour, callout and portrait |
-| Colour, trim | The 12, plus CREAM, WHITE, LEMON and SKY | Anyone can share a trim |
+| Colour, main | BLUE, RED, GREEN, YELLOW, PURPLE, TEAL, PINK, ORANGE, LIME, NAVY, BROWN, BLACK, CREAM, WHITE, LEMON, SKY, CANDY, MAGENTA, CORAL, CRIMSON, PEACH, CARAMEL, GOLD, SAND, NEON, MINT, SEAFOAM, FOREST, CYAN, COBALT, DENIM, OLIVE, LILAC, VIOLET, PLUM, MAUVE, SILVER, STEEL, GREY, COCOA | Unique: a colour another player has shows faded with TAKEN and can't be picked as main (choosing it sets the trim). The main colour is also the player's name colour, callout and portrait |
+| Colour, trim | The same 40 | Anyone can share a trim |
 | Pattern | CLASSIC, PLAIN, STRIPES, POLKA DOTS, BEACH BALL, CHECKS, ZIGZAG, STARS, SWIRL, TENNIS, SPOTS, HEARTS, GOOGLY EYES, FLAMES, PAW PRINTS, FOOTBALL, LIGHTNING, WATERMELON, SPIDER WEB, TIGER, INVADERS, MAZE, SPRINKLES, 8-BALL, SKULLS, FISH SCALES, RACER, CAMO | CLASSIC is the old two-tone octant ball and the default. Each tile shows the pattern in your own colours |
 | Hat | NO HAT, PARTY HAT, TOP HAT, CAP, CROWN, BEANIE, COWBOY HAT, CHEF HAT, PROPELLER (moves), VIKING, CUPCAKE, DAISY, WIZARD, PIRATE, TRAFFIC CONE, TEAPOT, SOMBRERO, TOADSTOOL, FRIED EGG, BIRD'S NEST, BURGER, PLUNGER, PINEAPPLE, LAMPSHADE, PAPER BOAT, SANDCASTLE, and moving: SLEEPY CAT, BUNNY EARS, HALO, UFO, JACK-IN-BOX, FEZ, JESTER, WINGED HELM, WINDMILL, WOBBLY JELLY, CUCKOO CLOCK, CRAB, WEATHER VANE | Each hat has one part painted in the trim colour |
 | Face | NO FACE, CHIPPER, STARRY, KITTY, PUPPY, GOOFBALL, FROGGY, SNOOZY, SMUG, GRUMPY, CYCLOPS, ROBOT, SHARKY, RAG DOLL, VAMPIRE, BONES, 8-BIT | Blinks, and changes with what happens to the ball |
@@ -62,6 +64,35 @@ Tested by script only, host and one client in the Lobby and Hot Bomb, no lag. Fo
 - **Learned:** the glance first held your head on a ball beside you however fast you looked round, so nothing seemed to follow the mouse. Whatever a player does with the camera has to beat what the head does by itself.
 - **Not tried:** a real mouse or right stick in Zombie Tag and Hey Presto, the bull and the jar being watched, lag, more than two balls, hand play.
 
+## Seats and colours (25 December 2026)
+
+Until now one number, `BallIndex`, was both a player's seat and their colour, so there could never be more than twelve main colours. They are two things now:
+
+| Number | What it is |
+|---|---|
+| `BP_Minigame_PS.BallIndex`, `BP_Character.ColorIndex` | The **seat**, 0 to 11, one per player for the whole match. Keys, score rows, spawn places, portraits and board saves use it. Picking a colour doesn't change it |
+| `BP_Minigame_PS.LookMain` | The **chosen colour**, its place in `DA_Looks.Colours`, one per player. -1 until chosen |
+
+- **For a ball's own colour** nothing changed: read that ball's `BallColours[ColorIndex mod 12]`. `BP_Character.ReadBoostLook` writes the chosen colour into that place on every machine. Read the array of the ball in question, never another ball's.
+- **For a player's or a seat's colour** use `BFL_Look`: `MainOf(player)`, `SeatMain(state, seat)`, `SeatColours(state, ink)` (twelve colours by seat; `ink` gives `DA_Looks.Inks`, dark enough to read on a white card) and `FreeMain`. `BP_Minigame_GS.BallName(seat)` gives the name of the chosen colour.
+- **A colour painted once needs `LookMain` in its key**, not only the seat: the choice can arrive after the ball. `BP_Character.AppliedLook` has it.
+- **A table with an entry for each colour** must go by `LookMain` and have 40 entries (`BP_DR_Ball.BandK`).
+- A bot has no player state, so it shows its seat's own colour. Shunt's fillers take a seat whose colour nobody shows.
+- **More colours:** add rows to the end of `NEW` in `Tools/ball_colours.py` and run it (saved looks store the place in the list). Keep names to about seven letters, or a score row cuts them beside (YOU).
+- **Tests:** `Tools/mp_test/ball_colours.py` (three windows in the Lobby), `ball_colours_trip.py` (a whole showdown or board trip), `customise_menu.py`.
+
+## Trails that show speed (25 December 2026)
+
+Richard: apart from WIND the trails didn't show how fast the ball goes. The cause: their bits moved along the tail by the clock, at about 1.5 to 2.5 m/s, behind a ball doing 9.5 m/s, so they looked tied to it. Now:
+
+- **Bits stream by distance.** Slot 14 of the custom primitive data is the metres rolled while the trail shows (`BP_Character.FxRun`; the menu's stage pretends 9.5 m/s). The faster the ball, the faster they pass.
+- Each bit is stretched along the motion and drags a comet tail; ribbon, music and rainbow are pulled taut, with glints racing down them.
+- Six thin wind lines run under every trail.
+- The tail grows with speed, so `SM_StreakCard`'s half size and bounds went from 220 to 340.
+- WIND is unchanged.
+
+For any new trail: move things by `Run`, never by `Time`.
+
 ## Faces, extras, moving hats and trails (24 December 2026)
 
 Everything here is drawn on each machine from what it sees; only the three indexes (`LookFace`, `LookExtra`, `LookTrail`, beside `LookHat`) go over the network and into the saved look.
@@ -71,11 +102,35 @@ Everything here is drawn on each machine from what it sees; only the three index
 - **Moving hats**: a hat has up to three parts, one row each in `DA_Looks`' `Part...` lists. Kinds: 0 SPIN, 1 SWAY (a spring, from how the ball moves), 2 FLAP, 3 BOB, 4 POP. They speed up with the ball.
 - **At rest** for a second, or carried about like a piece on the board, a ball idles: loose parts nod and what pops looks out now and then. Parts also pop on a jump, a boost and a bump.
 - **Pointing never scrolls the list** (`OnMouseMove` sets `ScrollKey` itself): it used to slide another tile under a still mouse, so a click took the wrong one. Down from the row above a short last row goes to its last item.
-- **Trails** are materials on `BP_Character.StreakCard`, drawn live by `Tools/ball_trails.py`. Custom primitive data: 0 amount, 1 to 3 flow, 4 to 6 ball colour, 7 seed, 8 to 10 trim, 11 to 13 slower flow. In the first test in Sumo they could hardly be seen: cream trim (everybody's first) on a pale floor, thin pale outlines, and dust over them. So a pale trim gives way to the ball's own colour, the outline is always dark, shapes are 1.35 times bigger on a 1.3 times longer tail, and a ball with a chosen trail kicks up no rolling dust while it shows (`FxDust`). WIND is unchanged.
+- **Trails** are materials on `BP_Character.StreakCard`, drawn live by `Tools/ball_trails.py`. Custom primitive data: 0 amount, 1 to 3 flow, 4 to 6 ball colour, 7 seed, 8 to 10 trim, 11 to 13 slower flow, 14 metres rolled (25 December 2026). In the first test in Sumo they could hardly be seen: cream trim (everybody's first) on a pale floor, thin pale outlines, and dust over them. So a pale trim gives way to the ball's own colour, the outline is always dark, shapes are 1.35 times bigger on a 1.3 times longer tail, and a ball with a chosen trail kicks up no rolling dust while it shows (`FxDust`). WIND is unchanged.
 - **A game that hides or recolours the hat must do the same on `Wear`**: `SetHiddenInGame`, `Outline(Id, On)`, `Overlay(Skin)`, `Data(Index, Value)`. An overlay that needs the ball's centre adds custom primitive data 11 to 13 to the mesh's origin, because a moving part's origin is its pivot (`TellCentre`). `Reach()` gives how high and wide everything worn is.
 - **The menu** (`Tools/customise_wear.py`, step `menu`): one tile for each entry of the longest list; on BOOST TRAIL the stage's `ShowTrail` makes the ball pretend to boost.
 
 Known gaps: CYCLOPS has one eye in the middle, and the glasses and the EYEPATCH are made for two. The CAP's peak and the DAISY (17 December) stand a little off the ball. Shade Parade's fire and shade are not drawn on the face. Rock Paper Stampede shows no parts, face or extra (its type caps replace hats) but does use the trail. Portraits always look neutral. The main menu island's balls wear no face until `FaceLook` / `ExtraLook` are set on them. `BP_BoardDie`'s hover height ignores moving parts.
+
+### Crisp face changes (25 December 2026, tested by script only)
+
+Richard saw faces go blurry as the expression changed and asked if it was his monitor. It was the game. The Blueprint swaps the picture in one frame, but the engine's anti-aliasing (TSR) builds each frame out of earlier ones, so the old face stayed mixed in for 13 to 35 frames after a change (0.2 to 0.6 s at 60 a second), at first at up to 60% strength. With anti-aliasing off it was 0 frames.
+
+Three changes, all needed:
+
+1. **Has Pixel Animation** on `M_BallFace`. Alone it hardly helps (first frame 45% old face instead of 60%).
+2. **`Fresh`**, a number on `M_BallFace` and `M_Ball`. `BP_BallWear.PickCell` sets it to 1 for the one frame of a change. The material then says it was outside the picture a frame ago (Previous Frame Switch into World Position Offset), so TSR has nothing old to mix in. Nothing moves on screen. The ball needs it too, for where the old mouth was.
+3. **`r.TSR.Resurrection=0`** in `Config/DefaultEngine.ini`, for the whole game. TSR otherwise looks up a still older picture and brings the old face back. Without 2 it does nothing. It is read when the editor or game starts.
+
+Old face left in the first frame of a change to or from ouch:
+
+| View | Before | After |
+| --- | --- | --- |
+| Lobby ball, about 60 px | 51 to 60% | 8% |
+| Zoomed in | 33 to 38% | 1 to 3% |
+| Customise menu | 25 to 29% | 1 to 2% |
+
+- Single edge pixels still take 3 to 16 frames to settle (before: 13 to 35), while the new face sharpens. In the pictures the new face stands alone from the first frame. A blink on the small lobby ball did not gain in frames (13 before and after), but it starts at 7% old face, from 12%.
+- Unrest of a still face went up by 0.3 of 255 at most, and down in most views.
+- Not checked: other effects of 3 on moving scenes in the minigames, other window sizes, a fresh start of the editor with the new setting (the test set it by console), hand play. Motion blur is off in every map and plays no part.
+- `python Tools/face_crisp.py` installs 1 and 2 or takes them back. Run its `nudge` again after `customise_wear.py assets`, which rebuilds `M_BallFace` without `Fresh`.
+- Check with `python Tools/mp_test/face_change.py after` (add `r.TSR.Resurrection=0` if the editor hasn't been restarted since). Scene captures and `HighResShot` don't show this fault.
 
 ## How it works
 
@@ -84,9 +139,9 @@ Known gaps: CYCLOPS has one eye in the middle, and the glasses and the EYEPATCH 
 | `Customise/DA_Looks` (`BP_LookCatalog`) | The lists: colours and names, pattern textures and names, hat meshes, names and icons. Menu order is list order. A new choice is a new entry in each matching list |
 | `Customise/BFL_Look` | `Catalog` returns `DA_Looks`. `ApplyLook(Ball, Hat, Colour, Secondary, Pattern, HatIndex)` paints a ball mesh and sets its hat; used by the character, the preview and the portrait studio |
 | `Art/Stylised/M_Ball` | `Color`, `Secondary` and `Pattern` parameters. The pattern is a black and white texture mapped round the ball from its mesh position (equirectangular): black shows the main colour, white the trim |
-| `BP_Minigame_PS` | `LookSecondary`, `LookPattern`, `LookHat`, `LookFace`, `LookExtra`, `LookTrail` (replicated, copied across seamless travel). The main colour is `BallIndex` |
+| `BP_Minigame_PS` | `LookSecondary`, `LookPattern`, `LookHat`, `LookFace`, `LookExtra`, `LookTrail` (replicated, copied across seamless travel), and `LookMain`, the main colour. `BallIndex` is only the seat |
 | `BP_Minigame_PC` | `Server_SetLook` (the host clamps each choice and takes the main colour only if no one else has it), `Server_SetCustomising`, `SendLook` (sends the saved look at every map start) |
-| `BP_Minigame_GM.FreeColour` | A new player gets the first colour nobody has |
+| `BP_Minigame_GM.FreeColour` | A new player gets the first free seat; `BFL_Look.FreeMain` gives them a colour nobody shows until their own choice arrives |
 | `BP_SettingsSave` | `LookColour` (-1 until chosen), `LookSecondary`, `LookPattern`, `LookHat`, `LookFace`, `LookExtra`, `LookTrail`, in the "Settings" slot |
 | `Lobby/BP_Lobby_PC` | `OpenCustomise`, `CloseCustomise`, `UpdateCustomise` (each frame while open), `HideBalls`, `ShowLobbyWidgets`, `SaveLook` |
 | `Customise/BP_CustomiseStage` | The floating preview: ball, hat, plinth and camera, spawned on the player's own machine only. `Setup`, `SetLook`, `Turn`, `Leave`, `IsDown` |
@@ -120,7 +175,7 @@ The card's size is fixed by `CardSize` (540 × 772). The grid sits in `GridScrol
 - **The fade** is the scroll box's own scroll hint: its top and bottom "shadow" brushes are `UI/Style/T_UI_FadeV` (white, opaque to clear, 84 high; the bottom one mirrored), tinted the card's colour. Slate draws each only while there is more to scroll that way, fading it in over the first 32 units (`SScrollBox::GetStartShadowOpacity`), so the top edge is crisp until you scroll.
 - **The scrolling** is worked out, not `ScrollWidgetIntoView` (which does nothing on the frame a tab opens, since the newly shown tiles have no layout yet). When the tab or cursor changes (`ScrollKey`), `Refresh` picks the smallest move that keeps the cursor row `FadeMargin` (40) clear of a fade (none at the first and last row), from `RowHeight` (120: tile plus slot padding), into `ScrollTarget`; `Tick` eases there with `FInterpTo` (speed 14) and then stops, so the wheel isn't pulled back.
 - Tiles past the list's end are Collapsed, not Hidden, so they don't make the list scroll.
-- `CanBeMain(Index)`: one of the first 12 and not taken. `EquipColour(Index, bTrim)` sets one or the other and saves; `bPreviewTrim` remembers whether the last set was trim, which decides what the ball tries on and what A equips.
+- `CanBeMain(Index)`: any colour that is not another player's main. `EquipColour(Index, bTrim)` sets one or the other and saves; `bPreviewTrim` remembers whether the last set was trim, which decides what the ball tries on and what A equips.
 
 While the stage exists, `BP_Lobby_PC.UpdateKeys` skips pause, ready-up and stations. For scripted tests, `PressKey(KeyIndex, bRepeat)` calls `HandleKey` with one of a fixed list of keys (its comment lists them), since Python can't pass a `Key` or call a function that returns a value.
 

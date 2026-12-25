@@ -7,10 +7,12 @@
   (params (Dt :type "Float (single-precision)"))
   ; the numbers BP_Character.FxStreaks gives the card, for a ball boosting to the right of the picture
   (set `self.TrailAmt` (@KFInterpTo_Constant` (`self.TrailAmt`) (@KSelectFloat` 1.0 0.0 (`self.bTrail`)) Dt 4.0))
+  ; metres rolled at a boost's 950 cm/s: the bits stream past by distance, not by time
+  (set `self.TrailRun` (mod (+ (`self.TrailRun`) (* Dt 9.5)) 1000.0))
   (`SceneComponent.SetVisibility` (`self.StreakCard`) (> (`self.TrailAmt`) 0.05) false)
   (if (> (`self.TrailAmt`) 0.05)
     (bind _looks (`@LOOK.Catalog`))
-    (bind _flow (* (`SceneComponent.GetRightVector` (`self.Cam`)) 180.0))
+    (bind _flow (* (`SceneComponent.GetRightVector` (`self.Cam`)) 142.0))
     (bind (_r _g _b) (@KBreakColor` (`|GetArrayItem` (`@CAT.Colours` _looks) (@KClamp` (`self.ColourNow`) 0 (- (@ALength` (`@CAT.Colours` _looks)) 1)))))
     (bind (_tr _tg _tb) (@KBreakColor` (`|GetArrayItem` (`@CAT.Colours` _looks) (@KClamp` (`self.TrimNow`) 0 (- (@ALength` (`@CAT.Colours` _looks)) 1)))))
     (`PrimitiveComponent.SetMaterial` (`self.StreakCard`) 0 (`|GetArrayItem` (`@CAT.Trails` _looks) (@KClamp` (`self.TrailNow`) 0 (- (@ALength` (`@CAT.Trails` _looks)) 1))))
@@ -19,4 +21,5 @@
     (`PrimitiveComponent.SetCustomPrimitiveDataVector3` (`self.StreakCard`) 4 (@KMakeVector` _r _g _b))
     (`PrimitiveComponent.SetCustomPrimitiveDataFloat` (`self.StreakCard`) 7 (/ (@KConv_IntToDouble` (`self.ColourNow`)) 13.0))
     (`PrimitiveComponent.SetCustomPrimitiveDataVector3` (`self.StreakCard`) 8 (@KMakeVector` _tr _tg _tb))
+    (`PrimitiveComponent.SetCustomPrimitiveDataFloat` (`self.StreakCard`) 14 (`self.TrailRun`))
     (`PrimitiveComponent.SetCustomPrimitiveDataVector3` (`self.StreakCard`) 11 _flow)))

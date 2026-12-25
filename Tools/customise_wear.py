@@ -71,7 +71,7 @@ async def assets():
         u.AssetToolsHelpers.get_asset_tools().create_asset('M_BallFace', B + 'Art/Stylised', u.Material, u.MaterialFactoryNew())
     m = u.load_asset(mat)
     M.delete_all_material_expressions(m)
-    for k, v in dict(blend_mode=u.BlendMode.BLEND_MASKED, shading_model=u.MaterialShadingModel.MSM_DEFAULT_LIT, two_sided=False, opacity_mask_clip_value=.5).items(): m.set_editor_property(k, v)
+    for k, v in dict(blend_mode=u.BlendMode.BLEND_MASKED, shading_model=u.MaterialShadingModel.MSM_DEFAULT_LIT, two_sided=False, opacity_mask_clip_value=.5, has_pixel_animation=True).items(): m.set_editor_property(k, v)
     uv, cell = M.create_material_expression(m, u.MaterialExpressionTextureCoordinate, -1100, 0), M.create_material_expression(m, u.MaterialExpressionScalarParameter, -1100, 120)
     cell.set_editor_property('parameter_name', 'Cell')
     c = M.create_material_expression(m, u.MaterialExpressionCustom, -850, 0)
@@ -429,14 +429,14 @@ async def menu():
     row.set_editor_property('padding', u.Margin(16, pad.top, 16, pad.bottom))
     await compiled(CUS)
     WAS = '(@KSelectInt` 16 (@KSelectInt` (@ALength` _patterns) (@ALength` (`@CAT.Hats` _looks)) (== (`self.Tab`) 1)) (== (`self.Tab`) 0))'
-    COUNT = '(`|GetArrayItem` (`|MakeArray` 16 (@ALength` _patterns) ' + ' '.join('(@ALength` (`@CAT.%s` _looks))' % k for k in ('Hats', 'Faces', 'Extras', 'Trails')) + ') (`self.Tab`))'
+    COUNT = '(`|GetArrayItem` (`|MakeArray` (@ALength` _colours) (@ALength` _patterns) ' + ' '.join('(@ALength` (`@CAT.%s` _looks))' % k for k in ('Hats', 'Faces', 'Extras', 'Trails')) + ') (`self.Tab`))'
     TAB = '  (`self.StyleTab` (`self.Tab%d`) (`self.TabText%d`) (== (`self.Tab`) %d))\n'
     ICON = '(`Image.SetBrushFromTexture` (`self.TabIcon2`) (`|GetArrayItem` (`@CAT.HatIcons` _looks) (@KMax` (`self.HatIndex`) 1)) false)\n  (`Image.SetDesiredSizeOverride` (`self.TabIcon2`) (@KMakeVector2D` 64.0 64.0))'
     PICS = '\n  '.join('(`self.TabPicture` (`self.TabIcon%d`) (`|GetArrayItem` (`@CAT.%sIcons` _looks) %s))' % (i, k, '(@KMax` (`self.%sIndex`) 1)' % k if i < 5 else '(`self.TrailIndex`)') for i, k in enumerate(('Hat', 'Face', 'Extra', 'Trail'), 2))
     # one tile for every entry of the longest list
     LIST = '(for _array_element (`|MakeArray` 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15)\n'
     LONG = '(@ALength` (`@CAT.%s` (`@LOOK.Catalog`)))'
-    MOST = '(@KMax` 16 (@KMax` (@KMax` %s %s) (@KMax` (@KMax` %s %s) %s)))' % tuple(LONG % k for k in ('Patterns', 'Hats', 'Faces', 'Extras', 'Trails'))
+    MOST = '(@KMax` %s (@KMax` (@KMax` %s %s) (@KMax` (@KMax` %s %s) %s)))' % tuple(LONG % k for k in ('Colours', 'Patterns', 'Hats', 'Faces', 'Extras', 'Trails'))
     HIT = '  (if (`self.OverWidget` (`self.Tab%d`) _returnvalue)\n    (`self.SetTab` %d))\n'
     jobs = [await patch(CUS, 'Refresh', (WAS, COUNT), ('(`|MakeArray` "COLOUR" "PATTERN" "HAT")', '(`|MakeArray` "COLOUR" "PATTERN" "HAT" "FACE" "EXTRA" "BOOST TRAIL")'),
                         (''.join(TAB % (i, i, i) for i in range(3)), ''.join('  (`self.StyleTab` (`self.Tab%d`) (== (`self.Tab`) %d))\n' % (i, i) for i in range(6))), (ICON, PICS)),

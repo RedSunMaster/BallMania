@@ -1,6 +1,6 @@
 # Crate Expectations
 
-**Status:** built 25 December 2026, enabled (Richard, 25 December 2026), tested by script only (host and one client at 0 and 150 ms): see [playtest notes](#playtest-notes). Not hand-played, so every number is a starting point. From [minigame-ideas.md](../minigame-ideas.md#17-crate-expectations); build with the [playbook](README.md).
+**Status:** built 25 December 2026, enabled (Richard, 25 December 2026), tested by script only (host and one client at 0 and 150 ms): see [playtest notes](#playtest-notes). Hand-played by Richard once (25 December 2026), then [changed](#calmer-end-no-double-25-december-2026-tested-by-script-only); the changed end is not hand-played yet. From [minigame-ideas.md](../minigame-ideas.md#17-crate-expectations); build with the [playbook](README.md).
 
 ## At a glance
 
@@ -28,7 +28,7 @@
    - An uncracked lid stays gold until the tide covers it, or until the crane drops another crate on it (allowed after `LidLife`, 10 s).
 5. **The crane drops crates:**
    - One demo crate worth 1 lands in the middle (`DemoCell`) during the countdown. It is a real one: the round opens with a dash for it.
-   - First drop lands at `FirstDropAt` (4 s), then one drop every `DropEvery` (3 s) to 43 s.
+   - First drop lands at `FirstDropAt` (4 s), then one drop every `DropEvery` (3 s) to the last at 55 s. From `FastAt` (45 s) the beat is `DropEveryFast`, now also 3 s.
    - Crates per drop by players at the start (`DropCounts`): 1 for 2 players, 2 for 3 to 6, 3 for 7 to 12. With three or more balls there are always at least two lids to go for.
    - Each target cell shows a red and white striped square on top of its stack for `TelegraphSeconds` (2.0 s), with the points it will be worth, while the crane swings over it. The crate falls in the last `FallSeconds` (0.45 s).
    - Several crates in one drop land 0.6 s apart and at least 4 cells apart, so the crowd splits.
@@ -41,11 +41,11 @@
 7. **Bonk.** When the crate starts to fall, every ball in that cell's column (centre within 75 of the cell centre on both axes, or within 105 if it is below the new top) is thrown out by an open side (`BonkOut` 500, `BonkUp` 450). Walled in on all four sides, it goes straight up (`BonkPop` 650) and lands on top. Jumping on the spot doesn't save it: you have to come from the side. A bonk costs no points, only your place.
 8. **The tide:**
    - The water starts at 40 below the floor.
-   - From `TideStartAt` (10 s) it rises at `TideRate` (6 a second), and from `FastAt` (45 s) at `TideRateFast` (18 a second): 170 at 45 s, 440 at 60 s.
-   - So a ball on the floor splashes at about 22 s, on a level-1 top at about 46 s, and on a level-2 top at about 55 s. (At 9 a second, towers of two never flooded, and "FASTER TIDE!" meant nothing.)
+   - From `TideStartAt` (10 s) it rises at `TideRate` (6 a second), and from `FastAt` (45 s) at `TideRateFast` (14 a second): 170 at 45 s, 380 at 60 s.
+   - So a ball on the floor splashes at about 22 s, on a level-1 top at about 46 s, and on a level-2 top at about 58 s. (At 12 a second level 2 would flood only as the game ends, and "FASTER TIDE!" would mean little.)
 9. **Splash:** a ball whose centre is more than 5 below the water splashes and is hidden. After `DrownSeconds` (2) it drops in from 200 above onto a low dry top with no ball within 100 of its centre (dry = top at least 30 above the water), never onto a live gold lid or a striped square. If no such top turns up in two more seconds, it may share one beside another ball or, when there is no dry top at all, come back on a live lid that nobody holds, so a round can't end with everybody out. It keeps its points and loses only the time.
-10. **The last 15 s:** from `FastAt` (45 s) the tide speeds up and drops come every `DropEveryFast` (2.5 s), landing at 45, 47.5, 50, 52.5 and 55 s. With up to 6 players each has one more crate. If the last drop runs out of cells, it may also land on lids nobody holds, oldest first and with the full 2 s warning, and "LAST CRATES X2!" is shouted only if at least one crate is coming.
-11. **The last drop** (55 s) is worth double, and its lids show "x2" beside the number. The Timer ends the game at 60. A lid that isn't cracked by then pays nothing. There is no freeze and no bonus for being highest.
+10. **The last 15 s:** from `FastAt` (45 s) the tide speeds up. The crane keeps its beat and its number of crates: drops land at 46, 49, 52 and 55 s. If the last drop runs out of cells, it may also land on lids nobody holds, oldest first and with the full 2 s warning, and "LAST CRATES!" is shouted only if at least one crate is coming.
+11. **The last drop** (55 s) pays like any other. The Timer ends the game at 60. A lid that isn't cracked by then pays nothing. There is no freeze and no bonus for being highest.
 12. **Nobody falls out.** The dock walls are solid, with invisible Pawn-only walls (2000 high) in front of them.
 
 ### Scoring, 25 December 2026
@@ -61,7 +61,7 @@ The first version paid every ball every second for its height, plus 10 to the hi
 | Height pays at five bells | Lightning Rod again |
 | Last ball dry wins | High and Dry again, with players sat out |
 
-Kept from the comparison: at least two lids from 3 players up, a longer warning (2 s, was 1.5), an aim that favours close races over the leader, and only the last drop doubled. An extra crate and double points through the whole last 15 s would have put about 70% of the points there.
+Kept from the comparison: at least two lids from 3 players up, a longer warning (2 s, was 1.5), an aim that favours close races over the leader. The last drop paid double until 25 December 2026; Richard saw no need for it. An extra crate and double points through the whole last 15 s would have put about 70% of the points there.
 
 ## Round timeline
 
@@ -72,8 +72,8 @@ Kept from the comparison: at least two lids from 3 players up, a longer warning 
 | 10 s | "TIDE'S COMING IN!": water pours through the gates |
 | About 22 s | The floor floods. From here, the floor is out |
 | 22 to 45 s | Climbing, shoving on lids, bonks, splashes, returns; towers grow where the fights are |
-| 45 s | "FASTER TIDE!" Quicker drops, level-1 tops flood, and the music switches to its intense version |
-| 53 s | "LAST CRATES X2!" as the last squares appear |
+| 45 s | "FASTER TIDE!" Level-1 tops flood, and the music switches to its intense version |
+| 53 s | "LAST CRATES!" as the last squares appear |
 | 60 s | Results by score |
 
 ## Tuning
@@ -85,23 +85,22 @@ All on `BP_MG_CrateExpectations_GM`, category `Tune`. Change the defaults, not t
 | `CrackTime` | 1.2 s | More fighting over each lid; cracks get rare in a crowd | More of a race to be first |
 | `HoldGrace` | 0.25 s | Small bounces don't lose the lid | Any slip loses it |
 | `LidLife` | 10 s | Lids wait longer for somebody | The crane builds on them sooner |
-| `FirstDropAt`, `DropEvery`, `DropEveryFast` | 4, 3, 2.5 | Fewer crates (if the dock clogs) | More crates (if there are too few dry tops late on) |
+| `FirstDropAt`, `DropEvery`, `DropEveryFast` | 4, 3, 3 | Fewer crates (if the dock clogs) | More crates (if there are too few dry tops late on) |
 | `DropCounts` (2, 3 to 6, 7 to 12 players) | 1, 2, 3 | More lids at once, less fighting | A crowd on every lid |
 | `TelegraphSeconds`, `FallSeconds` | 2.0, 0.45 | More balls arrive in time, easier to dodge | Only near balls compete |
 | `MaxLevel` | 5 | Taller towers, bigger prizes up top | |
-| `LastDropScale` | 2 | The last drop decides more rounds | 1 turns it off |
 | `BonkOut`, `BonkUp` | 500, 450 | Bonks throw further (often into the water) | Bonks drop you a level or two |
-| `TideStartAt`, `TideRate`, `TideRateFast` | 10, 6, 18 | Sooner or faster pressure to climb | More time on the floor |
+| `TideStartAt`, `TideRate`, `TideRateFast` | 10, 6, 14 | Sooner or faster pressure to climb | More time on the floor |
 | `DrownSeconds` | 2 | | Quicker return |
 | `BumpScale` | 0.9 | Holders are knocked off more easily | Lids are easier to hold |
 
 ## Player counts
 
-| Players | Dock | Crates per drop (last 15 s) | Starting crates | About total | Notes |
+| Players | Dock | Crates per drop | Starting crates | About total | Notes |
 |---|---|---|---|---|---|
-| 2 | Small, 8 x 8 cells (12 m) | 1 (2) | 12 | 36 | A duel over one lid at a time. No AI |
-| 3 to 6 | Small | 2 (3) | 12 | 55 | Two lids each drop, so a beaten ball has somewhere to go |
-| 7 to 12 | Large, 10 x 10 cells (15 m) (`BP_ArenaExtension`, `MinPlayers` 7) | 3 (3) | 16 | 73 | Up to four balls a lid. Hide crates that are fully under water |
+| 2 | Small, 8 x 8 cells (12 m) | 1 | 12 | 30 | A duel over one lid at a time. No AI |
+| 3 to 6 | Small | 2 | 12 | 48 | Two lids each drop, so a beaten ball has somewhere to go |
+| 7 to 12 | Large, 10 x 10 cells (15 m) (`BP_ArenaExtension`, `MinPlayers` 7) | 3 | 16 | 70 | Up to four balls a lid. Hide crates that are fully under water |
 
 The counts come from `DropCounts` and `PlayersAtStart`.
 
@@ -205,7 +204,7 @@ All small words beside your ball, never banners, which stand over the far towers
 - "BACK IN!" (green) on return. A splash has no words of its own: the splash and "BACK IN A MOMENT" say it.
 - "CRACKED! +4" (gold).
 
-**Shouts** (one at a time, so only for global moments): "TIDE'S COMING IN!" at 10 s, "FASTER TIDE!" at 45 s, "LAST CRATES X2!" at 53 s. One line each: a longer one wraps and covers the far towers.
+**Shouts** (one at a time, so only for global moments): "TIDE'S COMING IN!" at 10 s, "FASTER TIDE!" at 45 s, "LAST CRATES!" at 53 s. One line each: a longer one wraps and covers the far towers.
 
 **Camera:** the fixed three-quarter camera (see Arena) for play. The shared intro still sweeps in.
 
@@ -219,7 +218,7 @@ Script `Tools/blender/assets/drydock.py`; the dock pieces from `Tools/blender/as
 |---|---|---|---|
 | `SM_Dock_Crate` (existing) | 1.3 m crate, scaled (1.154, 1.154, 1.231) in the Blueprint to 1.5 x 1.5 x 1.6 m. Origin at its foot | `Wood`, `Frame`: wood, teal or brick red (`crate_paint()` in the layout file) | None (the Blueprint's box collides) |
 | `SM_DryDock_Lid` | Gold plank lid on a crate's top, 1.5 x 1.5 m, about 0.08 m thick. Origin at the centre of its underside | `Gold` (`MI_Kit_DryDockGold`), `GoldDark` | None |
-| `SM_DryDock_LidNumber1` to `5`, `SM_DryDock_LidX2` | Big flat number for the lid, and the "x2" beside it on the last drop | `Number` | None |
+| `SM_DryDock_LidNumber1` to `5`, `SM_DryDock_LidX2` | Big flat number for the lid. `LidX2` is no longer used in the game (still in the gallery) | `Number` | None |
 | `SM_DryDock_LidShardA`, `B`, `C` | Broken lid planks, 0.4 to 0.7 m, for the burst | `Gold` | None |
 | `SM_DryDock_Floor` | 16 x 16 m of stone slabs with two drain grates, 1 m thick. Origin at the centre of the top | `Stone` (`MI_Kit_DryDockStone`), `Wet` (`MI_Kit_DryDockStoneDark`), `Iron` (`MI_Kit_Iron`) | One flat box |
 | `SM_DryDock_Wall` | Wall section 4 m long, 12 m tall, stepped stone courses with three thin painted lines. Origin at the bottom centre of the inner face | `Stone`, `StoneDark`, `LineBlue`, `LineOchre`, `LineRust` | None (invisible walls) |
@@ -296,7 +295,7 @@ Richard plays for feel and balance. The build only has to show that it works.
 2. Put the client on the lid. It cracks after `CrackTime`, and both windows show the same points.
 3. Put the client on a lid and knock it off with the host's ball halfway through. The lid empties and the host can hold it.
 4. Leave the client on the floor until the tide takes it. It returns on a dry top without a live lid, with its points kept.
-5. Play the round out: the last drop pays double, both windows agree on the results, and a second round starts clean.
+5. Play the round out: the last drop pays its level, both windows agree on the results, and a second round starts clean. `Tools/mp_test/crate_expectations_end.py` checks the last 15 seconds.
 
 ## Checklist
 
@@ -320,6 +319,23 @@ Richard plays for feel and balance. The build only has to show that it works.
 - On the large dock balls are about 25 px at 1080p, a quarter smaller than on the small one. Too small? The shape can't go up far before the back row meets the clock.
 
 ## Playtest notes
+
+### Calmer end, no double, 25 December 2026, tested by script only
+
+Richard found the end slightly too intense and the x2 unnecessary. Host and one client, no lag. The changed end is not hand-played yet.
+
+| Last 15 s | Before | After |
+|---|---|---|
+| Tide | 18 a second, 440 at the end | 14 a second, 380 at the end |
+| Drops land at | 45, 47.5, 50, 52.5, 55 s | 46, 49, 52, 55 s |
+| Crates (2, 3 to 6, 7 to 12 players) | 10, 15, 15 | 4, 8, 12 |
+| A ball two crates up splashes at | 55 s | 58 s |
+| Last drop | Double | Pays its level |
+
+- **In Play (`Tools/mp_test/crate_expectations_end.py`, passed):** drops at 46, 49, 52 and 55 s, water 171 at 45 s and 373 at 59.5 s, a last lid of level 4 paid 4, the same 18 crates and the same results on both machines, no x2 anywhere, a second round starts clean. The crate numbers for more players come from the offline rules run only (`logic_test.py`: 18, 36 and 54 crates with 2, 5 and 12 balls).
+- **To make the end calmer or harder,** change `TideRateFast` first, then `DropEveryFast`. It counts from the drop at 46 s, so only 2.25, 3 or 4.5 still land the last drop at 55 s; with others it lands at the first beat after.
+- **The long rules test** (`crate_expectations_round.py`) first stopped at the ball caught in a crate, because the client's clock ran about 0.09 s ahead of the host's and the test waited on the host's. It now waits for whichever is first, and turns `p.NetShowCorrections` off when it ends.
+- **Open, not caused by this change:** three of its runs stopped because a client's ball put on a lid sank into the crate (once on the second lid, twice on the last, about 0.2 s after landing); one full run passed. Likely cause, not proved: the client's clock was 130 ms ahead in the one failure where it was measured and 76 ms in the run that passed, and `OwnerReady` ignores a client's word that comes more than 0.1 s early. Whether it happens in real play is not known.
 
 ### Review fixes, 25 December 2026, tested by script only
 
@@ -350,13 +366,13 @@ Host and one client in one process, `Tools/mp_test/crate_expectations_round.py`.
 | Lid cracked, bonk, holder shoved off by a boost, lid taken over | Works | Works |
 | Ball caught in a landing crate (put there by force) | Out in about 0.4 s | Out in 0.4 s on its own screen, 0.7 s on the host |
 | Tide, splash, back after 2 s with points kept | Works | Works |
-| Last drop pays double, results agree, a second round starts clean | Works | Works |
+| Last drop pays double (as it was then), results agree, a second round starts clean | Works | Works |
 | A normal round with nothing forced | 12 to 7, agreed | Not run |
 | The client leaves while holding a lid | The lid empties, the round goes on | Not run |
 | See-through window | Opens for a ball behind a tower three high, shut for one in plain sight | Not run |
 
 - **Forced in the tests:** where balls start, the crane's target, and the start of play. Jumps, holds, the boost, splashes and scoring were real.
 - **At 150 ms** the host corrected the client 49 to 133 times a run (5 to 17 with no lag). In the two final runs (49 and 63), 50 of the 112 followed the test moving a ball by force and 19 were under 1.3 cm. The rest a player would get too: 26 after a lid cracked, 11 after a ball came back, and 6 when the winner is moved at the end, hidden by the change of view. The normal round without lag had 17, some of 20 to 43 cm in mid-air at about 10 frames a second, which fits the [long-frame effect](../unreal/networking.md).
-- **Not tried:** more than two real players, the large dock (7 or more), showdowns, the board, split screen, hand play. Nobody has heard the sounds.
+- **Not tried:** more than two real players, the large dock (7 or more), split screen. Showdown and board: one short round of each passed on 25 December 2026 (host and one client, no lag, ended by the test after about 10 s). Nobody has heard the sounds.
 - **Fixed while looking at pictures:** "BACK IN!" was white on white and is green now; crates could hide your own ball, so they use the see-through window.
 - **Pictures:** `Saved/new_games/2026-12-25/crate/game/shots/`. The red and green wire balls are the engine's marks for a correction (`p.NetShowCorrections`, turned on by the test), not part of the game.

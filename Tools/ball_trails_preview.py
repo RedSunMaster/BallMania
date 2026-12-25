@@ -3,7 +3,8 @@
     python Tools/ball_trails_preview.py check            compile each as real HLSL with the Windows SDK (dxc and fxc), with instruction counts
     python Tools/ball_trails_preview.py sheets [Name..]  Saved/Customise2/sheets/trails_*.png
     python Tools/ball_trails_preview.py motion|cover     seven frames 50 ms apart; area covered against today's streaks, and game size
-    python Tools/ball_trails_preview.py icons            Imports/UI/Trails/T_Trail_<Name>.png, 256 x 256, transparent
+    python Tools/ball_trails_preview.py icons            Imports/UI/Trails/T_Trail_<Name>.png, 256 x 256, transparent. Reframe first: the longer trails
+                                                         of 25 December 2026 run out of the tile, so the tiles in use are the ones drawn before
 
 The HLSL is turned into GLSL by a few word swaps and run in headless Chrome over a small made-up scene (floor, ball, hat) that hands
 it a true depth. The tone curve here is a plain sRGB one, so Unreal's colours come out a little softer.
@@ -19,7 +20,8 @@ fx = open(ROOT + '/Tools/ball_fx.py').read(); W = {}; exec(fx[fx.index('FRAME = 
 CODE = dict(Wind=W['STREAK'], **{k: v[1] for k, v in T['TRAILS'].items()})
 FONT = lambda n: ImageFont.truetype(ROOT + '/Imports/UI/LilitaOne-Regular.ttf', n)
 
-ARGS = 'float2 UV, float3 Centre, float3 Cam, float Time, float Amount, float3 Flow, float Seed, float3 Trim0, float3 Slow, float SceneZ, float3 Tint'
+SPEED = 6.667       # metres a second for each 100 of flow (BP_Character.FxStreaks: flow = speed x 0.15)
+ARGS = 'float2 UV, float3 Centre, float3 Cam, float Time, float Amount, float3 Flow, float Seed, float3 Trim0, float3 Slow, float SceneZ, float3 Tint, float Run'
 
 
 def glsl(code):
@@ -39,7 +41,7 @@ def glsl(code):
 
 SCENE = """#version 300 es
 precision highp float; precision highp int;
-uniform vec2 uRes; uniform vec3 uCam, uFwd, uRt, uUp, uCentre, uFlow, uSlow, uTrim, uTint, uFloor, uFloor2; uniform float uTan, uTime, uAmount, uMode;
+uniform vec2 uRes; uniform vec3 uCam, uFwd, uRt, uUp, uCentre, uFlow, uSlow, uTrim, uTint, uFloor, uFloor2; uniform float uTan, uTime, uAmount, uMode, uRun, uHalf;
 out vec4 frag;
 float saturate(float x) { return clamp(x, 0.0, 1.0); }  vec3 saturate(vec3 x) { return clamp(x, 0.0, 1.0); }
 %s
@@ -62,8 +64,8 @@ void main() {
             col = (sin(h.z*0.55) > 0.0 ? uTrim : vec3(0.95))*(dot(normalize(h.xy), key.xy) > 0.0 ? 1.0 : 0.7); } } }
     vec3 f = uCam - uCentre; float dist = length(f); f /= dist;
     vec3 r = normalize(cross(vec3(0, 0, 1), f)), up = cross(f, r), at = rd*(dist/-dot(rd, f)) + f*dist;
-    vec2 UV = vec2(dot(at, r)/400.0 + 0.5, 0.5 - dot(at, up)/400.0);
-    vec4 T = abs(UV.x - 0.5) > 0.5 || abs(UV.y - 0.5) > 0.5 ? vec4(0) : trail(UV, uCentre, uCam, uTime, uAmount, uFlow, 0.3, uTrim, uSlow, z, uTint);
+    vec2 UV = vec2(dot(at, r)/uHalf + 0.5, 0.5 - dot(at, up)/uHalf);
+    vec4 T = abs(UV.x - 0.5) > 0.5 || abs(UV.y - 0.5) > 0.5 ? vec4(0) : trail(UV, uCentre, uCam, uTime, uAmount, uFlow, 0.3, uTrim, uSlow, z, uTint, uRun);
     if (uMode > 0.5) { if (solid < 0.5 && length(at) < 27.0) { solid = 1.0; col = vec3(0.024, 0.01, 0.05); } float a = max(solid, T.a); frag = vec4(srgb(mix(col*solid/max(a, 0.001)*1.0, T.rgb, T.a/max(a, 0.001))), a); return; }
     if (uMode < -0.5) { frag = vec4(vec3(T.a), 1); return; }
     frag = vec4(srgb(mix(col, T.rgb, T.a)), 1);
@@ -128,7 +130,7 @@ def flow(deg=0.0, n=145.0): a = math.radians(deg); return [n*math.cos(a), n*math
 
 
 def job(k, view, trim, tint, floor, time, amount=1.0, fl=None, slow=None, mode=0.0, w=300, h=210):
-    fl = fl or flow(); u = dict(look(w=w, h=h, **view), uTrim=trim, uTint=tint, uFloor=floor[0], uFloor2=floor[1], uTime=time, uAmount=amount, uFlow=fl, uSlow=slow or fl, uMode=mode)
+    fl = fl or flow(); u = dict(look(w=w, h=h, **view), uTrim=trim, uTint=tint, uFloor=floor[0], uFloor2=floor[1], uTime=time, uAmount=amount, uRun=time*SPEED*math.hypot(*fl)/100, uHalf=400.0 if k == 'Wind' else 680.0, uFlow=fl, uSlow=slow or fl, uMode=mode)
     return dict(k=k, w=w, h=h, u=u)
 
 
@@ -184,7 +186,7 @@ def cover():
 def motion():
     """Seven frames 50 ms apart, side on, so the movement itself can be judged."""
     names = list(CODE)[1:]; pics = []
-    for i in range(0, 12, 6): pics += draw([job(k, dict(SIDE, cm=0.95, shift=(66, 0)), PINK, TEAL, LIGHT, 31.0 + 0.05*m, w=210, h=100) for k in names[i:i + 6] for m in range(7)])
+    for i in range(0, 12, 6): pics += draw([job(k, dict(SIDE, cm=1.25, shift=(95, 0)), PINK, TEAL, LIGHT, 31.0 + 0.05*m, w=210, h=100) for k in names[i:i + 6] for m in range(7)])
     im = Image.new('RGB', (7*214, 12*104), (240, 238, 232))
     for i, p in enumerate(pics): im.paste(p.convert('RGB'), ((i % 7)*214 + 2, (i//7)*104 + 2))
     im.save(ROOT + '/Saved/Customise2/sheets/trails_motion.png')
@@ -210,15 +212,19 @@ def icons():
 
 
 def check():
+    from concurrent.futures import ThreadPoolExecutor
     kit = 'C:/Program Files (x86)/Windows Kits/10/bin/'; bin_ = sorted(glob.glob(kit + '10.*/x64'))[-1]
-    for k, code in CODE.items():
-        text = 'cbuffer B { float3 Centre, Cam, Flow, Trim, Slow, Tint, uFwd; float Time, Amount, Seed; };\nTexture2D<float> Depth;\nstruct RV { float3 ViewForward; };\n' \
-               'float4 Body(%s) {\n RV ResolvedView; ResolvedView.ViewForward = uFwd;\n%s}\nfloat4 main(float4 at : SV_Position, float2 UV : TEXCOORD0) : SV_Target { return Body(UV, Centre, Cam, Time, Amount, Flow, Seed, Trim, Slow, Depth[uint2(at.xy)], Tint); }\n' % (ARGS, code)
+
+    def one(job_):
+        k, code = job_
+        text = 'cbuffer B { float3 Centre, Cam, Flow, Trim, Slow, Tint, uFwd; float Time, Amount, Seed, Run; };\nTexture2D<float> Depth;\nstruct RV { float3 ViewForward; };\n' \
+               'float4 Body(%s) {\n RV ResolvedView; ResolvedView.ViewForward = uFwd;\n%s}\nfloat4 main(float4 at : SV_Position, float2 UV : TEXCOORD0) : SV_Target { return Body(UV, Centre, Cam, Time, Amount, Flow, Seed, Trim, Slow, Depth[uint2(at.xy)], Tint, Run); }\n' % (ARGS, code)
         f = tempfile.gettempdir() + '/trail_%s.hlsl' % k; open(f, 'w').write(text)
         a = subprocess.run([bin_ + '/dxc.exe', '-T', 'ps_6_6', '-HV', '2021', '-Fc', f + '.txt', f], capture_output=True, text=True)
         b = subprocess.run([bin_ + '/fxc.exe', '/nologo', '/T', 'ps_5_0', '/O3', f], capture_output=True, text=True)
         n = re.search(r'Approximately (\d+)', b.stdout, re.I)
-        print('%-8s dxc %s  fxc %s instructions' % (k, 'ok' if not a.returncode else 'FAILED', n.group(1) if n else 'FAILED')); print((a.stderr + b.stderr)[:1200], end='')
+        return '%-8s dxc %s  fxc %s instructions\n%s' % (k, 'ok' if not a.returncode else 'FAILED', n.group(1) if n else 'FAILED', (a.stderr + b.stderr)[:1200])
+    with ThreadPoolExecutor(4) as pool: [print(r, end='') for r in pool.map(one, CODE.items())]
 
 
 if __name__ == '__main__':

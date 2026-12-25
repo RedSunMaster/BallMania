@@ -4,6 +4,7 @@ Unreal centimetres and degrees, relative to the drain, z 0 = the water (add Aren
 from math import atan2, cos, degrees, hypot, pi, sin
 
 LENGTH, WIDTH, CORNER = 3200, 2000, 700      # the water; bathtub.py builds the same outline
+SINK = 24                                    # the floor is this far under the water. A ball (radius 25) hangs 2 over its floor, so it floats 22 or 44% under. Anything solid stands on it
 FLOOR, LEDGE = -850, 50                      # the bathroom floor, and the top of the ledge round it
 WALL_X, WALL_Y = 4000, 3000
 KIT, PROPS = "/Game/BallMania/Art/Stylised/Kit/", "/Game/BallMania/Art/Stylised/Props/"
@@ -27,12 +28,13 @@ def tub_line():
     return out
 
 
-def barrier(high=400, thick=50):
-    """Boxes for the invisible walls: x, y, z of the middle, yaw, and full size (thick, long, high). Their inner faces lie on the tub's side."""
+def barrier(high=450, thick=50, foot=-50):
+    """Boxes for the invisible walls: x, y, z of the middle, yaw, and full size (thick, long, high). Their inner faces lie on the tub's side.
+    They start under the floor the balls roll on (-SINK)."""
     pts, out = tub_line(), []
     for (x0, y0, _), (x1, y1, _) in zip(pts, pts[1:] + pts[:1]):
         a = atan2(y1 - y0, x1 - x0) - pi / 2
-        out.append(((x0 + x1) / 2 + cos(a) * thick / 2, (y0 + y1) / 2 + sin(a) * thick / 2, high / 2, degrees(a), (thick, hypot(x1 - x0, y1 - y0) + 12, high)))
+        out.append(((x0 + x1) / 2 + cos(a) * thick / 2, (y0 + y1) / 2 + sin(a) * thick / 2, foot + high / 2, degrees(a), (thick, hypot(x1 - x0, y1 - y0) + 12, high)))
     return out
 
 
@@ -43,8 +45,8 @@ def inside(x, y, margin=0):
 
 
 def spawns():
-    """12 markers round the drain, facing it, 92 above the water."""
-    return [(700 * cos(pi * i / 6), 700 * sin(pi * i / 6), 92, (30 * i + 180) % 360) for i in range(12)]
+    """12 markers round the drain, facing it, 92 above the floor under the water (the game stages a ball 65 below its marker)."""
+    return [(700 * cos(pi * i / 6), 700 * sin(pi * i / 6), 92 - SINK, (30 * i + 180) % 360) for i in range(12)]
 
 
 # solid in the tub: mesh, x, y, yaw, half length, half width. All clear of the first patch (600) and of the ducks behind every spawn.
@@ -67,7 +69,7 @@ def rows():
     for i in range(30):
         put("Tub", B + "Chain", 0, 0, 42 + 100 * i)
     for mesh, x, y, yaw, _, _ in OBSTACLES:
-        put("Obstacles", mesh, x, y, 0, yaw)
+        put("Obstacles", mesh, x, y, -SINK, yaw)            # they float as deep as the balls, so a ball meets them where it always did
     # suds piled on the rim and down its outside: never on the water, so they can't hide a ball
     line = tub_line()
     for i, out_by, s in ((3, 125, 1.4), (4, 95, .7), (6, 80, .5), (14, 80, .6), (21, 125, 1.5), (23, 90, .7), (30, 85, .5), (35, 125, 1.35), (36, 100, .8), (45, 80, .5), (52, 125, 1.5), (54, 90, .65)):
@@ -131,6 +133,8 @@ LIGHTS = dict(
 if __name__ == "__main__":
     walls = barrier()
     assert len(walls) == len(tub_line()) == 60
+    assert all(z - s[2] / 2 < -SINK and z + s[2] / 2 >= 400 for _, _, z, _, s in walls)
+    assert 0 < SINK < 25 and {s[2] + SINK for s in spawns()} == {92} and all(r["z"] == -SINK for r in rows() if r["group"] == "Obstacles")
     for x, y, _, yaw in spawns():                         # the ball and three ducks behind it are in the water and clear of everything solid
         for back in range(0, 226, 25):
             r = 1 + back / 700

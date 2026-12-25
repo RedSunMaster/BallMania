@@ -1,9 +1,15 @@
 (event `ReadBoostLook`
-  ; the colours and material of the boost streaks. Apart from ApplyColour because Rock Paper Stampede paints balls its own way
+  ; the ball's own colours and the material of its boost streaks. Apart from ApplyColour because Rock Paper Stampede paints balls its own way
+  (bind _looks (`@LOOK.Catalog`))
   (bind _asbp_minigame_ps (cast `/Game/BallMania/Minigames/Core/BP_Minigame_PS` (`Pawn.PlayerState` self) :!pure true))
   (if (@SIsValid` _asbp_minigame_ps)
     (set `self.LookSecondary` (`@PS.LookSecondary` _asbp_minigame_ps))
-    (set `self.LookTrail` (`@PS.LookTrail` _asbp_minigame_ps))))
+    (set `self.LookTrail` (`@PS.LookTrail` _asbp_minigame_ps))
+    (set `self.LookMain` (`@LOOK.MainOf` _asbp_minigame_ps)))
+  ; ColorIndex is the seat. The colour that player chose is written over the seat's own in this ball's copy of BallColours, so everything that
+  ; looks a ball's colour up there by its ColorIndex finds the chosen one. Bots have no LookMain and keep the seat's colour
+  (if (>= (`self.LookMain`) 0)
+    (@ASet` (`self.BallColours`) (mod (@KMax` (`self.ColorIndex`) 0) 12) (`|GetArrayItem` (`@CAT.Colours` _looks) (@KClamp` (`self.LookMain`) 0 (- (@ALength` (`@CAT.Colours` _looks)) 1))))))
 
 (event `TrailLook`
   ; the chosen trail: its material on the streak card, and the trim colour (8 to 10) beside the ball's own (4 to 6)

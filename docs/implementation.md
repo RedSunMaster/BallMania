@@ -9,7 +9,7 @@ First written on 15 December 2026 from an export of every Blueprint graph, and u
 - Split screen: set `localPlayers` on the game mode (default 1). Only applies offline; not tested above 1.
 - Minigames: Cookie Crumble, Sumo, Hot Bomb, Pins vs Balls, Zombie Tag, Lightning Rod, High and Dry, Rock Paper Stampede, Mole in One, Shade Parade, Meltdown and Up and Away run on a shared framework with free play, showdowns and the board game. Cookie Run was deleted and Cookie Dash disabled on 21 December 2026. See [minigame-framework.md](minigame-framework.md); games after Zombie Tag are documented in [minigames/](minigames/README.md).
 - Lobby: players roll around, ready up and the host picks the games, then everyone returns after the match. Steam join codes and invites are written but untested. See [lobby.md](lobby.md).
-- Customise (17 December 2026): main and trim colours, 12 patterns and 11 hats, chosen at the lobby's customise station, saved on the player's computer and worn in every game; hats lean with speed. 24 December 2026, tested by script only: 28 patterns, 38 hats (14 with moving parts), 16 faces, 16 face extras and 13 boost trails, on six tabs. See [customise.md](customise.md).
+- Customise (17 December 2026): main and trim colours, 12 patterns and 11 hats, chosen at the lobby's customise station, saved on the player's computer and worn in every game; hats lean with speed. 24 December 2026, tested by script only: 28 patterns, 38 hats (14 with moving parts), 16 faces, 16 face extras and 13 boost trails, on six tabs. 25 December 2026: 40 colours, all as main or trim. See [customise.md](customise.md).
 - UI: main menu, pause menu, lobby, the minigame in-round display, live scoreboard and floating player names (see [Screens and cameras](#screens-and-cameras)).
 
 ## Framework
@@ -66,6 +66,7 @@ Tested by script only: host and one client, no lag, in all eleven enabled games 
 - **Wind streaks** (`FxStreaks`, `StreakCard`, `M_BoostStreaks`): nine lines in the ball's colour along its own velocity, on a boost or when knocked past about `SpeedFeel` 0.78. The card ignores depth and the shader tests each line against the scene's depth, so ball, hat and floor cover it properly.
 - **Confetti** (`M_Confetti`): strips flutter, fall slower when flat, and have a light and a dark side.
 - **Cost:** about 0.6 to 0.7 ms a frame more in two-window PIE with roughly 12 boosting balls' worth of puffs, script calls included.
+- **Own effect in one game:** a game can swap the shared dust for its own by overriding `FxDust` on its ball and leaving out the call to the parent (`BP_DR_Ball` does, for foam).
 - **Switched off, not deleted:** `NS_Rolling` and the `RollingDirt` component (`BP_Lobby_PC` refers to it).
 - **Lesson:** mixing a floor colour toward white washes out dark floors; multiply it instead.
 
@@ -231,7 +232,7 @@ The round logic is in the minigame bases; `BP_CookieCrumble_GM` rebuilds the flo
 5. **End:** the last ball standing wins, gets a round win, and is lifted above the arena for the finale. A solo round just ends. A player who leaves counts as out.
 6. **Again:** after 10 s (`secondsBetweenRounds`) the floors are rebuilt and everyone floats again. Wins carry over until the host leaves.
 
-`BP_Minigame_GS` replicates `Phase` (0 waiting, 1 playing, 2 over), `LobbyOpen`, `Countdown`, `RoundNumber`, `WinnerName` and `WinnerBall`. The player state has `isPlayerAlive`, `BallIndex` (colour, kept for the whole match) and `RoundWins`.
+`BP_Minigame_GS` replicates `Phase` (0 waiting, 1 playing, 2 over), `LobbyOpen`, `Countdown`, `RoundNumber`, `WinnerName` and `WinnerBall`. The player state has `isPlayerAlive`, `BallIndex` (the seat, kept for the whole match; the colour is `LookMain` since 25 December 2026, see [seats and colours](customise.md#seats-and-colours-25-december-2026)) and `RoundWins`.
 
 Each ball gets its own colour (`ColorIndex` and `BallColours` on `BP_Character`), and the camera starts tilted down toward the middle (set on the controller).
 
@@ -386,7 +387,7 @@ Things a new map, ball, material or widget must follow, from the December playte
 - **Generators run headless, never in the open editor** (`UnrealEditor-Cmd BallMania.uproject -run=pythonscript -script=... -unattended -nosplash -nullrhi`): loading a map inside a shared editor session can fail silently, and a script once overwrote `HotCookie.umap`.
 - **Shared functions:** before rewriting one, search every Blueprint for the variables it sets. Rewriting `BP_Character.ApplyColour` stopped setting `AppliedColor`, which broke Zombie Tag, Sumo and Hot Bomb looks.
 - **Null guards:** `CreateWidget` can return nothing while a client leaves, the game state can be pending kill for a frame at a map change, and a Select node reads both inputs. Check `IsValid` before using them.
-- **Customise:** one `M_Ball` material takes a black and white pattern texture and two colours; the main colour (`BallIndex`) is the player's identity and must stay unique. Frame menu cameras with `ProjectWorldToScreen`, not field-of-view maths, and judge framing in a 16:9 client window. See [customise.md](customise.md).
+- **Customise:** one `M_Ball` material takes a black and white pattern texture and two colours; the main colour (`LookMain`) is the player's identity and must stay unique. Frame menu cameras with `ProjectWorldToScreen`, not field-of-view maths, and judge framing in a 16:9 client window. See [customise.md](customise.md).
 - **Menus:** keys are handled in `OnPreviewKeyDown` in `WBP_MenuBase` (Slate's own navigation skipped tilted buttons and the stick moved twice); see [Menu navigation](unreal/conventions-and-resources.md#menu-navigation-pad-and-keys). A Rounded Box outline needs `bUseBrushTransparency` to fade with render opacity. Replacing widgets by script copies margins and breaks click events; see [editor-scripting.md](unreal/editor-scripting.md).
 
 ## Board game fixes in shared Blueprints (19 December 2026)

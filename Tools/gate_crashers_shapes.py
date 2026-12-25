@@ -1,5 +1,5 @@
 """Gate Crashers: every hole's outline and every number that makes the gates harder. One place, three readers:
-  the Blueprints   defaults() gives the arrays the host judges with and the gate is drawn from
+  the Blueprints   defaults() gives the arrays each ball and the host judge with (BP_GC_Frame has the outlines) and the gate is drawn from
   the material     hole_mask() is the code of the hole mask in M_GC_Gate, with the same points in it
   Blender          assets/gate_crashers_shapes_kit.py builds the walls and one rim for each shape from OUTLINES
 Change a shape or a number here, then: python Tools/gate_crashers_shapes.py (checks everything by arithmetic), rebuild the
@@ -66,8 +66,12 @@ TUNE = dict(
     Shouts=["", "BLUE HOLES: JUMP!", "FEWER HOLES!", "FASTER!", "SMALLER HOLES!", "FASTER!", "MORE JUMPS!", "THEY SLIDE!", "FASTER!", "SMALLER HOLES!", "FASTER!", "TOP SPEED!"],
 )
 SINGLE = dict(FirstGateAt=3.0, RevealAhead=0.3, SizeJitter=0.1, HoleGap=8.0, GapLeast=0.45, GapMost=1.55, SlideReach=110.0, FitMargin=MARGIN,
-              AirTop=APEX + 14, AirDrop=0.2, HalfNarrow=HALF_NARROW, HalfWide=HALF_WIDE, SettleWait=0.9, AllBackLimit=2, AllBackPause=2.2, LastGate=30,
+              AirTop=APEX + 14, AirDrop=0.2, HalfNarrow=HALF_NARROW, HalfWide=HALF_WIDE, SettleWait=1.9, AllBackLimit=2, AllBackPause=2.2, LastGate=30,
               BackLeast=0.8, ReturnX=-80.0)
+# class defaults of BP_GC_Ball: the wood pushes a ball in front of it to the barbican. Standoff: from the gate's middle to the ball's (25 + the planks).
+# EndRoom: how far before the end of the bridge its time is up, when the ball is against the end wall. ShoveShare, ShoveRate: how much of an overlap
+# with another pushed ball each ball gives way a frame, and at most how fast. TrustReach: how near the gate must be for the host to take a player's place
+PUSHED = dict(Standoff=55.0, EndRoom=50.0, ShoveShare=0.3, ShoveRate=500.0, TrustReach=500.0)
 
 
 def half_width(name):
@@ -233,6 +237,14 @@ def check():
         print("%3d   %5d  %.2f  %.1f   %2d   %.2f   %3d%s | %5.1f s" % (g, sp, wa, at("Gaps", g), at("HoleSizes", g), at("JumpShares", g), at("SlideSpeeds", g), row, t))
         t += wa + BRIDGE / sp + at("Gaps", g)
     print("gate %d would show at %.1f s" % (n + 1, t))
+    rise = (700 - sqrt(700 * 700 - 2 * 980 * (250 - REST))) / 980          # from the deck to 2.5 m up, where the hanging holes of gate 12 begin
+    print("\npushed: the last chance. 0.25 s to react, then roll from rest or at full speed, or jump (%.2f s to a hanging hole)" % rise)
+    for g in range(1, n + 1):
+        push, start = [(x + BRIDGE / 2 - PUSHED["EndRoom"]) / at("Speeds", g) for x in (PUSHED["Standoff"], BRIDGE / 2)]
+        left = max(0, push - .25)
+        rest = PUSH * left * left / 2 if left < ROLL / PUSH else ROLL * left - ROLL * ROLL / 2 / PUSH
+        print("gate %2d  from the middle %.2f s: %3d cm from rest, %3d cm rolling, jump %+.2f s spare | from showing to the end %.2f s wherever you stand"
+              % (g, push, rest, ROLL * left, push - .25 - rise, at("Warnings", g) + start))
     for size in (52., 34.):                  # how long a straight jump is inside the lowest and highest hanging hole
         eff = size - MARGIN
         for drop in (0, SINGLE["AirDrop"]):

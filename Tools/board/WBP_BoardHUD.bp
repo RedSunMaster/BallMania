@@ -38,6 +38,8 @@
 (event `HudTick`
   ; the board's own HUD, over the minigame HUD: round and turn at the top, what to do at the bottom, turn order on the left
   (bind _gs (cast `/Game/BallMania/Board/Core/BP_Board_GS` (`GameplayStatics.GetGameState`)))
+  ; each player's colour by seat, dark enough for the white cards
+  (set `self.Colours` (`/Game/BallMania/Customise/BFL_Look.SeatColours` _gs true))
   (if (== (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.Phase` _gs) 0)
     (`self.SetVisibility` (`self.Root`) "HitTestInvisible")
     (`self.SetVisibility` (`self.Card`) "Collapsed")
@@ -239,7 +241,7 @@
   (`self.SetVisibility` Row "HitTestInvisible")
   (`Widget.SetRenderTranslation` Row (`KismetMathLibrary.MakeVector2D` (`KismetMathLibrary.SelectFloat` 17.0 0.0 _focus) (`/Game/BallMania/Board/Core/BP_Board_PS.RowY` Player)))
   (`Widget.SetRenderOpacity` (`/Game/BallMania/Board/UI/WBP_JarRow.Highlight` Row) (`KismetMathLibrary.SelectFloat` 1.0 0.0 (== Player (`/Game/BallMania/Board/Core/BP_Board_GS.TurnPlayer` State))))
-  (`Image.SetColorAndOpacity` (`/Game/BallMania/Board/UI/WBP_JarRow.Dot` Row) (`|GetArrayItem` _palette (`KismetMathLibrary.Clamp` _id 0 (- (`KismetArrayLibrary.Array_Length` _palette) 1))))
+  (`Image.SetColorAndOpacity` (`/Game/BallMania/Board/UI/WBP_JarRow.Dot` Row) (`|GetArrayItem` _palette (`KismetMathLibrary.Clamp` (`/Game/BallMania/Customise/BFL_Look.MainOf` Player) 0 (- (`KismetArrayLibrary.Array_Length` _palette) 1))))
   (`TextBlock.SetText` (`/Game/BallMania/Board/UI/WBP_JarRow.Label` Row) (`KismetTextLibrary.Conv_StringToText` (`KismetStringLibrary.Left` (`/Game/BallMania/Minigames/Core/BP_Minigame_GS.BallName` State _id) 12)))
   ; crumbs held (shards internally; the price is on the jar card: "15 CRUMBS   NEED 3 MORE"; "held/price" here did not fit the column)
   (`TextBlock.SetText` (`/Game/BallMania/Board/UI/WBP_JarRow.Balance` Row) (`KismetTextLibrary.Conv_StringToText` (`KismetStringLibrary.Conv_IntToString` (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.MatchPoints` Player))))

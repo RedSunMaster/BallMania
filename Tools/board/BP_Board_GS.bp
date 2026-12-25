@@ -114,7 +114,8 @@
     (set `/Game/BallMania/Core/Characters/BP_Character.LookFace` _piece (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.LookFace` Player))
     (set `/Game/BallMania/Core/Characters/BP_Character.LookExtra` _piece (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.LookExtra` Player))
     (set `/Game/BallMania/Core/Characters/BP_Character.LookTrail` _piece (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.LookTrail` Player))
-    ; the colour too: a saved customise colour arrives after the ball is unpossessed, so it changes BallIndex without reaching the piece
+    ; the seat and the chosen colour too: a piece is unpossessed, so it can't read them from its player
+    (set `/Game/BallMania/Core/Characters/BP_Character.LookMain` _piece (`/Game/BallMania/Customise/BFL_Look.MainOf` Player))
     (set `/Game/BallMania/Core/Characters/BP_Character.ColorIndex` _piece (`/Game/BallMania/Minigames/Core/BP_Minigame_PS.BallIndex` Player))))
 
 (event `DrawPiece`

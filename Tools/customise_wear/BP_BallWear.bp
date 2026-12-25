@@ -281,9 +281,17 @@
   (set `self.Cell` (@KSelectInt` 4 (`self.Cell`) (`self.bHappy`)))
   (set `self.Cell` (@KSelectInt` 2 (`self.Cell`) (`self.bBoost`)))
   (set `self.Cell` (@KSelectInt` (`self.Mood`) (`self.Cell`) (< (`GameplayStatics.GetTimeSeconds`) (`self.MoodUntil`))))
+  ; Fresh is 1 for the one frame of a change, on the face and the ball: the anti-aliasing then drops its old picture (Tools/face_crisp.py)
+  (if (`self.bFresh`)
+    (set `self.bFresh` false)
+    (`MaterialInstanceDynamic.SetScalarParameterValue` (`self.FaceMID`) "Fresh" 0.0)
+    (`MeshComponent.SetScalarParameterValueOnMaterials` (`self.Ball`) "Fresh" 0.0))
   (if (!= (`self.Cell`) (`self.CellShown`))
     (set `self.CellShown` (`self.Cell`))
-    (`MaterialInstanceDynamic.SetScalarParameterValue` (`self.FaceMID`) "Cell" (@KConv_IntToDouble` (`self.Cell`)))))
+    (`MaterialInstanceDynamic.SetScalarParameterValue` (`self.FaceMID`) "Cell" (@KConv_IntToDouble` (`self.Cell`)))
+    (`MaterialInstanceDynamic.SetScalarParameterValue` (`self.FaceMID`) "Fresh" 1.0)
+    (`MeshComponent.SetScalarParameterValueOnMaterials` (`self.Ball`) "Fresh" 1.0)
+    (set `self.bFresh` true)))
 
 (fn `Reach`
   (returns (High :type "Float (double-precision)") (Wide :type "Float (double-precision)"))

@@ -190,11 +190,11 @@ async def rules():
     # 4. a crate that lands round a ball
     await until(lambda: height(far) >= 1 and top(host, far) and at(top(host, far)) > clock() + .5, 8, 'a drop on the empty cell')
     box, x, y = top(host, far), *spot(far)
-    await until(lambda: clock() >= at(box) - .15, 4, 'it is about to land')      # a few frames early: put into a box already solid on the client, it is stuck, which play can't do
+    await until(lambda: max(clock(), client_clock() - gp(gm(), 'roundStarted')) >= at(box) - .15, 4, 'it is about to land')      # a few frames early: put into a box already solid on the client, it is stuck, which play can't do
     floor = 2000 + 160 * (gp(box, 'Level') - 1)
     put(ci, x + 20, y, floor + 27)
     spare = gp(top(client, far), 'LandAt') - client_clock()
-    ok('  put under the crate', '%d ms before it lands on the client' % (spare * 1000))
+    ok('  put under the crate', '%d ms before it lands on the client, whose clock is %d ms ahead of the host' % (spare * 1000, (client_clock() - gp(gm(), 'roundStarted') - clock()) * 1000))
     assert spare > 0, 'the test was late: the crate had already landed on the client'
     seen, track, end = [False, False], [[], []], at(box) + 1.3 + trip
     while clock() < end:
@@ -227,13 +227,13 @@ async def rules():
     q = balls(client)[ci].get_actor_location()
     assert p.z > gp(of(host, 'BP_CE_Dock')[0], 'WaterZ') + 20 and points(host)[ci] == points(client)[ci] == had and math.dist((p.x, p.y, p.z), (q.x, q.y, q.z)) < 30, (r1(p), r1(q))
     ok('tide', 'splash at %.1f s, back after %.1f s on %s, points kept' % (t0, back, r1(p)))
-    # 6. the last drop pays double
+    # 6. the last drop pays its level, like any other
     g.set_editor_property('ForceCell', far)
     await until(lambda: clock() > 34, 40, '34 s')
     await grab('play')
     await until(lambda: clock() > 51.3 and all({hi, ci} <= set(balls(w)) for w in (host, client)), 21, '51 s, both balls in')
-    # (51.1 s is when the drop before the last aims its second crate)
-    # both up on the dry, five high by now: a low top floods at 46 s and the next one at 55 s, just when this needs them
+    # (50 s is when the drop before the last is aimed)
+    # both up on the dry, five high by now: a low top floods at 46 s and the next one at 58 s
     assert height(far) >= 3, height(far)
     on_top(ci, far, -40)
     on_top(hi, far, 40)
@@ -241,16 +241,16 @@ async def rules():
     g.set_editor_property('ForceCell', 44)
     await until(lambda: height(44) == level, 4, 'the last drop is announced')
     last = top(host, 44)
-    assert gp(last, 'Worth') == level * 2 and gp(last, 'bDouble') and abs(at(last) - 55) < .02, (gp(last, 'Worth'), at(last))
+    assert gp(last, 'Worth') == level and abs(at(last) - 55) < .02, (gp(last, 'Worth'), at(last))
     await asyncio.sleep(1)
     await grab('last')
     await until(lambda: clock() > at(last) + .2 + trip, 4, 'it lands')
     had = points(host)[ci]
     on_top(ci, 44)
-    await until(lambda: points(host)[ci] == had + level * 2, 3, 'the double lid cracks')
+    await until(lambda: points(host)[ci] == had + level, 3, 'the last lid cracks')
     await grab('crack')
-    await agree('double lid')
-    ok('last drop', 'level %d paid %d' % (level, level * 2))
+    await agree('last lid')
+    ok('last drop', 'level %d paid %d' % (level, level))
     await results()
     await again()
 
@@ -523,11 +523,16 @@ try:
     await dict(rules=rules, landing=landing, round=normal, leave=leave, hide=hide, view=view)[MODE]()
 except Exception as e:
     said.append('FAILED ' + repr(e)[:900])
+    try:
+        said.append("  the client's clock is %d ms ahead of the host's; the host's notes: %s" % ((client_clock() - gp(gm(), 'roundStarted') - clock()) * 1000, words()))
+    except Exception:
+        pass
 finally:
     text = LOG.read_bytes()[start_at:].decode('utf8', 'ignore')
     said.append('log: Accessed None %d, script errors %d, corrections %d' % (text.count('Accessed None'), text.count('Blueprint Runtime Error'), text.count('Server: Error for')))
     said.append('corrections of 2 cm and more: ' + causes(text))
     if mine:
         lose(0)
+        set_lag(0, False)                                    # these stay on in the editor otherwise
         stop_pie()
 '\n'.join(said)

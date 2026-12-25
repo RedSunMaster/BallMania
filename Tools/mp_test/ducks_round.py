@@ -47,7 +47,7 @@ def place(w, x, y, yaw):
     me = mypawn(w)
     for b in {me, balls(srv())[index(me)]}:
         b.character_movement.stop_movement_immediately()
-        b.set_actor_location(V(x, y, 2027), False, True)
+        b.set_actor_location(V(x, y, 2004), False, True)
     u.GameplayStatics.get_player_controller(w, 0).set_control_rotation(u.Rotator(roll=0, pitch=-55, yaw=yaw))
 
 

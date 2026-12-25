@@ -88,7 +88,7 @@ async def trip():
         await inside(host, client)
         points = {i: p for i, p, _, _ in rows(host)}
         rec['points'] = points
-        if len(set(points.values())) < 2: gp(gm(), 'Score').call_method('AddScore', (G.get_player_controller(host, 0), 3))      # forced: no dice
+        if len(set(points.values())) < 2 and gp(gm(), 'Score') != 'ERR': gp(gm(), 'Score').call_method('AddScore', (G.get_player_controller(host, 0), 3))      # forced: no dice
         gm().call_method('FinishMinigame')
         await until(lambda: all(gp(gs(w), 'Phase') == 2 for w in worlds()), 10, 'the results')
         await asyncio.sleep(1.5)

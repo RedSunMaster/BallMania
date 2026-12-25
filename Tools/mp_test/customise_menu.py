@@ -67,11 +67,19 @@ async def keys():
         await press(m, NEXT)
     assert gp(m, 'Tab') == 0, 'tabs do not go round'
     await press(m, PREV); assert gp(m, 'Tab') == 5, 'back from the first tab'
-    # COLOUR: a trim-only colour becomes the trim and the next pick is still the main colour; closing shows what is equipped
+    # COLOUR: any colour nobody else shows can be main; one that is taken becomes the trim and the next pick is the main colour again
     await press(m, NEXT)
-    main, free = gp(m, 'Colour'), next(i for i in (3, 7, 9) if m.call_method('CanBeMain', (i,)) and i != gp(m, 'Colour'))
-    m.call_method('Equip', (13,)); assert (gp(m, 'Colour'), gp(m, 'Secondary')) == (main, 13), 'trim only'
-    m.call_method('Equip', (free,)); assert (gp(m, 'Colour'), gp(m, 'Secondary')) == (free, 13), 'the pick after a trim-only colour'
+    seat = lambda: gp(pc(host).get_editor_property('player_state'), 'BallIndex')
+    was, n = seat(), len(D.get_editor_property('Colours'))
+    taken = [gp(p, 'LookMain') for p in gs(host).get_editor_property('player_array') if p != pc(host).get_editor_property('player_state')]
+    assert [i for i in range(n) if not m.call_method('CanBeMain', (i,))] == sorted(taken), ('taken', taken)
+    free = next(i for i in (29, 23, 33) if i not in taken and i != gp(m, 'Colour'))
+    if taken:
+        main = gp(m, 'Colour')
+        m.call_method('Equip', (taken[0],)); assert (gp(m, 'Colour'), gp(m, 'Secondary')) == (main, taken[0]), 'a taken colour'
+        assert 'TAKEN' not in str(m.call_method('ItemLabel')), 'it is the trim now'
+    m.call_method('Equip', (free,)); assert gp(m, 'Colour') == free, 'a new colour as main'
+    await asyncio.sleep(.4); await shoot(host, 'menu_new_main')
     want = [gp(m, k) for k in MINE]
     await press(m, NEXT, NEXT); m.call_method('SetSel', (6,)); await asyncio.sleep(.3)       # trying on another hat, not equipped
     assert saved() == want, ('saved', saved(), want)
@@ -83,9 +91,10 @@ async def keys():
     me = pc(host).get_editor_property('player_state').get_player_name()
     for w in worlds():
         ps = next(p for p in gs(w).get_editor_property('player_array') if p.get_player_name() == me)
-        got = [gp(ps, k) for k in ('BallIndex', 'LookPattern', 'LookHat', 'LookFace', 'LookExtra', 'LookTrail')]
+        got = [gp(ps, k) for k in ('LookMain', 'LookPattern', 'LookHat', 'LookFace', 'LookExtra', 'LookTrail')]
         assert got == want, ('machine', w.get_name(), got, want)
         await shoot(w, 'after_%s' % ('host' if w == host else 'client'))
+    assert seat() == was, 'the seat changed with the colour'
     return dict(ok=out, look=want)
 
 

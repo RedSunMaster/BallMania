@@ -28,3 +28,70 @@
     (`MaterialInstanceDynamic.SetTextureParameterValue` _skin "Pattern" (`|GetArrayItem` _patterns (`KismetMathLibrary.Clamp` Pattern 0 (- (`KismetArrayLibrary.Array_Length` _patterns) 1)))))
   (if (`KismetSystemLibrary.IsValid` Hat)
     (`self.DressMesh` Hat (`|GetArrayItem` _hats (`KismetMathLibrary.Clamp` HatIndex 0 (- (`KismetArrayLibrary.Array_Length` _hats) 1))) Secondary)))
+
+(fn `MainOf`
+  (params (Who :type "PlayerState Object Reference"))
+  (returns (Main :type Integer))
+  ; a player's main colour, a place in the catalogue's Colours. BallIndex is only the seat (0 to 11, never shared), so it says what a
+  ; player's colour is only until they have chosen one. -1: no seat yet
+  (bind (_ps _ok) (cast `/Game/BallMania/Minigames/Core/BP_Minigame_PS` Who :!pure true))
+  (if _ok
+    (return (@KSelectInt` (`@PS.LookMain` _ps) (`@PS.BallIndex` _ps) (>= (`@PS.LookMain` _ps) 0)))
+    (else
+      (return -1))))
+
+(fn `SeatMain`
+  (params (State :type "GameStateBase Object Reference") (Seat :type Integer))
+  (returns (Main :type Integer))
+  (locals (Found :type Integer))
+  ; the main colour of whoever sits in this seat; the seat's own colour when nobody does (a bot, or a player who left)
+  (set `local.Found` (mod (@KMax` Seat 0) 12))
+  (if (@SIsValid` State)
+    (for _who (`GameStateBase.PlayerArray` State)
+      (bind (_ps _ok) (cast `/Game/BallMania/Minigames/Core/BP_Minigame_PS` _who :!pure true))
+      (if _ok
+        (if (and (== (`@PS.BallIndex` _ps) Seat) (>= (`@PS.LookMain` _ps) 0))
+          (set `local.Found` (`@PS.LookMain` _ps))))))
+  (return (`local.Found`)))
+
+(fn `SeatColours`
+  (params (State :type "GameStateBase Object Reference") (bInk :type Boolean))
+  (returns (Colours :type "Array of LinearColor Structure"))
+  (locals (Out :type "Array of LinearColor Structure"))
+  ; twelve colours by seat, as every HUD's Colours array wants them: each player's chosen colour, or the seat's own. bInk gives the darker
+  ; ones that can be read on a white card
+  (bind _looks (`self.Catalog`))
+  (if bInk
+    (set `local.Out` (`@CAT.Inks` _looks))
+    (else
+      (set `local.Out` (`@CAT.Colours` _looks))))
+  (@AResize` (`local.Out`) 12)
+  (if (@SIsValid` State)
+    (for _who (`GameStateBase.PlayerArray` State)
+      (bind (_ps _ok) (cast `/Game/BallMania/Minigames/Core/BP_Minigame_PS` _who :!pure true))
+      (if _ok
+        (if (and (and (>= (`@PS.BallIndex` _ps) 0) (< (`@PS.BallIndex` _ps) 12)) (>= (`@PS.LookMain` _ps) 0))
+          (if bInk
+            (@ASet` (`local.Out`) (`@PS.BallIndex` _ps) (`|GetArrayItem` (`@CAT.Inks` _looks) (@KClamp` (`@PS.LookMain` _ps) 0 (- (@ALength` (`@CAT.Inks` _looks)) 1))))
+            (else
+              (@ASet` (`local.Out`) (`@PS.BallIndex` _ps) (`|GetArrayItem` (`@CAT.Colours` _looks) (@KClamp` (`@PS.LookMain` _ps) 0 (- (@ALength` (`@CAT.Colours` _looks)) 1))))))))))
+  (return (`local.Out`)))
+
+(fn `FreeMain`
+  (params (State :type "GameStateBase Object Reference") (Who :type "PlayerState Object Reference") (Prefer :type Integer))
+  (returns (Main :type Integer))
+  (locals (Found :type Integer) (Try :type Integer) (bUsed :type Boolean))
+  ; for a player who has not chosen a colour: Prefer, or the first one after it that no other player shows
+  (bind _looks (`self.Catalog`))
+  (set `local.Found` -1)
+  (for _i (range (@ALength` (`@CAT.Colours` _looks)))
+    (if (< (`local.Found`) 0)
+      (set `local.Try` (mod (+ _i (@KMax` Prefer 0)) (@ALength` (`@CAT.Colours` _looks))))
+      (set `local.bUsed` false)
+      (for _who (`GameStateBase.PlayerArray` State)
+        (if (!= _who Who)
+          (if (== (`self.MainOf` _who) (`local.Try`))
+            (set `local.bUsed` true))))
+      (if (not (`local.bUsed`))
+        (set `local.Found` (`local.Try`)))))
+  (return (@KMax` (`local.Found`) 0)))

@@ -180,6 +180,9 @@ Swapping Buttons for `WBP_Button` (17 December 2026, `Tools/ui_button.py`) added
 - Saving an unchanged texture still rewrites its `.uasset` (`T_Key_R` this time). Revert a test change before it is saved, not after.
 - Scale crops of captures up with nearest-neighbour (`PIL.Image.NEAREST`) to judge edges; any smoothing filter hides the stair steps you are looking for.
 
+- To see what anti-aliasing does over time, save consecutive frames with the console command `shot filename=<path> -nosuffix` from a Slate post-tick callback, under a global time dilation of 0.0001. Don't pause: a paused view keeps its old history. Set `r.TSR.ShadingRejection.Flickering.AdjustToFrameRate 0` meanwhile, and throw the first few pictures away. Always run a control with `r.AntiAliasingMethod 0`. Judge only the part of the picture you mean: grass and water shimmer too. `shot` sent to a client's world still saved the host's window. See `Tools/mp_test/face_change.py`.
+- To make TSR forget one object for a frame, let its material say it was far to the LEFT a frame ago (Previous Frame Switch into World Position Offset). Far to the right is stored as 0, which the engine reads as "no motion written", and nothing happens. `r.TSR.Resurrection` must be 0 too. `ShowFlag.VisualizeTemporalUpscaler 1` shows whether the motion arrives. See `Tools/face_crisp.py`.
+
 ## Enhanced Input in Blueprint subclasses
 
 A child controller that handles an input action its parent also handles doesn't replace the parent's handler: both run. `BP_PvB_PC` handles `IA_Move` itself, so it sets `bCustomMove`, which turns off the base handler in `BP_PlayerController_Base`.

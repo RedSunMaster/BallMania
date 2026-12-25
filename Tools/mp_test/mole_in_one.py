@@ -343,7 +343,7 @@ async def rematch(gm,server,client,cup):
 
 
 async def assign_indices(server,client):
-    # Only use the normal server-side character selection event, before GO.
+    # The seats are swapped on the server before GO: choosing a colour no longer moves the seat (docs/customise.md).
     # The two machines keep their real controllers, player states and network authority.
     requested=globals().get("MIO_HOST_INDEX",5)
     assert requested in (0,5)
@@ -351,8 +351,8 @@ async def assign_indices(server,client):
     auth=(local(server),replica(server,pid(local(client))))
     def colour(b,i):
         ps=prop(b,"player_state")
-        b.get_controller().call_method("Server_SetLook",(i,prop(ps,"LookSecondary"),
-                                prop(ps,"LookPattern"),prop(ps,"LookHat"),0,0,0))
+        ps.set_editor_property("BallIndex",i); b.set_editor_property("ColorIndex",i)
+        ps.force_net_update(); b.force_net_update()
         assert pid(b)==i,(i,pid(b))
     staging=next(i for i in range(12) if i not in (*ids,*(pid(b) for b in auth)))
     colour(auth[0],staging)

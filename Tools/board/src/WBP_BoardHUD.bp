@@ -38,6 +38,8 @@
 (event `HudTick`
   ; the board's own HUD, over the minigame HUD: round and turn at the top, what to do at the bottom, turn order on the left
   $GSB
+  ; each player's colour by seat, dark enough for the white cards
+  (set `self.Colours` (`/Game/BallMania/Customise/BFL_Look.SeatColours` _gs true))
   (if (== (`@MGS.Phase` _gs) 0)
     (`self.SetVisibility` (`self.Root`) "HitTestInvisible")
     (`self.SetVisibility` (`self.Card`) "Collapsed")
@@ -239,7 +241,7 @@
   (`self.SetVisibility` Row "HitTestInvisible")
   (`Widget.SetRenderTranslation` Row (`KismetMathLibrary.MakeVector2D` (`KismetMathLibrary.SelectFloat` 17.0 0.0 _focus) (`@PS.RowY` Player)))
   (`Widget.SetRenderOpacity` (`@ROW.Highlight` Row) (`KismetMathLibrary.SelectFloat` 1.0 0.0 (== Player (`@GS.TurnPlayer` State))))
-  (`Image.SetColorAndOpacity` (`@ROW.Dot` Row) (`|GetArrayItem` _palette (`KismetMathLibrary.Clamp` _id 0 (- (`KismetArrayLibrary.Array_Length` _palette) 1))))
+  (`Image.SetColorAndOpacity` (`@ROW.Dot` Row) (`|GetArrayItem` _palette (`KismetMathLibrary.Clamp` (`/Game/BallMania/Customise/BFL_Look.MainOf` Player) 0 (- (`KismetArrayLibrary.Array_Length` _palette) 1))))
   (`TextBlock.SetText` (`@ROW.Label` Row) (`KismetTextLibrary.Conv_StringToText` (`KismetStringLibrary.Left` (`@MGS.BallName` State _id) 12)))
   ; crumbs held (shards internally; the price is on the jar card: "15 CRUMBS   NEED 3 MORE"; "held/price" here did not fit the column)
   (`TextBlock.SetText` (`@ROW.Balance` Row) (`KismetTextLibrary.Conv_StringToText` (`KismetStringLibrary.Conv_IntToString` (`@MPS.MatchPoints` Player))))

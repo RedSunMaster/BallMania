@@ -249,7 +249,7 @@ def card(name, ext):
     return m
 
 
-puff_card, streak_card = card('SM_PuffCard', 20000), card('SM_StreakCard', 220)
+puff_card, streak_card = card('SM_PuffCard', 20000), card('SM_StreakCard', 340)
 path = R + 'BP_BallFX'
 if not E.does_asset_exist(path):
     fac = u.BlueprintFactory(); fac.set_editor_property('parent_class', u.Actor)

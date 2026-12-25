@@ -1,6 +1,6 @@
 # Ducks in a Row
 
-**Status:** built 25 December 2026, tested by script only, enabled (Richard, 25 December 2026), not hand-played yet ([as built](#as-built-25-december-2026), [playtest notes](#playtest-notes)). Rules revised the same day ([what changed](#changes-25-december-2026)). Every number is a starting point to tune by playing. From [minigame-ideas.md](../minigame-ideas.md#15-ducks-in-a-row), whose version is older; build with the [playbook](README.md).
+**Status:** built 25 December 2026, tested by script only, enabled (Richard, 25 December 2026), played once by hand by Richard, before the balls were lowered ([as built](#as-built-25-december-2026), [playtest notes](#playtest-notes)). Rules revised the same day ([what changed](#changes-25-december-2026)). Every number is a starting point to tune by playing. From [minigame-ideas.md](../minigame-ideas.md#15-ducks-in-a-row), whose version is older; build with the [playbook](README.md).
 
 ## At a glance
 
@@ -93,7 +93,19 @@ Different from the concept: a roll-top tub standing in a room, suds on the rim a
 | Blueprints | `Saved/new_games/2026-12-25/ducks/game/install.py` (`check`, `graphs`, `verify`, `save`). Its `src/` holds the graphs as text; `logic_test.py` runs them without the editor |
 | Map and gallery | `Tools/ducks_build.py`, placements in `Tools/ducks_layout.py` |
 | Meshes, sounds, icons | `Tools/ducks_import.py`, `Tools/audio/make_bath_audio.py`, `Tools/ducks_icons.py` |
-| Test in Play | `Tools/mp_test/ducks_round.py` (`rules`, `round`, `leave`) |
+| Foam round the balls | `Tools/ducks_foam.py` (`check`, `preview`; `material()` and `card()` in the editor) |
+| Test in Play | `Tools/mp_test/ducks_round.py` (`rules`, `round`, `leave`), `Tools/mp_test/ducks_float.py` (depth and foam), `Tools/mp_test/ducks_obstacles.py` (soaps, sponge and swim ring stop a ball) |
+
+### Floating balls and foam (25 December 2026, tested by script only)
+
+Richard: "the balls should be semi submerged with foam effects around them when they move".
+
+- **Depth** is `SINK` (24) in `Tools/ducks_layout.py`: 43% of a ball is under. After changing it, run `ducks_build.sink()` with the map open. It lowers floor, solids, walls and start markers together. Past about 26 the mouths go under.
+- **Faces** look 28 degrees higher in this game (`BP_DR_Ball.FaceUp`), or the mouth would be under water. The hat tips back with them.
+- **Foam** is one flat card per ball (`FoamCard`, `M_DR_BallFoam`, `Tools/ducks_foam.py`): a thin ring at rest, a bow wave and a wake when rolling, bigger in a boost. Every machine works it out from the ball it sees; nothing is sent. The numbers are in the ball's `Water` category.
+- `BP_DR_Ball.FxDust` replaces the shared dust and landing rings. Chosen boost trails stay.
+- Ducks have no foam of their own: white behind every duck would hide the bandanas.
+- **Lesson:** an unlit white of 0.95 comes out grey after the game's tone curve. The foam's white is 1.5.
 
 ## Round timeline
 
@@ -179,15 +191,15 @@ Units are cm, relative to the water (`FloorZ`; water at z 2000 like the template
                                                 ~ = loose duckling
 ```
 
-- **Water:** a flat floor, 3200 x 2000, rounded at the ends like a tub. Balls roll on the soapy surface (the floor is the water; nothing sinks). Invisible Pawn-only walls (400 high) along the inside of the tub.
-- **Obstacles** (solid, 60 to 80 high, over the 45 step):
+- **Water:** drawn at z 2000, 3200 x 2000, rounded at the ends like a tub. It has no collision. Balls roll on a hidden floor 24 under it (`DR_Bed`), so they [float](#floating-balls-and-foam-25-december-2026-tested-by-script-only) 43% under. Soaps, sponge and swim ring stand on that floor too, so 24 of their height is under water. Invisible Pawn-only walls run along the inside of the tub, up to 400 above the water.
+- **Obstacles** (solid, 60 to 80 high; `BP_DR_Ball` steps up 10 instead of the shared 45, so nothing rolls onto them):
   - three soap bars, 250 x 150 x 60;
   - a sponge, 300 x 200 x 80;
   - a striped swim ring, 300 across and 80 high.
 
   Lines wrap round them, and a cutter has to read the way round.
 - **Drain:** at the centre, a flat chrome ring 200 across, with the plug and its chain. Visual only; nothing falls in.
-- **Spawn markers:** 12 in a ring round the drain, about 700 out, facing it, 92 above the water. That leaves room for three ducks behind each ball.
+- **Spawn markers:** 12 in a ring round the drain, about 700 out, facing it, 92 above the hidden floor. That leaves room for three ducks behind each ball.
 - **Patch spots:** random, the whole patch inside the walls. Each duck at least 100 from walls and obstacles, and 150 from every ball where there is room.
 
 ## Blueprints
@@ -530,9 +542,14 @@ docs/implementation.md and docs/minigame-framework.md. Tick the checklist.
 | After the review: arrow to the next patch | Pointed right at 0 and 150 ms, gone when the patch was on screen or taken, not drawn on the host for the client's ball |
 | After the review: host HUD and results at 0 ms | On screen. Earlier pictures without them were the capture's fault |
 | After the review: normal round and a leaver, 0 ms | 92 and 56, 37 cuts, second round clean. All 24 of the leaver's ducks went loose |
+| 25 December 2026, floating balls and foam, 0 ms | On both machines: 43% under at rest, foam ring at rest, bow wave and a 120 cm wake rolling, 181 cm in a boost, fading over a second or two after a stop. A ball thrown up loses its foam and makes a splash of it on landing. The swim ring and the tub's side still stop a ball. Pictures: `Saved/playtest25b/ducks/shots/` |
+| Faces, hats and extras with the lifted head | Eight looks seen close up: eyes and mouths clear of the water. A scarf and a pipe touch it |
+| Rules run again with the lowered balls, 0 ms | Collecting, cuts, refusals, five bells, whirlpool and results agreed on both machines; 13 corrections, balls moved by force |
+| 25 December 2026, soaps stop balls (Richard), 0 ms | Before: balls got over a soap in 79 of 96 tries, since its collision has a gentle shoulder 42 above the floor and a ball stepped up 45. With the step at 10: 0 of 160, rolling and boosting at all five obstacles from eight sides, host and client; at 75 ms each way 0 of 80 from four sides, no corrections. Floating and rules tests passed again |
+| A ball standing beside a soap, rammed into it by a boost | Can still be thrown up onto the soap (4 of 6 at 0 ms, 1 of 6 at 75 ms each way): that is a launch through the air, left as it is |
 | `Accessed None` | 0 in every run |
 | Corrections | Normal round, 0 ms: 15 and 7 in two runs, up to 64 cm, mostly in boosts. Rules at 150 ms: 54, of which 35 were the test moving balls and one boost gave five of 21 to 30 cm. After the review: 11 in the normal round at 0 ms; 97 in the rules at 150 ms, which now move the balls by force more often, so the two can't be compared |
 
-**Not tried:** more than two real players, showdowns, the board, a full round at 150 ms, how the sounds sound.
+**Not tried:** the foam with lag or with more than two balls, more than two real players, a full round at 150 ms, how the sounds sound. Showdown and board: one short round of each passed (host and one client, no lag, ended by the test after about 10 s).
 
 **For Richard:** does losing the ducks behind the one that was touched feel fair? Is the double last bell right? Is the teal too deep?
