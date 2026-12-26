@@ -303,6 +303,8 @@
   (set `self.Small` (`@KM.SelectFloat` (`@KM.FClamp` (/ _high 1100.0) 0.1 1.0) 1.0 (> (`GameplayStatics.GetNumLocalPlayerControllers`) 1)))
   (`self.SetRenderScale` (`self.Catalogue`) (`@KM.MakeVector2D` (`self.Small`) (`self.Small`)))
   (if (> _wide 1.0)
+    ; the catalogue is 1520 wide: with 40 on each side it needs 1600
+    (`self.SetRenderScale` (`self.Catalogue`) (`@KM.MakeVector2D` (`@KM.FMin` (`self.Small`) (/ _wide 1600.0)) (`@KM.FMin` (`self.Small`) (/ _wide 1600.0))))
     (set `self.Small` (`@KM.FMin` (`self.Small`) (/ _wide (`self.PageWide`)))))
   (`self.SetRenderScale` (`self.Setup`) (`@KM.MakeVector2D` (`self.Small`) (`self.Small`))))
 

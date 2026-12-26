@@ -14,7 +14,9 @@
   ; the party card at the top right, the buttons at the bottom, STARTING IN 3 at the top left
   (if (and _bsuccess _bsuccess_2)
     (if (and (`KismetSystemLibrary.IsValid` _asbp_minigame_gs) (`KismetSystemLibrary.IsValid` _asbp_lobby_pc))
-      (`self.Draw` _asbp_minigame_gs _asbp_lobby_pc InDeltaTime))))
+      (`self.Draw` _asbp_minigame_gs _asbp_lobby_pc InDeltaTime)
+      ; the strip stays centred, but on a narrow screen it moves left to end 600 from the right, clear of the party card
+      (`self.SetRenderTranslation` (`self.Strip`) (`KismetMathLibrary.MakeVector2D` (`KismetMathLibrary.FMin` 0.0 (- (- (* (`KismetMathLibrary.BreakVector2D` (`SlateBlueprintLibrary.GetLocalSize` MyGeometry)) 0.5) 600.0) (* (`KismetMathLibrary.BreakVector2D` (`self.GetDesiredSize` (`self.Strip`))) 0.5))))))))
 
 (event `Draw`
   (params (State :type "/Game/BallMania/Minigames/Core/BP_Minigame_GS Object Reference") (Player :type "/Game/BallMania/Lobby/BP_Lobby_PC Object Reference") (Dt :type "Float (double-precision)"))

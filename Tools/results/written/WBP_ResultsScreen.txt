@@ -106,8 +106,11 @@
   (`self.FindTitle` State)
   (`self.ShowPart` (`self.TitleBox`) (and (> (`self.T`) 0.25) (or (`self.bWinner`) (> (`self.T`) 0.6))))
   (set `self.CardLeft` (- (`self.Wide`) (+ 40.0 (`/Game/BallMania/UI/Results/WBP_SideCard.Width` (`self.Card`)))))
-  ; over the winner, 670 from the left on a 16:9 screen; moved left when a long name would come near the card
-  (set `self.MiddleX` (`KismetMathLibrary.FMax` (- (`self.Wide`) 1250.0) (* 0.5 (- (`self.Wide`) 880.0))))
+  ; over the winner, 670 from the left on a 16:9 screen; on a narrow one the middle of what is free left of the card. The camera puts the winner there too.
+  ; FitTitle moves the title left when a long name would come near the card
+  (set `self.MiddleX` (`KismetMathLibrary.FMax` (- (`self.Wide`) 1250.0) (* 0.5 (`self.CardLeft`))))
+  (if (`KismetSystemLibrary.IsValid` (`self.Shift`))
+    (set `/Game/BallMania/UI/Results/BP_ResultsShift.FromRight` (`self.Shift`) (- (`self.Wide`) (`self.MiddleX`))))
   (set `self.NewKey` (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Concat_StrStr` (`self.Line1`) (`self.Line2`)) (`KismetStringLibrary.Conv_DoubleToString` (`self.CardLeft`))))
   (if (not (`KismetStringLibrary.EqualEqual_StrStr` (`self.NewKey`) (`self.TitleKey`)))
     (set `self.TitleKey` (`self.NewKey`))
@@ -174,13 +177,17 @@
   (`self.ShowPart` (`self.Fit2`) (not (`KismetStringLibrary.IsEmpty` (`self.Line2`))))
   ; the lines stand closer than the font puts them
   (`VerticalBoxSlot.SetPadding` (`WidgetLayoutLibrary.SlotAsVerticalBoxSlot` (`self.Fit2`)) (make `Margin` 0.0 (* -62.0 (`self.BaseScale`))))
-  (set `self.FreeWide` (- (`self.CardLeft`) 90.0))
+  ; and never wider than twice the room left of its middle, 52 from the screen's edge: the tilt of 2 degrees and the outline take up to 10 of it
+  (set `self.FreeWide` (`KismetMathLibrary.FMin` (- (`self.CardLeft`) 90.0) (* 2.0 (- (`self.MiddleX`) 52.0))))
   (`ScaleBox.SetUserSpecifiedScale` (`self.Fit1`) (`self.BaseScale`))
   (`ScaleBox.SetUserSpecifiedScale` (`self.Fit2`) (`self.BaseScale`))
   (`self.ForceLayoutPrepass` (`self.TitleBox`))
   (set `self.Wide1` (`KismetMathLibrary.BreakVector2D` (`self.GetDesiredSize` (`self.Fit1`))))
   (`ScaleBox.SetUserSpecifiedScale` (`self.Fit1`) (* (`self.BaseScale`) (`KismetMathLibrary.FMin` 1.0 (/ (`self.FreeWide`) (`KismetMathLibrary.FMax` 1.0 (`self.Wide1`))))))
   (set `self.Wide2` (`KismetMathLibrary.BreakVector2D` (`self.GetDesiredSize` (`self.Fit2`))))
+  ; on a narrow screen the gap shrinks with the lines, or they touch. 950 is the room for a line on a 16:9 screen beside the wide card: from there up a long
+  ; name keeps the full gap
+  (`VerticalBoxSlot.SetPadding` (`WidgetLayoutLibrary.SlotAsVerticalBoxSlot` (`self.Fit2`)) (make `Margin` 0.0 (* (* -62.0 (`self.BaseScale`)) (`KismetMathLibrary.FMin` (`KismetMathLibrary.FMin` 1.0 (/ (`self.FreeWide`) (`KismetMathLibrary.FMax` 1.0 (`self.Wide2`)))) (/ (`self.FreeWide`) (`KismetMathLibrary.FClamp` (`self.Wide1`) 1.0 950.0))))))
   (`ScaleBox.SetUserSpecifiedScale` (`self.Fit2`) (* (`self.BaseScale`) (`KismetMathLibrary.FMin` 1.0 (/ (`self.FreeWide`) (`KismetMathLibrary.FMax` 1.0 (`self.Wide2`))))))
   (`self.ForceLayoutPrepass` (`self.TitleBox`))
   (set `self.WideAll` (`KismetMathLibrary.BreakVector2D` (`self.GetDesiredSize` (`self.TitleBox`))))

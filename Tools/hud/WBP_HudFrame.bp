@@ -18,9 +18,12 @@
   (`self.NewPhase` State)
   (`self.ShowPart` (`self.Root`) (or (`self.InPlay`) (`self.InCount`)))
   (if (or (`self.InPlay`) (`self.InCount`))
+    (`self.FitZones`)
     (`self.DrawTop` State)
     (if (>= (`self.Now`) (`self.NextBoard`))
       (set `self.NextBoard` (+ (`self.Now`) 0.2))
+      (bind _colours (`/Game/BallMania/Customise/BFL_Look.SeatColours` State true))
+      (set `self.Colours` _colours)
       (`self.PickBoard` State)
       (`self.ReadScores` State)
       (`self.SortScores`)
@@ -32,6 +35,26 @@
     (`self.DrawRole` PC)
     (`self.DrawSpectate` PC State)
     (`self.DrawWorld` PC)))
+
+(event `FitZones`
+  ; a screen narrower than 16:9 has less width in UI units: every zone shrinks by the same share, towards its own anchor, so zones that
+  ; clear each other at 16:9 do at any narrower shape
+  (bind (_w _h) (`@KM.BreakVector2D` (/ (`WidgetLayoutLibrary.GetViewportSize`) (`WidgetLayoutLibrary.GetViewportScale`))))
+  (set `self.Fit` (`@KM.SelectFloat` (`@KM.FClamp` (/ _w (`self.FullWidth`)) 0.0 1.0) 1.0 (> _w 1.0)))
+  (`self.FitZone` (`self.ZoneScores`) 0.0 0.0)
+  (`self.FitZone` (`self.ZoneFeed`) 0.0 0.0)
+  (`self.FitZone` (`self.ZoneTop`) 0.5 0.0)
+  (`self.FitZone` (`self.ZoneGoal`) 1.0 0.0)
+  (`self.FitZone` (`self.ZoneRole`) 1.0 0.0)
+  (`self.FitZone` (`self.ZoneControls`) 0.5 1.0)
+  (`self.FitZone` (`self.ZoneSpectate`) 0.5 1.0)
+  (`self.FitZone` (`self.ZoneStatus`) 1.0 1.0))
+
+(event `FitZone`
+  (params (Zone :type "Widget Object Reference") (PX :type "Float (double-precision)") (PY :type "Float (double-precision)"))
+  ; at full size the pivot is the middle again: ZoneScores and ZoneRole are tilted about it
+  (`self.SetRenderTransformPivot` Zone (`@KM.MakeVector2D` (`@KM.SelectFloat` PX 0.5 (< (`self.Fit`) 1.0)) (`@KM.SelectFloat` PY 0.5 (< (`self.Fit`) 1.0))))
+  (`self.SetRenderScale` Zone (`@KM.MakeVector2D` (`self.Fit`) (`self.Fit`))))
 
 (event `NewPhase`
   (params (State :type "@GS Object Reference"))
@@ -95,7 +118,7 @@
   ; the title is big until GO, then shrinks away and leaves its name beside the clock for the first seconds
   (`self.ShowPart` (`self.TitleBox`) (> _big 0.0))
   (`self.SetRenderOpacity` (`self.TitleBox`) _big)
-  (`self.SetRenderScale` (`self.TitleBox`) (`@KM.MakeVector2D` (+ 0.45 (* 0.55 _big)) (+ 0.45 (* 0.55 _big))))
+  (`self.SetRenderScale` (`self.TitleBox`) (`@KM.MakeVector2D` (* (`self.Fit`) (+ 0.45 (* 0.55 _big))) (* (`self.Fit`) (+ 0.45 (* 0.55 _big)))))
   (`self.ShowPart` (`self.ZoneTop`) (`self.InPlay`))
   (`self.ShowPart` (`self.TitlePill`) (and (< _since (`self.TitleSeconds`)) (<= (`@KS.Len` (`@TXT.Conv_TextToString` (`TextBlock.GetText` (`self.TitleText`)))) (`self.TitleMaxLetters`))))
   (`self.SetRenderOpacity` (`self.TitlePill`) (`@KM.FClamp` (/ (- (`self.TitleSeconds`) _since) 0.4) 0.0 1.0))
@@ -454,7 +477,7 @@
   (bind (_x _y) (`@KM.BreakVector2D` (`SlateBlueprintLibrary.AbsoluteToLocal` (`self.GetCachedGeometry` (`self.Root`)) (`SlateBlueprintLibrary.LocalToAbsolute` (`self.GetCachedGeometry` (`self.ZoneTop`)) (`@KM.MakeVector2D` 0.0 0.0)))))
   (bind (_w _h) (`@KM.BreakVector2D` (`self.GetDesiredSize` (`self.ZoneTop`))))
   (bind (_rw _rh) (`@KM.BreakVector2D` (`SlateBlueprintLibrary.GetLocalSize` (`self.GetCachedGeometry` (`self.Root`)))))
-  (return (`@KM.SelectFloat` 0.0 (+ _y (`@KM.FMax` (`self.AlertReserve`) (+ _h 46.0))) (and (> _rh 0.0) (> _y (* 0.5 _rh)))) (+ _x (* 0.5 _w))))
+  (return (`@KM.SelectFloat` 0.0 (+ _y (`@KM.FMax` (`self.AlertReserve`) (+ _h 46.0))) (and (> _rh 0.0) (> _y (* 0.5 _rh)))) (+ _x (* 0.5 (* (`self.Fit`) _w)))))
 
 (fn `KeepClear`
   (params (X :type "Float (double-precision)") (Y :type "Float (double-precision)"))

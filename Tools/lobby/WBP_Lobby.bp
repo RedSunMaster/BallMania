@@ -14,7 +14,11 @@
   (bind (_pc _ispc) (cast `@LPC` (`self.GetOwningPlayer` self) :!pure true))
   (if (and _isgs _ispc)
     (if (and (`@SYS.IsValid` _gs) (`@SYS.IsValid` _pc))
-      (`self.Draw` _gs _pc InDeltaTime))))
+      (`self.Draw` _gs _pc InDeltaTime)
+      ; the strip stays centred, but on a narrow screen it moves left to end 600 from the right, clear of the party card
+      (bind (_wide _high) (`@KM.BreakVector2D` (`SlateBlueprintLibrary.GetLocalSize` MyGeometry)))
+      (bind (_strip _striphigh) (`@KM.BreakVector2D` (`self.GetDesiredSize` (`self.Strip`))))
+      (`self.SetRenderTranslation` (`self.Strip`) (`@KM.MakeVector2D` (`@KM.FMin` 0.0 (- (- (* _wide 0.5) 600.0) (* _strip 0.5))) 0.0)))))
 
 (event `Draw`
   (params (State :type "@GS Object Reference") (Player :type "@LPC Object Reference") (Dt :type "Float (double-precision)"))

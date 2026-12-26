@@ -4,6 +4,8 @@
 
 "Sticker book". Richard, 15 December 2026: screens needn't be identical, but the look is consistent throughout the game. Textures and the font (`F_Sticker`, Lilita One) are in `Content/BallMania/UI/Style`; the reusable widgets are in `Content/BallMania/UI/Widgets`.
 
+Screens narrower than 16:9 (26 December 2026, tested by script only): the UI scale follows the height, so 16:10 is 1728 units wide and 4:3 is 1440. A centred piece and one hung from a side can then meet. Shrink or move them by the width in the graph (`WBP_HudFrame.FitZones`, `WBP_HostMenu.FitPage`, `WBP_Lobby` Tick, `WBP_ResultsScreen.DrawTitle`), and leave 1920 and wider as it is. A label that may be too long for its button: `LabelRoom` on `WBP_Button` (0 is off).
+
 | Element | Look |
 |---|---|
 | Button | A `WBP_Button`: a pill with white text, tilted 1 to 3 degrees. Bright colours for actions, Slate (69, 74, 92) for back and close |

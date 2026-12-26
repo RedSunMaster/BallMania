@@ -164,6 +164,8 @@ Learned:
 
 `Village_Well` uses `SM_Street_Well`. The separate rim stones left a gap between the outside and the water basin. `Tools/blender/assets/props_street.py` joins the two rings before normal recalculation and projects UVs on each face. Reimport just that mesh via `import_props(names=['SM_Street_Well'])`. A capture from (65, -776, 1644) towards (90, -880, 1540) shows water below the bucket.
 
+**Narrow screens (26 December 2026, tested by script only):** the strip is centred, but on 16:10 and 4:3 `WBP_Lobby`'s Tick moves it left so that it ends 600 from the right, clear of the card. If the card gets wider, change that 600 and `CardEdge` in `WBP_StationPrompt`. The game catalogue shrinks below 1600 wide (0.9 at 4:3), and its eight game buttons shrink a name longer than `LabelRoom` (244).
+
 ## Steam and join codes
 
 `BallSessionSubsystem` is a small C++ plugin that talks to Steam directly (the Advanced Sessions plugin had no release for 5.9). Building it needs Visual Studio Build Tools and the .NET Framework 4.8 SDK. Close the editor first.

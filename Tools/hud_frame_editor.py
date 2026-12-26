@@ -38,7 +38,7 @@ VARS = {
     "WBP_HudFeedLine": [("TextSize", F, 1), ("DotEms", F, 1)],
     "WBP_HudScoreRow": [("TextSize", F, 1), ("PicEms", F, 1), ("DotEms", F, 1), ("HighlightColour", COL, 1), ("SeenBall", I, 0), ("bPortrait", BO, 0), ("SeenName", S, 0), ("NameCap", F, 0), ("NameLen", I, 0), ("NameRoom", F, 0), ("SeenMine", BO, 0)],
     "WBP_HudFrame": [(n, F, 0) for n in ("Now", "PhaseAt", "PromptsAt", "NextBoard", "AlertAt", "AlertUntil", "AlertScale", "PromptAlpha",
-                                          "BoostPct", "MarkerUntil", "ValueFrom", "ValueAge", "PlaceSince", "OwnBoostPct", "LabelY", "NoBallAt")]
+                                          "BoostPct", "MarkerUntil", "ValueFrom", "ValueAge", "PlaceSince", "OwnBoostPct", "LabelY", "NoBallAt", "Fit")]
                     + [(n, I, 0) for n in ("SeenPhase", "LastCallout", "LastPts", "MyBall", "MyPts", "MyPos", "Higher", "Total", "WindowAt", "RowAt",
                                            "PlaceShown", "LeftCount", "AlertPri", "NextAt", "DevRows", "DevBolts", "DevExtra", "ScoreLen",
                                            "BoardMode", "Board", "AliveCount", "RowCap", "NoteAt", "SeenPlace", "ShownPlace", "BallBoost")]
@@ -69,6 +69,8 @@ KNOBS = {"WBP_HudFrame": {
         MarkerSeconds=(F, 4.0, "How long YOU floats over your ball at the start."),
         MarkerDelay=(F, 1.4, "When it comes, in seconds after GO: once the big GO! has left the middle of the screen."),
         ValueSeconds=(F, 0.8, "How long +N stays beside your ball.")),
+    "HUD Narrow Screens": dict(
+        FullWidth=(F, 1920.0, "The UI width from which the zones are full size. A narrower screen shrinks them all by its share of it.")),
     "HUD Scores": dict(
         MaxRows=(I, 6, "Most rows on the card (3 to 12). With more players it shows the leader, a gap, then you and your nearest rivals."),
         NameMaxWidth=(F, 230.0, "A longer name ends in dots, on one line; (YOU) counts too. In 1920 x 1080 pixels."),
@@ -595,8 +597,7 @@ async def add_frame(bp, have):
         _slot(t, **VC)
         m = await _add(bp, cls("WBP_HudRing"), "DraftRing", g)
         _slot(m, padding=unreal.Margin(12, 0, 6, 0), **VC)
-    if "Row6" not in have:
-        return dict(BoardMode=-1)
+    return dict(BoardMode=-1, Fit=1.0) if "Row6" not in have else dict(Fit=1.0)
 
 
 NAMES = ("ring", "meter", "feed_line", "score_row", "frame")

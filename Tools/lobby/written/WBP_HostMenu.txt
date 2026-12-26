@@ -721,6 +721,8 @@
   (set `self.Small` (`KismetMathLibrary.SelectFloat` (`KismetMathLibrary.FClamp` (/ _y 1100.0) 0.1) 1.0 (> (`GameplayStatics.GetNumLocalPlayerControllers`) 1)))
   (`self.SetRenderScale` (`self.Catalogue`) (`KismetMathLibrary.MakeVector2D` (`self.Small`) (`self.Small`)))
   (if (> _x 1.0)
+    ; the catalogue is 1520 wide: with 40 on each side it needs 1600
+    (`self.SetRenderScale` (`self.Catalogue`) (`KismetMathLibrary.MakeVector2D` (`KismetMathLibrary.FMin` (`self.Small`) (/ _x 1600.0)) (`KismetMathLibrary.FMin` (`self.Small`) (/ _x 1600.0))))
     (set `self.Small` (`KismetMathLibrary.FMin` (`self.Small`) (/ _x (`self.PageWide`)))))
   (`self.SetRenderScale` (`self.Setup`) (`KismetMathLibrary.MakeVector2D` (`self.Small`) (`self.Small`))))
 

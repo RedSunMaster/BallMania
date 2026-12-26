@@ -98,6 +98,8 @@ What we learned:
 
 Not built: next game, round counts, countdown, awards, AGAIN and the podium. Not tested: hand play, a real late joiner, more than three real players, other screen shapes, and lag beyond one board minigame at 150 ms.
 
+**Narrow screens (26 December 2026, tested by script only):** below 16:9 the title and the winner stand in the middle of the space left of the card, and a title line stays 52 from the screen's edge. `WBP_ResultsScreen.DrawTitle` sets `BP_ResultsShift.FromRight` in play, so that Class Default no longer moves the winner. The gap between the two title lines shrinks with them.
+
 ## What the bases provide
 
 All in `Content/BallMania/Minigames/Core/`.
@@ -212,6 +214,8 @@ Set `CatalogueArt` (1920 x 1080) on the definition: the briefing and the catalog
 ## HUD frame
 
 `UI/Widgets/WBP_HudFrame` is the one in-round HUD. Richard approved it on Lightning Rod and wants every game on it (23 December 2026, parent tested by script only).
+
+**Narrow screens (26 December 2026, tested by script only):** below `FullWidth` (1920) every zone shrinks by the same share towards its own anchor (`FitZones`, `FitZone`; 0.9 at 16:10, 0.75 at 4:3), so zones that clear each other at 16:9 do at 4:3 too. A new zone needs its own line in `FitZones`. `YouMarker` and `ValueText` follow the ball and keep their size.
 
 ### Moving something in every game
 
